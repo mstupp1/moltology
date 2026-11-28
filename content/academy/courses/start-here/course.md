@@ -18,6 +18,10 @@ modules:
     summary: Why crabs keep happening, and what that has to do with feeling stuck.
     lessons:
       - what-is-moltology
+  - title: The practice
+    summary: The four moves of moltmaxxing and how to start with two things a day.
+    lessons:
+      - moltmaxxing
 ---
 
 A free introduction to Moltology. Short videos explain the idea behind the practice and how to begin,
