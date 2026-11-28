@@ -161,7 +161,13 @@ export const Episode: React.FC<{ timeline: Timeline }> = ({ timeline }) => {
       {timeline.chapters.map((chapter, i) =>
         i === 0 ? null : (
           <Sequence key={chapter.title} from={chapter.from} durationInFrames={Math.round(2.2 * fps)} name={`Chapter ${i + 1}`}>
-            <ChapterCard number={i + 1} title={chapter.title} />
+            {chapter.scene ? (
+              <BeatContext.Provider value={{ duration: Math.round(2.2 * fps), words: [], line: chapter.title }}>
+                <Scene spec={{ ...chapter.scene, type: { style: 'chapter', number: i + 1, text: chapter.title } }} />
+              </BeatContext.Provider>
+            ) : (
+              <ChapterCard number={i + 1} title={chapter.title} />
+            )}
           </Sequence>
         ),
       )}

@@ -132,6 +132,12 @@ export function layoutTimeline(ep: EpisodeFile, units: LayoutUnit[], fps: number
     const before = beats.filter((b) => b.from < c.from).at(-1)
     if (before) before.duration = c.from - before.from
   }
+  // Chapter cards play over the chapter's first painted background, out of focus.
+  for (const [i, chapter] of chapters.entries()) {
+    const first = beats.find((b) => b.chapter === i && b.scene)
+    const bg = first?.scene?.layers[0]
+    if (bg) chapter.scene = { layers: [bg], camera: 'push', focus: 0.95, shade: 0.75, light: first?.scene?.light }
+  }
   return {
     id: ep.id,
     title: ep.title,

@@ -57,7 +57,8 @@ export interface Timeline {
   width: number
   height: number
   durationInFrames: number
-  chapters: { title: string; from: number }[]
+  /** A chapter card plays over `scene` (its chapter's first painted background) when there is one. */
+  chapters: { title: string; from: number; scene?: import('./scene/Scene').SceneSpec }[]
   beats: TimelineBeat[]
   voice: TimelineAudio[]
   music?: { src: string; volume: number }

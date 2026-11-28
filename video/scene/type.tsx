@@ -10,6 +10,7 @@ import { cueAt, useBeat } from '../timeline'
 
 export type TypeSpec =
   | { style: 'title'; text: string; eyebrow?: string }
+  | { style: 'chapter'; number: number; text: string }
   | { style: 'kicker'; text: string; source?: string }
   | { style: 'statement'; text: string }
   | { style: 'chapter-move'; number: number; text: string; sub?: string }
@@ -86,6 +87,18 @@ export const TypeLayer: React.FC<{ spec: TypeSpec }> = ({ spec }) => {
           </MaskLine>
         </Left>
       )
+    case 'chapter': {
+      const line = interpolate(frame, [4, 30], [0, 1], { ...clamp, easing: out })
+      return (
+        <Left>
+          <Eyebrow at={2} text={`Chapter ${spec.number}`} />
+          <div style={{ width: 420 * line, height: 2, background: `linear-gradient(90deg, ${C.cyan}, transparent)` }} />
+          <MaskLine at={8} size={120} length={26}>
+            <div style={{ fontFamily: FONT.title, fontSize: 120, fontWeight: 500, color: C.ink, letterSpacing: '-0.03em', textShadow: '0 10px 60px rgba(0,0,0,0.5)' }}>{spec.text}</div>
+          </MaskLine>
+        </Left>
+      )
+    }
     case 'kicker':
       return (
         <Left>

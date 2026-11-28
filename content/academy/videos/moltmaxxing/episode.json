@@ -270,7 +270,7 @@
           "line": "Grip also means deciding when something is finished. Done and sent beats perfect and still open.",
           "visual": {
             "kind": "scene",
-            "art": "sf2",
+            "art": "sf2-bg",
             "type": {
               "style": "split",
               "left": "Perfect and still open",
