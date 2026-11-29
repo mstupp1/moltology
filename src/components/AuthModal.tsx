@@ -1,6 +1,7 @@
 import { useOptionalToast } from '@/components/ui/ToastProvider'
 import React, { useState, useEffect } from 'react'
 import { createPortal } from 'react-dom'
+import { useRouter } from '@tanstack/react-router'
 import { X, Lock, Mail, AlertCircle, Loader2 } from 'lucide-react'
 import { authClient } from '../lib/auth-client'
 import { isEmailVerificationEnabled, isGoogleAuthEnabled, MIN_PASSWORD_LENGTH } from '../lib/auth-config'
@@ -48,6 +49,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const toast = useOptionalToast()?.toast
   const session = useAuthSession()
   const user = session.user
+  const router = useRouter({ warn: false })
+
+  // Who opened the modal, settled once the session is known. A member who taps a sign-up
+  // button (landing CTAs don't all check the session) has nothing to do here, so the modal
+  // never draws for them; it used to flash open and close as the sign-in effect below fired.
+  const openedAsRef = React.useRef<'guest' | 'member' | null>(null)
+  if (!isOpen) openedAsRef.current = null
+  else if (openedAsRef.current === null && (user || !session.isPending)) {
+    openedAsRef.current = user ? 'member' : 'guest'
+  }
+  const openedAs = openedAsRef.current
 
   const [mode, setMode] = useState<'login' | 'signup'>(initialMode)
   const [email, setEmail] = useState('')
@@ -71,6 +83,16 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   useEffect(() => {
     if (!(user && isOpen)) return
+    if (openedAs === 'member') {
+      // Already signed in: take them where signing up would have, instead of a blank close.
+      if (onSuccess) onSuccess()
+      onClose()
+      const destination = authModalDestination()
+      if (!onSuccess && router && typeof window !== 'undefined' && window.location.pathname !== destination) {
+        void router.navigate({ to: destination })
+      }
+      return
+    }
     let cancelled = false
     const run = async () => {
       const pending = takePendingSignup()
@@ -92,9 +114,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     return () => {
       cancelled = true
     }
-  }, [user, isOpen])
+  }, [user, isOpen, openedAs])
 
-  if (!isOpen) return null
+  if (!isOpen || openedAs !== 'guest') return null
 
 
   const finishAuthenticatedEntry = async (opts: {
