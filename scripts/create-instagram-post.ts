@@ -2,7 +2,7 @@
 import 'dotenv/config'
 import fs from 'node:fs'
 import path from 'node:path'
-import { overlayCharacterOnImage, CharacterKey, getRandomCharacterKey, getCharacterInfo } from './lib/character-overlay'
+import { overlayCharacterOnImage, CharacterKey, getRandomCharacterKey, getCharacterInfo, getAllCharacterKeys } from './lib/character-overlay'
 import { captureComposite } from './lib/composite-renderer'
 import { publishArchivedSocial } from './lib/social-archive'
 import { continuityFields } from './lib/social-continuity'
@@ -47,6 +47,7 @@ export interface CreateInstagramPostOptions {
   template?: 'marketing-leadmagnet' | 'prompt-vault' | 'hook' | 'spec-showdown' | 'directives'
   composite?: boolean
   publishNow?: boolean
+  scheduledFor?: string
   dryRun?: boolean
   prompt?: string
   polishedImage?: string
@@ -329,6 +330,9 @@ export async function createInstagramPost(options: CreateInstagramPostOptions = 
 
   // PATH A: Ingest an inspected ImageGen image or a user-selected alternative.
   if (userPolishedPath) {
+    if (!postData.mascot || !getAllCharacterKeys().includes(postData.mascot)) {
+      throw new Error('Post ingestion requires a canonical 3D cast key in the reviewed content JSON.')
+    }
     const resolvedPath = path.resolve(process.cwd(), userPolishedPath)
     if (!fs.existsSync(resolvedPath)) {
       throw new Error(`Polished image file not found at: ${resolvedPath}`)
@@ -349,6 +353,7 @@ export async function createInstagramPost(options: CreateInstagramPostOptions = 
         caption: postData.caption, firstComment: postData.firstComment,
         queueId: targetQueueId, profileId: DEFAULT_PROFILE_ID,
         accountId: DEFAULT_INSTAGRAM_ACCOUNT_ID, isAiGenerated: true, validateMediaWindow: true, publishNow: !!options.publishNow,
+        scheduledFor: options.scheduledFor,
       }
       const archived = await publishArchivedSocial({
         kind: 'post', files: [finalImagePath],
@@ -391,6 +396,7 @@ export async function createInstagramPost(options: CreateInstagramPostOptions = 
         isAiGenerated: true,
         dryRun: true,
         publishNow: options.publishNow,
+        scheduledFor: options.scheduledFor,
       })
     }
 
@@ -524,6 +530,7 @@ if (process.argv[1] && process.argv[1].endsWith('create-instagram-post.ts')) {
   const composite = args.includes('--composite')
   const dryRun = args.includes('--dry-run')
   const publishNow = args.includes('--publish-now')
+  const scheduledFor = getArg('--scheduled-for')
   const prompt = getArg('--prompt')
   const polishedImage = getArg('--polished-image') || getArg('--input-image')
   const contentJson = getArg('--content-json')
@@ -537,6 +544,7 @@ if (process.argv[1] && process.argv[1].endsWith('create-instagram-post.ts')) {
     composite,
     dryRun,
     publishNow,
+    scheduledFor,
     prompt,
     polishedImage,
     contentJson,

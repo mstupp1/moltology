@@ -294,6 +294,7 @@ export interface QueueInstagramPostOptions {
   isAiGenerated?: boolean
   dryRun?: boolean
   publishNow?: boolean
+  scheduledFor?: string
   /** Check the next slot against Zernio's seven-day temporary upload lifetime. */
   validateMediaWindow?: boolean
 }
@@ -316,6 +317,11 @@ export async function queueInstagramPost(
 ): Promise<QueueInstagramPostResult> {
   const mediaUrl = options.mediaUrl || 'https://local.social.invalid/post'
   if (!options.mediaUrl && !options.mediaPath) throw new Error('Post requires a media file or URL.')
+  if (options.scheduledFor !== undefined) {
+    if (options.publishNow) throw new Error('Choose either a scheduled time or immediate publishing.')
+    assertFixedTimeWindow(options.scheduledFor)
+  }
+  const scheduledFor = options.scheduledFor ? new Date(options.scheduledFor).toISOString() : undefined
   const queueId = options.queueId || QUEUE_IDS.CAROUSELS_AND_POSTS
   const profileId = options.profileId || DEFAULT_PROFILE_ID
   const accountId = options.accountId || DEFAULT_INSTAGRAM_ACCOUNT_ID
@@ -330,7 +336,7 @@ export async function queueInstagramPost(
     console.log(`      • First comment: ${options.firstComment ? 'Yes' : 'No'}`)
     return {
       postId: `dry-run-post-${Date.now()}`,
-      scheduledFor: '2026-09-03T17:00:00.000Z',
+      scheduledFor: scheduledFor ?? '2026-09-03T17:00:00.000Z',
       queueId,
       commentId: options.firstComment ? `dry-run-comment-${Date.now()}` : null,
       status: options.publishNow ? 'published' : 'queued',
@@ -338,10 +344,12 @@ export async function queueInstagramPost(
     }
   }
 
-  if (options.validateMediaWindow) await assertUploadWindow(queueId, profileId, !!options.publishNow)
+  if (options.validateMediaWindow && !scheduledFor) await assertUploadWindow(queueId, profileId, !!options.publishNow)
 
   const postPayload: ZernioCreatePostPayload = {
-    ...(options.publishNow ? {} : { queuedFromProfile: profileId, queueId }),
+    ...(scheduledFor
+      ? { scheduledFor }
+      : options.publishNow ? {} : { queuedFromProfile: profileId, queueId }),
     content: options.caption,
     mediaItems: [{ type: 'image', url: mediaUrl }],
     platforms: [
