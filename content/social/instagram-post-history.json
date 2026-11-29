@@ -1206,6 +1206,33 @@
       "callback": "First episode",
       "loudness": 4,
       "createdAt": "2026-11-26T14:05:50.132Z"
+    },
+    {
+      "id": "post-1795989719947",
+      "topic": "Giving Cyber Monday impulse purchases one night to cool off",
+      "hookHeadline": "Your cart can wait until Tuesday.",
+      "theme": "editorial",
+      "mascot": "none",
+      "archivePath": "Social Archive/2026/11/post-d7ab7d477533159ad3ce3d7a",
+      "zernioMediaUrls": [
+        "https://media.zernio.com/temp/1795989720992_f7a7a5b68dddc05e_01.png"
+      ],
+      "aspectRatio": "4:5",
+      "caption": "Cyber Monday gave your cart a bedtime. You can give it a night off. If you opened the tab because the timer was running, leave the item in the cart overnight. Tomorrow, ask where you’d actually use it.\n\nSave this for the next sale.",
+      "hashtags": [],
+      "firstComment": "https://moltology.org/oracle",
+      "status": "scheduled",
+      "scheduledFor": "2026-11-30T18:00:00.000Z",
+      "queueId": "6a84b76d2421e968ac81f5bc",
+      "zernioPostId": "6b0ca0da70e86e41af880276",
+      "zernioCommentId": null,
+      "isAiGenerated": true,
+      "series": "Ask the Oracle",
+      "episode": 1,
+      "format": "4:5 editorial still life",
+      "callback": "Warm desk light from the out-of-office study",
+      "loudness": 2,
+      "createdAt": "2026-11-29T22:02:04.341Z"
     }
   ]
 }

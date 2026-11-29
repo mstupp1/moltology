@@ -294,3 +294,10 @@ Next test / confirmation post:
 - Assess saves per reach at 24 hours and seven days after publication, with shares per reach secondary. Results pending.
 - Zernio readback confirmed carousel-1795529033025 / 6b05994fe8dedfb225675e31 scheduled for November 25 at 1 p.m. Eastern on moltology_org with the native first comment and AI disclosure. All five 1080×1440 slides match the provider and Drive archive files in order. Drive archive: Social Archive/2026/11/carousel-289038e61162493a9b666698.
 - Artwork revised at Myles's request. ImageGen used the site's Moss Tern 3D renders as identity references and rendered him into all five scenes, with shared lighting and prop interaction. A phone-width proof confirmed the character and copy were clear on every slide. Zernio readback confirmed the original entry with the same schedule, caption and first comment. All five ordered images matched the revised Drive archive, Social Archive/2026/11/carousel-0d89ccd656e90cd8f32aacb1.
+
+### November 29, 2026. Your cart can wait until Tuesday
+
+- Ask the Oracle episode 1. Cyber Monday editorial still life with a one-night pause before checkout. Goal is saves per reach.
+- Exploratory comparison with post-1795385660513, “Your blank document needs one ugly sentence.” Test a headline that names when to revisit the decision. Both use one 4:5 image, a dark palette and one practical action. Topic, cast and publication slot also differ.
+- Built-in ImageGen artwork passed the 390px-wide proof. Zernio readback confirmed post-1795989719947 / 6b0ca0da70e86e41af880276 scheduled for November 30 at 1 p.m. Eastern on moltology_org with the reviewed caption, Oracle link in the native first comment and AI disclosure. Drive archive is Social Archive/2026/11/post-d7ab7d477533159ad3ce3d7a.
+- 24-hour and seven-day results are pending publication.
