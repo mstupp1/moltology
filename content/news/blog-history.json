@@ -536,6 +536,17 @@
       "coreHook": "NVIDIA’s MAWAM experiment shows how robotic arms can improve at a shared task by planning their moves together.",
       "keyMetrics": [],
       "relatedReelIds": []
+    },
+    {
+      "slug": "embodied-ai-boba-test",
+      "title": "Can the Robot Fix a Short Pour? An Embodied AI Test",
+      "format": "autonomous-dispatch",
+      "category": "TELEMETRY",
+      "author": "Silas Trench",
+      "publishedAt": "2026-11-30T14:03:41.000Z",
+      "coreHook": "An embodied AI benchmark shows why a robot’s ability to correct a short pour matters more than a clean demo of the pour itself.",
+      "keyMetrics": [],
+      "relatedReelIds": []
     }
   ]
 }
