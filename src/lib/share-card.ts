@@ -16,9 +16,9 @@ export const SHARE_CARD_SIZE = { width: 1200, height: 630 } as const
 /** Where the portrait porthole sits on the member card, in card pixels. */
 export const SHARE_CARD_LENS = { x: 688, y: 95, size: 440 } as const
 
-/** The site-wide preview: the glowing emblem over the wordmark. */
-export const SITE_SHARE_IMAGE = 'images/sharing/site-card-v2.jpg'
-export const SITE_SHARE_IMAGE_ALT = 'The glowing Moltology emblem above the Moltology wordmark, The Synaptic Path'
+/** The site-wide preview: the crimson emblem over the wordmark on the abyss ground. */
+export const SITE_SHARE_IMAGE = 'images/sharing/site-card-v3.jpg'
+export const SITE_SHARE_IMAGE_ALT = 'The Moltology emblem above the Moltology wordmark, The Synaptic Path'
 
 /** The member card for members without a saved portrait: a generic crimson crab. */
 export const MEMBER_SHARE_FALLBACK_IMAGE = `images/sharing/member-card-v${SHARE_CARD_VERSION}.jpg`
