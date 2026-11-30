@@ -2803,6 +2803,54 @@
         "graduationStrategy": "SS_PERFORMANCE"
       },
       "createdAt": "2026-11-28T14:11:33.011Z"
+    },
+    {
+      "id": "reel-1796066506936",
+      "topic": "Molt Pod Reacts Ep. 2: Juno and Vera react to Andrew Huberman's light-meter phone app and 'socially appropriate skin' morning sunlight protocol on The Diary Of A CEO",
+      "hookHeadline": "Humans now use a phone app to measure if they went outside.",
+      "holidayOrEvent": null,
+      "relatedBlogSlug": null,
+      "characterArc": "juno, vera (animated 3D cast)",
+      "narrationScript": "Humans now use a phone app to measure if they went outside. A light meter app. Surface humans turned stepping onto a porch into homework. Last week it was heated eyelids, Vera. At least this one gets them off the couch. Wait. Listen to how far his sunlight protocol actually goes. We live four thousand meters down in pitch black and still wake up on time. Keep your shell on in the driveway. Delete the light meter. Drink your coffee by an open door and leave the phone inside.",
+      "series": "Molt Pod Reacts",
+      "episode": 2,
+      "format": "molt-pod-reaction",
+      "cast": [
+        "juno",
+        "vera"
+      ],
+      "stopper": "Juno and Vera at the podcast desk under a 12-word callout about using a phone app to measure going outside.",
+      "callback": "Juno directly references Episode 1's 110-degree heated eyelids ('Last week it was heated eyelids, Vera').",
+      "loudness": 4,
+      "archivePath": "Social Archive/2026/11/reel-03b75332763c9c6c8cde6f68",
+      "zernioMediaUrls": [
+        "https://media.zernio.com/temp/1796066508210_948297c38aa1f46f_01.mp4"
+      ],
+      "thumbnailUrl": null,
+      "s3ThumbKey": null,
+      "durationSeconds": 45.833333,
+      "status": "queued",
+      "scheduledFor": "2026-12-01T23:30:00.000Z",
+      "queueId": "6b0a417a494a7f556edd91b9",
+      "zernioInstagramPostId": "6b0dcccd8711f6422452f883",
+      "zernioYouTubePostId": "6b0dcccd8711f6422452f883",
+      "zernioPostId": "6b0dcccd8711f6422452f883",
+      "zernioCommentId": null,
+      "isAiGenerated": true,
+      "firstComment": "More crustacean logic: https://moltology.org",
+      "caption": "Surface humans brought a phone app outside to grade the morning sun.\n\nJuno and Vera break down Andrew Huberman's light-meter and sunlight protocol from The Diary Of A CEO.\n\n#MoltPod #MorningRoutine #Moltology",
+      "hashtags": [
+        "#MoltPod",
+        "#MorningRoutine",
+        "#Moltology"
+      ],
+      "ctaGoal": "homepage",
+      "commentTriggerKeyword": "INITIATE",
+      "commentTriggerUrl": "https://moltology.org",
+      "trialParams": {
+        "graduationStrategy": "SS_PERFORMANCE"
+      },
+      "createdAt": "2026-11-30T19:21:51.853Z"
     }
   ]
 }
