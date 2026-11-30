@@ -388,9 +388,9 @@ export const SynapticEntityHud: React.FC<SynapticEntityHudProps> = ({
                   onClick={onOpenAuthModal}
                   className="shrink-0 w-full sm:w-auto !py-1 !px-3"
                 >
-                  <span className="eyebrow flex items-center justify-center gap-1">
-                    <UserPlus className="w-3 h-3" />
-                    <span>Sign Up</span>
+                  <span className="flex items-center justify-center gap-1.5">
+                    <UserPlus className="w-3.5 h-3.5" />
+                    <span>Sign up</span>
                   </span>
                 </BenthicCTAButton>
               </div>

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import React from 'react'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { AIChatPanel } from './AIChatPanel'
 import * as viewport from '@/hooks/useChatViewport'
 import { useOracleUsage } from '@/hooks/useOracleUsage'
@@ -332,7 +332,7 @@ describe('AIChatPanel Chats List Panel', () => {
     expect(screen.getByRole('button', { name: 'New chat' })).toBeInTheDocument()
   })
 
-  it('reveals focused search, filters chats, and handles Escape before collapsing', async () => {
+  it('shows an always-on search row that filters chats and handles Escape before collapsing', async () => {
     const { getAIThreadsFn } = await import('@/lib/server/api')
     vi.mocked(getAIThreadsFn).mockResolvedValue([
       { id: 'alpha', title: 'Alpha briefing' },
@@ -345,13 +345,13 @@ describe('AIChatPanel Chats List Panel', () => {
     expect(collapse).toHaveFocus()
     expect(collapse).toHaveAttribute('aria-controls', screen.getByTestId('oracle-chats-panel').id)
     expect(screen.queryByRole('button', { name: 'Close' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Search chats' })).not.toBeInTheDocument()
 
-    const searchButton = screen.getByRole('button', { name: 'Search chats' })
-    fireEvent.click(searchButton)
-    const search = screen.getByRole('searchbox', { name: 'Search chats' })
-    expect(search).toHaveFocus()
-    expect(searchButton).toHaveAttribute('aria-expanded', 'true')
+    const row = screen.getByTestId('oracle-chats-search-row')
+    const search = within(row).getByRole('searchbox', { name: 'Search chats' })
+    expect(search).toHaveAttribute('placeholder', 'Search')
+    expect(within(row).getByRole('button', { name: 'New Chat' })).toBeInTheDocument()
+    search.focus()
     await screen.findByText('Bravo notes')
     fireEvent.change(search, { target: { value: 'Alpha' } })
     expect(screen.getByText('Alpha briefing')).toBeInTheDocument()
@@ -361,11 +361,8 @@ describe('AIChatPanel Chats List Panel', () => {
     expect(search).toHaveValue('')
     expect(search).toHaveFocus()
     expect(screen.getByText('Bravo notes')).toBeInTheDocument()
+    expect(screen.getByTestId('oracle-chats-panel')).not.toHaveAttribute('aria-hidden', 'true')
     fireEvent.keyDown(search, { key: 'Escape' })
-    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument()
-    expect(searchButton).toHaveFocus()
-    expect(screen.getByTestId('oracle-chats-panel')).toBeInTheDocument()
-    fireEvent.keyDown(searchButton, { key: 'Escape' })
     const exitingPanel = screen.getByTestId('oracle-chats-panel')
     expect(exitingPanel).toHaveAttribute('aria-hidden', 'true')
     expect(exitingPanel).toHaveAttribute('inert')
@@ -375,20 +372,17 @@ describe('AIChatPanel Chats List Panel', () => {
     expect(onClose).not.toHaveBeenCalled()
   })
 
-  it('clears the filter when search is toggled off and restores focus after collapse', async () => {
+  it('shows a no-match note and restores focus after collapse', async () => {
     const { getAIThreadsFn } = await import('@/lib/server/api')
     vi.mocked(getAIThreadsFn).mockResolvedValue([{ id: 'alpha', title: 'Alpha briefing' }] as any)
     render(<AIChatPanel userId="member" />)
     fireEvent.click(screen.getByRole('button', { name: 'Open chats' }))
     await screen.findByText('Alpha briefing')
-    const searchButton = screen.getByRole('button', { name: 'Search chats' })
-    fireEvent.click(searchButton)
-    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'missing' } })
+    const search = screen.getByRole('searchbox', { name: 'Search chats' })
+    fireEvent.change(search, { target: { value: 'missing' } })
     expect(screen.getByText('No chats match "missing".')).toBeInTheDocument()
-    fireEvent.click(searchButton)
+    fireEvent.change(search, { target: { value: '' } })
     expect(screen.getByText('Alpha briefing')).toBeInTheDocument()
-    fireEvent.click(searchButton)
-    expect(screen.getByRole('searchbox')).toHaveValue('')
     fireEvent.click(screen.getByRole('button', { name: 'Collapse chats' }))
     expect(screen.getByRole('button', { name: 'Open chats' })).toHaveFocus()
   })

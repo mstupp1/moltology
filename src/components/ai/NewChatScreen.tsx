@@ -272,9 +272,9 @@ export const NewChatScreen: React.FC<NewChatScreenProps> = ({
           onClick={onOpenAuthModal}
           className="shrink-0 w-full sm:w-auto !py-1 !px-3"
         >
-          <span className="eyebrow flex items-center justify-center gap-1.5">
+          <span className="flex items-center justify-center gap-1.5">
             <UserPlus className="w-3.5 h-3.5" />
-            <span>Sign Up</span>
+            <span>Sign up</span>
           </span>
         </BenthicCTAButton>
       )}

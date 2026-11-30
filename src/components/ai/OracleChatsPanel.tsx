@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from 'react'
-import { ChartNoAxesColumn, Lock, PanelLeftClose, Search, Settings, SquarePen, UserPlus, X } from 'lucide-react'
+import { ChartNoAxesColumn, Lock, PanelLeftClose, Search, Settings, SquarePen, UserPlus } from 'lucide-react'
 import { ThreadList, ThreadListSkeleton } from './ThreadList'
 import type { ManagedThread } from './useThreadActions'
 import { BenthicCTAButton } from '../hud/BenthicCTAButton'
@@ -60,11 +60,7 @@ export const OracleChatsPanel: React.FC<OracleChatsPanelProps> = ({
   const [showUsage, setShowUsage] = useState(false)
   const [showSettings, setShowSettings] = useState(false)
   const usageId = useId()
-  const searchId = useId()
-  const [showSearch, setShowSearch] = useState(false)
   const [query, setQuery] = useState('')
-  const searchInputRef = useRef<HTMLInputElement>(null)
-  const searchButtonRef = useRef<HTMLButtonElement>(null)
   const collapseButtonRef = useRef<HTMLButtonElement>(null)
   const headerButton = headerIconButtonClasses(touch)
 
@@ -72,26 +68,17 @@ export const OracleChatsPanel: React.FC<OracleChatsPanelProps> = ({
     if (isOpen) collapseButtonRef.current?.focus()
   }, [isOpen])
 
-  useEffect(() => {
-    if (showSearch) searchInputRef.current?.focus()
-  }, [showSearch])
-
-  const hideSearch = () => {
-    setQuery('')
-    setShowSearch(false)
-    searchButtonRef.current?.focus()
-  }
   return (
     <section
       id={id}
       onKeyDown={(event) => {
-        if (event.defaultPrevented || event.key !== 'Escape' || !showSearch) return
+        if (event.defaultPrevented || event.key !== 'Escape' || !query) return
         // Let menus and dialogs consume Escape before the sidebar search does.
         if ((event.target as HTMLElement).closest('[role="menu"], [role="dialog"], [role="alertdialog"]')) return
+        // First Escape clears the filter; with nothing typed it falls through and collapses the panel.
         event.preventDefault()
         event.stopPropagation()
-        if (query) setQuery('')
-        else hideSearch()
+        setQuery('')
       }}
       role="region"
       aria-label="Chats"
@@ -104,35 +91,7 @@ export const OracleChatsPanel: React.FC<OracleChatsPanelProps> = ({
         : isOpen ? 'w-full flex-1' : 'absolute inset-0 z-20 w-full'} ${isOpen ? 'opacity-100 translate-x-0' : 'pointer-events-none opacity-0 -translate-x-2'}`}
     >
       <div className="flex shrink-0 items-center gap-1 px-3 pt-3 pb-2">
-        {showSearch ? (
-          // Search takes over the title row, right where the magnifier was, so the list never shifts.
-          <div id={searchId} className="relative min-w-0 flex-1">
-            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-muted pointer-events-none" aria-hidden="true" />
-            <input
-              ref={searchInputRef}
-              type="search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              aria-label="Search chats"
-              placeholder="Search chats"
-              className={`${touch ? 'h-10' : 'h-8'} w-full rounded-control border border-line-subtle bg-surface-2 pl-8 pr-2 text-base sm:text-sm text-ink placeholder-ink-muted focus:border-line-strong focus:outline-hidden [&::-webkit-search-cancel-button]:hidden`}
-            />
-          </div>
-        ) : (
-          <h2 className="min-w-0 flex-1 text-base font-semibold text-ink select-none">Synaptic Oracle</h2>
-        )}
-        <button
-          ref={searchButtonRef}
-          type="button"
-          title={showSearch ? 'Close search' : 'Search chats'}
-          aria-label={showSearch ? 'Close search' : 'Search chats'}
-          aria-expanded={showSearch}
-          aria-controls={showSearch ? searchId : undefined}
-          onClick={() => showSearch ? hideSearch() : setShowSearch(true)}
-          className={headerButton}
-        >
-          {showSearch ? <X className="w-4 h-4" aria-hidden="true" /> : <Search className="w-4 h-4" aria-hidden="true" />}
-        </button>
+        <h2 className="min-w-0 flex-1 text-base font-semibold text-ink select-none">Synaptic Oracle</h2>
         <button
           ref={collapseButtonRef}
           type="button"
@@ -146,16 +105,31 @@ export const OracleChatsPanel: React.FC<OracleChatsPanelProps> = ({
           <PanelLeftClose className="w-4 h-4" aria-hidden="true" />
         </button>
       </div>
-      <div className="shrink-0 px-2 pb-2">
+      {/* Search row: bare magnifier + label at rest, soft fill on hover, cyan field border on focus. */}
+      <div className="flex shrink-0 items-center gap-1 px-2 pb-2" data-testid="oracle-chats-search-row">
+        <div className="group relative min-w-0 flex-1">
+          <Search
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted transition-colors group-hover:text-ink-body group-focus-within:text-ink-body"
+            aria-hidden="true"
+          />
+          <input
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            aria-label="Search chats"
+            placeholder="Search"
+            className={`${touch ? 'h-10' : 'h-8'} w-full rounded-control border border-transparent bg-transparent pl-9 pr-2 text-base sm:text-sm text-ink placeholder:text-ink-muted transition-[background-color,border-color,box-shadow] hover:bg-surface-2 focus:bg-surface-2 focus:border-cyan-glow focus:shadow-field-focus focus:outline-hidden [&::-webkit-search-cancel-button]:hidden`}
+          />
+        </div>
         <button
           type="button"
           onClick={onNewChat}
           disabled={newChatDisabled}
           title={newChatTitle}
-          className="flex min-h-8 w-full items-center gap-2 rounded-control px-3 py-1.5 text-sm text-ink-body hover:bg-surface-2 hover:text-ink disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow"
+          aria-label="New Chat"
+          className={headerButton}
         >
-          <SquarePen className="w-4 h-4 shrink-0" aria-hidden="true" />
-          New Chat
+          <SquarePen className="w-4 h-4" aria-hidden="true" />
         </button>
       </div>
 
@@ -207,7 +181,7 @@ export const OracleChatsPanel: React.FC<OracleChatsPanelProps> = ({
               fullWidth
               onClick={onOpenAuthModal}
             >
-              <span className="eyebrow flex items-center justify-center gap-1.5">
+              <span className="flex items-center justify-center gap-1.5">
                 <UserPlus className="w-3.5 h-3.5" />
                 <span>Sign up free</span>
               </span>

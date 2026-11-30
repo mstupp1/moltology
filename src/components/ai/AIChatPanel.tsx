@@ -1279,9 +1279,9 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({
                                       onClick={() => setIsAuthModalOpen(true)}
                                       className="w-full sm:w-auto shrink-0 !min-h-0 !py-0.5 !px-2.5"
                                     >
-                                      <span className="eyebrow flex items-center justify-center gap-1">
-                                        <UserPlus className="w-3 h-3" />
-                                        <span>Sign Up</span>
+                                      <span className="flex items-center justify-center gap-1.5">
+                                        <UserPlus className="w-3.5 h-3.5" />
+                                        <span>Sign up</span>
                                       </span>
                                     </BenthicCTAButton>
                                   </div>
