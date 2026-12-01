@@ -97,7 +97,8 @@ export function presentNotificationView(row: {
     id: row.id,
     kind: row.kind,
     title: copy.title,
-    detail: copy.detail,
+    // A read poke no longer asks for anything, so it drops the "poke back" line.
+    detail: row.kind === NOTIFICATION_KIND_POKE && row.readAt ? '' : copy.detail,
     actorUserId: row.actorUserId,
     actorLarvaId: row.actorLarvaId,
     actorHandle: row.actorHandle?.trim() || null,

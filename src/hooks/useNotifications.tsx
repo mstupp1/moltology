@@ -254,7 +254,7 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
         if (!notification.readAt) {
           setNotifications((prev) =>
             prev.map((n) =>
-              n.id === notification.id ? { ...n, readAt: new Date().toISOString(), actionable: false } : n
+              n.id === notification.id ? { ...n, readAt: new Date().toISOString(), actionable: false, detail: '' } : n
             )
           )
           setUnreadCount((c) => Math.max(0, c - 1))
