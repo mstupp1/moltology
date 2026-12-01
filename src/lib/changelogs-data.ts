@@ -14,6 +14,91 @@ export interface ChangelogEntry {
 
 export const INITIAL_CHANGELOGS: ChangelogEntry[] = [
   {
+    "slug": "2026-11-30-full-width-desktop-pages-and-oracle-sidebar-search",
+    "version": "2026.11.30",
+    "title": "Full-Width Desktop Pages and Faster Oracle Chat Search",
+    "category": "Design",
+    "tags": [
+      "Design",
+      "Improvement",
+      "UI/UX",
+      "AI",
+      "Navigation"
+    ],
+    "summary": "Expanded desktop app pages edge-to-edge across the window, added an always-ready search and compose row to the Oracle sidebar, and refreshed the site share card with a crimson emblem.",
+    "content": "### Full-Width Desktop App Pages\n- Expanded desktop app pages to run flush to the sidebar and window edges without outer frames or width caps, giving dashboards, grids, and tools more breathing room on larger monitors.\n- Floated the search pill neatly in the top-right header row, while keeping forum discussion posts in a comfortable centered reading column and capping the forum group photo height.\n\n### Always-Ready Oracle Search and Readable Buttons\n- Replaced the collapsible search toggle and separate New Chat row in the Oracle chats sidebar with an always-ready search bar paired with a quick compose button.\n- Fixed text contrast on Oracle sign-up buttons so prompts stay crisp and easy to read.\n\n### Refreshed Site Share Card\n- Updated the site's link preview share card with the new crimson emblem design.",
+    "isPublished": true,
+    "releasedAt": "2026-11-30T23:59:00Z"
+  },
+  {
+    "slug": "2026-11-28-academy-roadmap-tracks-and-moltmaxxing-lesson",
+    "version": "2026.11.28",
+    "title": "Academy Roadmap, Learning Tracks, and Moltmaxxing Video Lesson",
+    "category": "Feature",
+    "tags": [
+      "Feature",
+      "Design",
+      "Guides",
+      "UI/UX",
+      "Mobile"
+    ],
+    "summary": "Redesigned the Molt Academy catalog and Certificates pages, added two structured learning tracks with seven upcoming course previews, and published the Moltmaxxing video lesson.",
+    "content": "### Academy Roadmap and Learning Tracks\n- Added two structured learning tracks, **Foundations** and **The four moves**, grouping courses into a clear path from first steps through core daily habits.\n- Added seven coming-soon courses (*Your first week*, *Reading the Codex*, *Moltmaxxing*, *Shed*, *Harden*, *Grip*, and *Go deep*) with preview cards and planned module outlines so you can see what is arriving next.\n\n### Cleaner Catalog, Certificates, and Moltmaxxing Lesson\n- Refreshed the Academy catalog and Certificates pages with simpler course cards, rounded filter pills, consistent phone headings, unified certificate wording, and no empty placeholder sections.\n- Added the **Moltmaxxing** video lecture to the **Start here** course, walking through the four moves of the practice and how to start with two daily habits.",
+    "isPublished": true,
+    "releasedAt": "2026-11-28T23:59:00Z"
+  },
+  {
+    "slug": "2026-11-27-start-here-academy-course-and-refreshed-benefit-guides",
+    "version": "2026.11.27",
+    "title": "Start Here Academy Course and Refreshed Benefit Guides",
+    "category": "Feature",
+    "tags": [
+      "Feature",
+      "Improvement",
+      "Guides",
+      "UI/UX",
+      "Performance"
+    ],
+    "summary": "Published the first Molt Academy introductory course with a free video lecture, and streamlined all 48 benefit guides and the Benefits gallery for faster, cleaner browsing.",
+    "content": "### Start Here Course in Molt Academy\n- Published **Start here**, a free introductory Molt Academy course featuring the narrated video lecture **What is Moltology** to explain the idea behind daily shedding and how to begin.\n- Visitors can watch the opening lecture right away without creating an account.\n\n### Streamlined Benefit Guides and Faster Themes\n- Tightened all 48 benefit guides across every visual theme and simplified the Benefits gallery cards so visitors can pick a starting topic and scan key takeaways faster.\n- Loaded each guide's visual theme upfront so pages open cleanly without layout shifts, and collapsed FAQ items by default for tidier reading.\n- Adjusted thick collar and stole gear trims so they stay clear of crab mouths on every head shape.",
+    "isPublished": true,
+    "releasedAt": "2026-11-27T23:59:00Z"
+  },
+  {
+    "slug": "2026-11-26-arcade-sound-controls-and-harvest-table-gear",
+    "version": "2026.11.26",
+    "title": "Arcade Sound, Pause Controls, and Harvest Table Gear",
+    "category": "Improvement",
+    "tags": [
+      "Improvement",
+      "Feature",
+      "Design",
+      "UI/UX",
+      "Mobile"
+    ],
+    "summary": "Upgraded all three Arcade games with sound effects, pause controls, personal-best markers, and sharper visuals, and released the Harvest Table Thanksgiving gear collection in the Shop.",
+    "content": "### Arcade Sound, Pause, and Best Markers\n- Added built-in sound effects with a quick mute toggle, a pause menu via the Pause button or keyboard shortcuts (`P` or `Esc`), and automatic pausing when you switch away from the window.\n- Added a gold personal-best marker inside each game, a New best badge when you pass your record, and crisper crash feedback with a brief flash and light vibration on supported phones.\n\n### Refined Controls and Game Visuals\n- Improved phone controls with hold-left ducking in Current Runner and level-calibrated tilt steering in Vent Hopper, while blocking accidental long-press menus during play.\n- Added glowing gaps, scoring rings, and drifting obstacles at higher scores in Riptide; kicked-up sand and speed streaks in Current Runner; and lit vent walls, squashing bounce pads, and cracking brittle coral in Vent Hopper.\n\n### Harvest Table Gear Collection and Fit Polish\n- Released the Harvest Table Thanksgiving collection in the Shop, featuring a pilgrim hat and doublet, buckle belt, full turkey suit and hat, and a forward-facing pumpkin pie prop.\n- Refined crab outfit necklines so garments sit cleanly below the mouth across every build.",
+    "isPublished": true,
+    "releasedAt": "2026-11-26T23:59:00Z"
+  },
+  {
+    "slug": "2026-11-24-moltology-arcade-launch",
+    "version": "2026.11.24",
+    "title": "Moltology Arcade: Riptide, Current Runner, and Vent Hopper",
+    "category": "Feature",
+    "tags": [
+      "Feature",
+      "Design",
+      "UI/UX",
+      "Navigation",
+      "Mobile"
+    ],
+    "summary": "Launched the Moltology Arcade with three full-screen 3D games starring your own character and equipped gear, complete with daily XP rewards, leaderboards, and weekly Chitin Gem prizes.",
+    "content": "### Three Games Starring Your 3D Character\n- Opened the Arcade in the sidebar, phone More menu, and command search so you can jump straight into full-screen games wearing your own character and equipped gear.\n- Added **Riptide**, a reef-swimming game where you tap, click, or press space to kick through gaps between rock, reef, and rusted pipe.\n- Added **Current Runner**, a seafloor sprint where you jump urchins and coral and duck under jellyfish as the current accelerates, and **Vent Hopper**, a bounce-up climb using phone tilt, touch controls, or arrow keys across drifting pads, brittle coral, clam springs, and urchins.\n\n### Daily XP, Leaderboards, and Weekly Chitin Gems\n- Members earn 5 XP per qualifying run for up to four rewarded runs per day, and every finished run posts to each game's weekly and all-time leaderboards.\n- Each game's weekly top 10 players earn Chitin Gems at the end of the week, while guests can try every game freely and track their local personal best.",
+    "isPublished": true,
+    "releasedAt": "2026-11-24T23:59:00Z"
+  },
+  {
     "slug": "2026-11-23-gear-collections-bundles-and-character-options",
     "version": "2026.11.23",
     "title": "17 Gear Collections, Bundle Discounts, and New 3D Character Options",
