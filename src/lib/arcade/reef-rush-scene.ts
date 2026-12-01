@@ -301,7 +301,7 @@ export function createReefRushScene(canvas: HTMLCanvasElement, options: ReefScen
   scene.add(sun, new HemisphereLight(0x9fe6ff, 0x24434a, 1.05))
 
   /* ── Materials and shared shapes ── */
-  const rockMaterial = new MeshStandardMaterial({ color: '#6b7a80', roughness: 0.92, metalness: 0 })
+  const rockMaterial = new MeshStandardMaterial({ color: '#8a7f6c', roughness: 0.92, metalness: 0 })
   const sandMaterial = new MeshStandardMaterial({ color: '#e6d3a3', roughness: 1, metalness: 0 })
   const brickTex = brickTexture()
   brickTex.wrapS = brickTex.wrapT = RepeatWrapping
