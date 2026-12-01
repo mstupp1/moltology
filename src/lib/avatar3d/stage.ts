@@ -96,6 +96,8 @@ export interface Stage {
   /** Bounce off something and flail while falling (Character3D.bounce and setFall). */
   bounce: (strength?: number) => void
   setFall: (on: boolean) => void
+  /** Hit something overhead (Character3D.bonk). */
+  bonk: () => void
   /** Zoom (1 is the whole figure) and tilt back to where they started. */
   resetView: () => void
   /**
@@ -697,6 +699,10 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     },
     setFall(on) {
       character?.setFall(on)
+      wake()
+    },
+    bonk() {
+      character?.bonk()
       wake()
     },
     resetView() {
