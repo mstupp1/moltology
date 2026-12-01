@@ -10,7 +10,7 @@ import { FRESH } from '@/lib/query/content'
 import { getCommunityPhotoFn } from '@/lib/server/api'
 
 /** Tallest the group photo gets on wide screens, so the posts below stay in view. */
-const PHOTO_MAX_HEIGHT = 540
+const PHOTO_MAX_HEIGHT = 300
 
 export const communityPhotoKey = ['content', 'community-photo'] as const
 
@@ -133,7 +133,7 @@ export function CommunityPhoto() {
         }}
       >
         <div
-          // Capped at 540px tall so the full-width panel doesn't push the posts below the fold on
+          // Capped at 300px tall so the full-width panel doesn't push the posts below the fold on
           // wide screens; the box keeps the photo's ratio so member spots stay on their characters.
           className="relative mx-auto w-full"
           style={{

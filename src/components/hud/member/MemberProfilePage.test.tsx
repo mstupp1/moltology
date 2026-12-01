@@ -1,6 +1,6 @@
 import React from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemberProfilePage } from './MemberProfilePage'
 
 const mockNavigate = vi.fn()
@@ -238,7 +238,8 @@ describe('MemberProfilePage', () => {
     await waitFor(() => {
       expect(screen.getByTestId('lobster-avatar-portrait')).toBeInTheDocument()
     })
-    expect(screen.queryByTestId('lobster-avatar-full-body')).toBeNull()
+    // The whole character sits in its own card beside the stats; the hero keeps the portrait.
+    expect(within(screen.getByTestId('member-character-card')).getByTestId('lobster-avatar-full-body')).toBeInTheDocument()
     expect(screen.getByTestId('lobster-avatar-portrait').querySelector('[data-renderer="3d"]')).not.toBeNull()
   })
 
@@ -255,7 +256,7 @@ describe('MemberProfilePage', () => {
     })
     expect(screen.queryByText(/no avatar/i)).toBeNull()
     await waitFor(() => {
-      expect(screen.getByTestId('lobster-avatar-silhouette')).toBeInTheDocument()
+      expect(within(screen.getByTestId('lobster-avatar-portrait')).getByTestId('lobster-avatar-silhouette')).toBeInTheDocument()
     })
     expect(screen.queryByTestId('lobster-avatar-inline-svg')).toBeNull()
   })

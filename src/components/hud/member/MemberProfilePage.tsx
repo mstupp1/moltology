@@ -4,6 +4,7 @@ import { gearStill } from '@/lib/avatar3d-gear-icon'
 import { LocalTime } from '@/components/ui/LocalTime'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { Calendar, Shell, UserPlus } from 'lucide-react'
+import { LobsterAvatarFullBody } from '@/components/hud/LobsterAvatarFullBody'
 import { LobsterAvatarPortrait } from '@/components/hud/LobsterAvatarPortrait'
 import { CharacterOverlay } from '@/components/hud/CharacterOverlay'
 import { BonusList, VectorSheetPanel } from '@/components/hud/chassis/VectorSheetPanel'
@@ -363,12 +364,39 @@ export const MemberProfilePage: React.FC<MemberProfilePageProps> = ({
         </div>
       </section>
 
+      {/* Character sheet: the whole character beside stats and gear from lg, above them on phones. */}
+      <div className="grid grid-cols-1 lg:grid-cols-[300px_minmax(0,1fr)] 2xl:grid-cols-[420px_minmax(0,1fr)] gap-2 sm:gap-4 lg:gap-5 items-stretch">
+      <section
+        aria-labelledby="member-character-heading"
+        className="rounded-card border border-line-subtle bg-surface-1 hud-sheen shadow-sheen-inset p-3 sm:p-4 lg:p-5 flex flex-col gap-3 min-w-0"
+        data-testid="member-character-card"
+      >
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 id="member-character-heading" className="font-grotesk text-sm font-semibold text-ink">Character</h2>
+          <button
+            type="button"
+            onClick={() => setShowCharacter(true)}
+            aria-haspopup="dialog"
+            className="text-xs text-cyan-glow hover:text-ink rounded-control focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow"
+          >
+            Full view
+          </button>
+        </div>
+        <div className="flex-1 flex items-center justify-center">
+          <LobsterAvatarFullBody
+            config={effectiveAvatarConfig}
+            alt={`${profile.displayName}'s character`}
+            className="w-full max-w-[280px] sm:max-w-[320px] lg:max-w-none aspect-[4/5]"
+          />
+        </div>
+      </section>
+
       <section
         aria-label="Stats and gear"
-        className="rounded-card border border-line-subtle bg-surface-1 hud-sheen shadow-sheen-inset p-3 sm:p-4 lg:p-5 grid grid-cols-1 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] gap-5 lg:gap-8"
+        className="rounded-card border border-line-subtle bg-surface-1 hud-sheen shadow-sheen-inset p-3 sm:p-4 lg:p-5 grid grid-cols-1 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] gap-5 xl:gap-8 min-w-0"
       >
         <VectorSheetPanel sheet={sheet} self={isSelf} bare hideRating />
-        <div className="space-y-3 min-w-0 lg:border-l lg:border-line-subtle lg:pl-8 max-lg:border-t max-lg:border-line-subtle max-lg:pt-4">
+        <div className="space-y-3 min-w-0 xl:border-l xl:border-line-subtle xl:pl-8 max-xl:border-t max-xl:border-line-subtle max-xl:pt-4">
           <div className="flex items-baseline justify-between gap-3">
             <h2 className="font-grotesk text-sm font-semibold text-ink">Equipped gear</h2>
             {isSelf && (
@@ -390,6 +418,7 @@ export const MemberProfilePage: React.FC<MemberProfilePageProps> = ({
           )}
         </div>
       </section>
+      </div>
     </div>
   )
 }

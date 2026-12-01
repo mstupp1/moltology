@@ -18,15 +18,21 @@ describe('Dashboard view source', () => {
   it('puts the member’s day first, then people, then places, then what is new', () => {
     const src = viewSrc()
     expect(src).not.toMatch(/DailyRoutineWidget/)
+    expect(src.indexOf('<DashboardTodayStrip')).toBeGreaterThan(-1)
+    // Below 2xl the cards flow in one grid by their wrapper's order-N class (the 2xl rail
+    // regroups them), so the reading order lives in those classes, not the source order.
+    const orderOf = (tag: string) => {
+      const match = src.match(new RegExp(`order-(\\d+)[^"]*">\\s*<${tag}`))
+      return match ? Number(match[1]) : -1
+    }
     const order = [
-      '<DashboardTodayStrip',
-      '<ForumHubCard',
-      '<ConnectionsHubCard',
-      '<ActivityStreamPanel',
-      '<DashboardStorePanel',
-      '<DashboardNewsPanel',
-      '<DashboardChangelogPanel',
-    ].map((tag) => src.indexOf(tag))
+      'ForumHubCard',
+      'ConnectionsHubCard',
+      'ActivityStreamPanel',
+      'DashboardStorePanel',
+      'DashboardNewsPanel',
+      'DashboardChangelogPanel',
+    ].map(orderOf)
 
     expect(order.every((i) => i > -1)).toBe(true)
     expect([...order].sort((a, b) => a - b)).toEqual(order)

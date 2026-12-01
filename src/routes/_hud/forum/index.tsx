@@ -273,8 +273,14 @@ function ForumIndexPage() {
           <span className="text-2xs font-normal text-ink-muted">Top members this week</span>
         </Link>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-2 sm:gap-4 lg:gap-5 items-start">
-          <div className="lg:col-span-8 space-y-2 sm:space-y-4 min-w-0">
+        {/* From 2xl the boards move to their own left column (three columns, like Reddit or
+            Discourse); below that they sit in the right rail under the leaderboard. */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 2xl:grid-cols-[300px_minmax(0,1fr)_360px] gap-2 sm:gap-4 lg:gap-5 items-start">
+          <aside className="hidden min-w-0 2xl:block 2xl:sticky 2xl:top-4">
+            <ForumBoardNav boards={categoriesState} variant="list" />
+          </aside>
+
+          <div className="lg:col-span-8 2xl:col-span-1 space-y-2 sm:space-y-4 min-w-0">
             <InlineTopicComposer
               ref={composerRef}
               showPrompt={false}
@@ -377,9 +383,9 @@ function ForumIndexPage() {
             </section>
           </div>
 
-          <aside className="hidden min-w-0 lg:block lg:col-span-4 lg:sticky lg:top-4 space-y-2 sm:space-y-4">
+          <aside className="hidden min-w-0 lg:block lg:col-span-4 2xl:col-span-1 lg:sticky lg:top-4 space-y-2 sm:space-y-4">
             <LeaderboardRailCard />
-            <ForumBoardNav boards={categoriesState} variant="list" />
+            <ForumBoardNav boards={categoriesState} variant="list" className="2xl:hidden" />
           </aside>
         </div>
       </div>
