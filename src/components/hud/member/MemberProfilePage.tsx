@@ -18,6 +18,7 @@ import { HudButton } from '@/components/ui/HudButton'
 import { HudWorkspaceGhost } from '@/components/hud/HudGhostSkeletons'
 import { getAuthJWTToken } from '@/lib/jwt'
 import { cn } from '@/lib/utils'
+import { reactAvatars } from '@/lib/avatar3d-events'
 import { getPublicProfileFn, getMemberLoadoutFn } from '@/lib/server/api'
 import type { PublicProfileView } from '@/lib/connections'
 import { useAuthSession } from '@/hooks/useAuthSession'
@@ -297,6 +298,8 @@ export const MemberProfilePage: React.FC<MemberProfilePageProps> = ({
                     onPoked={(next) => {
                       setProfile((prev) => (prev ? { ...prev, poke: next } : prev))
                       joltPortrait()
+                      // The live character in the Character card flinches too.
+                      reactAvatars('poke')
                     }}
                   />
                 )}
