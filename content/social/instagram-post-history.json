@@ -1295,6 +1295,57 @@
       "callback": "Warm desk light from the out-of-office study",
       "loudness": 2,
       "createdAt": "2026-11-29T22:10:09.800Z"
+    },
+    {
+      "id": "carousel-1796133952873",
+      "type": "carousel",
+      "topic": "Your December list needs a January tray",
+      "theme": "ecdysis",
+      "mascot": "lobster_nell_quill",
+      "articleSlug": null,
+      "archivePath": "Social Archive/2026/12/carousel-3d430491378171b4ebf2937a",
+      "zernioMediaUrls": [
+        "https://media.zernio.com/media/1796133954107_29d8ac109bb3224b_01.png",
+        "https://media.zernio.com/media/1796133955054_c8d93d2a389f654c_02.png",
+        "https://media.zernio.com/media/1796133956103_839f1f92813aa949_03.png",
+        "https://media.zernio.com/media/1796133956956_938db1fc178a514d_04.png",
+        "https://media.zernio.com/media/1796133957833_9ca65c0c8a21684a_05.png"
+      ],
+      "slideUrls": [
+        "https://media.zernio.com/media/1796133954107_29d8ac109bb3224b_01.png",
+        "https://media.zernio.com/media/1796133955054_c8d93d2a389f654c_02.png",
+        "https://media.zernio.com/media/1796133956103_839f1f92813aa949_03.png",
+        "https://media.zernio.com/media/1796133956956_938db1fc178a514d_04.png",
+        "https://media.zernio.com/media/1796133957833_9ca65c0c8a21684a_05.png"
+      ],
+      "slideCount": 5,
+      "aspectRatio": "3:4",
+      "caption": "Field Notes 01. Nell Quill observed a human moving the same task to tomorrow for the fifth time.\n\nPick one thing you keep carrying forward. If it matters this month, write the smallest useful finish. If it can wait, give it a January review date. If nobody needs it anymore, cross it off.\n\nSave this before you plan December.",
+      "hashtags": [
+        "#Moltology",
+        "#YearEndPlanning"
+      ],
+      "firstComment": "https://moltology.org",
+      "status": "scheduled",
+      "scheduledFor": "2026-12-02T18:00:00.000Z",
+      "queueId": "6a84b76d2421e968ac81f5bc",
+      "zernioPostId": "6b0ed4464a56d1c43e50f7c3",
+      "zernioCommentId": null,
+      "isAiGenerated": true,
+      "series": "Field Notes",
+      "episode": 1,
+      "format": "Five-slide field guide",
+      "cast": [
+        "lobster_nell_quill"
+      ],
+      "stopper": "A towering stack of identical sticky notes under a desk lamp",
+      "loudness": 2,
+      "createdAt": "2026-12-01T14:06:01.685Z",
+      "verifiedDimensions": {
+        "width": 1080,
+        "height": 1440
+      },
+      "verifiedAt": "2026-12-01T14:06:27.706Z"
     }
   ]
 }
