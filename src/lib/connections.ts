@@ -41,6 +41,8 @@ export type PublicProfileView = {
   referredBy: { id: string; displayName: string; handle: string | null } | null
   bonds: PublicProfileBond[]
   isPremium: boolean
+  /** Signed-in viewers only: whose turn it is to poke (see src/lib/pokes.ts). */
+  poke?: import('./pokes').PokeState
 }
 
 export type ConnectionMemberSummary = {

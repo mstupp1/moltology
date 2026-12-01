@@ -13,6 +13,7 @@ import {
   type MoveTarget,
 } from '../chassis-loadout'
 import { ARCADE_GAME_IDS, type ArcadeGameId } from '../arcade'
+import { POKE_ACTION_IDS, type PokeActionId } from '../pokes'
 import { ACTIVITY_FEED_FILTER_IDS } from '../activity-events'
 import { avatarConfigShape } from '../avatar/config-schema'
 
@@ -1490,4 +1491,24 @@ export const getArcadeBoardFn = createServerFn({ method: 'POST' })
   .handler(async (args) => {
     const { getArcadeBoardHandler } = await import('./arcade')
     return getArcadeBoardHandler(args)
+  })
+
+/* ── Pokes ──────────────────────────────────────────────── */
+
+/** Pokes another member with one of the actions in src/lib/pokes.ts; returns the new turn. */
+export const sendPokeFn = createServerFn({ method: 'POST' })
+  .middleware(publicMiddleware)
+  .validator((data: { token?: string; userId?: string; targetId: string; action: PokeActionId }) =>
+    z
+      .object({
+        token: z.string().optional(),
+        userId: z.string().optional(),
+        targetId: z.string().min(1).max(128),
+        action: z.enum(POKE_ACTION_IDS),
+      })
+      .parse(data),
+  )
+  .handler(async (args) => {
+    const { sendPokeHandler } = await import('./pokes')
+    return sendPokeHandler(args)
   })

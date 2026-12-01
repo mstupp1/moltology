@@ -193,6 +193,19 @@
   .emblem-turntable-strip { animation: none; }
 }
 
+/* Poke: the poked member's portrait jolts once, like a shell knocked sideways (PokeButton). */
+.poke-jolt { animation: poke-jolt 0.6s cubic-bezier(0.36, 0.07, 0.19, 0.97) both; }
+@keyframes poke-jolt {
+  0%, 100% { transform: translateX(0) rotate(0); }
+  18% { transform: translateX(-6px) rotate(-4deg); }
+  38% { transform: translateX(5px) rotate(3deg); }
+  58% { transform: translateX(-3px) rotate(-1.5deg); }
+  78% { transform: translateX(1px) rotate(0.5deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .poke-jolt { animation: none; }
+}
+
 /* Logo lockup: title over a tracked tagline stretched to the title's width (HeaderBrand).
    Sizes are in em of the title so the pair scales together. The tagline is part of the mark,
    so it sits below the 11px text floor on purpose. */

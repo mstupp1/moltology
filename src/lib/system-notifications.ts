@@ -157,9 +157,11 @@ export async function showSystemNotification(
 /** Map Activity Center kinds to a deep-link inside the hub. */
 export function hubUrlForNotificationKind(
   kind: string,
-  payload?: { categorySlug?: string; topicSlug?: string; postId?: string },
+  payload?: { categorySlug?: string; topicSlug?: string; postId?: string; profileId?: string; handle?: string },
 ): string {
   switch (kind) {
+    case 'poke':
+      return payload?.profileId ? `/member/${payload.handle?.trim() || payload.profileId}` : '/dashboard'
     case 'friend_request':
       return '/profile?tab=requests'
     case 'friend_accepted':

@@ -357,6 +357,8 @@ export type ActivityEventMetadata = {
   mentionedHandles?: string[]
   consultationCount?: number
   threadId?: string
+  pokeAction?: string
+  pokeCount?: number
 }
 
 /**
@@ -466,6 +468,29 @@ export const arcadeRuns = pgTable('arcade_runs', {
   index('arcade_runs_game_finished_idx').on(table.game, table.finishedAt),
   index('arcade_runs_user_started_idx').on(table.userId, table.startedAt),
   pgPolicy('arcade_runs_server_only', {
+    for: 'all',
+    using: sql`NULLIF(current_setting('request.jwt.claims', true), '') IS NULL`,
+    withCheck: sql`NULLIF(current_setting('request.jwt.claims', true), '') IS NULL`,
+  }),
+])
+
+/**
+ * Pokes between two members: one row per pair (userAId < userBId). Members take turns, so
+ * whoever poked last waits for the other to poke back. Server-only; see src/lib/server/pokes.ts.
+ */
+export const pokes = pgTable('pokes', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  userAId: text('userAId').notNull().references(() => profiles.id, { onDelete: 'cascade' }),
+  userBId: text('userBId').notNull().references(() => profiles.id, { onDelete: 'cascade' }),
+  lastPokerId: text('lastPokerId').notNull().references(() => profiles.id, { onDelete: 'cascade' }),
+  lastAction: text('lastAction').notNull(),
+  count: integer('count').notNull().default(1),
+  createdAt: timestamp('createdAt').notNull().defaultNow(),
+  updatedAt: timestamp('updatedAt').notNull().defaultNow(),
+}, (table) => [
+  uniqueIndex('pokes_pair_unique').on(table.userAId, table.userBId),
+  index('pokes_user_b_idx').on(table.userBId),
+  pgPolicy('pokes_server_only', {
     for: 'all',
     using: sql`NULLIF(current_setting('request.jwt.claims', true), '') IS NULL`,
     withCheck: sql`NULLIF(current_setting('request.jwt.claims', true), '') IS NULL`,
@@ -1068,8 +1093,11 @@ export type NotificationKind =
   | 'friend_rejected'
   | 'forum_mention'
   | 'forum_reply'
+  | 'poke'
 
 export type NotificationPayload = {
+  /** Poke notifications: the action the actor used (see src/lib/pokes.ts). */
+  pokeAction?: string
   requestId?: string
   profileId?: string
   topicId?: string

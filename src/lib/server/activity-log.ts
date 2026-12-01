@@ -43,6 +43,13 @@ import {
   type ActivityFeedScope,
   type ActivityVisibility,
 } from '../activity-events'
+import {
+  buildPokeReceivedCopy,
+  buildPokeSentCopy,
+  normalizePokePair,
+  pokeActivitySourceKey,
+  type PokeActionId,
+} from '../pokes'
 
 type Db = ReturnType<typeof getDb>
 
@@ -223,6 +230,41 @@ export async function recordConnectionAcceptedEvents(
   if (!left.id || !right.id || left.id === right.id) return
   await recordConnectionAcceptedEvent(dbClient, left.id, right)
   await recordConnectionAcceptedEvent(dbClient, right.id, left)
+}
+
+type PokeMember = { id: string; handle?: string | null; larvaId?: string | null }
+
+/** One private row in each member's own feed: "You pinched Juno" and "Kit pinched you". */
+export async function recordPokeEvents(
+  dbClient: Db,
+  input: { poker: PokeMember; target: PokeMember; action: PokeActionId; count: number },
+): Promise<void> {
+  const { poker, target, action, count } = input
+  if (!poker.id || !target.id || poker.id === target.id) return
+  const pokerName = resolveMemberPublicName({ userId: poker.id, handle: poker.handle, larvaId: poker.larvaId })
+  const targetName = resolveMemberPublicName({ userId: target.id, handle: target.handle, larvaId: target.larvaId })
+  const [left, right] = normalizePokePair(poker.id, target.id)
+  const sourceKey = pokeActivitySourceKey(`${left}:${right}`, count)
+  const sent = buildPokeSentCopy(action, targetName, count)
+  const received = buildPokeReceivedCopy(action, pokerName, count)
+  await insertActivityEvent(dbClient, {
+    userId: poker.id,
+    kind: sent.kind,
+    title: sent.title,
+    detail: sent.detail,
+    sourceKey,
+    metadata: { peerUserId: target.id, peerHandle: target.handle?.trim() || undefined, peerName: targetName, pokeAction: action, pokeCount: count },
+    href: memberActivityHref({ id: target.id, handle: target.handle }),
+  })
+  await insertActivityEvent(dbClient, {
+    userId: target.id,
+    kind: received.kind,
+    title: received.title,
+    detail: received.detail,
+    sourceKey,
+    metadata: { peerUserId: poker.id, peerHandle: poker.handle?.trim() || undefined, peerName: pokerName, pokeAction: action, pokeCount: count },
+    href: memberActivityHref({ id: poker.id, handle: poker.handle }),
+  })
 }
 
 export async function recordForumTopicOpenedEvent(
