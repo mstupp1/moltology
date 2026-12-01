@@ -5,7 +5,7 @@
  * server/arcade.ts. Change reward numbers here; nothing else needs editing.
  */
 
-export const ARCADE_GAME_IDS = ['riptide', 'current-runner', 'vent-hopper'] as const
+export const ARCADE_GAME_IDS = ['riptide', 'current-runner', 'vent-hopper', 'reef-rush'] as const
 export type ArcadeGameId = (typeof ARCADE_GAME_IDS)[number]
 
 export interface ArcadeGame {
@@ -71,6 +71,21 @@ export const ARCADE_GAMES: Record<ArcadeGameId, ArcadeGame> = {
     // About 30 bounces.
     minRewardScore: 100,
     unit: 'm',
+  },
+  'reef-rush': {
+    id: 'reef-rush',
+    title: 'Reef Rush',
+    tagline: 'Run the reef, stomp snails and molt into a bigger shell.',
+    howTo: 'You run on your own; tap, click or press space to jump, and hold it to jump higher. Land on snails to stomp them, jump urchins, pits and vents, and hit geodes from below. A fresh shell molts you bigger, so one hit only sheds it.',
+    path: '/arcade/reef-rush',
+    // A point is a metre scrolled (top speed 9 m/s, reef-rush-sim.ts) plus bonuses: pearls (3),
+    // stomps (10), bricks (1) and shells (20). The reef never holds more than about 3 points of
+    // bonus a metre, so a run tops out under 40 points a second; 50 leaves room.
+    minSecondsPerPoint: 0.02,
+    leadInSeconds: 0,
+    maxScore: 99999,
+    // About 20 seconds of running.
+    minRewardScore: 150,
   },
 }
 

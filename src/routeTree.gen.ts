@@ -82,6 +82,7 @@ import { Route as HudAdminLogicRouteImport } from './routes/_hud/admin.logic'
 import { Route as HudAdminStoreRouteImport } from './routes/_hud/admin.store'
 import { Route as HudArcadeIndexRouteImport } from './routes/_hud/arcade.index'
 import { Route as HudArcadeCurrentRunnerRouteImport } from './routes/_hud/arcade.current-runner'
+import { Route as HudArcadeReefRushRouteImport } from './routes/_hud/arcade.reef-rush'
 import { Route as HudArcadeRiptideRouteImport } from './routes/_hud/arcade.riptide'
 import { Route as HudArcadeVentHopperRouteImport } from './routes/_hud/arcade.vent-hopper'
 import { Route as HudCharacterIndexRouteImport } from './routes/_hud/character.index'
@@ -477,6 +478,11 @@ const HudArcadeCurrentRunnerRoute = HudArcadeCurrentRunnerRouteImport.update({
   path: '/arcade/current-runner',
   getParentRoute: () => HudRoute,
 } as any)
+const HudArcadeReefRushRoute = HudArcadeReefRushRouteImport.update({
+  id: '/arcade/reef-rush',
+  path: '/arcade/reef-rush',
+  getParentRoute: () => HudRoute,
+} as any)
 const HudArcadeRiptideRoute = HudArcadeRiptideRouteImport.update({
   id: '/arcade/riptide',
   path: '/arcade/riptide',
@@ -691,6 +697,7 @@ export interface FileRoutesByFullPath {
   '/admin/logic': typeof HudAdminLogicRoute
   '/admin/store': typeof HudAdminStoreRoute
   '/arcade/current-runner': typeof HudArcadeCurrentRunnerRoute
+  '/arcade/reef-rush': typeof HudArcadeReefRushRoute
   '/arcade/riptide': typeof HudArcadeRiptideRoute
   '/arcade/vent-hopper': typeof HudArcadeVentHopperRoute
   '/character/progress': typeof HudCharacterProgressRoute
@@ -786,6 +793,7 @@ export interface FileRoutesByTo {
   '/admin/logic': typeof HudAdminLogicRoute
   '/admin/store': typeof HudAdminStoreRoute
   '/arcade/current-runner': typeof HudArcadeCurrentRunnerRoute
+  '/arcade/reef-rush': typeof HudArcadeReefRushRoute
   '/arcade/riptide': typeof HudArcadeRiptideRoute
   '/arcade/vent-hopper': typeof HudArcadeVentHopperRoute
   '/character/progress': typeof HudCharacterProgressRoute
@@ -888,6 +896,7 @@ export interface FileRoutesById {
   '/_hud/admin/logic': typeof HudAdminLogicRoute
   '/_hud/admin/store': typeof HudAdminStoreRoute
   '/_hud/arcade/current-runner': typeof HudArcadeCurrentRunnerRoute
+  '/_hud/arcade/reef-rush': typeof HudArcadeReefRushRoute
   '/_hud/arcade/riptide': typeof HudArcadeRiptideRoute
   '/_hud/arcade/vent-hopper': typeof HudArcadeVentHopperRoute
   '/_hud/character/progress': typeof HudCharacterProgressRoute
@@ -991,6 +1000,7 @@ export interface FileRouteTypes {
     | '/admin/logic'
     | '/admin/store'
     | '/arcade/current-runner'
+    | '/arcade/reef-rush'
     | '/arcade/riptide'
     | '/arcade/vent-hopper'
     | '/character/progress'
@@ -1086,6 +1096,7 @@ export interface FileRouteTypes {
     | '/admin/logic'
     | '/admin/store'
     | '/arcade/current-runner'
+    | '/arcade/reef-rush'
     | '/arcade/riptide'
     | '/arcade/vent-hopper'
     | '/character/progress'
@@ -1187,6 +1198,7 @@ export interface FileRouteTypes {
     | '/_hud/admin/logic'
     | '/_hud/admin/store'
     | '/_hud/arcade/current-runner'
+    | '/_hud/arcade/reef-rush'
     | '/_hud/arcade/riptide'
     | '/_hud/arcade/vent-hopper'
     | '/_hud/character/progress'
@@ -1790,6 +1802,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof HudArcadeCurrentRunnerRouteImport
       parentRoute: typeof HudRoute
     }
+    '/_hud/arcade/reef-rush': {
+      id: '/_hud/arcade/reef-rush'
+      path: '/arcade/reef-rush'
+      fullPath: '/arcade/reef-rush'
+      preLoaderRoute: typeof HudArcadeReefRushRouteImport
+      parentRoute: typeof HudRoute
+    }
     '/_hud/arcade/riptide': {
       id: '/_hud/arcade/riptide'
       path: '/arcade/riptide'
@@ -2072,6 +2091,7 @@ interface HudRouteChildren {
   HudSupportRoute: typeof HudSupportRoute
   HudAcademySectionsRoute: typeof HudAcademySectionsRouteWithChildren
   HudArcadeCurrentRunnerRoute: typeof HudArcadeCurrentRunnerRoute
+  HudArcadeReefRushRoute: typeof HudArcadeReefRushRoute
   HudArcadeRiptideRoute: typeof HudArcadeRiptideRoute
   HudArcadeVentHopperRoute: typeof HudArcadeVentHopperRoute
   HudCharacter3dRoute: typeof HudCharacter3dRoute
@@ -2100,6 +2120,7 @@ const HudRouteChildren: HudRouteChildren = {
   HudSupportRoute: HudSupportRoute,
   HudAcademySectionsRoute: HudAcademySectionsRouteWithChildren,
   HudArcadeCurrentRunnerRoute: HudArcadeCurrentRunnerRoute,
+  HudArcadeReefRushRoute: HudArcadeReefRushRoute,
   HudArcadeRiptideRoute: HudArcadeRiptideRoute,
   HudArcadeVentHopperRoute: HudArcadeVentHopperRoute,
   HudCharacter3dRoute: HudCharacter3dRoute,

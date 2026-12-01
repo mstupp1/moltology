@@ -16,13 +16,15 @@ import { usePlayerCharacter } from './usePlayerCharacter'
 const LazyRiptideGame = lazy(() => import('./RiptideGame'))
 const LazyCurrentRunnerGame = lazy(() => import('./CurrentRunnerGame'))
 const LazyVentHopperGame = lazy(() => import('./VentHopperGame'))
+const LazyReefRushGame = lazy(() => import('./ReefRushGame'))
 
 /** Newest first: the top card is the newest game. */
-const GAME_ORDER: ArcadeGameId[] = ['vent-hopper', 'current-runner', 'riptide']
+const GAME_ORDER: ArcadeGameId[] = ['reef-rush', 'vent-hopper', 'current-runner', 'riptide']
 const CARD_ART: Record<ArcadeGameId, string> = {
   riptide: 'images/arcade/v1/riptide-card.jpg',
   'current-runner': 'images/arcade/v1/current-runner-card.jpg',
   'vent-hopper': 'images/arcade/v1/vent-hopper-card.jpg',
+  'reef-rush': 'images/arcade/v1/reef-rush-card.jpg',
 }
 
 function GameCard({ id, isNew, userId, config }: { id: ArcadeGameId; isNew: boolean; userId: string | null; config: LobsterAvatarConfig | null | undefined }) {
@@ -158,6 +160,15 @@ function GameLoading() {
     <div className="fixed inset-0 z-[100050] flex items-center justify-center bg-abyss">
       <HUDSpinner />
     </div>
+  )
+}
+
+/** Reef Rush's own page: the game alone, full screen. Its leaderboard is on the arcade page. */
+export function ReefRushPage() {
+  return (
+    <Suspense fallback={<GameLoading />}>
+      <LazyReefRushGame />
+    </Suspense>
   )
 }
 

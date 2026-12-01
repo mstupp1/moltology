@@ -147,6 +147,12 @@ export interface Character3D {
    */
   setFall: (on: boolean) => void
   /**
+   * Hitting something overhead (a block from below): claws punched straight up, head tipped back,
+   * eyes squeezed shut, then back to whatever it holds. Works airborne or not; the caller stops
+   * the character's rise.
+   */
+  bonk: () => void
+  /**
    * How loud the character is speaking right now, 0 (silent) to 1, for scripted animation, and
    * the cartoon mouth shape for the sound being made (mouth-shapes.ts). Without a shape the mouth
    * just opens with the level. The head nods a little on the louder syllables either way.
@@ -635,6 +641,8 @@ export function buildCharacter(look: Avatar3DLook): Character3D {
     bounceK: 1,
     fall: false,
     fallW: 0,
+    bonkAt: null as number | null,
+    bonkQueued: false,
   }
   /** Each foot's stride this frame: how far ahead (+) or behind it reaches, and how high it lifts. */
   const strideAt = { L: new Vector3(), R: new Vector3() }
@@ -1073,6 +1081,11 @@ export function buildCharacter(look: Avatar3DLook): Character3D {
         gait.tumbleQueued = false
         spring.kick(kickAt.set(0, 0.6, -0.8))
       }
+      if (gait.bonkQueued) {
+        gait.bonkAt = time
+        gait.bonkQueued = false
+        spring.kick(kickAt.set(0, 0.7, 0))
+      }
       if (gait.bounceQueued) {
         gait.bounceAt = time
         gait.bounceQueued = false
@@ -1188,6 +1201,26 @@ export function buildCharacter(look: Avatar3DLook): Character3D {
           mouthOpen = Math.max(mouthOpen, (0.35 + 0.2 * k) * stretch)
           bright = Math.max(bright, 0.4 * k * stretch)
           fanSpread += 0.1 * k * stretch
+        }
+      }
+      if (gait.bonkAt !== null) {
+        // A bonk: claws punched straight up, head back, eyes squeezed, a wince.
+        const p = (time - gait.bonkAt) / 0.32
+        if (p >= 1) gait.bonkAt = null
+        else {
+          const k = p < 0.2 ? p / 0.2 : 1 - (p - 0.2) / 0.8
+          overlay('chest', X, -0.18 * k)
+          for (const [tag, s] of [['L', 1], ['R', -1]] as const) {
+            aim(`arm${tag}`, aimAt.set(s * 0.25, 1, 0.1), 0.9 * k)
+            aim(`forearm${tag}`, aimAt.set(s * 0.05, 1, 0), 0.85 * k)
+            overlay(`thumb${tag}`, Zaxis, s * 0.3 * k)
+            overlay(`antenna${tag}`, X, 0.45 * k)
+          }
+          closed = Math.max(closed, 0.85 * k)
+          squint = Math.max(squint, 0.6 * k)
+          mouthOpen = Math.max(mouthOpen, 0.4 * k)
+          browKnit = Math.max(browKnit, 0.25 * k)
+          dy -= 0.04 * k * legLength
         }
       }
       gait.fallW += ((gait.fall ? 1 : 0) - gait.fallW) * (1 - Math.exp(-dt * 8))
@@ -1575,6 +1608,9 @@ export function buildCharacter(look: Avatar3DLook): Character3D {
     setFall(on) {
       gait.fall = on
       if (on) gait.air = false
+    },
+    bonk() {
+      gait.bonkQueued = true
     },
     tumble() {
       gait.run = false

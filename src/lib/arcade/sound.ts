@@ -19,6 +19,11 @@ export type ArcadeSound =
   | 'crack'
   | 'hit'
   | 'fall'
+  | 'pearl'
+  | 'bonk'
+  | 'stomp'
+  | 'molt'
+  | 'shed'
 
 const MUTE_KEY = 'moltology:arcade:muted'
 const MASTER = 0.45
@@ -162,6 +167,32 @@ export function playArcadeSound(sound: ArcadeSound) {
       break
     case 'fall':
       tone('sine', 640, 110, 0.7, 0.16)
+      break
+    case 'pearl':
+      // A glassy plink with a bubble under it.
+      tone('sine', 1760, 1700, 0.12, 0.09)
+      tone('sine', 2640, 2600, 0.09, 0.04, 0.02)
+      tone('sine', 300, 700, 0.06, 0.05)
+      break
+    case 'bonk':
+      tone('square', 180, 120, 0.07, 0.07)
+      hiss('lowpass', 600, 0.08, 0.12)
+      break
+    case 'stomp':
+      // A soft squelch.
+      tone('sine', 420, 90, 0.12, 0.22)
+      hiss('bandpass', 1400, 0.07, 0.08)
+      break
+    case 'molt':
+      // The old shell cracks, then a bright swell as the new one fills out.
+      hiss('highpass', 2600, 0.08, 0.12)
+      hiss('highpass', 2000, 0.07, 0.1, 0.06)
+      tone('triangle', 330, 990, 0.45, 0.14, 0.1)
+      tone('sine', 495, 1485, 0.4, 0.06, 0.14)
+      break
+    case 'shed':
+      tone('triangle', 700, 220, 0.35, 0.14)
+      hiss('highpass', 1800, 0.1, 0.1)
       break
   }
 }
