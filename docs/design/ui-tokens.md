@@ -176,7 +176,7 @@ page's structure; a title alone does not need its own card.
   retain their purpose-built identity compositions.
 
 `treatment="band"` is the page header band: the title card runs edge to edge across
-the top of the page panel (rounded to the panel's top corners on desktop, flush under
+the top of the page panel (flush with the panel's top edge on desktop, flush under
 the top bar on phones) with a `surface-2` fill and a `line-subtle` bottom divider, so it
 stands apart from the `surface-1` panel. Use it as the first element of every standard page
 (Academy, Certificates, Forum, Shop, Progress, Admin, Logic Atlas, Support, Settings, Search,
@@ -228,20 +228,20 @@ additional generic title banner.
 Every standard HUD page (everything except the full-screen Oracle) sits inside one
 see-through page panel drawn by `HudLayout`, so pages never add their own outer frame.
 
-- Desktop: `main` carries a `surface-1/[0.45]` scrim and a fluid side gutter
-  around the panel, `clamp(8px, 1vw, 24px)`. The page column (max 1632px) is the
-  panel: `surface-1/[0.68]`, `line-subtle` border, `rounded-panel`, 15px side
-  padding, so content tops out at 1600px. Every page shares this one width, so the
-  panel edges and pill never move between pages. Laptops are filled; only big
-  monitors get margins.
+- Desktop: the panel runs flush to the icon rail and the window edges, like a
+  tool's workspace (Linear, Vercel): no outer gutter, border, corners, shadow or
+  width cap. `main` carries a `surface-1/[0.45]` scrim and the panel adds
+  `surface-1/[0.68]` with 24px side padding. Every page shares this one width, so
+  the panel edges and pill never move between pages.
 - Page content picks its own width inside the panel. Grids and lists fill it, and
   use `auto-fill`/`minmax` columns (or add a column at `2xl`) rather than a fixed
-  count, so cards never balloon. Reading text (forum posts, Codex, lessons) caps
-  its line length itself; when a reading column sits beside a rail, let the rail
-  grow instead of leaving a gap between them. It grows with its content (`flex-1 shrink-0`), so
-  the frame reaches the bottom of long pages. The top-right pill straddles the
-  panel's top edge and sits in its 54px top padding, so content starts right below
-  the pill instead of under a reserved bar.
+  count, so cards never balloon. Reading pages cap their own column: a forum
+  post and its rail sit in one centred column (max 1240px), Codex caps its paper,
+  lessons cap their text. Wide images under a band cap their height (the forum
+  group photo stops at 540px tall) so the content below stays in view. It grows with its content (`flex-1 shrink-0`), so
+  the frame reaches the bottom of long pages. The top-right pill floats over the
+  panel's top-right corner (a zero-height sticky row) and is centred on the band's
+  title row, so content starts right below it instead of under a reserved bar.
 - Phone: the panel is full width with no inset or corners. Its `surface-1/[0.82]`
   tint sits in the background stack, matching the desktop panel's combined
   darkness (45% scrim under a 68% panel). No blur.

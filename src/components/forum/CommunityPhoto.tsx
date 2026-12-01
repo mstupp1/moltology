@@ -9,6 +9,9 @@ import { useAppQuery, useAppQueryClient } from '@/lib/query/account'
 import { FRESH } from '@/lib/query/content'
 import { getCommunityPhotoFn } from '@/lib/server/api'
 
+/** Tallest the group photo gets on wide screens, so the posts below stay in view. */
+const PHOTO_MAX_HEIGHT = 540
+
 export const communityPhotoKey = ['content', 'community-photo'] as const
 
 /** One try per cast per browser every few hours, so a failing upload never repeats on every visit. */
@@ -130,8 +133,13 @@ export function CommunityPhoto() {
         }}
       >
         <div
-          className="relative w-full"
-          style={{ aspectRatio: `${photo.width} / ${photo.height}` }}
+          // Capped at 540px tall so the full-width panel doesn't push the posts below the fold on
+          // wide screens; the box keeps the photo's ratio so member spots stay on their characters.
+          className="relative mx-auto w-full"
+          style={{
+            aspectRatio: `${photo.width} / ${photo.height}`,
+            maxWidth: `calc(${PHOTO_MAX_HEIGHT}px * ${photo.width} / ${photo.height})`,
+          }}
           onPointerLeave={(e) => {
             if (e.pointerType === 'mouse') setPicked(null)
           }}
@@ -141,7 +149,7 @@ export function CommunityPhoto() {
             src={photo.smallUrl ?? photo.url}
             // Phones and 1x screens take the half size copy; retina desktops the full one.
             srcSet={photo.smallUrl ? `${photo.smallUrl} ${PHOTO_SMALL_WIDTH}w, ${photo.url} ${photo.width}w` : undefined}
-            sizes={photo.smallUrl ? '(min-width: 1024px) 1312px, 100vw' : undefined}
+            sizes={photo.smallUrl ? '(min-width: 1024px) 1620px, 100vw' : undefined}
             alt={`Group photo of ${photo.spots.length} members' characters`}
             width={photo.width}
             height={photo.height}

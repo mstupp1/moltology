@@ -231,7 +231,7 @@ function HudContent() {
                   ? 'p-0 overflow-hidden'
                   : // app-scroll-lane keeps the scrollbar's lane on mouse devices so short and long pages share
                   // one panel width; touch devices use overlay bars and get no lane (see index.css).
-                  'px-2 py-2.5 sm:p-4 md:px-[clamp(8px,1vw,24px)] md:py-6 overflow-y-auto overscroll-y-contain app-scroll-lane'
+                  'px-2 py-2.5 sm:p-4 md:p-0 overflow-y-auto overscroll-y-contain app-scroll-lane'
               } ${
                 // Desktop standard pages keep the scene bright around one see-through page panel.
                 // Phones get the full-width panel tint from the backdrop layer above, so main stays clear there.
@@ -248,11 +248,10 @@ function HudContent() {
                   className={`hidden md:flex justify-end pointer-events-none z-30 ${
                     isFullscreenRoute
                       ? 'absolute top-1 right-2'
-                      : // The pill (74px with the XP ring) straddles the page panel's top edge and sits
-                        // in the panel's top padding, so content starts right under it, not under a bar.
-                        // Pulled back up so the pill (74px with the avatar ring) is centred on the
-                        // band's title row, which is --hud-band-h tall from the panel's top edge.
-                        'sticky -top-6 -mt-6 -mx-2 px-2 pt-2.5 -mb-[calc(37px+var(--hud-band-h)/2)] shrink-0'
+                      : // A zero-height sticky row, so the pill floats over the panel's top-right corner
+                        // without taking space. The pill (74px with the avatar ring) hangs from the top
+                        // edge, centred on the band's title row (--hud-band-h tall, 72px).
+                        'sticky top-0 h-0 items-start pr-3 shrink-0 overflow-visible'
                   }`}
                 >
                   <div id="hud-top-controls-slot" className="pointer-events-auto" />
@@ -261,16 +260,16 @@ function HudContent() {
               {isFullscreenRoute ? (
                 <Outlet />
               ) : (
-                // Desktop: main gutter grows 8-24px with the window, panel border 1px + 15px padding.
-                // 1632px max leaves 1600px of content, so laptops up to ~1760px wide are filled edge to
-                // edge and only big monitors get margins. Reading pages cap their own text inside.
+                // Desktop: the panel runs flush to the rail and the window edges with 24px of side
+                // padding and no width cap, like a tool's workspace. Reading pages (forum posts, Codex)
+                // cap their own column inside it.
                 <div
                   ref={panelRef}
                   data-hud-page-panel
                   data-hud-main-only={isMainOnly ? '' : undefined}
-                  className={`mx-auto flex w-full min-w-0 flex-1 shrink-0 flex-col md:max-w-[1632px] md:px-[15px] md:pb-6 ${
+                  className={`mx-auto flex w-full min-w-0 flex-1 shrink-0 flex-col md:px-6 md:pb-6 ${
                     isMainOnly ? 'md:pt-6' : 'md:pt-[var(--hud-band-top)]'
-                  } md:rounded-panel md:border md:border-line-subtle md:bg-surface-1/[0.68] md:shadow-[0_24px_60px_-20px_rgba(0,0,0,0.7)]`}
+                  } md:bg-surface-1/[0.68]`}
                 >
                   <Outlet />
                 </div>
