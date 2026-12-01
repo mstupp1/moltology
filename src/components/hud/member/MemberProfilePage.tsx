@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { GearIcon } from '../avatar3d/GearIcon'
 import { gearStill } from '@/lib/avatar3d-gear-icon'
 import { LocalTime } from '@/components/ui/LocalTime'
@@ -10,6 +10,7 @@ import { BonusList, VectorSheetPanel } from '@/components/hud/chassis/VectorShee
 import { PremiumBadge } from '@/components/hud/PremiumBadge'
 import { RankCrest, RankRecordChip } from '@/components/leaderboard/RankCrest'
 import { FriendRequestButton } from './FriendRequestButton'
+import { PokeButton } from './PokeButton'
 import { ProfileLinkButton } from './ProfileLinkButton'
 import { AuthModal } from '@/components/AuthModal'
 import { HudButton } from '@/components/ui/HudButton'
@@ -95,6 +96,15 @@ export const MemberProfilePage: React.FC<MemberProfilePageProps> = ({
   }
   const [showCharacter, setShowCharacter] = useState(false)
   const [authOpen, setAuthOpen] = useState(false)
+  // The portrait jolts once per poke; re-adding the class restarts the animation.
+  const portraitRef = useRef<HTMLButtonElement>(null)
+  const joltPortrait = useCallback(() => {
+    const el = portraitRef.current
+    if (!el) return
+    el.classList.remove('poke-jolt')
+    void el.offsetWidth
+    el.classList.add('poke-jolt')
+  }, [])
   const closeCharacter = useCallback(() => setShowCharacter(false), [])
 
   useEffect(() => {
@@ -172,6 +182,7 @@ export const MemberProfilePage: React.FC<MemberProfilePageProps> = ({
         <div className="relative p-4 sm:p-5 lg:p-6 space-y-5">
           <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4 sm:gap-6 text-center sm:text-left">
             <button
+              ref={portraitRef}
               type="button"
               onClick={() => setShowCharacter(true)}
               aria-label={`View ${profile.displayName}'s full character`}
@@ -276,6 +287,17 @@ export const MemberProfilePage: React.FC<MemberProfilePageProps> = ({
                     )
                   }
                 />
+                )}
+                {!session.isGuest && !isSelf && profile.poke && (
+                  <PokeButton
+                    profileId={profile.id}
+                    displayName={profile.displayName}
+                    poke={profile.poke}
+                    onPoked={(next) => {
+                      setProfile((prev) => (prev ? { ...prev, poke: next } : prev))
+                      joltPortrait()
+                    }}
+                  />
                 )}
               </div>
             </div>

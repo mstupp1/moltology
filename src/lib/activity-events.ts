@@ -11,6 +11,8 @@ export const ACTIVITY_EVENT_KIND_CONNECTION_ACCEPTED = 'connection_accepted' as 
 export const ACTIVITY_EVENT_KIND_FORUM_TOPIC_OPENED = 'forum_topic_opened' as const
 export const ACTIVITY_EVENT_KIND_FORUM_REPLY_POSTED = 'forum_reply_posted' as const
 export const ACTIVITY_EVENT_KIND_ORACLE_MILESTONE = 'oracle_milestone' as const
+export const ACTIVITY_EVENT_KIND_POKE_SENT = 'poke_sent' as const
+export const ACTIVITY_EVENT_KIND_POKE_RECEIVED = 'poke_received' as const
 
 export const ACTIVITY_EVENT_KINDS = [
   ACTIVITY_EVENT_KIND_ROUTINE_COMPLETED,
@@ -21,6 +23,8 @@ export const ACTIVITY_EVENT_KINDS = [
   ACTIVITY_EVENT_KIND_FORUM_TOPIC_OPENED,
   ACTIVITY_EVENT_KIND_FORUM_REPLY_POSTED,
   ACTIVITY_EVENT_KIND_ORACLE_MILESTONE,
+  ACTIVITY_EVENT_KIND_POKE_SENT,
+  ACTIVITY_EVENT_KIND_POKE_RECEIVED,
 ] as const
 
 /** Inbox hails stay in Activity Center. Never treat them as stream kinds. */
@@ -123,6 +127,21 @@ export const ACTIVITY_KIND_REGISTRY: Record<ActivityEventKind, ActivityKindDefin
     highlight: true,
     defaultVisibility: 'friends',
   },
+  // Pokes stay between the two members: only their own You feeds show them.
+  poke_sent: {
+    category: 'CONNECTIONS',
+    categoryLabel: 'Poke',
+    filter: 'community',
+    highlight: false,
+    defaultVisibility: 'private',
+  },
+  poke_received: {
+    category: 'CONNECTIONS',
+    categoryLabel: 'Poke',
+    filter: 'community',
+    highlight: false,
+    defaultVisibility: 'private',
+  },
 }
 
 export const FALLBACK_ACTIVITY_KIND: ActivityKindDefinition = {
@@ -195,6 +214,8 @@ export interface ActivityEventMetadata {
   mentionedHandles?: string[]
   consultationCount?: number
   threadId?: string
+  pokeAction?: string
+  pokeCount?: number
 }
 
 export interface ActivityActorView {

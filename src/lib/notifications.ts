@@ -2,6 +2,7 @@ import type { NotificationKind, NotificationPayload } from '../db/schema'
 import { presentFriendNotification } from './connections'
 import { isForumMentionKind, presentForumMentionNotification } from './forum-mentions'
 import { isForumReplyKind, presentForumReplyNotification } from './forum-replies'
+import { NOTIFICATION_KIND_POKE, presentPokeNotification } from './pokes'
 
 export const NOTIFICATION_KIND_FRIEND_REQUEST = 'friend_request' as const
 export const NOTIFICATION_KIND_FRIEND_ACCEPTED = 'friend_accepted' as const
@@ -51,6 +52,11 @@ export function isActionableFriendRequest(
   return kind === NOTIFICATION_KIND_FRIEND_REQUEST && !readAt && Boolean(payload.requestId)
 }
 
+/** An unread poke asks for a poke back; sending one marks it read on the server. */
+export function isActionablePoke(kind: NotificationKind, readAt: string | null | undefined): boolean {
+  return kind === NOTIFICATION_KIND_POKE && !readAt
+}
+
 export function presentNotificationView(row: {
   id: string
   kind: NotificationKind
@@ -63,7 +69,13 @@ export function presentNotificationView(row: {
   readAt: string | null
   createdAt: string
 }): NotificationView {
-  const copy = isForumMentionKind(row.kind)
+  const copy = row.kind === NOTIFICATION_KIND_POKE
+    ? presentPokeNotification(row.payload.pokeAction, {
+        userId: row.actorUserId,
+        handle: row.actorHandle,
+        larvaId: row.actorLarvaId,
+      })
+    : isForumMentionKind(row.kind)
     ? presentForumMentionNotification({
         userId: row.actorUserId,
         handle: row.actorHandle,
@@ -92,6 +104,6 @@ export function presentNotificationView(row: {
     payload: row.payload,
     readAt: row.readAt,
     createdAt: row.createdAt,
-    actionable: isActionableFriendRequest(row.kind, row.readAt, row.payload),
+    actionable: isActionableFriendRequest(row.kind, row.readAt, row.payload) || isActionablePoke(row.kind, row.readAt),
   }
 }

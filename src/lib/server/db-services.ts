@@ -16,6 +16,7 @@ import { MAX_PAGE_SIZE, PAGE_SIZES, clampOffset, clampPageSize, nextOffsetFor, t
 import { olderThanRow } from './keyset'
 import type { ChangelogEntry } from '../changelogs-data'
 import { tryCheckGemMilestones } from './gems'
+import { getPokeState } from './pokes'
 import { GEAR_CATALOG, STARTER_EQUIPMENT_CATALOG_IDS } from '../equipment-seed-data'
 import { ensureGearCatalog } from './gear-catalog'
 import { guestStarterItems } from '../guest-character'
@@ -4550,6 +4551,7 @@ export const getPublicProfileHandler = async ({
   const { relationship, pendingRequestId } = auth
     ? await resolveRelationship(dbClient, auth.userId, profile.id)
     : { relationship: 'none' as const, pendingRequestId: null }
+  const poke = auth && auth.userId !== profile.id ? await getPokeState(dbClient, auth.userId, profile.id) : undefined
 
   const displayName = resolveMemberPublicName({
     userId: profile.id,
@@ -4661,6 +4663,7 @@ export const getPublicProfileHandler = async ({
     referredBy,
     bonds,
     isPremium: profile.isPremium === true,
+    ...(poke ? { poke } : {}),
   }
 }
 

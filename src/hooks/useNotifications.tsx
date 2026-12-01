@@ -13,7 +13,11 @@ import {
   getNotificationsFn,
   markNotificationReadFn,
   respondFriendRequestFn,
+  sendPokeFn,
 } from '@/lib/server/api'
+import { pokeSentToast, type PokeActionId } from '@/lib/pokes'
+import { resolveMemberPublicName } from '@/lib/member-handle'
+import { invalidateConnections, useAppQueryClient } from '@/lib/query/account'
 import type { NotificationView } from '@/lib/notifications'
 import { useHudPersist } from '@/hooks/useHudPersist'
 import { useToast } from '@/components/ui/ToastProvider'
@@ -37,6 +41,8 @@ type NotificationsContextValue = {
   markAllRead: () => Promise<void>
   acceptFriendRequest: (requestId: string, notificationId?: string) => Promise<void>
   declineFriendRequest: (requestId: string, notificationId?: string) => Promise<void>
+  /** Pokes the member behind a poke notification and clears that row. */
+  pokeBack: (notification: NotificationView, action: PokeActionId) => Promise<void>
 }
 
 const NotificationsContext = createContext<NotificationsContextValue | null>(null)
@@ -46,6 +52,7 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
   const userId = session.user?.id
   const persist = useHudPersist()
   const { toast } = useToast()
+  const queryClient = useAppQueryClient()
   const [notifications, setNotifications] = useState<NotificationView[]>([])
   const [unreadCount, setUnreadCount] = useState(0)
   const [isLoading, setIsLoading] = useState(false)
@@ -227,6 +234,46 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
     [persist, refresh, toast, userId]
   )
 
+  const pokeBack = useCallback(
+    async (notification: NotificationView, action: PokeActionId) => {
+      const targetId = notification.actorUserId
+      if (!userId || !targetId) {
+        toast.error('Authentication required.')
+        return
+      }
+      persist.begin('notifications')
+      try {
+        const token = await getAuthJWTToken()
+        if (!token) {
+          toast.error('Authentication required.')
+          return
+        }
+        await sendPokeFn({ data: { targetId, action, token, userId } })
+        // A cached profile of this member would still offer "Poke back".
+        void invalidateConnections(queryClient)
+        if (!notification.readAt) {
+          setNotifications((prev) =>
+            prev.map((n) =>
+              n.id === notification.id ? { ...n, readAt: new Date().toISOString(), actionable: false } : n
+            )
+          )
+          setUnreadCount((c) => Math.max(0, c - 1))
+        }
+        const name = resolveMemberPublicName({
+          userId: targetId,
+          handle: notification.actorHandle,
+          larvaId: notification.actorLarvaId,
+        })
+        toast.success(pokeSentToast(action, name))
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : 'Could not send that poke.')
+      } finally {
+        persist.end('notifications')
+      }
+    },
+    [persist, queryClient, toast, userId]
+  )
+
   const value = useMemo<NotificationsContextValue>(
     () => ({
       notifications,
@@ -239,6 +286,7 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
         respond(requestId, 'accept', notificationId),
       declineFriendRequest: (requestId, notificationId) =>
         respond(requestId, 'reject', notificationId),
+      pokeBack,
     }),
     [
       notifications,
@@ -248,6 +296,7 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
       markRead,
       markAllRead,
       respond,
+      pokeBack,
     ]
   )
 
@@ -265,6 +314,7 @@ const EMPTY: NotificationsContextValue = {
   markAllRead: async () => {},
   acceptFriendRequest: async () => {},
   declineFriendRequest: async () => {},
+  pokeBack: async () => {},
 }
 
 export function useNotifications(): NotificationsContextValue {
