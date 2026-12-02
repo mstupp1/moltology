@@ -33,8 +33,22 @@ describe('Reviewed reel production inputs', () => {
       expect(frames[3]).toBe(path.join(directory, 'scene-4.png'))
       const draft = { title: 'A quiet hour', topic: 'A quiet hour', hookHeadline: 'One more meeting?', narrationScript: 'Close one tab. Finish the task you chose.', caption: 'Let the surface wait.', firstComment: 'Take the audit.', youtubeTitle: 'One more meeting?', youtubeDescription: 'Take the audit.', scenePrompts: Array(6).fill('A concrete shot'), hashtags: ['#Moltology'] }
       const file = path.join(directory, 'draft.json')
-      fs.writeFileSync(file, JSON.stringify(draft))
-      expect(loadReviewedReelScript(file).narrationScript).toBe(draft.narrationScript)
+      const legacyDraft = {
+        ...draft,
+        caption: 'Try the audit at moltology.org/quiz.',
+        firstComment: 'https://moltology.org/quiz/?utm_source=instagram',
+        youtubeDescription: 'Try https://moltology.org/quiz#start or visit https://moltology.org/forum.',
+      }
+      fs.writeFileSync(file, JSON.stringify(legacyDraft))
+      expect(loadReviewedReelScript(file)).toMatchObject({
+        narrationScript: draft.narrationScript,
+        caption: 'Try the audit at https://moltology.org/moltmax.',
+        firstComment: 'https://moltology.org/moltmax?utm_source=instagram',
+        youtubeDescription: 'Try https://moltology.org/moltmax#start or visit https://moltology.org/forum.',
+      })
+      expect(CTA_GOAL_CONFIGS.quiz.url).toBe('https://moltology.org/moltmax')
+      expect(CTA_GOAL_CONFIGS.quiz.firstCommentText).toContain(CTA_GOAL_CONFIGS.quiz.url)
+      expect(JSON.parse(fs.readFileSync(file, 'utf8'))).toEqual(legacyDraft)
       fs.writeFileSync(file, JSON.stringify({ ...draft, scenePrompts: [] }))
       expect(() => loadReviewedReelScript(file)).toThrow('six scene prompts')
     } finally {
