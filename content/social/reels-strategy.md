@@ -325,3 +325,12 @@ existing queued reel needs a request to replace it.
 - Cost: 6 short Fish Audio TTS takes (242 UTF-8 bytes total, ~$0.004 estimate at published Fish rates; exact invoice unavailable), zero paid video generation, built-in `generate_image` backdrop cost separate/unavailable.
 - 24h / 7d Instagram and YouTube metrics: pending publication and analytics. Decision: pending.
 
+
+### December 2, 2026. The gift bag in witness protection (Field Notes episode 2)
+
+- Rendered for sound-on review. The provisional next slot was December 3 at 6:30 p.m. Eastern. Queue and archive are pending the required sound-on check, which this runtime could not perform. No post ID or publication metrics.
+- Nature documentary, loudness 3, 55 words, restrained Christmas treatment. Stop/Laugh/Pull/Keep/Fresh: nature documentary 5/5/4/5/5 (winner), day in the life 5/4/4/5/4, Ask a lobster 4/4/4/5/4. The human hides a gift among identical bags. Nell Quill ties a name to the handle before putting it away. A cyan shelf tab calls back to The Bookmark Basement. No production experiment or matched control.
+- Nell's canonical 3D stills composited over ImageGen plates. Six Omni 720p clips, Fish BOOK RECORD REGULAR at +12%, and the audit destination at https://moltology.org/quiz. Omni failed on the first unreferenced scene-two request and returned no usage for it. Recovered by referencing the opening for scenes two and three and retaining the successful opening clip from the first attempt.
+- Final export 26.00s at 1080×1920 and 30 fps. Hook word starts 0.00, 0.21, 0.57, 1.14, 1.28, 1.57 and 2.07s. Body captions start at 3.21s. Checked first-second action, headline extremes, first and later body captions, visible name tag, outro and centered 1:1 and 4:5 crops. Lowered captions on the candle and tag shots to clear Nell's face and the tag. Verified AAC stream and peak sample level of −8.8 dBFS.
+- Estimated external production cost about $2.48. Six completed interactions report 139,008 video output tokens, 7,801 input tokens and 2,033 thought tokens. Estimate includes two Fish takes and excludes separate ImageGen usage and any unreported failed-request charges. Exact invoice unavailable.
+- The scheduled worktree retains the draft, pitches, source art, render logs, provider usage and proof under `tmp/reel-next/`. Final file `gift-bag-witness-protection.mp4` SHA-256 `4b83be0d8d07902896e5359fddc2b716a48a03e81d407773eee782c462e6550e`. Recheck slot availability after the sound review and queue the existing export.
