@@ -79,6 +79,12 @@ Use the next queue slot. Never --publish-now without an explicit immediate-publi
 
 Commit only production files and preserve unrelated changes. Report the preview, actual schedule and cost estimate with billing uncertainty. Record topic, mascot, paths, post ID, duration, costs, failures, test variable and control in automation memory and the strategy experiment log. Fill performance snapshots only after publication using actual analytics; queued reels have no outcome yet. These defaults apply to future work; do not replace an existing queued reel unless asked.
 
+## Preserve an export when queueing is deferred
+
+Before opening or merging a run PR, or handing back a rendered reel whose review or queueing is pending, save the exact final MP4 and reviewed content JSON outside the worktree. Use the existing Google Drive Moltology folder (respect `SOCIAL_ARCHIVE_ROOT`) under `Social Archive/Pending Review/<run-id>/`. Include a handoff with the SHA-256, mascot, CTA goal, pending checks and queue command using the saved paths. Re-read the MP4 from Drive and verify that its SHA-256 matches the local export. Give the reviewer the durable path. If Drive is unavailable, save and verify a copy outside the worktree and report the fallback path. Complete this handoff before any action that can retire the worktree.
+
+After review, verify the saved checksum again, check for an existing post and the current next slot, then pass the saved MP4 and JSON to the reel CLI. The CLI performs the normal archive and queue steps. The pending copy does not reserve a slot.
+
 ## Finish with a clean working tree
 
 Record git status at the start of the run. Final queueing uses --commit for the tracked reel ledger only when the staged index and selected files contain solely run-owned changes; otherwise omit it and make the scoped manual commit required by the shared worktree hygiene rules. Commit any other intentional run-owned changes with explicit file paths; never blindly stage the entire working tree or include another task's changes. If a run updates the skill or other tracked production metadata, commit those too. A render-only run normally produces only ignored files.
@@ -89,4 +95,4 @@ Before returning, inspect git status --porcelain. The run must leave no new unco
 
 ## Social archive and retries
 
-See `docs/social-archive.md`. `SOCIAL_ARCHIVE_ROOT` overrides the existing Moltology folder, which must be available before queueing. The CLI preserves final files after publishing failures and saves confirmed Zernio media URLs, IDs, status and schedule in archive metadata and Git ledgers. A confirmed archived result is reused on retry. Dry-run/render-only modes do not write to Drive or publish. Do not reupload finished social archives to Neon.
+See `docs/social-archive.md`. `SOCIAL_ARCHIVE_ROOT` overrides the existing Moltology folder, which must be available before queueing. The CLI preserves final files after publishing failures and saves confirmed Zernio media URLs, IDs, status and schedule in archive metadata and Git ledgers. A confirmed archived result is reused on retry. The CLI does not write to Drive or publish in dry-run or render-only mode. The deferred-review handoff above is a separate copy. Do not reupload finished social archives to Neon.

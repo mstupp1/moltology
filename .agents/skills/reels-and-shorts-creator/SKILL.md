@@ -86,6 +86,8 @@ npm run reel:create -- --content-json tmp/reel-next/draft.json \
   --mascot "$MASCOT" --cta-goal quiz --commit
 ```
 
+If review or queueing is deferred, follow the [Drive handoff](references/production.md#preserve-an-export-when-queueing-is-deferred) before opening or merging a PR or ending the run.
+
 Before queueing, watch the final file once with sound on at phone size, run the boredom check again, and run the playbook's phone proof on stills of frame zero, the last hook word and the outro. The on-screen headline follows the playbook's type scale (80px minimum on 1080×1920) inside the safe box in production.md; shorten it before shrinking it. If the jokes don't land in the edit (a punchline buried under a cut, a pause that kills the rhythm), fix the edit or the script first.
 
 Report the chosen format, the three pitches with scores, the final script and word count, the preview, the actual schedule and the cost estimate. Record `format` and `loudness` in the strategy's experiment log with the other production settings.

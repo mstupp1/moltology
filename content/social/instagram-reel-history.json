@@ -2851,6 +2851,47 @@
         "graduationStrategy": "SS_PERFORMANCE"
       },
       "createdAt": "2026-11-30T19:21:51.853Z"
+    },
+    {
+      "id": "reel-1796231832433",
+      "topic": "Tag a Christmas gift with the recipient's name before putting it away",
+      "hookHeadline": "Your gift bag has entered witness protection.",
+      "holidayOrEvent": null,
+      "relatedBlogSlug": null,
+      "characterArc": "Nell identifies a mystery gift",
+      "narrationScript": "Your gift bag has entered witness protection. The human tucks one Christmas gift into the closet. Three identical bags are already inside. By December, the candle has an alias and nobody remembers who it's for. Nell ties the recipient's name to the handle before the bag goes away. Case closed. Try the audit at moltology.org.",
+      "series": "Field Notes",
+      "episode": 2,
+      "format": "nature-documentary",
+      "loudness": 3,
+      "archivePath": "Social Archive/2026/12/reel-45740410adba02c8065768a2",
+      "zernioMediaUrls": [
+        "https://media.zernio.com/media/1796231833513_2346f9b08e354c62_01.mp4"
+      ],
+      "thumbnailUrl": null,
+      "s3ThumbKey": null,
+      "durationSeconds": 25.733008,
+      "status": "queued",
+      "scheduledFor": "2026-12-03T23:30:00.000Z",
+      "queueId": "6a84b7702421e968ac81f5bd",
+      "zernioInstagramPostId": "6b10529bc1140b07fa60a0af",
+      "zernioYouTubePostId": "6b10529bc1140b07fa60a0af",
+      "zernioPostId": "6b10529bc1140b07fa60a0af",
+      "zernioCommentId": null,
+      "isAiGenerated": true,
+      "firstComment": "https://moltology.org/quiz",
+      "caption": "Your gift bag has entered witness protection.\n\nFour identical bags. One missing name. Tie the recipient's name to the handle before you put the gift away.\n\nTry the audit at moltology.org.",
+      "hashtags": [
+        "#Moltology",
+        "#FieldNotes"
+      ],
+      "ctaGoal": "quiz",
+      "commentTriggerKeyword": "QUIZ",
+      "commentTriggerUrl": "https://moltology.org/quiz",
+      "trialParams": {
+        "graduationStrategy": "SS_PERFORMANCE"
+      },
+      "createdAt": "2026-12-02T17:17:17.327Z"
     }
   ]
 }
