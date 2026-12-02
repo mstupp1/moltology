@@ -48,16 +48,18 @@ export interface CtaGoalConfig {
   endingScriptPhrases: string[]
 }
 
+const MOLTMAX_QUIZ_URL = 'https://moltology.org/moltmax'
+
 export const CTA_GOAL_CONFIGS: Record<CtaGoal, CtaGoalConfig> = {
   quiz: {
     goal: 'quiz',
     keyword: 'QUIZ',
-    url: 'https://moltology.org/quiz',
+    url: MOLTMAX_QUIZ_URL,
     actionText: 'Try the Moltmaxxing Audit',
     headline: 'Submit. Shed. Ascend.',
     subheadline: 'Try the Moltmaxxing Audit',
     captionCta: 'Try the Moltmaxxing Audit.',
-    firstCommentText: 'Try the Moltmaxxing Audit: https://moltology.org/quiz',
+    firstCommentText: `Try the Moltmaxxing Audit: ${MOLTMAX_QUIZ_URL}`,
     defaultTexture: 'basalt',
     mascot: 'crab_stats',
     endingScriptPhrases: ['Try the audit at moltology.org.'],
@@ -460,6 +462,13 @@ export function loadReviewedReelScript(filePath: string): DailyReelScript {
     throw new Error('Reel draft needs six scene prompts.')
   }
   if (!Array.isArray(draft.hashtags) || draft.hashtags.length > 3) throw new Error('Use at most three hashtags.')
+  // Keep old draft links usable without editing the source draft or publishing history.
+  for (const key of ['caption', 'firstComment', 'youtubeDescription'] as const) {
+    draft[key] = draft[key].replace(
+      /(?<![\w./@-])(?:https?:\/\/)?moltology\.org\/quiz\/?(?=$|[\s?#)\]}>.,!'"`:;])/gi,
+      MOLTMAX_QUIZ_URL,
+    )
+  }
   return draft
 }
 
