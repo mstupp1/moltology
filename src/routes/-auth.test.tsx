@@ -7,7 +7,7 @@ import { Route } from './auth'
 import { beginOAuthSignIn } from '@/lib/auth-session'
 
 const mockNavigate = vi.fn()
-let mockSearch: { mode?: 'login' | 'signup'; redirect?: string; error?: string } = { mode: 'login' }
+let mockSearch: { mode?: 'login' | 'signup'; redirect?: string; error?: string; email?: string } = { mode: 'login' }
 
 vi.mock('@tanstack/react-router', () => ({
   createFileRoute: () => (config: any) => ({
@@ -44,6 +44,10 @@ vi.mock('@/lib/auth-client', () => ({
     signIn: {
       social: vi.fn(),
       email: vi.fn(),
+      emailOtp: vi.fn(),
+    },
+    emailOtp: {
+      sendVerificationOtp: vi.fn(),
     },
     sendVerificationEmail: vi.fn(),
     signUp: {
@@ -63,6 +67,8 @@ describe('Auth Split Landing Page Component (/auth)', () => {
     vi.clearAllMocks()
     emailVerificationEnabledForTest = false
     mockSearch = { mode: 'login' }
+    localStorage.clear()
+    window.history.replaceState(null, '', '/auth')
     vi.mocked(authClient.useSession).mockReturnValue({ data: null, isPending: false } as any)
   })
 
@@ -88,8 +94,8 @@ describe('Auth Split Landing Page Component (/auth)', () => {
     expect(screen.getByRole('heading', { name: /Welcome Back/i })).toBeInTheDocument()
     expect(screen.getByText('Continue with Google')).toBeInTheDocument()
     expect(screen.getByPlaceholderText('name@example.com')).toBeInTheDocument()
-    expect(screen.getByPlaceholderText('••••••••')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /^Sign In$/i })).toBeInTheDocument()
+    expect(screen.queryByLabelText(/password/i)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Continue with email$/i })).toBeInTheDocument()
 
     // Verify Back to Home button on right
     const backBtn = screen.getByText('Back to Home')
@@ -97,24 +103,13 @@ describe('Auth Split Landing Page Component (/auth)', () => {
     expect(mockNavigate).toHaveBeenCalledWith({ to: '/' })
   })
 
-  it('switches between Sign Up and Sign In modes when tabs are clicked', () => {
+  it('has no sign up / sign in tabs: the sign-up intent only changes the title and opt-in', () => {
+    mockSearch = { mode: 'signup' }
     render(<AuthRoute />)
 
-    // Click Sign Up tab
-    const signUpTab = screen.getByRole('tab', { name: /Sign Up/i })
-    fireEvent.click(signUpTab)
-
-    expect(screen.getByRole('heading', { name: /Create Account/i })).toBeInTheDocument()
-    expect(screen.getByText('Create your free account to save your progress')).toBeInTheDocument()
-    expect(screen.queryByPlaceholderText('your_username')).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /^Create Account$/i })).toBeInTheDocument()
-
-    // Click Sign In tab
-    const signInTab = screen.getByRole('tab', { name: /Sign In/i })
-    fireEvent.click(signInTab)
-
-    expect(screen.getByRole('heading', { name: /Welcome Back/i })).toBeInTheDocument()
-    expect(screen.queryByPlaceholderText('your_username')).not.toBeInTheDocument()
+    expect(screen.queryByRole('tab')).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /Create account/i })).toBeInTheDocument()
+    expect(screen.getByRole('checkbox')).toBeInTheDocument()
   })
 
   it('triggers Google OAuth flow with callback destination', async () => {
@@ -143,78 +138,91 @@ describe('Auth Split Landing Page Component (/auth)', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(/connect Google in Settings/i)
   })
 
-  it('submits sign-in form and navigates on success', async () => {
-    mockSearch = { mode: 'login', redirect: '/dashboard' }
-    vi.mocked(authClient.signIn.email).mockResolvedValue({ data: { user: { id: 'user-123' } } } as any)
+  it('sends a code, then signs in with it and navigates', async () => {
+    mockSearch = { mode: 'login', redirect: '/character' }
+    vi.mocked(authClient.emailOtp.sendVerificationOtp).mockResolvedValue({ data: { success: true } } as any)
+    vi.mocked(authClient.signIn.emailOtp).mockResolvedValue({ data: { user: { id: 'user-123' } } } as any)
 
     render(<AuthRoute />)
 
-    const emailInput = screen.getByPlaceholderText('name@example.com')
-    const passwordInput = screen.getByPlaceholderText('••••••••')
-
-    fireEvent.change(emailInput, { target: { value: 'pilot@example.com' } })
-    fireEvent.change(passwordInput, { target: { value: 'password123' } })
-
-    const submitBtn = screen.getByRole('button', { name: /^Sign In$/i })
-    fireEvent.click(submitBtn)
+    fireEvent.change(screen.getByPlaceholderText('name@example.com'), { target: { value: 'pilot@example.com' } })
+    fireEvent.click(screen.getByRole('button', { name: /^Continue with email$/i }))
 
     await waitFor(() => {
-      expect(authClient.signIn.email).toHaveBeenCalledWith({
+      expect(authClient.emailOtp.sendVerificationOtp).toHaveBeenCalledWith(expect.objectContaining({
         email: 'pilot@example.com',
-        password: 'password123',
-      })
-      expect(mockNavigate).toHaveBeenCalledWith({ to: '/dashboard' })
+        type: 'sign-in',
+        confirm_website: '',
+      }))
     })
-  })
+    expect(await screen.findByRole('heading', { name: /Check your email/i })).toBeInTheDocument()
 
-  it('submits sign-up form and navigates on success without claiming a handle', async () => {
-    mockSearch = { mode: 'signup', redirect: '/moltmax' }
-    vi.mocked(authClient.signUp.email).mockResolvedValue({ data: { user: { id: 'user-456' } } } as any)
-
-    render(<AuthRoute />)
-
-    const emailInput = screen.getByPlaceholderText('name@example.com')
-    const passwordInput = screen.getByPlaceholderText('••••••••')
-
-    fireEvent.change(emailInput, { target: { value: 'unit@example.com' } })
-    fireEvent.change(passwordInput, { target: { value: 'securepwd123' } })
-
-    const submitBtn = screen.getByRole('button', { name: /^Create Account$/i })
-    fireEvent.click(submitBtn)
+    // Typing (or autofilling) the sixth digit signs in without another tap.
+    fireEvent.change(screen.getByLabelText('Code'), { target: { value: '123 456' } })
 
     await waitFor(() => {
-      expect(authClient.signUp.email).toHaveBeenCalledWith(expect.objectContaining({
+      expect(authClient.signIn.emailOtp).toHaveBeenCalledWith(expect.objectContaining({
+        email: 'pilot@example.com',
+        otp: '123456',
         name: 'Initiate',
-        email: 'unit@example.com',
-        password: 'securepwd123',
-        callbackURL: expect.stringContaining('/moltmax'),
-        confirm_website: '',
-        signupElapsedMs: expect.any(Number),
+        emailOptIn: false,
       }))
-      expect(mockNavigate).toHaveBeenCalledWith({ to: '/moltmax' })
+      expect(mockNavigate).toHaveBeenCalledWith({ to: '/character' })
     })
+    expect(authClient.signIn.email).not.toHaveBeenCalled()
+    expect(authClient.signUp.email).not.toHaveBeenCalled()
   })
 
-  it('displays error alerts when authentication fails', async () => {
-    mockSearch = { mode: 'login' }
-    vi.mocked(authClient.signIn.email).mockResolvedValue({
-      error: { message: 'Invalid email or password.' },
+  it('shows plain copy when the code is wrong', async () => {
+    vi.mocked(authClient.emailOtp.sendVerificationOtp).mockResolvedValue({ data: { success: true } } as any)
+    vi.mocked(authClient.signIn.emailOtp).mockResolvedValue({
+      error: { code: 'INVALID_OTP', message: 'Invalid OTP' },
     } as any)
 
     render(<AuthRoute />)
 
-    const emailInput = screen.getByPlaceholderText('name@example.com')
-    const passwordInput = screen.getByPlaceholderText('••••••••')
+    fireEvent.change(screen.getByPlaceholderText('name@example.com'), { target: { value: 'wrong@example.com' } })
+    fireEvent.click(screen.getByRole('button', { name: /^Continue with email$/i }))
+    fireEvent.change(await screen.findByLabelText('Code'), { target: { value: '000000' } })
 
-    fireEvent.change(emailInput, { target: { value: 'wrong@example.com' } })
-    fireEvent.change(passwordInput, { target: { value: 'wrongpass' } })
+    expect(await screen.findByRole('alert')).toHaveTextContent(/That code didn’t work/i)
+    expect(mockNavigate).not.toHaveBeenCalled()
+  })
 
-    const submitBtn = screen.getByRole('button', { name: /^Sign In$/i })
-    fireEvent.click(submitBtn)
+  it('shows an error and stays on the email step when the code cannot be sent', async () => {
+    vi.mocked(authClient.emailOtp.sendVerificationOtp).mockResolvedValue({
+      error: { message: 'Could not send the code. Please try again.' },
+    } as any)
 
+    render(<AuthRoute />)
+
+    fireEvent.change(screen.getByPlaceholderText('name@example.com'), { target: { value: 'down@example.com' } })
+    fireEvent.click(screen.getByRole('button', { name: /^Continue with email$/i }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Could not send the code/i)
+    expect(screen.getByPlaceholderText('name@example.com')).toBeInTheDocument()
+  })
+
+  it('opens from the email button with the code filled in and waits for a tap', async () => {
+    mockSearch = { mode: 'login', email: 'link@example.com' }
+    window.history.replaceState(null, '', '/auth?email=link%40example.com#code=654321')
+    vi.mocked(authClient.signIn.emailOtp).mockResolvedValue({ data: { user: { id: 'user-link' } } } as any)
+
+    render(<AuthRoute />)
+
+    expect(await screen.findByText(/continue as link@example.com/i)).toBeInTheDocument()
+    expect(screen.getByLabelText('Code')).toHaveValue('654321')
+    // The code is dropped from the address bar once read.
+    expect(window.location.hash).toBe('')
+    expect(authClient.signIn.emailOtp).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: /^Sign in$/i }))
     await waitFor(() => {
-      expect(screen.getByRole('alert')).toBeInTheDocument()
-      expect(screen.getByText('Invalid email or password.')).toBeInTheDocument()
+      expect(authClient.signIn.emailOtp).toHaveBeenCalledWith(expect.objectContaining({
+        email: 'link@example.com',
+        otp: '654321',
+      }))
+      expect(mockNavigate).toHaveBeenCalledWith({ to: '/dashboard' })
     })
   })
 
@@ -234,32 +242,25 @@ describe('Auth Split Landing Page Component (/auth)', () => {
     expect(mockNavigate).toHaveBeenCalledWith({ to: '/custom-chassis' })
   })
 
-  it('renders explicit opt-in checkbox below CTA button on signup and syncs preferences when checked', async () => {
+  it('sends the news opt-in with the sign-up code sign-in', async () => {
     const { updateEmailPreferencesFn } = await import('@/lib/server/api')
     mockSearch = { mode: 'signup' }
-    vi.mocked(authClient.signUp.email).mockResolvedValue({ data: { user: { id: 'user-789' } } } as any)
+    vi.mocked(authClient.emailOtp.sendVerificationOtp).mockResolvedValue({ data: { success: true } } as any)
+    vi.mocked(authClient.signIn.emailOtp).mockResolvedValue({ data: { user: { id: 'user-789' } } } as any)
 
     render(<AuthRoute />)
 
     const checkbox = screen.getByRole('checkbox')
-    expect(checkbox).toBeInTheDocument()
     expect(checkbox).not.toBeChecked()
-    expect(screen.getByText(/Keep me updated with Moltology news, articles, and product updates/i)).toBeInTheDocument()
-    expect(screen.getByText(/Zero spam. Unsubscribe at any time/i)).toBeInTheDocument()
-
-    // Check opt-in checkbox
+    expect(screen.getByText(/Send me Moltology news and product updates/i)).toBeInTheDocument()
     fireEvent.click(checkbox)
-    expect(checkbox).toBeChecked()
 
-    // Fill in and submit
     fireEvent.change(screen.getByPlaceholderText('name@example.com'), { target: { value: 'sub@example.com' } })
-    fireEvent.change(screen.getByPlaceholderText('••••••••'), { target: { value: 'password123' } })
-
-    fireEvent.click(screen.getByRole('button', { name: /^Create Account$/i }))
+    fireEvent.click(screen.getByRole('button', { name: /^Continue with email$/i }))
+    fireEvent.change(await screen.findByLabelText('Code'), { target: { value: '111222' } })
 
     await waitFor(() => {
-      expect(authClient.signUp.email).toHaveBeenCalled()
-      expect(authClient.signUp.email).toHaveBeenCalledWith(expect.objectContaining({ emailOptIn: true }))
+      expect(authClient.signIn.emailOtp).toHaveBeenCalledWith(expect.objectContaining({ emailOptIn: true }))
       expect(updateEmailPreferencesFn).not.toHaveBeenCalled()
     })
   })
@@ -284,7 +285,7 @@ describe('Auth Split Landing Page Component (/auth)', () => {
     render(<AuthRoute />)
 
     expect(screen.getByTestId('auth-session-skeleton')).toBeInTheDocument()
-    expect(screen.queryByRole('tab', { name: /Sign Up/i })).not.toBeInTheDocument()
+    expect(screen.queryByPlaceholderText('name@example.com')).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: /Create Account/i })).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: /Welcome Back/i })).not.toBeInTheDocument()
   })
@@ -294,42 +295,8 @@ describe('Auth Split Landing Page Component (/auth)', () => {
     render(<AuthRoute />)
 
     expect(screen.getByTestId('auth-session-skeleton')).toBeInTheDocument()
-    expect(screen.queryByRole('tab', { name: /Sign Up/i })).not.toBeInTheDocument()
+    expect(screen.queryByPlaceholderText('name@example.com')).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: /Welcome Back/i })).not.toBeInTheDocument()
-  })
-
-  it('shows confirm-email panel after signup when verification is enabled', async () => {
-    emailVerificationEnabledForTest = true
-    mockSearch = { mode: 'signup', redirect: '/dashboard' }
-    vi.mocked(authClient.signUp.email).mockResolvedValue({
-      data: { user: { id: 'user-verify', email: 'verify@example.com' }, token: null },
-    } as any)
-
-    render(<AuthRoute />)
-
-    fireEvent.change(screen.getByPlaceholderText('name@example.com'), { target: { value: 'verify@example.com' } })
-    fireEvent.change(screen.getByPlaceholderText('••••••••'), { target: { value: 'securepwd123' } })
-    fireEvent.click(screen.getByRole('button', { name: /^Create Account$/i }))
-
-    expect(await screen.findByTestId('email-verification-pending')).toBeInTheDocument()
-  })
-
-  it('shows confirm-email panel when a challenged signup withholds the session', async () => {
-    emailVerificationEnabledForTest = false
-    mockSearch = { mode: 'signup' }
-    vi.mocked(authClient.signUp.email).mockResolvedValue({
-      data: { user: { id: 'user-held', email: 'held@example.com' }, token: null },
-    } as any)
-
-    render(<AuthRoute />)
-
-    fireEvent.change(screen.getByPlaceholderText('name@example.com'), { target: { value: 'held@example.com' } })
-    fireEvent.change(screen.getByPlaceholderText('••••••••'), { target: { value: 'securepwd123' } })
-    fireEvent.click(screen.getByRole('button', { name: /^Create Account$/i }))
-
-    expect(await screen.findByTestId('email-verification-pending')).toBeInTheDocument()
-    expect(screen.getByText(/Confirm your email/i)).toBeInTheDocument()
-    expect(mockNavigate).not.toHaveBeenCalled()
   })
 
 })

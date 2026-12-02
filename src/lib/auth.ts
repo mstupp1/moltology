@@ -1,11 +1,13 @@
 import { createAuthClient } from 'better-auth/react'
-import { jwtClient, oneTapClient } from 'better-auth/client/plugins'
+import { emailOTPClient, jwtClient, oneTapClient } from 'better-auth/client/plugins'
 import { AUTH_SESSION_CLIENT_OPTIONS, getPublicGoogleClientId } from './auth-config'
 import { createAuthSessionFetch } from './auth-session-fetch'
 
 export const authClient = createAuthClient({
   plugins: [
     jwtClient(),
+    // Passwordless email sign-in: authClient.emailOtp.sendVerificationOtp + signIn.emailOtp.
+    emailOTPClient(),
     // Google One Tap. The prompt only runs from GoogleOneTap, which skips it
     // when the client ID is empty (Google sign-in off).
     oneTapClient({

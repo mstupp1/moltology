@@ -7,6 +7,11 @@ export const DEFAULT_AUTH_URL = 'http://localhost:3000'
 export const DEV_AUTH_SECRET = 'dev-only-better-auth-secret-min-32-chars!!'
 export const EMAIL_VERIFICATION_EXPIRES_IN_SECONDS = 3600
 
+/** Email sign-in codes (Better Auth emailOTP): 6 digits, 10 minutes, 5 tries. */
+export const SIGN_IN_CODE_LENGTH = 6
+export const SIGN_IN_CODE_EXPIRES_IN_SECONDS = 600
+export const SIGN_IN_CODE_ALLOWED_ATTEMPTS = 5
+
 function readProcessEnv(key: string): string | undefined {
   if (typeof process === 'undefined' || !process.env) return undefined
   const value = process.env[key]
