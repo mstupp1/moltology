@@ -2,40 +2,25 @@ import { useOptionalToast } from '@/components/ui/ToastProvider'
 import React, { useState, useEffect } from 'react'
 import { BrandIcon } from '@/components/ui/BrandMark'
 import { GlowEmblem } from '@/components/ui/GlowEmblem'
-import { useNavigate, Link } from '@tanstack/react-router'
-import {
-  Lock,
-  Mail,
-  AlertCircle,
-  Loader2,
-  Activity,
-  Cpu,
-  CheckCircle2,
-  ArrowRight,
-  ArrowLeft,
-} from 'lucide-react'
+import { useNavigate } from '@tanstack/react-router'
+import { Activity, Cpu, CheckCircle2, ArrowLeft } from 'lucide-react'
 import { authClient } from '@/lib/auth-client'
-import { isEmailVerificationEnabled, isGoogleAuthEnabled, MIN_PASSWORD_LENGTH } from '@/lib/auth-config'
+import { isGoogleAuthEnabled } from '@/lib/auth-config'
 import { useAuthSession } from '@/hooks/useAuthSession'
-import { abandonOAuthPendingIfCallbackError, rememberSessionUser, startGoogleSignIn } from '@/lib/auth-session'
+import { abandonOAuthPendingIfCallbackError, startGoogleSignIn } from '@/lib/auth-session'
 import { mapOAuthCallbackError } from '@/lib/auth-oauth-errors'
-import {
-  EMAIL_VERIFICATION_COPY,
-  isEmailNotVerifiedError,
-  shouldHoldSignupForVerification,
-  stashPendingSignup,
-  takePendingSignup,
-} from '@/lib/auth-email-verification'
+import { takePendingSignup } from '@/lib/auth-email-verification'
+import { SIGN_IN_CODE_COPY, readSignInCodeFromHash } from '@/lib/auth-sign-in-code'
 import type { AuthSearch } from '@/lib/auth-search'
 import '@/styles/crt.css'
 import { getAuthJWTToken } from '@/lib/jwt'
 import { getUserProfileFn } from '@/lib/server/api'
 import { getAssetUrl } from '@/lib/assets'
 import { MainFooter } from '@/components/MainFooter'
-import { HudCard, HudInput, HudButton, HeaderBrand } from '@/components/ui'
+import { HudCard, HudButton, HeaderBrand } from '@/components/ui'
 import { HudGhostSkeleton } from '@/components/ui/HudGhostLoader'
-import { TurnstileWidget, type TurnstileWidgetRef } from '@/components/TurnstileWidget'
-import { SignupHoneypot, useSignupSignals } from '@/components/auth/SignupSignals'
+import { EmailCodeForm, type EmailCodeSignedIn } from '@/components/auth/EmailCodeForm'
+import { GoogleIcon } from '@/components/auth/GoogleIcon'
 
 export default function AuthView({ search }: { search: AuthSearch }) {
   const toast = useOptionalToast()?.toast
@@ -44,84 +29,41 @@ export default function AuthView({ search }: { search: AuthSearch }) {
   const session = useAuthSession()
   const user = session.user
 
-  const initialMode = search.mode === 'signup' ? 'signup' : 'login'
-  const [mode, setMode] = useState<'login' | 'signup'>(initialMode)
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [emailOptIn, setEmailOptIn] = useState(false)
-  const [turnstileToken, setTurnstileToken] = useState<string | null>(null)
-  const turnstileRef = React.useRef<TurnstileWidgetRef>(null)
+  const intent = search.mode === 'signup' ? 'signup' : 'login'
+  const [step, setStep] = useState<'email' | 'code'>('email')
   const [error, setError] = useState<string | null>(() => mapOAuthCallbackError(search.error))
-  const [loading, setLoading] = useState(false)
-  const [pendingVerificationEmail, setPendingVerificationEmail] = useState<string | null>(null)
-  const signupSignals = useSignupSignals(mode === 'signup')
-  const [resendBusy, setResendBusy] = useState(false)
-  const [resendMessage, setResendMessage] = useState<string | null>(null)
+  // Email button lands on /auth?email=…#code=…; the fragment is read after mount.
+  const [linkCode, setLinkCode] = useState<string | null>(null)
+  const [linkReady, setLinkReady] = useState(false)
+  const codeSignInRef = React.useRef(false)
+  const defaultDestination = search.redirect || '/dashboard'
 
   useEffect(() => {
-    if (search.mode) {
-      setMode(search.mode === 'signup' ? 'signup' : 'login')
+    const code = search.email ? readSignInCodeFromHash(window.location.hash) : null
+    if (code) {
+      setLinkCode(code)
+      // Drop the code from the address bar and history once read.
+      window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search)
     }
-  }, [search.mode])
+    setLinkReady(true)
+  }, [search.email])
 
   useEffect(() => {
     const mapped = mapOAuthCallbackError(search.error)
     if (mapped) setError(mapped)
   }, [search.error])
 
-
-  const finishAuthenticatedEntry = async (opts: {
-    emailOptIn?: boolean
-    userId?: string
-    source: string
-  }) => {
-    const token = await getAuthJWTToken()
-    await getUserProfileFn({ data: { token: token ?? undefined, userId: opts.userId } }).catch(() => {})
-  }
-
-  const handleResendVerification = async () => {
-    if (!pendingVerificationEmail) return
-    setResendBusy(true)
-    setResendMessage(null)
-    setError(null)
-    try {
-      const destination = search?.redirect || '/dashboard'
-      const callbackURL =
-        typeof window !== 'undefined'
-          ? `${window.location.origin}${destination.startsWith('/') ? destination : `/${destination}`}`
-          : destination
-      const res = await authClient.sendVerificationEmail({
-        email: pendingVerificationEmail,
-        callbackURL,
-      })
-      if (res?.error) {
-        setError(res.error.message || 'Could not resend confirmation. Please try again.')
-      } else {
-        setResendMessage(EMAIL_VERIFICATION_COPY.resendSuccess)
-      }
-    } catch (err: any) {
-      setError(err?.message || 'Could not resend confirmation. Please try again.')
-    } finally {
-      setResendBusy(false)
-    }
-  }
-
-
-  // After verify-link sign-in (or existing session), finish pending opt-in then redirect
+  // Signed in already (or after a legacy verify-email link): finish pending opt-in then redirect.
   useEffect(() => {
-    if (!user) return
+    if (!user || codeSignInRef.current) return
     let cancelled = false
     const run = async () => {
       const pending = takePendingSignup()
       if (pending) {
-        await finishAuthenticatedEntry({
-          emailOptIn: pending.emailOptIn,
-          userId: user.id,
-          source: 'auth_page',
-        })
+        const token = await getAuthJWTToken()
+        await getUserProfileFn({ data: { token: token ?? undefined, userId: user.id } }).catch(() => {})
       }
-      if (cancelled) return
-      setPendingVerificationEmail(null)
+      if (cancelled || codeSignInRef.current) return
       const destination = search.redirect || pending?.callbackURL || '/dashboard'
       navigate({ to: destination as any })
     }
@@ -131,12 +73,11 @@ export default function AuthView({ search }: { search: AuthSearch }) {
     }
   }, [user, navigate, search.redirect])
 
-
   const handleGoogleSignIn = async () => {
     setError(null)
     try {
       const origin = typeof window !== 'undefined' ? window.location.origin : 'https://moltology.org'
-      const destination = search.redirect || '/dashboard'
+      const destination = defaultDestination
       const callbackURL = `${origin}${destination.startsWith('/') ? destination : `/${destination}`}`
 
       const user = await startGoogleSignIn({
@@ -153,77 +94,22 @@ export default function AuthView({ search }: { search: AuthSearch }) {
     }
   }
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setError(null)
-    setLoading(true)
-
-    try {
-      if (mode === 'signup') {
-        const destination = search.redirect || '/dashboard'
-        const callbackURL =
-          typeof window !== 'undefined'
-            ? `${window.location.origin}${destination.startsWith('/') ? destination : `/${destination}`}`
-            : destination
-        const res = await authClient.signUp.email({
-          email,
-          password,
-          name: 'Initiate',
-          callbackURL,
-          ...signupSignals.fields(),
-          ...{ emailOptIn },
-        })
-        if ((res?.data as { emailPreferenceError?: boolean } | undefined)?.emailPreferenceError) {
-          toast?.warning('Your account was created, but your email subscription could not be saved. Try again in settings.')
-        }
-        if (res?.error) {
-          setError(res.error.message || 'Sign up failed. Please check your credentials.')
-        } else if (shouldHoldSignupForVerification(res, isEmailVerificationEnabled())) {
-          const destination = search.redirect || '/dashboard'
-          stashPendingSignup({
-            emailOptIn,
-            email,
-            callbackURL: destination,
-          })
-          setPendingVerificationEmail(email)
-          setResendMessage(null)
-        } else {
-          const createdUser = (res as any)?.data?.user || (res as any)?.user
-          rememberSessionUser(createdUser)
-          await finishAuthenticatedEntry({
-            emailOptIn,
-            userId: createdUser?.id,
-            source: 'auth_page',
-          })
-          const destination = search.redirect || '/dashboard'
-          navigate({ to: destination as any })
-        }
-      } else {
-        const res = await authClient.signIn.email({
-          email,
-          password,
-        })
-        if (res?.error) {
-          if (isEmailNotVerifiedError(res.error)) {
-            setPendingVerificationEmail(email)
-            setError(EMAIL_VERIFICATION_COPY.loginBlocked)
-          } else {
-            setError(res.error.message || 'Invalid email or password.')
-          }
-        } else {
-          rememberSessionUser((res as any)?.data?.user || (res as any)?.user)
-          await getUserProfileFn().catch(() => {})
-          const destination = search.redirect || '/dashboard'
-          navigate({ to: destination as any })
-        }
-      }
-    } catch (err: any) {
-      console.error('Auth error:', err)
-      setError(err?.message || 'Authentication failed. Please try again.')
-    } finally {
-      setLoading(false)
+  const handleCodeSignedIn = async (result: EmailCodeSignedIn) => {
+    codeSignInRef.current = true
+    if (result.emailPreferenceError) {
+      toast?.warning('You’re signed in, but your email subscription could not be saved. Try again in settings.')
     }
+    const token = await getAuthJWTToken()
+    await getUserProfileFn({ data: { token: token ?? undefined, userId: result.user?.id } }).catch(() => {})
+    navigate({ to: (search.redirect || result.destination) as any })
   }
+
+  const fromLink = Boolean(search.email && linkCode)
+  const title = fromLink
+    ? SIGN_IN_CODE_COPY.linkTitle
+    : step === 'code'
+      ? SIGN_IN_CODE_COPY.codeTitle
+      : SIGN_IN_CODE_COPY.emailTitle[intent]
 
   return (
     <div className="min-h-screen bg-abyss text-ink-body font-sans flex flex-col justify-between selection:bg-cyan-glow selection:text-abyss">
@@ -374,145 +260,27 @@ export default function AuthView({ search }: { search: AuthSearch }) {
               <div className="text-center mb-5 sm:mb-6">
                 <GlowEmblem size={56} className="mb-4 sm:mb-5" />
                 <h2 className="text-xl sm:text-2xl font-semibold font-grotesk text-ink tracking-tight">
-                  {mode === 'signup' ? 'Create account' : 'Welcome back'}
+                  {title}
                 </h2>
-                <p className="eyebrow mt-1">
-                  {mode === 'signup'
-                    ? 'Create your free account to save your progress'
-                    : 'Sign in to pick up where you left off'}
-                </p>
+                {step === 'email' && !fromLink ? (
+                  <p className="eyebrow mt-1">{SIGN_IN_CODE_COPY.emailSubtitle}</p>
+                ) : null}
               </div>
 
-              {/* Tab Selector */}
-              {pendingVerificationEmail ? (
-                <div className="space-y-4" data-testid="email-verification-pending">
-                  <div className="text-center space-y-2">
-                    <Mail className="w-8 h-8 text-cyan-glow mx-auto" aria-hidden="true" />
-                    <h3 className="text-lg font-semibold font-grotesk text-ink">
-                      {EMAIL_VERIFICATION_COPY.title}
-                    </h3>
-                    <p className="text-sm text-ink-body font-sans">
-                      {EMAIL_VERIFICATION_COPY.body(pendingVerificationEmail)}
-                    </p>
-                  </div>
-                  {error ? (
-                    <div
-                      role="alert"
-                      className="p-3 rounded-control bg-crimson-soft border border-crimson-aggro/55 text-crimson-text text-xs font-sans flex items-start gap-2"
-                    >
-                      <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                      <span>{error}</span>
-                    </div>
-                  ) : null}
-                  {resendMessage ? (
-                    <div className="p-3 rounded-control bg-cyan-soft border border-cyan-glow/40 text-cyan-glow text-xs font-sans">
-                      {resendMessage}
-                    </div>
-                  ) : null}
-                  <HudButton
-                    type="button"
-                    variant="cyan"
-                    fullWidth
-                    disabled={resendBusy || loading}
-                    onClick={() => void handleResendVerification()}
-                  >
-                    {resendBusy ? 'Sending…' : EMAIL_VERIFICATION_COPY.resend}
-                  </HudButton>
-                  <button
-                    type="button"
-                    className="w-full rounded-control text-xs text-ink-muted hover:text-ink font-sans underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow"
-                    onClick={() => {
-                      setPendingVerificationEmail(null)
-                      setResendMessage(null)
-                      setError(null)
-                      setMode('login')
-                    }}
-                  >
-                    Back to sign in
-                  </button>
-                </div>
-              ) : (
-              <>
-
-              {search.invitedBy && (
+              {search.invitedBy && step === 'email' && !fromLink && (
                 <p className="mb-4 rounded-control border border-cyan-glow/30 bg-cyan-soft p-3 text-sm text-ink-body">
                   Invited by <strong>{search.invitedBy}</strong>. After signing in or creating your account, you can send them a friend request.
                 </p>
               )}
 
-              <div className="flex border-b border-line-subtle mb-5 sm:mb-6" role="tablist">
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={mode === 'signup'}
-                  onClick={() => {
-                    setMode('signup')
-                    setError(null)
-                  }}
-                  className={`flex-1 py-2.5 text-xs font-semibold font-grotesk text-center border-b-2 transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow ${
-                    mode === 'signup'
-                      ? 'border-cyan-glow text-ink'
-                      : 'border-transparent text-ink-muted hover:text-ink'
-                  }`}
-                >
-                  Sign Up
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={mode === 'login'}
-                  onClick={() => {
-                    setMode('login')
-                    setError(null)
-                  }}
-                  className={`flex-1 py-2.5 text-xs font-semibold font-grotesk text-center border-b-2 transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow ${
-                    mode === 'login'
-                      ? 'border-cyan-glow text-ink'
-                      : 'border-transparent text-ink-muted hover:text-ink'
-                  }`}
-                >
-                  Sign In
-                </button>
-              </div>
-
-              {/* Error Alert */}
-              {error && (
-                <div
-                  role="alert"
-                  className="mb-4 p-3 bg-crimson-soft border border-crimson-aggro/55 rounded-control flex items-start gap-2.5 text-crimson-text text-xs font-sans"
-                >
-                  <AlertCircle className="w-4 h-4 shrink-0 text-crimson-text mt-0.5" />
-                  <span>{error}</span>
-                </div>
-              )}
-
               {/* Google OAuth Option */}
-              {isGoogleAuthEnabled() && (
+              {isGoogleAuthEnabled() && step === 'email' && !fromLink && (
               <div className="mb-5 space-y-4">
                 <HudButton
                   variant="dark"
                   fullWidth
                   onClick={handleGoogleSignIn}
-                  icon={
-                    <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
-                      <path
-                        fill="#4285F4"
-                        d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-                      />
-                      <path
-                        fill="#34A853"
-                        d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-                      />
-                      <path
-                        fill="#FBBC05"
-                        d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"
-                      />
-                      <path
-                        fill="#EA4335"
-                        d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
-                      />
-                    </svg>
-                  }
+                  icon={<GoogleIcon />}
                 >
                   Continue with Google
                 </HudButton>
@@ -527,84 +295,21 @@ export default function AuthView({ search }: { search: AuthSearch }) {
               </div>
               )}
 
-              {/* Auth Form */}
-              <form onSubmit={handleSubmit} className="space-y-4">
-                <SignupHoneypot
-                  active={mode === 'signup'}
-                  value={signupSignals.honeypot}
-                  onChange={signupSignals.setHoneypot}
+              {linkReady ? (
+                <EmailCodeForm
+                  key={linkCode ? 'link' : 'form'}
+                  intent={intent}
+                  destination={defaultDestination}
+                  linkEmail={linkCode ? search.email : null}
+                  linkCode={linkCode}
+                  externalError={error}
+                  onStepChange={(next) => {
+                    setStep(next)
+                    setError(null)
+                  }}
+                  onSignedIn={handleCodeSignedIn}
                 />
-                <HudInput
-                  label="Email Address"
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="name@example.com"
-                  startIcon={<Mail className="w-4 h-4 text-ink-muted" />}
-                />
-
-                <HudInput
-                  label="Password"
-                  type="password"
-                  required
-                  minLength={mode === 'signup' ? MIN_PASSWORD_LENGTH : undefined}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  startIcon={<Lock className="w-4 h-4 text-ink-muted" />}
-                />
-
-                <div className="mt-6 flex justify-center">
-                  <HudButton
-                    type="submit"
-                    disabled={loading}
-                    variant="cyan"
-                    size="lg"
-                    fullWidth
-                  >
-                    {loading ? (
-                      <span className="flex items-center justify-center gap-2">
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                        <span>Processing...</span>
-                      </span>
-                    ) : mode === 'signup' ? (
-                      'Create Account'
-                    ) : (
-                      'Sign In'
-                    )}
-                  </HudButton>
-                </div>
-
-                {mode === 'signup' && (
-                  <div className="pt-2 text-left">
-                    <label className="flex items-start gap-2.5 cursor-pointer group select-none">
-                      <input
-                        type="checkbox"
-                        checked={emailOptIn}
-                        onChange={(e) => setEmailOptIn(e.target.checked)}
-                        className="mt-0.5 w-4 h-4 rounded-chip border-line bg-surface-2 text-cyan-glow focus:ring-cyan-glow focus:ring-offset-0 cursor-pointer accent-cyan-glow"
-                      />
-                      <span className="text-xs text-ink-muted group-hover:text-ink-body transition-colors font-sans leading-tight">
-                        Keep me updated with Moltology news, articles, and product updates.
-                      </span>
-                    </label>
-                    <p className="text-2xs text-ink-muted mt-1 pl-6 font-sans">
-                      Zero spam. Unsubscribe at any time.
-                    </p>
-                  </div>
-                )}
-
-                <TurnstileWidget
-                  ref={turnstileRef}
-                  action={mode === 'signup' ? 'signup' : 'login'}
-                  size="flexible"
-                  onVerify={(token) => setTurnstileToken(token)}
-                  onExpire={() => setTurnstileToken(null)}
-                />
-              </form>
-              </>
-              )}
+              ) : null}
               </HudCard>
             )}
 

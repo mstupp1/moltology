@@ -4,6 +4,11 @@ import {
   renderEmailVerificationEmailText,
 } from '../../emails/email-verification'
 import { env } from '../../env'
+import {
+  SIGN_IN_CODE_MAIL,
+  renderSignInCodeEmailHtml,
+  renderSignInCodeEmailText,
+} from '../../emails/sign-in-code'
 import { WELCOME_MAIL, renderWelcomeEmailHtml, renderWelcomeEmailText } from '../../emails/welcome'
 import {
   SUPPORT_INBOX,
@@ -227,6 +232,29 @@ export async function sendEmailVerificationEmail(
     to: input.to,
     subject: EMAIL_VERIFICATION_MAIL.subject,
     text: renderEmailVerificationText(input),
+    html,
+    replyTo: SUPPORT_INBOX,
+  })
+}
+
+export interface SignInCodeMailInput {
+  to: string
+  code: string
+  url: string
+}
+
+/** Email sign-in code (Better Auth emailOTP). One email holds the code and a button link. */
+export async function sendSignInCodeEmail(input: SignInCodeMailInput): Promise<TransactionalMailResult> {
+  let html: string | undefined
+  try {
+    html = await renderSignInCodeEmailHtml({ code: input.code, url: input.url })
+  } catch (error) {
+    console.error('[mail] Failed to render sign-in code email HTML; sending text only.', error)
+  }
+  return sendTransactionalEmail({
+    to: input.to,
+    subject: SIGN_IN_CODE_MAIL.subject(input.code),
+    text: renderSignInCodeEmailText({ code: input.code, url: input.url }),
     html,
     replyTo: SUPPORT_INBOX,
   })

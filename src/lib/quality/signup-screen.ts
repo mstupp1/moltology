@@ -164,7 +164,7 @@ export function shouldScreenSignup(source: {
   oauth?: { providerId?: string }
 }): boolean {
   if (source.action !== 'create-user') return false
-  if (source.method === 'email-password') return true
+  if (source.method === 'email-password' || source.method === 'email-otp') return true
   return source.method === 'oauth' && source.oauth?.providerId === 'google'
 }
 

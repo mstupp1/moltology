@@ -23,6 +23,11 @@ export function isVerifiedGoogleSignup(user: WelcomeUser, context?: SignupContex
     || context?.path === '/one-tap/callback'
 }
 
+/** Account created by the email code path: the code already proved the inbox. */
+export function isEmailCodeSignup(user: WelcomeUser, context?: SignupContext | null): boolean {
+  return Boolean(user.emailVerified) && context?.path === '/sign-in/email-otp'
+}
+
 /** Best effort: do not let a lookup, render, or delivery failure break authentication. */
 export async function sendWelcomeForVerifiedUser(user: WelcomeUser): Promise<void> {
   if (!user.id || !user.email || !user.emailVerified) return

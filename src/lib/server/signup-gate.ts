@@ -18,11 +18,18 @@ export type EmailSignupGate =
   | { kind: 'pass'; telemetry: SignupTelemetry | null }
   | { kind: 'reject'; response: Response }
 
+/**
+ * Posts that can create an account or send an email to a typed address:
+ * password sign-up (disabled, kept as a guard), sending an email code, and
+ * signing in with that code (which creates new accounts).
+ */
+const EMAIL_SIGNUP_PATHS = ['/sign-up/email', '/email-otp/send-verification-otp', '/sign-in/email-otp']
+
 function isEmailSignupPost(request: Request): boolean {
   if (request.method !== 'POST') return false
   try {
     const path = new URL(request.url).pathname.replace(/\/+$/, '').toLowerCase()
-    return path.endsWith('/sign-up/email')
+    return EMAIL_SIGNUP_PATHS.some((suffix) => path.endsWith(suffix))
   } catch {
     return false
   }

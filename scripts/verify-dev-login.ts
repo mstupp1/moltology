@@ -4,6 +4,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { chromium } from 'playwright-core'
 import { resolveChromeExecutable } from './lib/composite-renderer'
+import { signInWithDevPassword } from './lib/dev-password-sign-in'
 
 const base = new URL(process.argv[2] || 'http://localhost:3000')
 const isLocal = ['localhost', '127.0.0.1', '[::1]'].includes(base.hostname)
@@ -37,17 +38,9 @@ try {
       const page = await context.newPage()
       const errors: string[] = []
       page.on('pageerror', (error) => errors.push(error.message))
-      await page.goto(new URL('/login', base).href, { waitUntil: 'domcontentloaded' })
-      await page.getByLabel('Email Address', { exact: true }).waitFor()
-      // Auth pages load a third-party challenge; networkidle is unreliable here.
-      await page.waitForLoadState('networkidle', { timeout: 3000 }).catch(() => {})
-      await page.getByLabel('Email Address', { exact: true }).fill(email)
-      await page.getByLabel('Password', { exact: true }).fill(password)
-      const signIn = page.waitForResponse((response) => response.url().includes('/api/auth/sign-in/email'))
-      await page.locator('form button[type="submit"]').click()
-      const response = await signIn
-      assert(response.ok(), `Sign-in returned HTTP ${response.status()}`)
-      const signedInUser = (await response.json()).user
+      const signIn = await signInWithDevPassword(page, base, { email, password })
+      assert(signIn.ok, `Sign-in returned HTTP ${signIn.status}`)
+      const signedInUser = signIn.user
       assert(signedInUser?.id, 'Sign-in did not return a user')
       await page.goto(new URL('/oracle', base).href, { waitUntil: 'networkidle' })
       await page.getByRole('textbox', { name: 'Message', exact: true }).waitFor()

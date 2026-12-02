@@ -5,6 +5,8 @@ export const authSearchSchema = z.object({
   redirect: z.string().optional(),
   error: z.string().optional(),
   invitedBy: z.string().max(100).optional().catch(undefined),
+  /** Set by the sign-in code email button; the code itself rides in the #fragment. */
+  email: z.string().email().max(254).optional().catch(undefined),
 })
 
 export type AuthSearch = z.infer<typeof authSearchSchema>

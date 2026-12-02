@@ -19,6 +19,24 @@ describe('email signup gate', () => {
     await expect(readEmailSignupGate(request)).resolves.toEqual({ kind: 'pass', telemetry: null })
   })
 
+  it('gates sending an email code and signing in with one (both can create accounts)', async () => {
+    for (const path of ['email-otp/send-verification-otp', 'sign-in/email-otp']) {
+      const request = new Request(`https://moltology.org/api/auth/${path}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ email: 'bot@example.com', confirm_website: 'spam.example' }),
+      })
+      const gate = await readEmailSignupGate(request, { record: vi.fn() })
+      expect(gate.kind).toBe('reject')
+    }
+    const clean = new Request('https://moltology.org/api/auth/sign-in/email-otp', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'ada@example.com', otp: '123456', confirm_website: '', emailOptIn: true, signupElapsedMs: 9000 }),
+    })
+    await expect(readEmailSignupGate(clean)).resolves.toEqual({ kind: 'pass', telemetry: { elapsedMs: 9000, fast: false, emailOptIn: true } })
+  })
+
   it('passes a blank honeypot and keeps a fast completion as telemetry', async () => {
     const gate = await readEmailSignupGate(signupRequest({ email: 'ada@example.com', confirm_website: '', signupElapsedMs: 400 }))
     expect(gate).toEqual({ kind: 'pass', telemetry: { elapsedMs: 400, fast: true, emailOptIn: false } })
