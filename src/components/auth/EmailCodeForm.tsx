@@ -230,7 +230,7 @@ export function EmailCodeForm({
             if (!fromLink && isCompleteSignInCode(next)) void verify(next)
           }}
           placeholder="123456"
-          className="text-center text-lg tracking-[0.4em] font-mono"
+          className="text-center text-lg font-mono tabular-nums"
         />
         <HudButton type="submit" disabled={busy || !isCompleteSignInCode(code)} variant="cyan" size="lg" fullWidth>
           {busy ? (
