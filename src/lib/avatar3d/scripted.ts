@@ -31,7 +31,7 @@ export const SHOTS = {
 export type ShotName = keyof typeof SHOTS
 
 /** How the camera gets to the shot: a cut, a slow glide, or a push in or pull out across the scene. */
-export type CameraMove = 'cut' | 'glide' | 'push-in' | 'pull-out'
+export type CameraMove = 'cut' | 'glide' | 'push-in' | 'pull-out' | 'crash'
 
 export interface CameraCue {
   zoom: number
@@ -59,6 +59,10 @@ export interface TimelineCue {
   react?: { kind: Reaction; side?: 1 | -1 }
   /** A talking gesture over the pose; `amount` scales it (1 full). */
   gesture?: { kind: Gesture; side?: 1 | -1; amount?: number }
+  /** Walk to a spot on the floor (world units) over `seconds`, stepping all the way; starts and stops easily. */
+  walk?: { x: number; z?: number; seconds: number; arc?: number }
+  /** Jolt the camera (1 a punchline hit, 2 a crash); it dies away in about half a second. */
+  shake?: number
   /** A face to pull (faces.ts); with `snap` it lands at once. `own` goes back to the character's own. */
   face?: FaceName
   /** Added by the acting pass rather than written by hand, so the clipping guard may tone it down. */
@@ -100,6 +104,8 @@ export interface AnimationTimeline {
    */
   emphasisBy?: number[][]
   accentBy?: number[][]
+  /** Slow handheld drift on the camera (0 locked off, 1 subtle). */
+  handheld?: number
   /** Set dressing in front of the backdrop. */
   set?: SetName
   /** Painted textures and the cut-out layer for the set (see sets.ts). */
@@ -112,7 +118,7 @@ export interface AnimationTimeline {
  * and `preserveDrawingBuffer: true` so each frame can be read back.
  */
 /** What a timeline needs from a stage: the real one draws, a rehearsal (rehearse.ts) only moves. */
-export type TimelineStage = Pick<Stage, 'setCast' | 'setLook' | 'setProps' | 'member' | 'setCamera' | 'setMemberYaw' | 'setSpin' | 'step'>
+export type TimelineStage = Pick<Stage, 'setCast' | 'setLook' | 'setProps' | 'member' | 'setCamera' | 'setMemberYaw' | 'setMemberPosition' | 'setCameraLife' | 'setSpin' | 'step'>
 
 export function timelinePlayer(stage: TimelineStage, timeline: AnimationTimeline, options: { set?: boolean } = {}) {
   const cues = [...timeline.cues].sort((a, b) => a.t - b.t)
@@ -124,6 +130,20 @@ export function timelinePlayer(stage: TimelineStage, timeline: AnimationTimeline
   const mouths = timeline.mouthBy?.map((letters, m) => speechMouthTrack(letters, { fps: timeline.fps, size: timeline.emphasisBy?.[m] }))
   if (timeline.cast?.length) stage.setCast(timeline.cast)
   else stage.setLook(timeline.look, true)
+  stage.setCameraLife({ handheld: timeline.handheld ?? 0 })
+  // Where each member stands, and the walk each is on: from, to, when it started and how long it takes.
+  const placed = Array.from({ length: members }, (_, m) => ({ x: timeline.cast?.[m]?.x ?? 0, z: timeline.cast?.[m]?.z ?? 0 }))
+  const walks: ({ fromX: number; fromZ: number; toX: number; toZ: number; arc: number; start: number; seconds: number } | null)[] = placed.map(() => null)
+  /** Share of the way along a walk at q in 0..1: eases in and out over its first and last fifth, steady between. */
+  const along = (q: number) => {
+    const e = 0.2
+    const v = 1 / (1 - e)
+    if (q <= 0) return 0
+    if (q >= 1) return 1
+    if (q < e) return (v * q * q) / (2 * e)
+    if (q > 1 - e) return 1 - (v * (1 - q) * (1 - q)) / (2 * e)
+    return v * (q - e / 2)
+  }
   // Claws stay out of bodies, their own and each other's.
   const everyone = Array.from({ length: members }, (_, m) => stage.member(m)).filter((c): c is NonNullable<typeof c> => Boolean(c))
   for (const c of everyone) c.avoidContacts(true, everyone.filter((o) => o !== c).flatMap((o) => o.contacts()))
@@ -148,6 +168,11 @@ export function timelinePlayer(stage: TimelineStage, timeline: AnimationTimeline
     if (cue.yaw !== undefined) stage.setMemberYaw(who, cue.yaw)
     if (cue.spin !== undefined) stage.setSpin(cue.spin)
     if (cue.look !== undefined) character?.lookAt(cue.look)
+    if (cue.shake) stage.setCameraLife({ shake: cue.shake })
+    if (cue.walk) {
+      const at = placed[who]
+      if (at) walks[who] = { fromX: at.x, fromZ: at.z, toX: cue.walk.x, toZ: cue.walk.z ?? at.z, arc: cue.walk.arc ?? 0, start: cue.t, seconds: Math.max(0.2, cue.walk.seconds) }
+    }
   }
   return {
     /** Resolves when the set's art has loaded; wait for it before the first frame. */
@@ -159,6 +184,25 @@ export function timelinePlayer(stage: TimelineStage, timeline: AnimationTimeline
         drawn++
         const t = drawn * dt
         while (next < cues.length && cues[next].t <= t + 1e-6) apply(cues[next++])
+        // Walks: move each walker along its path and tell its legs how fast it is going.
+        walks.forEach((w, m) => {
+          if (!w) return
+          const q = (t - w.start) / w.seconds
+          const s = along(q)
+          // `arc` bows the path toward the back (negative) or front, to pass round someone in the way.
+          const pathAt = (u: number) => ({ x: w.fromX + (w.toX - w.fromX) * u, z: w.fromZ + (w.toZ - w.fromZ) * u + w.arc * Math.sin(Math.PI * Math.min(1, Math.max(0, u))) })
+          const { x, z } = pathAt(s)
+          const a = pathAt(along(q - 0.01))
+          const b = pathAt(along(q + 0.01))
+          const vx = (b.x - a.x) / (0.02 * w.seconds)
+          const vz = (b.z - a.z) / (0.02 * w.seconds)
+          placed[m] = { x, z }
+          stage.setMemberPosition(m, x, z)
+          if (q >= 1) {
+            walks[m] = null
+            stage.member(m)?.setWalk(null)
+          } else stage.member(m)?.setWalk({ x: vx, z: vz })
+        })
         for (let m = 0; m < members; m++) {
           const track = timeline.talkBy ? timeline.talkBy[m] : m === 0 ? timeline.talk : undefined
           const shape = timeline.mouthBy?.[m]?.[drawn]

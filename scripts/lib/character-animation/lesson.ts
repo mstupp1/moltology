@@ -55,7 +55,7 @@ export const LOOKS = ['camera', 'wander', 'left', 'right', 'down', 'up'] as cons
 export type LessonLook = (typeof LOOKS)[number]
 export const FRAMES = ['center', 'left', 'right'] as const
 export type LessonFrame = (typeof FRAMES)[number]
-export const MOVES: readonly CameraMove[] = ['cut', 'glide', 'push-in', 'pull-out']
+export const MOVES: readonly CameraMove[] = ['cut', 'glide', 'push-in', 'pull-out', 'crash']
 export const MARKS = ['left', 'center', 'right'] as const
 export type Mark = (typeof MARKS)[number]
 /** Where each mark stands on the floor, in world units. */
@@ -69,6 +69,30 @@ export function markPosition(mark: Mark, castCount: number): { x: number; z: num
     return { x: 0, z: -0.85 }
   }
   return { x: MARK_X[mark], z: 0 }
+}
+
+/** Places just out of frame, for entrances and exits. */
+export const OFF_STAGE = ['off-left', 'off-right'] as const
+export type OffStage = (typeof OFF_STAGE)[number]
+/** Far enough out that even the wide two-shot can't see a character standing there. */
+const OFF_X = 3.6
+
+/** Where a mark or an off-stage place is on the floor. */
+export function spotPosition(spot: Mark | OffStage, castCount: number): { x: number; z: number } {
+  if (spot === 'off-left') return { x: -OFF_X, z: 0 }
+  if (spot === 'off-right') return { x: OFF_X, z: 0 }
+  return markPosition(spot, castCount)
+}
+
+/** How fast a character walks between marks, in world units a second. */
+const WALK_SPEED = 1.5
+
+/** A walk to a mark, or off stage, starting on a word of the line (or as the scene starts). */
+export interface WalkDirection {
+  to: Mark | OffStage
+  word?: number
+  /** How long the walk takes; default from the distance at a steady scuttle. */
+  seconds?: number
 }
 /** The narrator: a voice with no body, so no mouth moves while it speaks. */
 export const NARRATOR = 'narrator'
@@ -91,6 +115,7 @@ export type FaceDirection = FaceName | { face: FaceName; word?: number }[]
 export interface CharacterDirection {
   pose?: AvatarPose
   face?: FaceDirection
+  walk?: WalkDirection
   react?: { kind: Reaction; word?: number; side?: 1 | -1 }[]
   /** Hand-placed talking gestures, each on a word of the line. Any here replace the automatic ones. */
   gesture?: { kind: Gesture; word?: number; side?: 1 | -1 }[]
@@ -120,6 +145,10 @@ export interface LessonScene {
   pose?: AvatarPose
   /** Face for the scene's subject (see FaceDirection). Default: keep the last one. */
   face?: FaceDirection
+  /** The scene's subject walks to a mark or off stage. */
+  walk?: WalkDirection
+  /** A crash zoom on a word: the camera rams in (1.45x by default) with a jolt, and holds there. */
+  punch?: { word: number; zoom?: number }
   /** Reactions, each on a word of this scene's line (0-based), or at the start without one. */
   react?: { kind: Reaction; word?: number; side?: 1 | -1 }[]
   /** Hand-placed talking gestures on words of the line; any here replace the automatic ones. */
@@ -197,6 +226,8 @@ export interface Lesson {
   turnGap?: number
   /** Seconds of picture after the last word (default 0.8 for lessons, 0.3 for comedy sketches). */
   tail?: number
+  /** Handheld camera drift (0 locked off, 1 subtle, the default; Molt Pod reactions default to 0). */
+  handheld?: number
   /** Ambient music volume (default 0.14 for lessons, 0 for dry comedy sketches). */
   bgVolume?: number
   /** Optional Zernio queue ID override saved into draft.json. */
@@ -211,6 +242,8 @@ export interface Lesson {
 export interface CastSpot {
   id: string
   at: Mark
+  /** Start out of frame and enter with a `walk` (usually to `at`). */
+  from?: OffStage
   equipment?: Record<string, { visualKey: string; rarity: string }>
 }
 
@@ -326,6 +359,11 @@ export function lessonProblems(lesson: Lesson): string[] {
   if (!ids.includes(lesson.host)) problems.push('cast must include the host')
   if (new Set(cast.map((c) => c.at)).size !== cast.length) problems.push('each cast member needs their own mark')
   if (cast.some((c) => !MARKS.includes(c.at))) problems.push(`cast marks are ${MARKS.join(', ')}`)
+  for (const c of cast) {
+    if (c.from && !OFF_STAGE.includes(c.from)) problems.push(`${c.id} starts "${c.from}"; entrances start ${OFF_STAGE.join(' or ')}`)
+    const walks = (lesson.scenes ?? []).some((sc) => (speakerOf(lesson, sc) === c.id || (speakerOf(lesson, sc) === NARRATOR && c.id === lesson.host) ? sc.walk : sc.act?.[c.id]?.walk))
+    if (c.from && !walks) problems.push(`${c.id} starts off stage but never walks on`)
+  }
   if (lesson.acting && !ACTING.includes(lesson.acting)) problems.push(`acting "${lesson.acting}" is not one of ${ACTING.join(', ')}`)
   if (lesson.tag !== undefined && (typeof lesson.tag !== 'string' || lesson.tag.length > 32)) problems.push('tag is a short label of at most 32 characters')
   if (lesson.set && !SET_NAMES.includes(lesson.set)) problems.push(`set "${lesson.set}" is not one of ${SET_NAMES.join(', ')}`)
@@ -390,6 +428,8 @@ export function lessonProblems(lesson: Lesson): string[] {
     if (scene.frame && !FRAMES.includes(scene.frame)) problems.push(`${at} frame "${scene.frame}" is not one of ${FRAMES.join(', ')}`)
     if (scene.speaker && scene.speaker !== NARRATOR && !ids.includes(scene.speaker)) problems.push(`${at} speaker "${scene.speaker}" is not in the cast`)
     if (scene.focus && scene.focus !== 'all' && !ids.includes(scene.focus)) problems.push(`${at} focus "${scene.focus}" is not in the cast`)
+    if (scene.punch && (typeof scene.punch.word !== 'number' || scene.punch.word < 0 || scene.punch.word >= wordsOf(scene.line ?? '').length)) problems.push(`${at} punch word ${scene.punch.word} is outside its line`)
+    if (scene.punch?.zoom !== undefined && !(scene.punch.zoom >= 1.1 && scene.punch.zoom <= 2.2)) problems.push(`${at} punch zoom should be 1.1 to 2.2`)
     const count = wordsOf(scene.line ?? '').length
     const directions: [string, CharacterDirection][] = [['scene', scene], ...Object.entries(scene.act ?? {})]
     for (const [who, d] of directions) {
@@ -401,6 +441,11 @@ export function lessonProblems(lesson: Lesson): string[] {
       const talking = !scene.sourceClip && (who === 'scene' ? speakerOf(lesson, scene) !== NARRATOR : who === speakerOf(lesson, scene))
       if (talking && d.pose === 'think') problems.push(`${at}: the speaker can't use the think pose (its claw covers the mouth); give it to a listener`)
       if (d.acting && !ACTING.includes(d.acting)) problems.push(`${at} acting "${d.acting}" is not one of ${ACTING.join(', ')}`)
+      if (d.walk) {
+        if (![...MARKS, ...OFF_STAGE].includes(d.walk.to)) problems.push(`${at} walk to "${d.walk.to}" is not one of ${[...MARKS, ...OFF_STAGE].join(', ')}`)
+        if (d.walk.word !== undefined && (scene.sourceClip || d.walk.word < 0 || d.walk.word >= count)) problems.push(`${at} walk word ${d.walk.word} is outside its ${count}-word line`)
+        if (d.walk.seconds !== undefined && !(d.walk.seconds >= 0.3 && d.walk.seconds <= 6)) problems.push(`${at} walk seconds should be 0.3 to 6`)
+      }
       for (const f of facesOf(d.face)) {
         if (!isFace(f.face)) problems.push(`${at} face "${f.face}" is not one of ${FACES.join(', ')}`)
         if (f.word !== undefined && (scene.sourceClip || f.word < 0 || f.word >= count)) problems.push(`${at} face word ${f.word} is outside its ${count}-word line`)
@@ -575,7 +620,12 @@ export function buildTimeline(
   const fps = options.fps
   const cast = castOf(lesson)
   const index = new Map(cast.map((c, i) => [c.id, i]))
-  const xOf = (id: string) => markPosition(cast[index.get(id)!].at, cast.length).x
+  const homeX = (id: string) => markPosition(cast[index.get(id)!].at, cast.length).x
+  // Where everyone stands as the current scene starts (walks move them) and where they end it.
+  const startOf = (c: CastSpot) => spotPosition(c.from ?? c.at, cast.length)
+  let here = new Map(cast.map((c) => [c.id, startOf(c)]))
+  let after = here
+  const xOf = (id: string) => here.get(id)!.x
   const lastWord = words.length ? words[words.length - 1].endMs / 1000 : 0
   const lastClipEnd = options.clipWindows ? Math.max(0, ...Object.values(options.clipWindows).map((w) => w.end)) : 0
   const longest = Math.max(0, ...talkBy.map((t) => t.length))
@@ -610,8 +660,23 @@ export function buildTimeline(
     // A two-shot takes in everyone; other shots go to whoever is talking.
     const focus = scene.focus ?? (scene.shot === 'two' && !solo ? 'all' : speaker !== NARRATOR ? speaker : solo ? lesson.host : 'all')
     const shot = SHOTS[scene.shot]
-    // Centre the camera on its subject (or between everyone), then nudge for the frame setting.
-    const centre = focus === 'all' ? cast.reduce((sum, c) => sum + markPosition(c.at, cast.length).x, 0) / cast.length : xOf(focus)
+    // Walks in this scene: everyone ends it where their walk takes them.
+    here = after
+    after = new Map(here)
+    const walkOf = (id: string) => (id === subject ? scene.walk : scene.act?.[id]?.walk)
+    for (const member of cast) {
+      const w = walkOf(member.id)
+      if (w) after.set(member.id, spotPosition(w.to, cast.length))
+    }
+    // Centre the camera on its subject (or between everyone on stage), then nudge for the frame
+    // setting. It frames where people end up, so an entrance walks into a shot that waits for it.
+    const onStage = cast.filter((c) => Math.abs(after.get(c.id)!.x) < OFF_X - 0.5)
+    const centre =
+      focus === 'all'
+        ? onStage.reduce((sum, c) => sum + after.get(c.id)!.x, 0) / Math.max(1, onStage.length)
+        : Math.abs(after.get(focus)!.x) < OFF_X - 0.5
+          ? after.get(focus)!.x
+          : xOf(focus)
     const pan = centre + PAN[scene.frame ?? 'center']
     // The opening shot looks a little higher, so the characters stand lower in the frame and the
     // hook headline has room above them. It holds for the whole first scene and goes on the cut to
@@ -647,7 +712,17 @@ export function buildTimeline(
     } else if (move === 'pull-out') {
       cues.push({ t: t0, camera: { ...camera, zoom: zoom * 1.22, cut: true } })
       cues.push({ t: t0 + 0.04, camera: { ...camera, rate: 0.9 } })
+    } else if (move === 'crash') {
+      // A crash zoom: open well wide, ram into the shot in a fifth of a second and jolt on arrival.
+      cues.push({ t: t0, camera: { ...camera, zoom: zoom * 0.62, cut: true } })
+      cues.push({ t: t0 + 0.02, camera: { ...camera, rate: 16 } })
+      cues.push({ t: t0 + 0.16, shake: 1.2 })
     } else cues.push({ t: t0, camera: { ...camera, cut: move === 'cut' } })
+    if (scene.punch && !isClipScene) {
+      const at = Math.max(t0, words[firstWord + scene.punch.word].startMs / 1000 - 0.08)
+      cues.push({ t: at, camera: { ...camera, zoom: zoom * (scene.punch.zoom ?? 1.45), rate: 18 } })
+      cues.push({ t: at + 0.12, shake: 0.9 })
+    }
 
     for (const member of cast) {
       const who = index.get(member.id)!
@@ -675,6 +750,23 @@ export function buildTimeline(
         cues.push({ t: Math.max(t0, Math.min(at, t1)), who, face: f.face, ...(f.word === undefined && move === 'cut' ? { snap: true } : {}) })
       }
       cues.push({ t: t0, who, look: lookFor(member.id, look, partner) })
+      const walk = walkOf(member.id)
+      if (walk) {
+        const from = here.get(member.id)!
+        const to = after.get(member.id)!
+        const at = walk.word === undefined || isClipScene ? t0 : words[firstWord + walk.word].startMs / 1000
+        // Anyone standing in the way is passed round the back, upstage of them.
+        const lo = Math.min(from.x, to.x) + 0.3
+        const hi = Math.max(from.x, to.x) - 0.3
+        const inWay = cast.flatMap((c) => (c.id === member.id ? [] : [here.get(c.id)!, after.get(c.id)!])).filter((p) => p.x > lo && p.x < hi)
+        const front = inWay.some((p) => p.z > -0.4)
+        const back = inWay.some((p) => p.z <= -0.4)
+        // Behind those at the front; in front of a back-row character; well behind everyone if both.
+        const arc = front && back ? -2.1 : front ? -1.25 : back ? 0.9 : 0
+        const blocked = arc !== 0
+        const seconds = walk.seconds ?? Math.min(4.5, Math.max(0.6, (Math.hypot(to.x - from.x, to.z - from.z) + (blocked ? 1.2 : 0)) / WALK_SPEED))
+        cues.push({ t: Math.max(t0, at), who, walk: { x: to.x, z: to.z, seconds, ...(arc ? { arc } : {}) } })
+      }
       cues.push({ t: t0, who, yaw: deg(own.turn ?? facing) })
       if (!isClipScene) {
         for (const r of own.react ?? []) {
@@ -690,10 +782,10 @@ export function buildTimeline(
     }
     cues.push({ t: t0, spin: deg(scene.spin ?? 0) })
   })
-  cues.push(...actingCues(lesson, words, windows, cues, xOf))
+  cues.push(...actingCues(lesson, words, windows, cues, homeX))
   cues.sort((a, b) => a.t - b.t)
   const castLooks = cast.map((c) => {
-    const pos = markPosition(c.at, cast.length)
+    const pos = startOf(c)
     return { look: { ...looks[c.id], pose: firstPose(c.id) }, x: pos.x, ...(pos.z ? { z: pos.z } : {}) }
   })
   const tracks = cast.map((_, i) => (talkBy[i] ?? []).slice(0, frames))
@@ -713,6 +805,8 @@ export function buildTimeline(
       cast: solo ? undefined : castLooks,
       set: options.set ?? lesson.set,
       lighting: 'cinematic',
+      // The Molt Pod monitor is laid over the picture afterwards, so its studio camera stays locked.
+      handheld: lesson.handheld ?? (lesson.format === 'reaction' ? 0 : 1),
     },
     windows,
     hookEnd,
@@ -733,6 +827,8 @@ export function facesOf(face: FaceDirection | undefined): { face: FaceName; word
 const strip = (word: string) => word.replace(/[^a-z0-9']/gi, '')
 /** Words worth a gesture: long ones, numbers and anything said with an exclamation. */
 const stressed = (word: string) => strip(word).length >= 5 || /\d/.test(word) || /!$/.test(word)
+/** Words that say no, which a speaker shakes the head on. */
+const NEGATIONS = new Set(['no', 'not', 'never', 'nope', 'nothing', 'nobody', "don't", "can't", "won't", "isn't", "doesn't", "didn't", "aren't", 'cannot'])
 /** Tiny function words never carry a beat, however they are spelled. */
 const LIGHT = new Set(['because', 'through', 'without', 'another', 'something', 'anything', 'everything', 'really', 'should', 'would', 'could'])
 
@@ -794,7 +890,20 @@ export function actingCues(
             add(who, t, 'tilt', jitter(i * 31 + k) > 0.5 ? 1 : -1, scale)
             return
           }
-          if (!stressed(w.word) || LIGHT.has(strip(w.word).toLowerCase()) || !free(t)) return
+          const plain = strip(w.word).toLowerCase()
+          // "No", "never", "can't": a shake of the head. "You": a claw at whoever is meant, the
+          // other character in a dialogue, else the viewer.
+          if (NEGATIONS.has(plain) && free(t) && jitter(i * 41 + k * 5 + who) < 0.75) {
+            add(who, t, 'headshake', 1, scale * 0.9)
+            return
+          }
+          if ((plain === 'you' || plain === 'your' || plain === "you're") && !close && free(t) && jitter(i * 59 + k * 3 + who) < 0.45) {
+            const looksAtPartner = partner && (own.look ?? 'other') === 'other'
+            add(who, t, looksAtPartner ? 'point' : 'jab', looksAtPartner ? near : beats % 2 ? -1 : 1, scale * 0.85)
+            beats++
+            return
+          }
+          if (!stressed(w.word) || LIGHT.has(plain) || !free(t)) return
           const roll = jitter(i * 97 + k * 13 + who)
           let kind: Gesture
           if (close) kind = roll < 0.55 ? 'beat' : roll < 0.8 ? 'tilt' : 'nod'

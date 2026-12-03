@@ -87,11 +87,24 @@ export function holdCurve(p: number, rise: number, fall: number): number {
 }
 
 /** Talking gestures for scripted animation (character.ts plays them over the pose). */
-export const GESTURES = ['beat', 'open', 'offer', 'tilt', 'nod', 'shift'] as const
+export const GESTURES = ['beat', 'open', 'offer', 'tilt', 'nod', 'shift', 'point', 'jab', 'headshake', 'stop', 'clap', 'wave'] as const
 export type Gesture = (typeof GESTURES)[number]
 
 /** How long each gesture runs, in seconds. */
-export const GESTURE_SECONDS: Record<Gesture, number> = { beat: 0.6, open: 1.1, offer: 1.2, tilt: 1.3, nod: 0.8, shift: 1.6 }
+export const GESTURE_SECONDS: Record<Gesture, number> = {
+  beat: 0.6,
+  open: 1.1,
+  offer: 1.2,
+  tilt: 1.3,
+  nod: 0.8,
+  shift: 1.6,
+  point: 1.3,
+  jab: 0.9,
+  headshake: 1,
+  stop: 1.2,
+  clap: 0.9,
+  wave: 1.5,
+}
 
 /**
  * The shape of a gesture over p in 0..1: a slight pull back the other way, a quick rise to the

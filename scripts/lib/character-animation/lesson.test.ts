@@ -84,6 +84,47 @@ describe('animated lessons', () => {
     expect(lessonProblems(bad).some((p) => p.includes('reaction'))).toBe(false)
   })
 
+  it('walks a character on from off stage, round the back of whoever is in the way, and off again', () => {
+    const lesson = {
+      ...example,
+      cast: [
+        { id: example.host, at: 'left' as const, from: 'off-left' as const },
+        { id: 'kit', at: 'right' as const },
+      ],
+      scenes: example.scenes.map((s, i) => (i === 0 ? { ...s, walk: { to: 'left' as const } } : i === 3 ? { ...s, walk: { to: 'off-right' as const, word: 1 } } : s)),
+    }
+    expect(lessonProblems(lesson)).toEqual([])
+    const words = estimateWords(narrationOf(lesson))
+    const looks = { [example.host]: castLook(example.host), kit: castLook('kit') }
+    const { timeline, windows } = buildTimeline(lesson, looks, words, [[], []], { width: 540, height: 960, fps: 30 })
+    expect(timeline.cast?.[0].x).toBeLessThan(-3)
+    const walks = timeline.cues.filter((c) => c.walk)
+    expect(walks[0]).toMatchObject({ t: 0, who: 0, walk: { x: -1.05 } })
+    expect(walks[0].walk!.arc).toBeUndefined()
+    // The exit crosses Kit's mark, so it bows upstage behind them.
+    expect(walks[1].walk!.x).toBeGreaterThan(3)
+    expect(walks[1].walk!.arc).toBeLessThan(0)
+    expect(walks[1].t).toBeCloseTo(words[windows[3].firstWord + 1].startMs / 1000, 5)
+    const stuck = { ...lesson, scenes: example.scenes }
+    expect(lessonProblems(stuck)).toContain(`${example.host} starts off stage but never walks on`)
+  })
+
+  it('crash zooms and punches in on a word with a jolt', () => {
+    const scenes = example.scenes.map((s, i) => (i === 1 ? { ...s, move: 'crash' as const } : i === 2 ? { ...s, punch: { word: 1 } } : s))
+    const lesson = { ...example, scenes }
+    expect(lessonProblems(lesson)).toEqual([])
+    const words = estimateWords(narrationOf(lesson))
+    const { timeline, windows } = buildTimeline(lesson, { [example.host]: castLook(example.host) }, words, [[]], { width: 540, height: 960, fps: 30 })
+    const t1 = windows[1].start
+    const open = timeline.cues.find((c) => c.t === t1 && c.camera?.cut)!
+    const land = timeline.cues.find((c) => c.t > t1 && c.t < t1 + 0.05 && c.camera)!
+    expect(open.camera!.zoom).toBeLessThan(land.camera!.zoom)
+    expect(timeline.cues.some((c) => c.shake && c.t > t1 && c.t < t1 + 0.3)).toBe(true)
+    const punch = timeline.cues.find((c) => c.camera?.rate === 18)!
+    expect(punch.t).toBeCloseTo(words[windows[2].firstWord + 1].startMs / 1000 - 0.08, 5)
+    expect(timeline.handheld).toBe(1)
+  })
+
   it('writes a reel draft that reel:create accepts', () => {
     const draft = reelDraftFrom(example)
     expect(draft.scenePrompts).toHaveLength(6)
