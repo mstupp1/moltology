@@ -97,8 +97,8 @@ describe('Auth Split Landing Page Component (/auth)', () => {
     expect(screen.queryByLabelText(/password/i)).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^Continue with email$/i })).toBeInTheDocument()
 
-    // Verify Back to Home button on right
-    const backBtn = screen.getByText('Back to Home')
+    // Verify Back to home button on right
+    const backBtn = screen.getByText('Back to home')
     fireEvent.click(backBtn)
     expect(mockNavigate).toHaveBeenCalledWith({ to: '/' })
   })

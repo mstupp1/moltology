@@ -12,12 +12,11 @@ import { mapOAuthCallbackError } from '@/lib/auth-oauth-errors'
 import { takePendingSignup } from '@/lib/auth-email-verification'
 import { SIGN_IN_CODE_COPY, readSignInCodeFromHash } from '@/lib/auth-sign-in-code'
 import type { AuthSearch } from '@/lib/auth-search'
-import '@/styles/crt.css'
 import { getAuthJWTToken } from '@/lib/jwt'
 import { getUserProfileFn } from '@/lib/server/api'
 import { getAssetUrl } from '@/lib/assets'
 import { MainFooter } from '@/components/MainFooter'
-import { HudCard, HudButton, HeaderBrand } from '@/components/ui'
+import { HudButton, HeaderBrand } from '@/components/ui'
 import { HudGhostSkeleton } from '@/components/ui/HudGhostLoader'
 import { EmailCodeForm, type EmailCodeSignedIn } from '@/components/auth/EmailCodeForm'
 import { GoogleIcon } from '@/components/auth/GoogleIcon'
@@ -111,225 +110,167 @@ export default function AuthView({ search }: { search: AuthSearch }) {
       ? SIGN_IN_CODE_COPY.codeTitle
       : SIGN_IN_CODE_COPY.emailTitle[intent]
 
+  const benefits = [
+    {
+      icon: Activity,
+      title: 'Daily routine and streaks',
+      body: 'Eight small daily practices that keep your focus steady, even on busy weeks.',
+    },
+    {
+      icon: Cpu,
+      title: 'The Synaptic Oracle',
+      body: 'A calm guide for planning your day, getting unstuck, and talking through the Codex.',
+    },
+    {
+      icon: CheckCircle2,
+      title: 'Everything saved in one place',
+      body: 'Your progress, saved character, and conversations stay with your account.',
+    },
+  ]
+
+  const backHome = (
+    <button
+      type="button"
+      onClick={() => navigate({ to: '/' })}
+      className="inline-flex items-center gap-1.5 rounded-control px-2 py-1.5 -mr-2 text-ui font-medium text-ink-muted hover:text-ink hover:bg-surface-2 transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow"
+    >
+      <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+      <span>Back to home</span>
+    </button>
+  )
+
   return (
-    <div className="min-h-screen bg-abyss text-ink-body font-sans flex flex-col justify-between selection:bg-cyan-glow selection:text-abyss">
-      {/* Main Full-Height 50/50 Split Screen */}
-      <main className="relative flex-1 flex flex-col lg:flex-row w-full">
-        
-        {/* Left Half: Mobile-Optimized Full-Bleed Image Panel & HeaderBrand */}
-        <div className="relative w-full lg:w-1/2 min-h-0 lg:min-h-screen flex flex-col justify-between p-5 sm:p-8 lg:p-16 overflow-hidden border-b lg:border-b-0 lg:border-r border-line-subtle bg-abyss">
-          {/* Full-Bleed Background Image */}
+    <div className="min-h-dvh bg-abyss text-ink-body font-sans flex flex-col">
+      <main className="flex-1 flex flex-col lg:flex-row w-full">
+        {/* Pitch: below the form on phones, left half from 1024px */}
+        <section className="relative order-2 lg:order-1 w-full lg:w-1/2 lg:min-h-dvh flex flex-col px-4 sm:px-8 lg:px-16 py-10 lg:py-12 overflow-hidden border-t lg:border-t-0 lg:border-r border-line-subtle bg-surface-1 lg:bg-abyss">
           <img
             src={getAssetUrl('/images/benthic_abyss_hero.jpg')}
-            alt="The Synaptic Path - Benthic Sanctuary"
-            fetchPriority="high"
-            className="absolute inset-0 w-full h-full object-cover object-center opacity-40 mix-blend-luminosity scale-105"
+            alt=""
+            aria-hidden="true"
+            fetchPriority="low"
+            className="hidden lg:block absolute inset-0 w-full h-full object-cover object-center opacity-25"
           />
-          {/* Ambient Benthic Gradient Overlays */}
-          <div className="absolute inset-0 bg-gradient-to-t from-abyss via-abyss/85 to-abyss/50" />
-          <div className="absolute inset-0 bg-gradient-to-r from-transparent via-abyss/30 to-abyss/85" />
-          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_25%_25%,rgba(0,195,255,0.18),transparent_65%)]" />
+          <div className="hidden lg:block absolute inset-0 bg-gradient-to-t from-abyss via-abyss/80 to-abyss/40" />
 
-          {/* Top Brand Identity & Headlines */}
-          <div className="relative z-10 space-y-4 sm:space-y-6 max-w-xl">
-            {/* Shared Header Brand Component Linking Back to Home */}
-            <div className="pt-1 sm:pt-2">
-              <HeaderBrand
-                onClick={() => navigate({ to: '/' })}
-                logoSize="md"
-                className="hover:opacity-90 transition-opacity"
-              />
-            </div>
+          <div className="relative z-10 hidden lg:block">
+            <HeaderBrand
+              onClick={() => navigate({ to: '/' })}
+              logoSize="md"
+              className="hover:opacity-90 transition-opacity"
+            />
+          </div>
 
-            {/* Main Headline */}
-            <div className="space-y-2.5 sm:space-y-3 pt-1 sm:pt-2">
-              <h1 className="text-2xl sm:text-4xl lg:text-5xl font-semibold font-grotesk text-ink tracking-tight leading-[1.15]">
-                Leave the noise at the surface. <br />
-                <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 via-teal-200 to-white">
-                  Build a shell that holds.
-                </span>
+          <div className="relative z-10 my-auto max-w-lg space-y-8 lg:py-12">
+            <div className="space-y-3">
+              <h1 className="text-2xl lg:text-4xl font-semibold font-grotesk text-ink tracking-tight leading-tight">
+                Leave the noise at the surface. Build a shell that holds.
               </h1>
-              <p className="text-xs sm:text-base text-ink-body leading-relaxed font-sans">
-                Create a free account to track your daily routine, talk with the Oracle, and join a community that remembers everyone starts soft.
+              <p className="text-md lg:text-base text-ink-body leading-relaxed">
+                A free account for your daily routine, the Oracle, and a community that remembers everyone starts soft.
               </p>
             </div>
+
+            <ul className="space-y-5">
+              {benefits.map(({ icon: Icon, title: itemTitle, body }) => (
+                <li key={itemTitle} className="flex items-start gap-3.5">
+                  <span className="flex items-center justify-center w-9 h-9 shrink-0 rounded-control bg-surface-2 border border-line-subtle text-cyan-glow">
+                    <Icon className="w-4 h-4" aria-hidden="true" />
+                  </span>
+                  <div className="space-y-0.5">
+                    <h2 className="text-sm font-medium text-ink">{itemTitle}</h2>
+                    <p className="text-sm text-ink-muted leading-relaxed">{body}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
           </div>
 
-          {/* Middle: Prominent & Larger Value Propositions */}
-          <div className="relative z-10 my-6 sm:my-8 space-y-3 sm:space-y-4 max-w-xl">
-            <div className="flex items-start gap-3 sm:gap-4 p-3.5 sm:p-5 rounded-card bg-surface-1/80 hud-sheen border border-line-subtle backdrop-blur-md transition-all hover:border-line hover:bg-surface-2/80 shadow-sheen-inset">
-              <div className="p-2 sm:p-3 rounded-control bg-cyan-soft border border-line-subtle text-cyan-glow shrink-0">
-                <Activity className="w-4 h-4 sm:w-6 sm:h-6" />
-              </div>
-              <div className="space-y-0.5 sm:space-y-1">
-                <h2 className="eyebrow sm:text-base">
-                  Daily routine and streaks
-                </h2>
-                <p className="text-2xs sm:text-sm text-ink-body font-sans leading-relaxed">
-                  Eight small daily practices that keep your focus steady, even on busy weeks.
-                </p>
-              </div>
+          <div className="relative z-10 flex items-center gap-3 pt-5 border-t border-line-subtle max-w-lg">
+            <div className="flex -space-x-2">
+              <BrandIcon className="w-7 h-7 rounded-full border border-line-subtle bg-surface-2 object-cover" label="" />
+              <img className="w-7 h-7 rounded-full border border-line-subtle object-cover" src={getAssetUrl('/images/stage2_softshed.png')} alt="" />
+              <img className="w-7 h-7 rounded-full border border-line-subtle object-cover" src={getAssetUrl('/images/stage3_exoshell.png')} alt="" />
             </div>
+            <p className="text-xs text-ink-muted">
+              <span className="font-medium text-ink">Free to join. No card needed.</span> Leave any time.
+            </p>
+          </div>
+        </section>
 
-            <div className="flex items-start gap-3 sm:gap-4 p-3.5 sm:p-5 rounded-card bg-surface-1/80 hud-sheen border border-line-subtle backdrop-blur-md transition-all hover:border-line hover:bg-surface-2/80 shadow-sheen-inset">
-              <div className="p-2 sm:p-3 rounded-control bg-cyan-soft border border-line-subtle text-cyan-glow shrink-0">
-                <Cpu className="w-4 h-4 sm:w-6 sm:h-6" />
-              </div>
-              <div className="space-y-0.5 sm:space-y-1">
-                <h2 className="eyebrow sm:text-base">
-                  The Synaptic Oracle
-                </h2>
-                <p className="text-2xs sm:text-sm text-ink-body font-sans leading-relaxed">
-                  A calm guide for planning your day, getting unstuck, and talking through the Codex.
-                </p>
-              </div>
+        {/* Form: first on phones, right half from 1024px */}
+        <section className="order-1 lg:order-2 w-full lg:w-1/2 lg:min-h-dvh flex flex-col px-4 sm:px-8 lg:px-14 pt-3 pb-8 sm:pt-6 lg:py-12">
+          <div className="w-full max-w-md mx-auto flex items-center justify-between lg:justify-end min-h-12">
+            <div className="lg:hidden">
+              <HeaderBrand onClick={() => navigate({ to: '/' })} logoSize="sm" />
             </div>
-
-            <div className="flex items-start gap-3 sm:gap-4 p-3.5 sm:p-5 rounded-card bg-surface-1/80 hud-sheen border border-line-subtle backdrop-blur-md transition-all hover:border-line hover:bg-surface-2/80 shadow-sheen-inset">
-              <div className="p-2 sm:p-3 rounded-control bg-cyan-soft border border-line-subtle text-cyan-glow shrink-0">
-                <CheckCircle2 className="w-4 h-4 sm:w-6 sm:h-6" />
-              </div>
-              <div className="space-y-0.5 sm:space-y-1">
-                <h2 className="eyebrow sm:text-base">
-                  Everything saved in one place
-                </h2>
-                <p className="text-2xs sm:text-sm text-ink-body font-sans leading-relaxed">
-                  Your progress, audit readings, saved character, and conversations stay with your account.
-                </p>
-              </div>
-            </div>
+            {backHome}
           </div>
 
-          {/* Bottom: Warm ground line */}
-          <div className="relative z-10 pt-3 sm:pt-4 border-t border-line-subtle flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-4 max-w-xl">
-            <div className="flex items-center gap-2.5 sm:gap-3">
-              <div className="flex -space-x-2">
-                <BrandIcon className="w-7 h-7 sm:w-8 sm:h-8 rounded-full border border-line object-cover" label="Ascendant 1" />
-                <img className="w-7 h-7 sm:w-8 sm:h-8 rounded-full border border-line object-cover" src={getAssetUrl('/images/stage2_softshed.png')} alt="Ascendant 2" />
-                <img className="w-7 h-7 sm:w-8 sm:h-8 rounded-full border border-line object-cover" src={getAssetUrl('/images/stage3_exoshell.png')} alt="Ascendant 3" />
-              </div>
-              <div className="text-2xs sm:text-xs">
-                <p className="text-ink font-semibold font-grotesk">Free to join. No card needed.</p>
-              </div>
-            </div>
-
-            <div className="text-2xs sm:text-xs text-ink-body italic max-w-xs font-sans">
-              Everyone down here started soft. Bring one habit you are ready to drop.
-            </div>
-          </div>
-        </div>
-
-        {/* Right Half: Greenish Scanline Backdrop + Responsive Form Card */}
-        <div className="relative w-full lg:w-1/2 min-h-0 lg:min-h-screen flex flex-col items-center justify-center p-4 sm:p-8 lg:p-14 py-8 sm:py-12 bg-abyss overflow-hidden">
-          {/* Ambient Greenish CRT Scanlines & Glow Overlay from Homepage */}
-          <div className="absolute inset-0 bg-benthic-vignette pointer-events-none z-0 opacity-70" />
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(0,195,255,0.14)_0%,transparent_75%)] pointer-events-none z-0" />
-          <div className="absolute inset-0 bg-sacred-grid pointer-events-none z-0 opacity-20" />
-          <div className="absolute inset-0 crt-scanlines pointer-events-none z-0 opacity-35 sm:opacity-45" />
-
-          {/* Quick Back-to-Home Top Right Control */}
-          <div className="w-full max-w-md mb-3 sm:mb-4 flex justify-end items-center z-10">
-            <button
-              type="button"
-              onClick={() => navigate({ to: '/' })}
-              className="inline-flex items-center gap-1.5 rounded-control text-xs text-ink-muted hover:text-ink transition-colors font-sans cursor-pointer py-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              <span>Back to Home</span>
-            </button>
-          </div>
-
-          <div className="w-full max-w-md my-auto relative z-10">
+          <div className="w-full max-w-md mx-auto my-auto pt-4 sm:pt-8 lg:pt-0">
             {session.isPending ? (
-              <HudCard
-                variant="teal"
-                className="relative w-full p-5 sm:p-8 rounded-panel bg-surface-1 border-line-subtle shadow-[0_20px_60px_rgba(0,0,0,0.5)] space-y-4"
+              <div
+                className="w-full p-5 sm:p-8 rounded-panel bg-surface-1 border border-line-subtle space-y-4"
                 data-testid="auth-session-skeleton"
               >
-                <HudGhostSkeleton variant="cyan" preset="heading" width="55%" height={28} className="mx-auto" />
+                <HudGhostSkeleton variant="neutral" preset="heading" width="55%" height={28} className="mx-auto" />
                 <HudGhostSkeleton variant="neutral" preset="text" width="70%" height={14} className="mx-auto" />
                 <HudGhostSkeleton variant="neutral" preset="button" width="100%" height={44} />
-                <HudGhostSkeleton variant="cyan" preset="button" width="100%" height={44} />
-              </HudCard>
+                <HudGhostSkeleton variant="neutral" preset="button" width="100%" height={44} />
+              </div>
             ) : (
-              <HudCard
-                variant="teal"
-                className="relative w-full p-5 sm:p-8 rounded-panel bg-surface-1 border-line-subtle shadow-[0_20px_60px_rgba(0,0,0,0.5)]"
-              >
-              {/* Header */}
-              <div className="text-center mb-5 sm:mb-6">
-                <GlowEmblem size={56} className="mb-4 sm:mb-5" />
-                <h2 className="text-xl sm:text-2xl font-semibold font-grotesk text-ink tracking-tight">
-                  {title}
-                </h2>
-                {step === 'email' && !fromLink ? (
-                  <p className="eyebrow mt-1">{SIGN_IN_CODE_COPY.emailSubtitle}</p>
+              <div className="w-full p-5 sm:p-8 rounded-panel bg-surface-1 border border-line-subtle">
+                <div className="text-center mb-6">
+                  <GlowEmblem size={48} className="mb-4" />
+                  <h2 className="text-xl sm:text-2xl font-semibold font-grotesk text-ink tracking-tight">
+                    {title}
+                  </h2>
+                  {step === 'email' && !fromLink ? (
+                    <p className="mt-1.5 text-sm text-ink-muted">{SIGN_IN_CODE_COPY.emailSubtitle}</p>
+                  ) : null}
+                </div>
+
+                {search.invitedBy && step === 'email' && !fromLink && (
+                  <p className="mb-4 rounded-control border border-line-subtle bg-cyan-soft p-3 text-sm text-ink-body">
+                    Invited by <strong className="font-medium text-ink">{search.invitedBy}</strong>. After signing in or creating your account, you can send them a friend request.
+                  </p>
+                )}
+
+                {isGoogleAuthEnabled() && step === 'email' && !fromLink && (
+                  <div className="mb-5 space-y-5">
+                    <HudButton variant="dark" size="lg" fullWidth onClick={handleGoogleSignIn} icon={<GoogleIcon />}>
+                      Continue with Google
+                    </HudButton>
+                    <div className="flex items-center gap-3" aria-hidden="true">
+                      <div className="h-px flex-1 bg-line-subtle" />
+                      <span className="text-xs text-ink-muted">or</span>
+                      <div className="h-px flex-1 bg-line-subtle" />
+                    </div>
+                  </div>
+                )}
+
+                {linkReady ? (
+                  <EmailCodeForm
+                    key={linkCode ? 'link' : 'form'}
+                    intent={intent}
+                    destination={defaultDestination}
+                    linkEmail={linkCode ? search.email : null}
+                    linkCode={linkCode}
+                    externalError={error}
+                    onStepChange={(next) => {
+                      setStep(next)
+                      setError(null)
+                    }}
+                    onSignedIn={handleCodeSignedIn}
+                  />
                 ) : null}
               </div>
-
-              {search.invitedBy && step === 'email' && !fromLink && (
-                <p className="mb-4 rounded-control border border-cyan-glow/30 bg-cyan-soft p-3 text-sm text-ink-body">
-                  Invited by <strong>{search.invitedBy}</strong>. After signing in or creating your account, you can send them a friend request.
-                </p>
-              )}
-
-              {/* Google OAuth Option */}
-              {isGoogleAuthEnabled() && step === 'email' && !fromLink && (
-              <div className="mb-5 space-y-4">
-                <HudButton
-                  variant="dark"
-                  fullWidth
-                  onClick={handleGoogleSignIn}
-                  icon={<GoogleIcon />}
-                >
-                  Continue with Google
-                </HudButton>
-
-                {/* Standard Centered OR Divider */}
-                <div className="relative flex items-center justify-center my-3">
-                  <div className="border-t border-line-subtle w-full" />
-                  <span className="bg-surface-1 px-3 text-xs text-ink-muted font-semibold absolute">
-                    OR
-                  </span>
-                </div>
-              </div>
-              )}
-
-              {linkReady ? (
-                <EmailCodeForm
-                  key={linkCode ? 'link' : 'form'}
-                  intent={intent}
-                  destination={defaultDestination}
-                  linkEmail={linkCode ? search.email : null}
-                  linkCode={linkCode}
-                  externalError={error}
-                  onStepChange={(next) => {
-                    setStep(next)
-                    setError(null)
-                  }}
-                  onSignedIn={handleCodeSignedIn}
-                />
-              ) : null}
-              </HudCard>
             )}
-
-            {/* Landing Page Trust Strip */}
-            <div className="mt-4 flex flex-wrap items-center justify-center gap-2 sm:gap-4 text-2xs text-ink-muted text-center">
-              <span>✓ Free account</span>
-              <span className="hidden sm:inline">·</span>
-              <span>✓ Daily routine &amp; Oracle</span>
-              <span className="hidden sm:inline">·</span>
-              <span>✓ Leave any time</span>
-            </div>
           </div>
-        </div>
-
+        </section>
       </main>
 
-      {/* Main Footer */}
       <MainFooter />
     </div>
   )
 }
-
-
