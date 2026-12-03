@@ -3,7 +3,7 @@ import React, { useState, useEffect } from 'react'
 import { BrandIcon } from '@/components/ui/BrandMark'
 import { GlowEmblem } from '@/components/ui/GlowEmblem'
 import { useNavigate } from '@tanstack/react-router'
-import { Activity, Cpu, CheckCircle2, ArrowLeft } from 'lucide-react'
+import { ArrowLeft, ListChecks, MessageCircle, Shell, Users } from 'lucide-react'
 import { authClient } from '@/lib/auth-client'
 import { isGoogleAuthEnabled } from '@/lib/auth-config'
 import { useAuthSession } from '@/hooks/useAuthSession'
@@ -20,6 +20,46 @@ import { HudButton, HeaderBrand } from '@/components/ui'
 import { HudGhostSkeleton } from '@/components/ui/HudGhostLoader'
 import { EmailCodeForm, type EmailCodeSignedIn } from '@/components/auth/EmailCodeForm'
 import { GoogleIcon } from '@/components/auth/GoogleIcon'
+
+const AUTH_SCENE = '/images/auth/auth-scene-shed.jpg'
+
+const PITCH = {
+  signup: {
+    headline: 'Shed the forty-seven open tabs.',
+    body: 'A free account gets you a daily routine that takes minutes, an Oracle to think out loud with, and people working on the same things you are.',
+    footer: 'Free to join. No card needed.',
+    footerNote: 'Leave any time.',
+  },
+  login: {
+    headline: 'Your spot on the seabed is saved.',
+    body: 'Your streak, your crab and your Oracle chats are right where you left them.',
+    footer: 'Pick up where you left off.',
+    footerNote: 'Today’s practices are waiting.',
+  },
+} as const
+
+const BENEFITS = [
+  {
+    icon: ListChecks,
+    title: 'Eight small practices a day',
+    body: 'Pick your one thing, do some deep work, close the day. Most take a minute or two.',
+  },
+  {
+    icon: MessageCircle,
+    title: 'An Oracle to think out loud with',
+    body: 'Plan your week, get unstuck, or ask what a Codex passage means. Free every day.',
+  },
+  {
+    icon: Shell,
+    title: 'A crab that grows with you',
+    body: 'Build your own 3D character. Every finished day adds XP and levels it up.',
+  },
+  {
+    icon: Users,
+    title: 'A forum that stays kind',
+    body: 'Share wins and setbacks with members who all started somewhere.',
+  },
+] as const
 
 export default function AuthView({ search }: { search: AuthSearch }) {
   const toast = useOptionalToast()?.toast
@@ -110,23 +150,7 @@ export default function AuthView({ search }: { search: AuthSearch }) {
       ? SIGN_IN_CODE_COPY.codeTitle
       : SIGN_IN_CODE_COPY.emailTitle[intent]
 
-  const benefits = [
-    {
-      icon: Activity,
-      title: 'Daily routine and streaks',
-      body: 'Eight small daily practices that keep your focus steady, even on busy weeks.',
-    },
-    {
-      icon: Cpu,
-      title: 'The Synaptic Oracle',
-      body: 'A calm guide for planning your day, getting unstuck, and talking through the Codex.',
-    },
-    {
-      icon: CheckCircle2,
-      title: 'Everything saved in one place',
-      body: 'Your progress, saved character, and conversations stay with your account.',
-    },
-  ]
+  const pitch = PITCH[intent]
 
   const backHome = (
     <button
@@ -144,14 +168,15 @@ export default function AuthView({ search }: { search: AuthSearch }) {
       <main className="flex-1 flex flex-col lg:flex-row w-full">
         {/* Pitch: below the form on phones, left half from 1024px */}
         <section className="relative order-2 lg:order-1 w-full lg:w-1/2 lg:min-h-dvh flex flex-col px-4 sm:px-8 lg:px-16 py-10 lg:py-12 overflow-hidden border-t lg:border-t-0 lg:border-r border-line-subtle bg-surface-1 lg:bg-abyss">
+          {/* Desktop: the scene fills the panel, crab and shed shell along the bottom */}
           <img
-            src={getAssetUrl('/images/benthic_abyss_hero.jpg')}
+            src={getAssetUrl(AUTH_SCENE)}
             alt=""
             aria-hidden="true"
             fetchPriority="low"
-            className="hidden lg:block absolute inset-0 w-full h-full object-cover object-center opacity-25"
+            className="hidden lg:block absolute inset-0 w-full h-full object-cover object-bottom opacity-90"
           />
-          <div className="hidden lg:block absolute inset-0 bg-gradient-to-t from-abyss via-abyss/80 to-abyss/40" />
+          <div className="hidden lg:block absolute inset-0 bg-gradient-to-b from-abyss/90 via-abyss/30 via-50% to-abyss/50" />
 
           <div className="relative z-10 hidden lg:block">
             <HeaderBrand
@@ -161,25 +186,30 @@ export default function AuthView({ search }: { search: AuthSearch }) {
             />
           </div>
 
-          <div className="relative z-10 my-auto max-w-lg space-y-8 lg:py-12">
+          <div className="relative z-10 max-w-lg lg:max-w-xl space-y-8 lg:space-y-7 lg:pt-12 lg:pb-12 lg:mb-auto">
+            {/* Phone: a cropped strip of the same scene above the pitch */}
+            <img
+              src={getAssetUrl(AUTH_SCENE)}
+              alt="A crab on a dark seabed beside the shell it just shed"
+              loading="lazy"
+              className="lg:hidden w-full aspect-[16/9] object-cover object-bottom rounded-card border border-line-subtle"
+            />
             <div className="space-y-3">
               <h1 className="text-2xl lg:text-4xl font-semibold font-grotesk text-ink tracking-tight leading-tight">
-                Leave the noise at the surface. Build a shell that holds.
+                {pitch.headline}
               </h1>
-              <p className="text-md lg:text-base text-ink-body leading-relaxed">
-                A free account for your daily routine, the Oracle, and a community that remembers everyone starts soft.
-              </p>
+              <p className="text-md lg:text-base text-ink-body leading-relaxed">{pitch.body}</p>
             </div>
 
-            <ul className="space-y-5">
-              {benefits.map(({ icon: Icon, title: itemTitle, body }) => (
-                <li key={itemTitle} className="flex items-start gap-3.5">
+            <ul className="grid gap-5 lg:grid-cols-2 lg:gap-3">
+              {BENEFITS.map(({ icon: Icon, title: itemTitle, body }) => (
+                <li key={itemTitle} className="flex items-start lg:items-center gap-3.5 lg:gap-3">
                   <span className="flex items-center justify-center w-9 h-9 shrink-0 rounded-control bg-surface-2 border border-line-subtle text-cyan-glow">
                     <Icon className="w-4 h-4" aria-hidden="true" />
                   </span>
                   <div className="space-y-0.5">
                     <h2 className="text-sm font-medium text-ink">{itemTitle}</h2>
-                    <p className="text-sm text-ink-muted leading-relaxed">{body}</p>
+                    <p className="text-sm text-ink-muted leading-relaxed lg:hidden">{body}</p>
                   </div>
                 </li>
               ))}
@@ -193,7 +223,7 @@ export default function AuthView({ search }: { search: AuthSearch }) {
               <img className="w-7 h-7 rounded-full border border-line-subtle object-cover" src={getAssetUrl('/images/stage3_exoshell.png')} alt="" />
             </div>
             <p className="text-xs text-ink-muted">
-              <span className="font-medium text-ink">Free to join. No card needed.</span> Leave any time.
+              <span className="font-medium text-ink">{pitch.footer}</span> {pitch.footerNote}
             </p>
           </div>
         </section>

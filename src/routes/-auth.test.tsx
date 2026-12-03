@@ -84,11 +84,12 @@ describe('Auth Split Landing Page Component (/auth)', () => {
     expect(mockNavigate).toHaveBeenCalledWith({ to: '/' })
 
     // Verify Headline & Value Props
-    expect(screen.getByRole('heading', { name: /Leave the noise at the surface/i })).toBeInTheDocument()
-    expect(screen.getByText(/Daily routine and streaks/i)).toBeInTheDocument()
-    expect(screen.getByText(/The Synaptic Oracle/i)).toBeInTheDocument()
-    expect(screen.getByText(/Everything saved in one place/i)).toBeInTheDocument()
-    expect(screen.getByText(/Free to join\. No card needed\./i)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /Your spot on the seabed is saved/i })).toBeInTheDocument()
+    expect(screen.getByText(/Eight small practices a day/i)).toBeInTheDocument()
+    expect(screen.getByText(/An Oracle to think out loud with/i)).toBeInTheDocument()
+    expect(screen.getByText(/A crab that grows with you/i)).toBeInTheDocument()
+    expect(screen.getByText(/A forum that stays kind/i)).toBeInTheDocument()
+    expect(screen.getByText(/Pick up where you left off\./i)).toBeInTheDocument()
 
     // Verify Auth Card on right
     expect(screen.getByRole('heading', { name: /Welcome Back/i })).toBeInTheDocument()
@@ -109,6 +110,8 @@ describe('Auth Split Landing Page Component (/auth)', () => {
 
     expect(screen.queryByRole('tab')).not.toBeInTheDocument()
     expect(screen.getByRole('heading', { name: /Create account/i })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /Shed the forty-seven open tabs/i })).toBeInTheDocument()
+    expect(screen.getByText(/Free to join\. No card needed\./i)).toBeInTheDocument()
     expect(screen.getByRole('checkbox')).toBeInTheDocument()
   })
 
