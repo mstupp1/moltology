@@ -1454,8 +1454,8 @@ export function buildCharacter(look: Avatar3DLook): Character3D {
         } else if (reaction.kind === 'jawdrop') {
           // The jaw falls open and stays there, eyes wide, the body sagging back, claws going slack.
           const k = holdCurve(p, 0.12, 0.2)
-          mouthOpen = Math.max(mouthOpen, 1.25 * k)
-          mouthRound = Math.max(mouthRound, 0.55)
+          mouthOpen = Math.max(mouthOpen, 1.7 * k)
+          mouthRound = Math.max(mouthRound, 0.35)
           wide = Math.max(wide, 0.9 * k)
           closed *= 1 - k
           browUp += 0.026 * k
