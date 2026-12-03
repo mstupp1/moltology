@@ -104,6 +104,10 @@ describe('animated lessons', () => {
     // The exit crosses Kit's mark, so it bows upstage behind them.
     expect(walks[1].walk!.x).toBeGreaterThan(3)
     expect(walks[1].walk!.arc).toBeLessThan(0)
+    // Walks face forward unless asked to scuttle sideways.
+    expect(walks[0].walk!.sideways).toBeUndefined()
+    const crabWalk = { ...lesson, scenes: lesson.scenes.map((s, i) => (i === 0 ? { ...s, walk: { to: 'left' as const, style: 'sideways' as const } } : s)) }
+    expect(buildTimeline(crabWalk, looks, words, [[], []], { width: 540, height: 960, fps: 30 }).timeline.cues.find((c) => c.walk)!.walk!.sideways).toBe(true)
     expect(walks[1].t).toBeCloseTo(words[windows[3].firstWord + 1].startMs / 1000, 5)
     const stuck = { ...lesson, scenes: example.scenes }
     expect(lessonProblems(stuck)).toContain(`${example.host} starts off stage but never walks on`)

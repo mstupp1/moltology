@@ -1362,8 +1362,11 @@ export function buildCharacter(look: Avatar3DLook): Character3D {
         overlay('chest', Zaxis, -walk.dirX * 0.06 * w)
         overlay('chest', X, walk.dirZ * 0.06 * w)
         overlay('pelvis', Zaxis, Math.sin(ph) * 0.04 * w)
-        for (const [tag, sd] of [['L', 1], ['R', -1]] as const) {
-          overlay(`arm${tag}`, Zaxis, sd * 0.1 * w)
+        // Walking forward the claws swing against the legs, as arms do; scuttling sideways they're held out.
+        const ahead = Math.abs(walk.dirZ)
+        for (const [tag, sd, off] of [['L', 1, Math.PI], ['R', -1, 0]] as const) {
+          overlay(`arm${tag}`, Zaxis, sd * 0.1 * w * (1 - ahead))
+          overlay(`arm${tag}`, X, Math.sin(ph + off) * 0.28 * ahead * w * Math.sign(walk.dirZ || 1))
           overlay(`antenna${tag}`, Zaxis, walk.dirX * 0.12 * w)
           overlay(`antenna${tag}`, X, 0.08 * w)
         }
@@ -1813,7 +1816,8 @@ export function buildCharacter(look: Avatar3DLook): Character3D {
       const f = feet[leg.tag]
       const other = feet[leg.tag === 'L' ? 'R' : 'L']
       let raise = 0
-      if (!idle || f.yaw === null) {
+      // Walking, the feet go wherever the body faces: the stride does the stepping.
+      if (!idle || f.yaw === null || walk.w > 0.2) {
         f.yaw = turned
         f.step = null
       } else if (f.step) {
