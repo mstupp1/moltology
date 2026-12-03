@@ -22,7 +22,15 @@ import {
 } from 'three'
 import { dressPodcast, type DressMember } from './podcast-set'
 
-export const SET_NAMES = ['codex-study', 'reef-office', 'open-water', 'podcast-studio'] as const
+export const SET_NAMES = [
+  'codex-study',
+  'reef-office',
+  'open-water',
+  'podcast-studio',
+  'reef-breakroom',
+  'surface-window',
+  'abyssal-court',
+] as const
 export type SetName = (typeof SET_NAMES)[number]
 
 /** Painted art for a set (image URLs, usually data URLs). Any missing slot keeps the plain look. */
@@ -49,6 +57,9 @@ const SETS: Record<SetName, { floor: string; rug?: string; lamp?: [number, numbe
   'reef-office': { floor: '#c9bfa8' },
   'open-water': { floor: '#8a7a5c' },
   'podcast-studio': { floor: '#3b2a20', lamp: [-1.7, 1.6, -2.4] },
+  'reef-breakroom': { floor: '#9c9586', lamp: [1.5, 1.8, -2.5] },
+  'surface-window': { floor: '#7a8a92' },
+  'abyssal-court': { floor: '#4d3625', lamp: [0, 1.9, -2.6] },
 }
 
 /** Loads art textures and puts them on materials once they arrive. */

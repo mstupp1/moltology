@@ -1,20 +1,20 @@
 ---
 name: molt-pod-reacts
 description: >-
-  Write and produce 30-to-55-second 3D podcast commentary shorts (Molt Pod Reacts) starring Juno
+  Write and produce 24-to-36-second 3D podcast commentary shorts (Molt Pod Reacts) starring Juno
   and Vera on the podcast-studio set reacting deadpan in-world to recent, unexpected pop-culture
-  YouTube clips: scout fresh videos with npm run anim:clip, extract short music-free fair-use clips
-  strictly into tmp/, voice and composite Juno and Vera with the studio monitor overlay via
-  npm run anim:create, and archive/queue to the dedicated Molt Pod Reacts Zernio slot
-  (6b0a417a494a7f556edd91b9). Use whenever producing a Molt Pod reaction or YouTube commentary
-  short.
+  YouTube clips (or native-image-gen monitor exhibits): scout fresh videos with npm run anim:clip,
+  extract short music-free fair-use clips strictly into tmp/, voice and composite Juno and Vera with
+  the studio monitor overlay via npm run anim:create, and archive/queue to the dedicated Molt Pod
+  Reacts Zernio queue (6b0a417a494a7f556edd91b9, Mon & Thu 18:30 EST). Use whenever producing a
+  Molt Pod reaction or YouTube commentary short.
 ---
 
 # Molt Pod Reacts
 
 Before starting, read and follow [content worktree hygiene](../../../docs/content-worktree-hygiene.md). Commit all intentional run-owned changes (skills, docs, examples, ledgers) and sync back to `main` per hygiene rules. Never commit raw or trimmed third-party video files (`tmp/` is gitignored and ephemeral).
 
-Molt Pod Reacts puts `juno` (`left`) and `vera` (`right`) at the `podcast-studio` desk reacting deadpan in-world to popular, unexpected pop-culture moments, routines, interviews, and tech/creator stunts on YouTube. The humor comes from two earnest crustaceans diagnosing recognizable surface-human behavior through ocean logic, then landing one crisp takeaway at the end.
+Molt Pod Reacts puts `juno` (`left`) and `vera` (`right`) at the `podcast-studio` desk reacting deadpan in-world to popular, unexpected pop-culture moments, routines, interviews, and tech/creator stunts on YouTube. The humor comes from two earnest crustaceans diagnosing recognizable surface-human behavior through ocean logic, then landing a **sharp deadpan verdict or debatable split** between Juno and Vera that gives viewers a side to take in the comments.
 
 Read before writing:
 
@@ -48,9 +48,9 @@ npm run anim:clip -- transcript <youtube-url> --from 0 --to 300
 
 `npm run anim:clip` and `npm run anim:create` enforce these rules automatically:
 
-1. **Short bursts only:** Each `sourceClip` scene must be **1.5s to 9.5s** (`MIN_CLIP_SECONDS`..`MAX_CLIP_SECONDS`). Break commentary around 1–3 short clips rather than playing one long block.
-2. **Total clip budget:** Sum of `sourceClip` durations per episode must stay **under 16.0s** and **≤ 35–38% of total runtime** (the rest is original Juno & Vera commentary).
-3. **Transformative commentary only:** Every `sourceClip` must be explicitly referenced and analyzed/satirized by the very next line. Never use third-party clips as decorative B-roll.
+1. **Short bursts only:** Each `sourceClip` scene must be **1.5s to 9.5s** (`MIN_CLIP_SECONDS`..`MAX_CLIP_SECONDS`). Use **1 to 2 clips max** per episode and **enter clip 1 within the first 3–4 seconds** right after the hook so pacing never drags.
+2. **Total clip budget:** Keep total `sourceClip` duration **≤ 12.0s** (hard code cap `16.0s`) and **≤ 35–38% of total runtime** (the rest is original Juno & Vera commentary), targeting a tight **24–36s total episode**.
+3. **Transformative commentary + optional `monitorImage` exhibits:** Every `sourceClip` must be explicitly referenced and analyzed/satirized by the very next line. Never use third-party clips as decorative B-roll. When a visual comparison or joke payoff works better as an original 16:9 native-image-gen graphic, chart, or illustration inside the same studio monitor, attach `scene.monitorImage: { path, label? }` on a spoken scene.
 4. **Studio monitor + visible credit:** Clips always render inside the 16:9 Molt Pod studio monitor frame (`960×540` at `(60, 304)`) above the desk with a readable `Source: <Channel · Title>` bar (`<= 90` chars). Omit `"tag"` so there is no floating top-left episode pill. Never upload full-screen raw re-uploads.
 5. **Organic social only:** Never run or boost a `Molt Pod Reacts` episode as a paid ad.
 6. **Ephemeral local storage only:** Save downloaded/trimmed clips strictly inside `tmp/` (e.g. `tmp/molt-pod-ep01/clip-1.mp4`). Never put third-party clips in `public/`, `content/`, `src/`, or Neon S3.
@@ -70,7 +70,7 @@ npm run anim:clip -- transcript <youtube-url> --from 0 --to 300
    - **Cast:** `host: "juno"`, `cast: [{ "id": "juno", "at": "left" }, { "id": "vera", "at": "right" }]` (optionally add a `center` guest if the bit needs three).
    - **Scene 1 (Spoken Hook):** `juno` on `two`, `line` === `hookHeadline` (< 14 words, concrete, sets up why the clip is absurd). Scene 1 can never be a `sourceClip`.
    - **Clip scenes (`sourceClip`):** `line: ""`, `shot: "two"` (or `"wide"`), `sourceClip: { path, start: 0, duration, attribution, url, publishedAt, transcript }`. Cast defaults to `look: "up"` watching the studio monitor below it (`y > 920`). Put `"vera": { "acting": "none", "pose": "rest" }` or subtle reaction in `act` so she watches deadpan.
-   - **Commentary beat (45–115 spoken words total across 5–12 scenes):** Alternate crisp `close` shots on Vera and Juno reacting directly to what just played, with faces (`skeptical`, `deadpan`, `shocked`) on whoever listens and reactions on the punchline words (`doubletake`, `jawdrop`, `sigh`, `stare`, `snap`), then one clean, grounded human takeaway at the end (or pure deadpan crustacean verdict).
+   - **Commentary beat (40–80 spoken words total across 5–9 scenes, ~24–36s runtime):** Alternate crisp `close` shots on Vera and Juno reacting directly to what just played, with faces (`skeptical`, `deadpan`, `shocked`) on whoever listens and reactions on the punchline words (`doubletake`, `jawdrop`, `sigh`, `stare`, `snap`). End on a **sharp deadpan verdict or unresolved split between Juno and Vera** (e.g., Vera takes one extreme stance, Juno disagrees or doubles down), never a mild productivity tip—give viewers something to quote or pick sides on in the comments.
    - **Copy:** Sentence-case `caption` crediting the video/topic naturally, max 3 hashtags, `firstComment: "More crustacean logic: https://moltology.org"`, `ctaGoal: "homepage"`, and clean YouTube title/description with `#shorts`.
 
 ---
@@ -89,9 +89,9 @@ npm run anim:clip -- transcript <youtube-url> --from 0 --to 300
 3. **Inspect every check still & audio:**
    - Open `tmp/anim-<id>/checks/*.jpg` (`frame-zero`, `mid-hook`, `clip-1`, `first-body-phrase`, `clip-2`, `later`, `outro`).
    - Confirm: the studio monitor frame (`y: 288..920`) never overlaps Juno or Vera's heads/antennae, YouTube frames are crisp and non-black, `Source: ...` attribution is readable, no episode pill appears, subtitles sit cleanly below faces on spoken scenes and are absent during clip scenes.
-   - Check audio balance between TTS and YouTube clip (`ffmpeg -i tmp/anim-<id>/final.mp4 -af volumedetect -f null -`) and duration (`ffprobe`, target ~30–55s).
+   - Check audio balance between TTS and YouTube clip (`ffmpeg -i tmp/anim-<id>/final.mp4 -af volumedetect -f null -`) and duration (`ffprobe`, target **24–36s**).
    - Run the playbook's boredom check: *Would someone send this to a friend who saw the original clip?*
-4. **Dry-run & queue to `Molt Pod Reacts` (`6b0a417a494a7f556edd91b9`, Tue 18:30 EST):**
+4. **Dry-run & queue to `Molt Pod Reacts` (`6b0a417a494a7f556edd91b9`, Mon & Thu 18:30 EST; produced Sun & Wed 14:00 EST):**
    Never queue into `Moltology Reels & Shorts` (`6a84b7702421e968ac81f5bd`) or `Moltology Comedy Shorts` (`6b00c2052c18af30956c81c9`). Never pass `--publish-now` without explicit user instruction.
    ```bash
    npm run reel:create -- --content-json tmp/anim-<id>/draft.json \

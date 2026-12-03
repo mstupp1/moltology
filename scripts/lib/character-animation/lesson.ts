@@ -40,6 +40,14 @@ export interface SourceClip {
   transcript?: string
 }
 
+/** 16:9 image exhibit (e.g. native-image-gen graphic or chart) shown in the studio monitor while the cast speaks. */
+export interface MonitorImage {
+  /** Path to the 16:9 image file outside public/ and src/ (relative to lesson file or repo root). */
+  path: string
+  /** Optional caption bar label below the 16:9 frame (at most 90 characters). */
+  label?: string
+}
+
 export type ClipWindowMap = Record<number, { start: number; end: number }>
 
 export const REACTIONS: readonly Reaction[] = ALL_REACTIONS
@@ -138,6 +146,8 @@ export interface LessonScene {
   overlay?: string
   /** Third-party YouTube clip shown inside the Molt Pod studio monitor while the cast watches. */
   sourceClip?: SourceClip
+  /** 16:9 image exhibit displayed inside the Molt Pod studio monitor while the cast speaks below it. */
+  monitorImage?: MonitorImage
 }
 
 export interface Lesson {
@@ -325,6 +335,24 @@ export function lessonProblems(lesson: Lesson): string[] {
   let totalClipDuration = 0
   scenes.forEach((scene, i) => {
     const at = `scene ${i + 1}`
+    if (scene.sourceClip && scene.monitorImage) {
+      problems.push(`${at} cannot have both sourceClip and monitorImage`)
+    }
+    if (scene.monitorImage) {
+      if (i === 0) problems.push('scene 1 cannot have a monitorImage (the hookHeadline occupies the monitor zone)')
+      const mi = scene.monitorImage
+      if (typeof mi.path !== 'string' || !mi.path.trim()) {
+        problems.push(`${at} monitorImage needs a path`)
+      } else {
+        const norm = mi.path.replace(/\\/g, '/').replace(/^\.\//, '')
+        if (norm.startsWith('public/') || norm.startsWith('src/') || norm === 'public' || norm === 'src') {
+          problems.push(`${at} monitorImage path must stay outside public/ and src/`)
+        }
+      }
+      if (mi.label !== undefined && (typeof mi.label !== 'string' || mi.label.trim().length > 90)) {
+        problems.push(`${at} monitorImage label must be at most 90 characters`)
+      }
+    }
     if (scene.sourceClip) {
       clipCount++
       if (!isReaction) problems.push(`${at}: sourceClip is only supported on "reaction" episodes`)
@@ -574,8 +602,9 @@ export function buildTimeline(
   lesson.scenes.forEach((scene, i) => {
     const { start: t0, end: t1, firstWord } = windows[i]
     const isClipScene = Boolean(scene.sourceClip)
-    const afterClipScene = i > 0 && Boolean(lesson.scenes[i - 1]?.sourceClip)
-    const monitorLayout = isClipScene && scene.sourceClip?.layout !== 'inset-only'
+    const hasMonitorImage = Boolean(scene.monitorImage)
+    const afterMonitorScene = i > 0 && Boolean(lesson.scenes[i - 1]?.sourceClip || lesson.scenes[i - 1]?.monitorImage)
+    const monitorLayout = (isClipScene && scene.sourceClip?.layout !== 'inset-only') || hasMonitorImage
     const speaker = isClipScene ? NARRATOR : speakerOf(lesson, scene)
     const subject = speaker === NARRATOR ? lesson.host : speaker
     // A two-shot takes in everyone; other shots go to whoever is talking.
@@ -587,9 +616,9 @@ export function buildTimeline(
     // The opening shot looks a little higher, so the characters stand lower in the frame and the
     // hook headline has room above them. It holds for the whole first scene and goes on the cut to
     // the second (a glide there becomes a cut), so the frame never visibly slides.
-    // Source-clip monitor scenes also cut cleanly in and out so the camera never slides past the monitor.
+    // Monitor scenes (sourceClip or monitorImage) also cut cleanly in and out so the camera never slides past the monitor.
     const move =
-      i === 0 || isClipScene || afterClipScene || (i === 1 && options.hookLift && (scene.move ?? 'glide') === 'glide')
+      i === 0 || isClipScene || hasMonitorImage || afterMonitorScene || (i === 1 && options.hookLift && (scene.move ?? 'glide') === 'glide')
         ? 'cut'
         : (scene.move ?? 'glide')
     // A two-shot is framed wider, so it needs less lift to clear the headline; more would strand the

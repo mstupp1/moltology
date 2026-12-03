@@ -39,6 +39,9 @@ const BACKDROP_TONES: Record<string, { sky: [string, string, string]; shaft: str
   'codex-study': { sky: ['#3b2618', '#22150d', '#0c0705'], shaft: '255,205,140', pool: '210,150,90' },
   'reef-office': { sky: ['#0f4c55', '#0a3038', '#041419'], shaft: '170,245,240', pool: '110,200,190' },
   'podcast-studio': { sky: ['#2a1d16', '#1a120d', '#0a0706'], shaft: '255,190,120', pool: '220,150,90' },
+  'reef-breakroom': { sky: ['#17363e', '#0e2329', '#061115'], shaft: '185,235,230', pool: '130,190,185' },
+  'surface-window': { sky: ['#12465c', '#0b2c3d', '#04121c'], shaft: '215,245,255', pool: '130,205,220' },
+  'abyssal-court': { sky: ['#2e221a', '#1b1410', '#090705'], shaft: '255,205,145', pool: '205,155,100' },
 }
 
 /** Acoustic foam panels and a glowing sign shape on the back wall, for the podcast studio. */
@@ -255,14 +258,8 @@ export function renderOutroText(lines: string[], outPath: string): string {
   return outPath
 }
 
-/**
- * Molt Pod studio monitor chassis (1080x1920 transparent PNG): dark slate frame with amber border
- * at x=44..1036, y=288..920, leaving a 960x540 16:9 viewport at (60, 304) and a crisp attribution
- * footer bar below it.
- */
-export function renderMonitorCard(attribution: string, outPath: string): string {
-  const canvas = createCanvas(OUT_W, OUT_H)
-  const ctx = canvas.getContext('2d')
+/** Draws the shared dark-slate + amber Molt Pod monitor chassis and optional footer label. */
+function drawMonitorChassis(ctx: SKRSContext2D, labelText?: string, drawViewport?: () => void) {
   const mx = 44
   const my = 288
   const mw = 992
@@ -284,27 +281,74 @@ export function renderMonitorCard(attribution: string, outPath: string): string 
   ctx.roundRect(mx, my, mw, mh, 24)
   ctx.stroke()
 
-  // Crisp inner screen recess for the 960x540 16:9 clip at (60, 304).
+  if (drawViewport) {
+    ctx.save()
+    ctx.beginPath()
+    ctx.rect(60, 304, 960, 540)
+    ctx.clip()
+    drawViewport()
+    ctx.restore()
+  }
+
+  // Crisp inner screen recess for the 960x540 16:9 viewport at (60, 304).
   ctx.strokeStyle = 'rgba(255,255,255,0.14)'
   ctx.lineWidth = 1.5
   ctx.strokeRect(59, 303, 962, 542)
 
-  // Attribution bar in the lower lip (y 852..912).
-  const label = `Source: ${attribution.trim()}`
-  let fontSize = 26
-  for (; fontSize >= 20; fontSize -= 2) {
-    ctx.font = `600 ${fontSize}px ${FONT}`
-    if (ctx.measureText(label).width <= 888) break
+  // Attribution / exhibit label bar in the lower lip (y 852..912).
+  if (labelText?.trim()) {
+    const label = labelText.trim()
+    let fontSize = 26
+    for (; fontSize >= 20; fontSize -= 2) {
+      ctx.font = `600 ${fontSize}px ${FONT}`
+      if (ctx.measureText(label).width <= 888) break
+    }
+    ctx.fillStyle = '#f59e0b'
+    ctx.beginPath()
+    ctx.arc(80, 882, 6, 0, Math.PI * 2)
+    ctx.fill()
+
+    ctx.fillStyle = 'rgba(241,245,249,0.94)'
+    ctx.textBaseline = 'middle'
+    ctx.fillText(label, 98, 883, 898)
   }
-  ctx.fillStyle = '#f59e0b'
-  ctx.beginPath()
-  ctx.arc(80, 882, 6, 0, Math.PI * 2)
-  ctx.fill()
+}
 
-  ctx.fillStyle = 'rgba(241,245,249,0.94)'
-  ctx.textBaseline = 'middle'
-  ctx.fillText(label, 98, 883, 898)
+/**
+ * Molt Pod studio monitor chassis (1080x1920 transparent PNG): dark slate frame with amber border
+ * at x=44..1036, y=288..920, leaving a 960x540 16:9 viewport at (60, 304) and a crisp attribution
+ * footer bar below it.
+ */
+export function renderMonitorCard(attribution: string, outPath: string, prefixSource = true): string {
+  const canvas = createCanvas(OUT_W, OUT_H)
+  const ctx = canvas.getContext('2d')
+  const trimmed = attribution.trim()
+  const label = trimmed ? (prefixSource ? `Source: ${trimmed}` : trimmed) : undefined
+  drawMonitorChassis(ctx, label)
+  fs.mkdirSync(path.dirname(outPath), { recursive: true })
+  fs.writeFileSync(outPath, canvas.toBuffer('image/png'))
+  return outPath
+}
 
+/**
+ * Renders a 16:9 exhibit image (native image gen graphic, chart, etc.) cover-cropped inside the
+ * Molt Pod studio monitor chassis (960x540 at (60, 304)) with an optional caption bar below.
+ */
+export async function renderMonitorImageCard(imagePath: string, label: string | undefined, outPath: string): Promise<string> {
+  const image = await loadImage(fs.readFileSync(imagePath))
+  const canvas = createCanvas(OUT_W, OUT_H)
+  const ctx = canvas.getContext('2d')
+  const vw = 960
+  const vh = 540
+  const vx = 60
+  const vy = 304
+  const scale = Math.max(vw / image.width, vh / image.height)
+  const dw = image.width * scale
+  const dh = image.height * scale
+  drawMonitorChassis(ctx, label, () => {
+    ctx.imageSmoothingQuality = 'high'
+    ctx.drawImage(image, vx + (vw - dw) / 2, vy + (vh - dh) / 2, dw, dh)
+  })
   fs.mkdirSync(path.dirname(outPath), { recursive: true })
   fs.writeFileSync(outPath, canvas.toBuffer('image/png'))
   return outPath

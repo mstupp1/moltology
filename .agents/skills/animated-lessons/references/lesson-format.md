@@ -9,11 +9,11 @@ A lesson is one JSON file. `npm run anim:create` checks it before rendering and 
 | `id` | Slug for the output folder, e.g. `codex-scr-030-daily-shedding-routine` |
 | `title`, `topic` | For the ledger and review |
 | `series`, `episode` | `Codex Lessons` and the next episode number |
-| `format` | `short` (the only format built so far) |
+| `format` | `short`, `sketch`, `reaction`, or `clip` (`clip` is 16:9 blocks for `longform:create`) |
 | `host` | Cast key, first name or alias from `content/characters/cast.json` (`juno`); speaks any line without a `speaker` |
 | `cast` | Optional `[{ "id", "at", "equipment" }]` for two or more characters; `at` is a mark: `left`, `center` or `right`. Must include the host. `equipment` dresses that character for this lesson only, slot by slot over their own gear, with gear keys from `src/lib/gear/pieces.ts`: `{ "head": { "visualKey": "pilgrim-hat", "rarity": "rare" }, "claws-1": { ... } }` (slots `head`, `carapace`, `belt`, `legs`, `antennae`, `claws-1`, `claws-2`) |
 | `acting` | Optional `auto` (default), `calm` or `none`: how much the cast acts on their own while talking and listening (see [Acting](#acting)) |
-| `set` | Optional 3D set: `codex-study`, `reef-office`, `open-water` or `podcast-studio` (pieces stay behind and beside the marks, except the podcast desk, which stands in front of the cast on purpose). Its art kit from `content/animation/sets/` is used automatically |
+| `set` | Optional 3D set: `codex-study`, `reef-office`, `open-water`, `podcast-studio`, `reef-breakroom`, `surface-window` or `abyssal-court` (pieces stay behind and beside the marks, except the podcast desk, which stands in front of the cast on purpose). Its art kit from `content/animation/sets/` is used automatically |
 | `tag` | Optional small label on every scene, top left, at most 32 characters: `"Molt Pod · Ep. 3"` for show-style series |
 | `codex` | `{ id, title, url }` when teaching a passage |
 | `hookHeadline` | Scene 1's whole line, under 14 words |
@@ -44,7 +44,9 @@ A lesson is one JSON file. `npm run anim:create` checks it before rendering and 
 | `turn` | Degrees | Turns the whole host; small values (10 to 25) add life to a static shot |
 | `spin` | Degrees per second | Slow turntable, for a "look at this" beat |
 | `backdrop` | Image path | Overrides the lesson backdrop for this scene |
-| `overlay` | Image path | A full-frame 1080x1920 transparent PNG over this scene, above the characters (a greeting title on a holiday sign-off). Keep it clear of faces and the subtitle band at y 1180 |
+| `overlay` | Image path | A full-frame 1080x1920 transparent PNG over this scene, above the characters (a greeting title on a holiday sign-off, or a painted gag prop). Keep it clear of faces and the subtitle band at y 1180 |
+| `monitorImage` | `{ path, label? }` | A 16:9 image exhibit (native image gen graphic, chart, etc.) displayed inside the `podcast-studio` studio monitor (`960x540` at `(60, 304)`) while the cast continues speaking below it. Not allowed on scene 1 or combined with `sourceClip`; keep `path` outside `public/` and `src/` and `label` <= 90 chars |
+| `sourceClip` | `{ path, start, duration, attribution, ... }` | Reaction-only YouTube clip (`1.5s–9.5s`) shown inside the `podcast-studio` monitor while the cast watches silently (`line: ""`) |
 
 Word indexes count words as the voice does: hyphenated words split ("check-in" is two words) and "moltology.org" is one.
 

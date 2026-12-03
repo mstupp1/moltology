@@ -374,4 +374,104 @@ describe('animated lessons', () => {
     expect(draft.queueId).toBe('6b0a417a494a7f556edd91b9')
     expect(draft.sourceClips).toHaveLength(2)
   })
+
+  it('validates monitorImage scenes, enforces placement/path guards, and keeps speech + monitor framing active', () => {
+    const podWithExhibit: Lesson = {
+      id: 'molt-pod-monitor-image-test',
+      title: 'Monitor Exhibit Test',
+      topic: 'Forty-seven open tabs',
+      series: 'Molt Pod',
+      episode: 1,
+      format: 'short',
+      set: 'podcast-studio',
+      host: 'juno',
+      cast: [
+        { id: 'juno', at: 'left' },
+        { id: 'vera', at: 'right' },
+      ],
+      hookHeadline: 'Why forty-seven tabs feel productive.',
+      scenes: [
+        { speaker: 'juno', line: 'Why forty-seven tabs feel productive.', shot: 'two', description: 'Opening hook at desk.' },
+        { speaker: 'vera', line: 'Look at Exhibit A on the screen right now.', shot: 'two', monitorImage: { path: 'tmp/molt-pod-exhibit/exhibit-a.png', label: 'Exhibit A · 47 Open Tabs' }, description: 'Exhibit on monitor.' },
+        { speaker: 'juno', line: 'Every single tab is a tiny apology.', shot: 'close', description: 'Juno reacts.' },
+        { speaker: 'vera', line: 'Close forty-five of them before lunch.', shot: 'close', description: 'Vera responds.' },
+        { speaker: 'juno', line: 'Pick one tab to finish before opening another.', shot: 'two', description: 'Payoff.' },
+        { speaker: 'vera', line: 'Read more at moltology.org.', shot: 'two', description: 'Close.' },
+      ],
+      caption: 'Forty-seven tabs.',
+      hashtags: ['#MoltPod'],
+      firstComment: 'https://moltology.org',
+      youtubeTitle: 'Why 47 tabs feel productive #shorts',
+      youtubeDescription: 'Molt Pod clip.',
+    }
+
+    expect(lessonProblems(podWithExhibit)).toEqual([])
+
+    // Also allowed on sketch and reaction formats
+    expect(
+      lessonProblems({
+        ...sketch,
+        scenes: sketch.scenes.map((s, i) => (i === 1 ? { ...s, monitorImage: { path: 'tmp/exhibit.png' } } : s)),
+      }),
+    ).toEqual([])
+
+    // Rejects monitorImage on scene 1, combined with sourceClip, inside public/ or src/, or >90-char label
+    const onScene1: Lesson = {
+      ...podWithExhibit,
+      scenes: podWithExhibit.scenes.map((s, i) => (i === 0 ? { ...s, monitorImage: { path: 'tmp/exhibit.png' } } : s)),
+    }
+    expect(lessonProblems(onScene1)).toContain('scene 1 cannot have a monitorImage (the hookHeadline occupies the monitor zone)')
+
+    const withPublicPath: Lesson = {
+      ...podWithExhibit,
+      scenes: podWithExhibit.scenes.map((s, i) => (i === 1 ? { ...s, monitorImage: { path: 'public/exhibit.png' } } : s)),
+    }
+    expect(lessonProblems(withPublicPath).some((p) => p.includes('outside public/ and src/'))).toBe(true)
+
+    const withSrcPath: Lesson = {
+      ...podWithExhibit,
+      scenes: podWithExhibit.scenes.map((s, i) => (i === 1 ? { ...s, monitorImage: { path: './src/exhibit.png' } } : s)),
+    }
+    expect(lessonProblems(withSrcPath).some((p) => p.includes('outside public/ and src/'))).toBe(true)
+
+    const withLongLabel: Lesson = {
+      ...podWithExhibit,
+      scenes: podWithExhibit.scenes.map((s, i) => (i === 1 ? { ...s, monitorImage: { path: 'tmp/exhibit.png', label: 'x'.repeat(91) } } : s)),
+    }
+    expect(lessonProblems(withLongLabel).some((p) => p.includes('at most 90 characters'))).toBe(true)
+
+    const withBoth: Lesson = {
+      ...podWithExhibit,
+      format: 'reaction',
+      scenes: podWithExhibit.scenes.map((s, i) =>
+        i === 1
+          ? {
+              ...s,
+              line: '',
+              sourceClip: { path: 'tmp/clip.mp4', start: 0, duration: 4, attribution: 'Clip' },
+              monitorImage: { path: 'tmp/exhibit.png' },
+            }
+          : s,
+      ),
+    }
+    expect(lessonProblems(withBoth)).toContain('scene 2 cannot have both sourceClip and monitorImage')
+
+    // buildTimeline cuts cleanly into and out of monitorImage, lifts the camera for the monitor, zooms two-shot to 0.56, and keeps speech acting active
+    const words = estimateWords(narrationOf(podWithExhibit))
+    const looks = Object.fromEntries(castOf(podWithExhibit).map((c) => [c.id, castLook(c.id)]))
+    const { timeline, windows } = buildTimeline(podWithExhibit, looks, words, [[], []], {
+      width: 540,
+      height: 960,
+      fps: 30,
+      hookLift: 0.9,
+    })
+    const camMonitor = timeline.cues.find((c) => c.t === windows[1].start && c.camera)!.camera!
+    expect(camMonitor.cut).toBe(true)
+    expect(camMonitor.lift).toBeGreaterThan(0.9)
+    expect(camMonitor.zoom).toBe(0.56)
+    const camAfter = timeline.cues.find((c) => c.t === windows[2].start && c.camera)!.camera!
+    expect(camAfter.cut).toBe(true)
+    // Cast still speaks and gets acting cues during a monitorImage scene
+    expect(timeline.cues.some((c) => c.gesture && c.t >= windows[1].start && c.t <= windows[1].end)).toBe(true)
+  })
 })
