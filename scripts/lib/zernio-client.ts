@@ -16,11 +16,11 @@ export const DEFAULT_YOUTUBE_ACCOUNT_ID = '6a7fd9bd77555aae01ebea63' // moltolog
 
 // Canonical Queue Identifiers
 export const QUEUE_IDS = {
-  CAROUSELS_AND_POSTS: '6a84b76d2421e968ac81f5bc', // Moltology Carousels (Mon, Wed, Fri at 13:00 EST)
-  REELS_AND_SHORTS: '6a84b7702421e968ac81f5bd', // Moltology Reels & Shorts (Daily at 18:30 EST)
-  LEAD_MAGNETS_DAILY: '6a8d93576f0e96efe2960c91', // Moltology Lead Magnets — Daily (Daily at 13:00 EST)
-  COMEDY_SHORTS: '6b00c2052c18af30956c81c9', // Moltology Comedy Shorts (Sat at 12:00 EST)
-  MOLT_POD_REACTS: '6b0a417a494a7f556edd91b9', // Molt Pod Reacts (Tue at 18:30 EST)
+  CAROUSELS_AND_POSTS: '6a84b76d2421e968ac81f5bc', // Moltology Carousels (PAUSED / inactive — image posts stopped Dec 2026)
+  REELS_AND_SHORTS: '6a84b7702421e968ac81f5bd', // Moltology Reels & Shorts (Sun at 18:30 EST — 3D Molt Pod / Codex)
+  LEAD_MAGNETS_DAILY: '6a8d93576f0e96efe2960c91', // Moltology Lead Magnets — Daily (PAUSED / inactive — image posts stopped Dec 2026)
+  COMEDY_SHORTS: '6b00c2052c18af30956c81c9', // Moltology Comedy Shorts (Default; Tue 18:30 & Sat 12:00 EST)
+  MOLT_POD_REACTS: '6b0a417a494a7f556edd91b9', // Molt Pod Reacts (Mon & Thu 18:30 EST)
 } as const
 
 export interface ZernioMediaItem {

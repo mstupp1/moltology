@@ -44,7 +44,7 @@ flowchart TD
     C --> D["Step 4: Stage Markdown Locally in content/news/<slug>.md<br/>(Wire local image paths & Field Telemetry citations)"]
     D --> E["Step 5: Ingest to Neon DB & Upload Images to S3<br/>(npx tsx scripts/ingest.ts content/news/<slug>.md --commit)"]
     E --> F["Step 6: Continuity Ledger Updated & Auto-Committed to Git<br/>(content/news/blog-history.json clean & conflict-free)"]
-    F --> G["Step 7: Modular Companion Social Handoff<br/>(Optional: Carousel, Reel, or Post skills)"]
+    F --> G["Step 7: Optional Companion Social Handoff<br/>(3D Molt Pod clip using animated-lessons)"]
 ```
 
 ---
@@ -302,18 +302,8 @@ This utility scans all `content/news/*.md` files, extracts frontmatter, and dete
 
 ---
 
-### Step 7: Modular Companion Social Handoff (Optional)
+### Step 7: Optional Companion Social Handoff (3D Only)
 
-Once the blog article is published and committed, you can optionally chain companion social distribution using the article slug (`<slug>`):
+Automated image-only social distribution (`instagram-carousel-creator`, `instagram-post-creator`, `benthic-swipe-lab`) and Gemini Omni reels (`reels-and-shorts-creator`) are paused. Do not auto-chain static posts, carousels, or Omni reels from blog dispatches.
 
-#### 1. Companion Instagram Carousel (5-to-8 Slide Story or Quote Deck)
-```bash
-npm run carousel:create -- --article <slug>
-```
-Follow the `instagram-carousel-creator` skill for reviewed copy, five to eight final slides, shared seasonal treatment and built-in ImageGen artwork. Its three scaffold seeds are not the finished deck; Google Flow is a user-selected alternative.
-
-#### 2. Short-Form Vertical Video (Reels & Shorts)
-* Use `reels-and-shorts-creator` (`npm run reel:create`) with a reviewed script built from one of its video formats. Recurring segments are formats in that skill's library.
-
-#### 3. Lead Magnet Post
-* Use `instagram-post-creator` (`npm run post:create`) to generate a single diagnostic audit or lead magnet card.
+When a published dispatch has a strong, debatable human-workplace or tech hook worth bringing onto social video, optionally hand the angle to **`animated-lessons`** (`npm run anim:create`) as a **3D `Molt Pod` clip** on `podcast-studio`—reusing one of the dispatch's 16:9 native-image-gen figures in `scene.monitorImage` while Juno and Vera argue the thesis—and respect Zernio's 1-upload-per-day YouTube spacing.

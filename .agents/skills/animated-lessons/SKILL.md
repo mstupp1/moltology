@@ -36,17 +36,19 @@ Pitch three hooks and shapes for the same idea (for example: claim then steps, m
 
 ## 3. Pick a format and cast
 
+Social slots (`Moltology Reels & Shorts`, Sun 18:30 EST; produced Sat 09:00 EST) perform best when characters argue or demonstrate a concrete workplace clash rather than lecturing solo. **Default to `Molt Pod` clips (`podcast-studio` + optional `monitorImage` or costumed guests) or 2-character comedy-conflict `Codex Lessons` (e.g., `moss` + `sol` friction)**; do not produce solo-host (`juno` alone) lecture shorts for automated social distribution.
+
 | Format | Cast | Who speaks |
 | --- | --- | --- |
-| **Host lesson** | `juno` alone | The host, straight to camera |
-| **Ask the host** | `kit` + `juno` | The junior asks or admits the mistake, the host answers, the junior lands the payoff |
+| **Molt Pod clip (default)** | `juno` + `vera` at the desk, optional `center` guest | The hosts, to each other more than to camera; see [Molt Pod](#molt-pod) |
+| **Ask / Clash (Codex conflict)** | Two characters (e.g. `moss` + `sol`, `kit` + `juno`) | One defends the bad habit out loud, the other punctures it with the Codex rule and payoff |
 | **Nature doc** | One or two characters who never speak | `narrator` only: an off-screen voice describes what the characters do, and their poses and reactions carry the scene |
 | **Myth vs fact** | Two characters | One states the myth, the other corrects it; or the narrator calls each one |
-| **Molt Pod clip** | Two hosts at the desk, sometimes a guest | The hosts, to each other more than to camera; see [Molt Pod](#molt-pod) |
+| **Host lesson (Academy / on-demand only)** | `juno` alone | The host, straight to camera (use only when explicitly requested or for Academy lessons) |
 
 Characters, their looks and their fixed Fish voices live in the shared content cast, `content/characters/cast.json` ([overview](../../../content/characters/README.md)); a lesson can name them by key, first name or alias (`juno`, `crab_juno_marsh`, the old `host-crab`). A character always uses its own voice so viewers learn who is who; the narrator (`speaker: "narrator"`) uses the reel narrator. Add a new cast member with the character-creator skill rather than restyling an existing one. Any of the eight can appear; pick by job (see creative direction's cast table). Keep a dialogue to two or three characters.
 
-Pick a set: `codex-study` (bookshelves, lamp, rug: Codex lessons), `reef-office` (round window, desk: work and routines), `open-water` (sea floor, kelp: what Moltology is, moltmaxxing), `podcast-studio` (desk, broadcast mics, headphones: Molt Pod). The set is built in 3D so the characters stand on it and cast shadows, and its painted art kit (see [Set art kits](#set-art-kits)) gives it a painted background and textured floor.
+Pick a set: `podcast-studio` (desk, broadcast mics, headphones: Molt Pod), `codex-study` (bookshelves, lamp, rug: Codex lessons), `reef-office` (round window, desk: work and routines), `open-water` (sea floor, kelp: what Moltology is, moltmaxxing), `reef-breakroom` (vending machine, coffee counter, cork board: office habits), `surface-window` (aquarium observation gallery looking into surface world: human-behavior comparisons), or `abyssal-court` (elevated judge bench: habit verdicts and disputes). Each set is built in 3D so the characters stand on it and cast shadows, and its painted art kit (see [Set art kits](#set-art-kits)) gives it a painted background and textured floor.
 
 ## 4. Write the scenes
 
@@ -119,20 +121,21 @@ Molt Pod clips are highlights from a podcast that doesn't exist yet: the cast at
 - **Shape.** 20 to 45 seconds, cut as if from a longer episode: open mid-conversation on the best line (that line is `hookHeadline`), one honest question, one real answer, a laugh or a turn, and the doable action said plainly. 50 to 90 words. No "welcome to the show" or intro; the cold open is the format.
 - **Tag.** Omit `"tag"` (no floating top-left episode pill; the `podcast-studio` desk and mics carry the show identity), and still record `series: "Molt Pod"` with the next `episode` from `npm run social:continuity`.
 - **Shots.** Open on `two` (the desk, both hosts), cut to `close` or `medium` on whoever speaks, back to `two` for the laugh. Hosts mostly `look: "other"`; the line meant for the viewer turns to camera. Keep gestures small (`acting: "calm"` suits the listener), so claws stay above the desk.
-- **Costumed guests.** A guest can pitch in one of the benefit-page [costumes](../../../content/costumes.md) (the energy drink rep, the ledger advisor, the seminar author): take the pitch from `npm run costumes:brief -- --topic <slug>`, play it straight for two lines, then the hosts talk it back to the real practice. Paint an episode backdrop for the guest only if the joke needs it. Record `costume` and `benefit` in the draft. Costume outfits for the cast come later from the shop collections.
-- **Ending.** One website invitation, as for any lesson. The outro stays the normal one.
+- **Costumed guests & `monitorImage` exhibits.** A guest can pitch in one of the benefit-page [costumes](../../../content/costumes.md) (the energy drink rep, the ledger advisor, the seminar author): take the pitch from `npm run costumes:brief -- --topic <slug>`, play it straight for two lines, then the hosts talk it back to the real practice. Paint an episode backdrop for the guest only if the joke needs it. Record `costume` and `benefit` in the draft. Costume outfits for the cast come later from the shop collections. When a point hits harder with a visual gag, chart, or illustrated exhibit (from native image gen or a blog dispatch), attach `scene.monitorImage: { path, label? }` on a spoken scene (`i > 0`) to show it inside the `podcast-studio` monitor while Juno and Vera debate underneath it.
+- **Ending.** Either land on a crisp punchline/takeaway with `"outro": "none"` (recommended when a hard cut protects watch completion, keeping the URL in `firstComment`) or use a single matched website invitation and the standard outro.
 
-The studio's painted art kit has prompts in `content/animation/sets/art.json` but no images yet: before the first episode, make it with the [Set art kits](#set-art-kits) steps (`--set podcast-studio`) and commit the manifest. Until then it renders with a drawn stand-in wall.
+The studio's painted art kit is published in `content/animation/sets/manifest.json` and fetched automatically at render time.
 
 ## 7. Inspect and queue
 
 Before queueing, watch the final file once with sound on at phone size and run the playbook's phone proof on the stills in `checks/` (frame zero, mid-hook, last hook word, first body phrase, a later moment and the outro). Check that the right mouth moves with each voice and its shapes match the sounds (lips shut on M, B and P, a pucker on OO; if a line looks off, run `--mouth-check`, see [Mouth check](references/lesson-format.md#mouth-check)), no claw passes through anyone, the headline never overlaps the face, the subtitles never cover the eyes, and every reaction lands on its word.
 
-Queue the inspected file through the reel CLI, which archives to Google Drive, uploads to Zernio and records the ledgers:
+Queue the inspected file through the reel CLI into `Moltology Reels & Shorts` (`6a84b7702421e968ac81f5bd`, **Sun 18:30 EST**; produced Sat 09:00 EST), which archives to Google Drive, uploads to Zernio and records the ledgers:
 
 ```bash
 npm run reel:create -- --content-json tmp/anim-<id>/draft.json \
-  --custom-video tmp/anim-<id>/final.mp4 --mascot none --cta-goal codex --commit
+  --custom-video tmp/anim-<id>/final.mp4 --mascot none --cta-goal codex \
+  --queue-id 6a84b7702421e968ac81f5bd --commit
 ```
 
 Use the next queue slot; never `--publish-now` without an explicit request. Report the pitches, the final script and word count, the checks, the schedule and the voice cost.
