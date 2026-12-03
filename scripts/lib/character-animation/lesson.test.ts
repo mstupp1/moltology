@@ -69,6 +69,21 @@ describe('animated lessons', () => {
     expect(timeline.cues.map((c) => c.t)).toEqual([...timeline.cues.map((c) => c.t)].sort((a, b) => a - b))
   })
 
+  it('turns faces into cues: at the scene start (landing at once on a cut) or on a word', () => {
+    const words = estimateWords(narrationOf(example))
+    const scenes = example.scenes.map((s, i) => (i === 1 ? { ...s, move: 'cut' as const, face: 'deadpan' as const } : i === 2 ? { ...s, face: [{ face: 'shocked' as const, word: 2 }] } : s))
+    const lesson = { ...example, scenes }
+    expect(lessonProblems(lesson)).toEqual([])
+    const { timeline, windows } = buildTimeline(lesson, { [example.host]: castLook(example.host) }, words, [[]], { width: 540, height: 960, fps: 30 })
+    expect(timeline.cues.find((c) => c.face === 'deadpan')).toMatchObject({ t: windows[1].start, snap: true })
+    const shocked = timeline.cues.find((c) => c.face === 'shocked')!
+    expect(shocked.t).toBeCloseTo(words[windows[2].firstWord + 2].startMs / 1000 - 0.1, 5)
+    expect(shocked.snap).toBeUndefined()
+    const bad = { ...example, scenes: example.scenes.map((s, i) => (i === 1 ? { ...s, face: 'grumpy' as never, react: [{ kind: 'stare' as const }] } : s)) }
+    expect(lessonProblems(bad).some((p) => p.includes('face "grumpy"'))).toBe(true)
+    expect(lessonProblems(bad).some((p) => p.includes('reaction'))).toBe(false)
+  })
+
   it('writes a reel draft that reel:create accepts', () => {
     const draft = reelDraftFrom(example)
     expect(draft.scenePrompts).toHaveLength(6)

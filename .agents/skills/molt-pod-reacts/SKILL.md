@@ -70,7 +70,7 @@ npm run anim:clip -- transcript <youtube-url> --from 0 --to 300
    - **Cast:** `host: "juno"`, `cast: [{ "id": "juno", "at": "left" }, { "id": "vera", "at": "right" }]` (optionally add a `center` guest if the bit needs three).
    - **Scene 1 (Spoken Hook):** `juno` on `two`, `line` === `hookHeadline` (< 14 words, concrete, sets up why the clip is absurd). Scene 1 can never be a `sourceClip`.
    - **Clip scenes (`sourceClip`):** `line: ""`, `shot: "two"` (or `"wide"`), `sourceClip: { path, start: 0, duration, attribution, url, publishedAt, transcript }`. Cast defaults to `look: "up"` watching the studio monitor below it (`y > 920`). Put `"vera": { "acting": "none", "pose": "rest" }` or subtle reaction in `act` so she watches deadpan.
-   - **Commentary beat (45–115 spoken words total across 5–12 scenes):** Alternate crisp `close` shots on Vera and Juno reacting directly to what just played, using `snap` or `poke` on the punchline words, then one clean, grounded human takeaway at the end (or pure deadpan crustacean verdict).
+   - **Commentary beat (45–115 spoken words total across 5–12 scenes):** Alternate crisp `close` shots on Vera and Juno reacting directly to what just played, with faces (`skeptical`, `deadpan`, `shocked`) on whoever listens and reactions on the punchline words (`doubletake`, `jawdrop`, `sigh`, `stare`, `snap`), then one clean, grounded human takeaway at the end (or pure deadpan crustacean verdict).
    - **Copy:** Sentence-case `caption` crediting the video/topic naturally, max 3 hashtags, `firstComment: "More crustacean logic: https://moltology.org"`, `ctaGoal: "homepage"`, and clean YouTube title/description with `#shorts`.
 
 ---

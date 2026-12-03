@@ -270,6 +270,49 @@ describe('avatar3d', () => {
     }
   })
 
+  it('pulls a face over its own expression and lets it go again', () => {
+    const character = buildCharacter({ ...baselineLook('crab'), expression: 'relaxed' })
+    const lid = character.rig.bones.get('lidUpL')!
+    const brow = character.rig.bones.get('browR')!
+    character.update(0, 0, false)
+    const rest = lid.quaternion.clone()
+    const browRest = brow.position.y
+    character.setFace('deadpan', true)
+    character.update(0, 0, false)
+    // Heavier lids: the upper lid turns down by the difference between the two expressions.
+    expect(lid.quaternion.angleTo(rest)).toBeCloseTo(((37 - 10) * Math.PI) / 180, 2)
+    character.setFace('skeptical')
+    let t = 0
+    for (let i = 0; i < 20; i++) character.update(0.05, (t += 0.05), true)
+    expect(brow.position.y).toBeGreaterThan(browRest + 0.015)
+    character.setFace('own')
+    character.update(0, t, false)
+    expect(lid.quaternion.angleTo(rest)).toBeLessThan(1e-4)
+    character.dispose()
+  })
+
+  it('plays every acting reaction through and comes back to its pose', () => {
+    const character = buildCharacter({ ...baselineLook('crab'), pose: 'rest' })
+    const pose = () => [...character.rig.bones.values()].map((b) => b.quaternion.clone())
+    const apart = (a: Quaternion[], b: Quaternion[]) => Math.max(...a.map((q, i) => q.angleTo(b[i])))
+    character.update(0, 0, false)
+    const held = pose()
+    let t = 0
+    for (const kind of ['doubletake', 'jawdrop', 'sigh', 'laugh', 'recoil', 'facepalm', 'stare'] as const) {
+      character.react(kind, -1)
+      let moved = 0
+      for (let i = 0; i < Math.ceil(REACTION_SECONDS[kind] / 0.05) + 4; i++) {
+        character.update(0.05, (t += 0.05), true)
+        moved = Math.max(moved, apart(pose(), held))
+      }
+      expect(moved, kind).toBeGreaterThan(0.05)
+      for (const bone of character.rig.bones.values()) expect(Number.isFinite(bone.quaternion.w)).toBe(true)
+    }
+    character.update(0, t, false)
+    expect(apart(pose(), held)).toBeLessThan(1e-3)
+    character.dispose()
+  })
+
   it('plays a reaction and then returns to the pose it was holding', () => {
     const character = buildCharacter({ ...baselineLook('lobster'), pose: 'wave' })
     const pose = () => [...character.rig.bones.values()].map((b) => b.quaternion.clone())

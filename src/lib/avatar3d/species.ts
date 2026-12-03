@@ -139,7 +139,8 @@ interface FaceLayout {
   mouthHalf: number
 }
 
-interface LidPose {
+/** How the lids and brows sit for one expression: lid angles and roll in degrees, brow lift in units. */
+export interface LidPose {
   up: number
   lo: number
   roll?: number
@@ -147,7 +148,7 @@ interface LidPose {
   browLift?: number
 }
 
-const EXPRESSIONS: Record<Expression, LidPose & { right?: Partial<LidPose> }> = {
+export const EXPRESSIONS: Record<Expression, LidPose & { right?: Partial<LidPose> }> = {
   open: { up: 54, lo: 76, browLift: 0.012 },
   // The default look: open enough to read as bright and awake, still a touch softer than `open`.
   relaxed: { up: 37, lo: 52 },
