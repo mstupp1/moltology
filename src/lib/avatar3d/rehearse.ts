@@ -42,6 +42,13 @@ function rehearsalStage(): TimelineStage & { members: Member[] } {
     setMemberYaw(index: number, yaw: number) {
       if (members[index]) members[index].yaw = yaw
     },
+    setMemberPosition(index: number, x: number, z: number) {
+      if (members[index]) {
+        members[index].x = x
+        members[index].z = z
+      }
+    },
+    setCameraLife() {},
     setSpin(speed: number) {
       spin = speed
     },

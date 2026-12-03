@@ -144,6 +144,13 @@ export interface Character3D {
    * Eases in and out. Used by the arcade's runner and free for scripted animation.
    */
   setRun: (on: boolean, pace?: number) => void
+  /**
+   * Walking across the floor (scripted animation): `velocity` is how fast the caller is moving the
+   * character, in world units a second along the floor (x across, z toward the viewer), or null to
+   * stop. The feet step in time with it and stay planted between steps, so the character can face
+   * the camera and scuttle sideways like a crab. The caller moves the character.
+   */
+  setWalk: (velocity: { x: number; z: number } | null) => void
   /** Flattened low, claws tucked in front, antennae and eyes folded back; runs on if running. */
   setDuck: (on: boolean) => void
   /**
@@ -707,6 +714,8 @@ export function buildCharacter(look: Avatar3DLook): Character3D {
     bonkAt: null as number | null,
     bonkQueued: false,
   }
+  /** Walking: the velocity asked for (world units a second), how far it has eased in, and the step phase. */
+  const walk = { vx: 0, vz: 0, on: false, w: 0, phase: 0, speed: 0, dirX: 0, dirZ: 0 }
   /** Each foot's stride this frame: how far ahead (+) or behind it reaches, and how high it lifts. */
   const strideAt = { L: new Vector3(), R: new Vector3() }
   const strideLift = { L: 0, R: 0 }
@@ -1319,6 +1328,52 @@ export function buildCharacter(look: Avatar3DLook): Character3D {
           dy -= 0.04 * k * legLength
         }
       }
+      walk.w += ((walk.on ? 1 : 0) - walk.w) * (1 - Math.exp(-dt * 10))
+      if (walk.w > 0.001) {
+        // Walking: the velocity turned into the character's own space, so a crab facing the camera
+        // steps sideways and one turned away steps forward. Each foot lifts and swings ahead in the
+        // way of travel, then pushes back along the ground as fast as the body moves over it.
+        const w = walk.w
+        const yawNow = rig.root.rotation.y
+        const c = Math.cos(yawNow)
+        const sn = Math.sin(yawNow)
+        if (walk.on) {
+          const lx = walk.vx * c - walk.vz * sn
+          const lz = walk.vx * sn + walk.vz * c
+          walk.speed = Math.hypot(lx, lz)
+          if (walk.speed > 1e-4) {
+            walk.dirX = lx / walk.speed
+            walk.dirZ = lz / walk.speed
+          }
+        }
+        // Steps quicken with speed; their length is whatever keeps the planted foot still.
+        const rate = Math.min(3.4, Math.max(1.6, walk.speed / (0.48 * legLength)))
+        const reach = walk.speed / (4 * rate)
+        walk.phase += dt * Math.PI * 2 * rate
+        const ph = walk.phase
+        for (const [tag, off] of [['L', 0], ['R', Math.PI]] as const) {
+          const a = ph + off
+          strideAt[tag].x += Math.sin(a) * reach * walk.dirX * w
+          strideAt[tag].z += Math.sin(a) * reach * walk.dirZ * w
+          strideLift[tag] = Math.max(strideLift[tag], Math.max(0, Math.cos(a)) * 0.13 * legLength * w)
+        }
+        // A bob on each step, a lean into the way it goes, claws held up and out, antennae trailing.
+        dy += (-0.025 + 0.03 * Math.abs(Math.cos(ph))) * legLength * w
+        overlay('chest', Zaxis, -walk.dirX * 0.06 * w)
+        overlay('chest', X, walk.dirZ * 0.06 * w)
+        overlay('pelvis', Zaxis, Math.sin(ph) * 0.04 * w)
+        for (const [tag, sd] of [['L', 1], ['R', -1]] as const) {
+          overlay(`arm${tag}`, Zaxis, sd * 0.1 * w)
+          overlay(`antenna${tag}`, Zaxis, walk.dirX * 0.12 * w)
+          overlay(`antenna${tag}`, X, 0.08 * w)
+        }
+        // The middle legs patter in a quick wave, front to back: the scuttle.
+        for (const leg of sideLegs) {
+          const step = Math.sin(ph * 2 - leg.k * 1.6 + (leg.s > 0 ? 0 : Math.PI))
+          legPose(leg, 0.12 * step * w, 0.12 * Math.max(0, step) * w, 0.08 * w, 0)
+        }
+        overlay('tail', X, Math.sin(ph * 2) * 0.05 * w)
+      }
       gait.fallW += ((gait.fall ? 1 : 0) - gait.fallW) * (1 - Math.exp(-dt * 8))
       if (gait.fallW > 0.001) {
         // Falling: claws windmill overhead, legs kick, eyes wide, a round open mouth.
@@ -1626,6 +1681,55 @@ export function buildCharacter(look: Avatar3DLook): Character3D {
             // Two small nods, the second smaller.
             overlay('chest', X, 0.08 * a * Math.abs(Math.sin(p * Math.PI * 2)) * (1 - 0.45 * Math.floor(p * 2)))
             dy -= 0.012 * a * arc(p) * legLength
+          } else if (g.kind === 'point') {
+            // A claw straight out at someone on that side, the body turning a little behind it.
+            const t = tagOf(g.side)
+            aim(`arm${t}`, aimAt.set(g.side * 0.8, 0.02, 0.6), 0.8 * a * hit)
+            aim(`forearm${t}`, aimAt.set(g.side * 0.85, 0.08, 0.5), 0.85 * a * hit)
+            aim(`claw${t}`, aimAt.set(g.side * 0.9, 0.1, 0.4), 0.7 * a * hit)
+            overlay('chest', Yaxis, g.side * 0.1 * a * hit)
+            browUp += 0.008 * a * hit
+          } else if (g.kind === 'jab') {
+            // A claw jabbed at the viewer: "you".
+            const t = tagOf(g.side)
+            aim(`arm${t}`, aimAt.set(g.side * 0.35, -0.05, 1), 0.8 * a * hit)
+            aim(`forearm${t}`, aimAt.set(g.side * 0.1, 0.1, 1), 0.85 * a * hit)
+            overlay('chest', X, 0.06 * a * hit)
+            overlay('chest', Yaxis, g.side * 0.06 * a * hit)
+          } else if (g.kind === 'headshake') {
+            // "No": the head turns side to side, three times, smaller each time, brows set.
+            const fade = 1 - p
+            overlay('chest', Yaxis, Math.sin(p * Math.PI * 6) * 0.11 * a * fade * Math.min(1, p * 8))
+            browKnit = Math.max(browKnit, 0.12 * a * arc(p))
+            squint = Math.max(squint, 0.25 * a * arc(p))
+          } else if (g.kind === 'stop') {
+            // "Stop right there": one claw up in front, flat toward whoever it stops; the body leans back.
+            const t = tagOf(g.side)
+            aim(`arm${t}`, aimAt.set(g.side * 0.55, -0.15, 0.85), 0.75 * a * hit)
+            aim(`forearm${t}`, aimAt.set(g.side * 0.2, 1, 0.35), 0.85 * a * hit)
+            overlay(`thumb${t}`, Zaxis, -g.side * 0.5 * a * hit)
+            overlay('chest', X, -0.06 * a * hit)
+            browKnit = Math.max(browKnit, 0.1 * a * hit)
+          } else if (g.kind === 'clap') {
+            // Both claws come together in front and clack twice.
+            const k = arc(Math.min(1, p * 1.25)) ** 0.6
+            const clack = Math.abs(Math.sin(p * Math.PI * 4))
+            for (const s of [1, -1] as const) {
+              const t = tagOf(s)
+              aim(`arm${t}`, aimAt.set(s * 0.55, -0.45, 0.7), 0.6 * a * k)
+              aim(`forearm${t}`, aimAt.set(s * (0.25 - 0.2 * (1 - clack)), 0.25, 1), 0.75 * a * k)
+              overlay(`thumb${t}`, Zaxis, -s * 0.35 * a * k * clack)
+            }
+            bright = Math.max(bright, 0.4 * a * k)
+          } else if (g.kind === 'wave') {
+            // A wave: claw up beside the head, rocking side to side.
+            const t = tagOf(g.side)
+            const k = holdCurve(p, 0.18, 0.2)
+            aim(`arm${t}`, aimAt.set(g.side * 0.9, 0.4, 0.15), 0.8 * a * k)
+            aim(`forearm${t}`, aimAt.set(g.side * (0.15 + 0.35 * Math.sin(p * Math.PI * 6)), 1, 0.15), 0.85 * a * k)
+            overlay(`thumb${t}`, Zaxis, -g.side * 0.45 * a * k)
+            overlay('chest', Zaxis, -g.side * 0.04 * a * k)
+            bright = Math.max(bright, 0.3 * a * k)
           } else {
             // Weight onto one leg: hips slide over and roll, the chest leans back the other way.
             const w = arc(p) ** 0.7
@@ -1816,6 +1920,13 @@ export function buildCharacter(look: Avatar3DLook): Character3D {
     },
     setDuck(on) {
       gait.duck = on
+    },
+    setWalk(velocity) {
+      walk.on = Boolean(velocity)
+      if (velocity) {
+        walk.vx = velocity.x
+        walk.vz = velocity.z
+      }
     },
     leap() {
       gait.air = true

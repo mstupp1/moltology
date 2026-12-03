@@ -119,6 +119,14 @@ export interface Stage {
   member: (index: number) => Character3D | null
   /** Turn one cast member (radians, 0 faces the viewer). */
   setMemberYaw: (index: number, yaw: number) => void
+  /** Move one cast member along the floor (world units), as when it walks to a new mark. */
+  setMemberPosition: (index: number, x: number, z: number) => void
+  /**
+   * Camera life for scripted animation: `handheld` is a slow drift so a held shot never looks
+   * locked off (0 none, 1 subtle); `shake` jolts the camera by that much and it dies away in
+   * about half a second (1 a punchline hit, 2 a crash).
+   */
+  setCameraLife: (life: { handheld?: number; shake?: number }) => void
   /** Set dressing for scripted animation: replaces the last props (which are freed). Null clears. */
   setProps: (props: Object3D | null) => void
   /** Switch a manual stage between the whole figure and the head-and-shoulders framing. */
@@ -323,6 +331,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     camera.lookAt(aim)
   }
   const wantPosition = new Vector3()
+  const lookShift = new Vector3()
   const wantLook = new Vector3()
   /** Where the camera wants to be this frame: home, or close on the focused slot as it turns. */
   const target = () => {
@@ -358,6 +367,8 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   let pan = 0
   let lift = 0
   let glideRate = 6
+  let handheld = 0
+  let shake = 0
   let framing = options.framing ?? 'full'
   let spin = 0
   let velocity = 0
@@ -426,7 +437,20 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       eye.lerp(wantPosition, k)
       aim.lerp(wantLook, k)
       camera.position.copy(eye)
-      camera.lookAt(aim)
+      shake *= Math.exp(-dt * 7)
+      if (handheld || shake > 1e-3) {
+        // A slow handheld drift (sums of slow waves, so a re-render moves the same way) and a jolt
+        // that dies away, both scaled to how far off the camera is so close shots move as much.
+        const d = eye.distanceTo(aim)
+        const t = time
+        const driftX = Math.sin(t * 0.71) + 0.6 * Math.sin(t * 1.37 + 1.1)
+        const driftY = Math.sin(t * 0.53 + 2.3) + 0.5 * Math.sin(t * 1.19 + 0.4)
+        const jolt = (a: number, b: number) => (Math.sin(t * a) + Math.sin(t * b + 1.7)) * 0.5
+        camera.position.x += d * (0.0035 * handheld * driftX + 0.018 * shake * jolt(53, 37))
+        camera.position.y += d * (0.0025 * handheld * driftY + 0.014 * shake * jolt(47, 29))
+        lookShift.set(d * (0.002 * handheld * driftY + 0.008 * shake * jolt(41, 59)), d * 0.0015 * handheld * driftX, 0)
+        camera.lookAt(lookShift.add(aim))
+      } else camera.lookAt(aim)
       started = true
     }
     if (character) {
@@ -438,6 +462,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     for (const e of extras) {
       e.character.root.rotation.y = e.yaw
       e.character.root.position.set(e.x, (e.character.root.userData.seatY as number | undefined) ?? 0, e.z)
+      e.blob.position.set(e.x, 0.002, e.z)
       e.character.update(dt, time, !options.reducedMotion)
     }
     // With a cast, everyone has moved now: settle claws that swung into a neighbour (scripted only).
@@ -783,6 +808,21 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     setMemberYaw(index, value) {
       if (index === 0) yaw = value
       else if (extras[index - 1]) extras[index - 1].yaw = value
+      wake()
+    },
+    setMemberPosition(index, x, z) {
+      if (index === 0) {
+        primaryX = x
+        primaryZ = z
+      } else if (extras[index - 1]) {
+        extras[index - 1].x = x
+        extras[index - 1].z = z
+      }
+      wake()
+    },
+    setCameraLife(life) {
+      if (life.handheld !== undefined) handheld = Math.max(0, life.handheld)
+      if (life.shake) shake = Math.max(shake, life.shake)
       wake()
     },
     setProps(next) {

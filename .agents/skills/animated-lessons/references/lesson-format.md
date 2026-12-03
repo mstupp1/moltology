@@ -11,9 +11,10 @@ A lesson is one JSON file. `npm run anim:create` checks it before rendering and 
 | `series`, `episode` | `Codex Lessons` and the next episode number |
 | `format` | `short`, `sketch`, `reaction`, or `clip` (`clip` is 16:9 blocks for `longform:create`) |
 | `host` | Cast key, first name or alias from `content/characters/cast.json` (`juno`); speaks any line without a `speaker` |
-| `cast` | Optional `[{ "id", "at", "equipment" }]` for two or more characters; `at` is a mark: `left`, `center` or `right`. Must include the host. `equipment` dresses that character for this lesson only, slot by slot over their own gear, with gear keys from `src/lib/gear/pieces.ts`: `{ "head": { "visualKey": "pilgrim-hat", "rarity": "rare" }, "claws-1": { ... } }` (slots `head`, `carapace`, `belt`, `legs`, `antennae`, `claws-1`, `claws-2`) |
+| `cast` | Optional `[{ "id", "at", "from", "equipment" }]` for two or more characters; `at` is a mark: `left`, `center` or `right`. Must include the host. `from` (`off-left` or `off-right`) starts that character out of frame; a `walk` brings them on (see [Walking](#walking)). `equipment` dresses that character for this lesson only, slot by slot over their own gear, with gear keys from `src/lib/gear/pieces.ts`: `{ "head": { "visualKey": "pilgrim-hat", "rarity": "rare" }, "claws-1": { ... } }` (slots `head`, `carapace`, `belt`, `legs`, `antennae`, `claws-1`, `claws-2`) |
 | `acting` | Optional `auto` (default), `calm` or `none`: how much the cast acts on their own while talking and listening (see [Acting](#acting)) |
 | `set` | Optional 3D set: `codex-study`, `reef-office`, `open-water`, `podcast-studio`, `reef-breakroom`, `surface-window` or `abyssal-court` (pieces stay behind and beside the marks, except the podcast desk, which stands in front of the cast on purpose). Its art kit from `content/animation/sets/` is used automatically |
+| `handheld` | Optional camera drift: `1` (default, a slow handheld float so held shots never look locked off), `0` locked off (Molt Pod reactions default to `0` so the monitor stays put), up to `2` for a nervier feel |
 | `tag` | Optional small label on every scene, top left, at most 32 characters: `"Molt Pod · Ep. 3"` for show-style series |
 | `codex` | `{ id, title, url }` when teaching a passage |
 | `hookHeadline` | Scene 1's whole line, under 14 words |
@@ -33,7 +34,9 @@ A lesson is one JSON file. `npm run anim:create` checks it before rendering and 
 | `act` | `{ "<cast id>": { pose, face, react, gesture, acting, look, turn } }` | Direction for other characters in this scene. The scene's own `pose`, `face`, `react`, `gesture`, `acting`, `look` and `turn` go to the speaker (or the host when the narrator speaks). Face, reaction and gesture words still count words of this scene's line |
 | `description` | One sentence | What the scene shows; stored as the reel's scene prompt |
 | `shot` | `wide`, `two`, `medium`, `close`, `extreme`, `low`, `high` | Two fits the whole cast; wide shows the whole body; medium is the everyday talking shot; close is head and shoulders; extreme fills the frame with the face (one punchline only); low makes the host look sure of itself; high makes it look small or thoughtful |
-| `move` | `cut` (default for a new idea), `glide`, `push-in`, `pull-out` | Scene 1 always opens on its shot. Glide eases there in half a second; push-in and pull-out creep across the whole scene. On a two-shot, a pull-out opens on the plain two-shot and eases wider, so outer claws never start cropped |
+| `move` | `cut` (default for a new idea), `glide`, `push-in`, `pull-out`, `crash` | Scene 1 always opens on its shot. Crash opens wide and rams into the shot in a fifth of a second with a jolt: for the scene that is the reaction to a bombshell. Glide eases there in half a second; push-in and pull-out creep across the whole scene. On a two-shot, a pull-out opens on the plain two-shot and eases wider, so outer claws never start cropped |
+| `punch` | `{ "word", "zoom" }` | A crash zoom on one word of the line: the camera rams in (`zoom` 1.1 to 2.2, default 1.45) with a jolt and holds there. One per short, on the word the joke turns on |
+| `walk` | `{ "to", "word", "seconds" }` | The subject walks to a mark (`left`, `center`, `right`) or off stage (`off-left`, `off-right`), starting on `word` (or as the scene starts). Also in `act` for other characters. See [Walking](#walking) |
 | `frame` | `center`, `left`, `right` | Where the subject sits in frame; left or right leaves room for the eye to rest |
 | `pose` | `rest`, `wave`, `cheer`, `flex`, `think`, `point`, `shrug`, `victory`, `ready`, `strut` | The host blends into it over about half a second. `think` holds a claw over the mouth, so it is for listeners only (the check rejects it on a speaker) |
 | `react` | `[{ "kind", "word", "side" }]` | `word` is the 0-based word of this scene's line it lands on; `side` 1 or -1 picks the claw (or, for `doubletake` and `recoil`, the side the thing is on). See [Reactions](#reactions) |
@@ -58,7 +61,9 @@ Characters act on their own unless told not to, so nobody stands frozen through 
 - **Listeners** `nod` at the end of most sentences, `tilt` at a question and now and then shift their weight.
 - Nothing automatic lands within about a second of a hand-written reaction, gesture or pose change, so direction always wins.
 
-Hand-placed `gesture` kinds: `beat` (emphasis on a word), `open` (a big idea or a list), `offer` (giving the other character something: an answer, a turn to speak), `tilt` (a question, doubt), `nod` (agreeing), `shift` (a change of thought). `side` 1 is the character's own left claw (the viewer's right when it faces the camera). Use a reaction instead for anything bigger than a gesture (surprise, a win).
+- **"No" and "you".** A speaker usually shakes its head on a word that says no ("no", "not", "never", "can't", ...), and now and then points a claw on "you": at the other character in a dialogue, at the viewer otherwise.
+
+Hand-placed `gesture` kinds: `beat` (emphasis on a word), `open` (a big idea or a list), `offer` (giving the other character something: an answer, a turn to speak), `tilt` (a question, doubt), `nod` (agreeing), `shift` (a change of thought), `point` (a claw straight out at someone on that side), `jab` (a claw at the viewer: "you"), `headshake` ("no"), `stop` (claw up, flat: "stop right there"), `clap` (claws clack together twice: a win, "perfect"), `wave` (hello or goodbye; pair it with an exit). `side` 1 is the character's own left claw (the viewer's right when it faces the camera). Use a reaction instead for anything bigger than a gesture (surprise, a win).
 
 Pose changes roll out from the body to the claws (shoulder first, pincers last), and every gesture winds up slightly the other way before it hits, which is what makes the motion read as drawn rather than stiff.
 
@@ -97,6 +102,20 @@ A face's mouth only shows while the character is quiet, so speech is never held 
 | `stare` | Head comes round to the camera, lids heavy, still, one slow blink | The deadpan look to the viewer before a hard cut |
 
 Reactions are written by hand, never added by the automatic acting, because comic timing is the writer's call. One big reaction per scene reads; two on one character fight. A reaction on the last word of a sketch, followed by the hard cut, is the strongest button.
+
+## Walking
+
+Characters scuttle sideways like crabs, facing the camera, with feet that step in time and stay planted between steps, the middle legs pattering and the claws held up. A walk eases in and out, takes about a second per mark at a steady scuttle (`seconds` to change it), and anyone standing in the way is passed round the back. The camera frames where people end up, so an entrance walks into a shot that is waiting for it.
+
+- **Entrance:** give the cast member `"from": "off-left"` and, in the first scene they appear, `"walk": { "to": "left" }`. A walk-on during the hook's first word is the strongest opening frame there is: something moves at once.
+- **Exit:** `"walk": { "to": "off-right", "word": 3 }` on the last line, then the hard cut. Pair it with a `wave` gesture or a `stare` from whoever is left.
+- **Re-blocking:** walk to another mark mid-scene to change the picture without a cut.
+
+The clipping check rehearses walks like everything else.
+
+## Camera life
+
+Held shots drift slightly, like a handheld camera (`handheld`, default on). `crash` moves and `punch` zooms jolt the camera on arrival and the jolt dies away in about half a second. Use them sparingly: one crash or punch in a short, on the turn of the joke, does more than three.
 
 ## Eyes
 

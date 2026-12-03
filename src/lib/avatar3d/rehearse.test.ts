@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { AVATAR_POSES, AVATAR_RACES } from '../avatar/traits'
 import { baselineLook } from './look'
-import { GESTURES } from './motion'
+import { GESTURES, REACTION_SECONDS } from './motion'
 import { rehearse } from './rehearse'
 import type { TimelineCue } from './scripted'
 
@@ -20,6 +20,10 @@ describe('rehearsal and clipping', () => {
         }
         cues.push({ t, react: { kind: 'poke' } })
         t += 0.8
+      }
+      for (const kind of ['doubletake', 'jawdrop', 'sigh', 'laugh', 'recoil', 'facepalm', 'stare'] as const) {
+        cues.push({ t, react: { kind, side: -1 } })
+        t += REACTION_SECONDS[kind] + 0.2
       }
       const clips = rehearse({ width: 4, height: 4, fps: 30, frames: Math.ceil(t * 30), look, cues, talk: [] })
       expect(clips.map((c) => `${race} f${c.frame} ${c.parts.join('/')}`)).toEqual([])
