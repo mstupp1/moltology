@@ -37,7 +37,7 @@ Why other social posts fail: they smell like a product announcement wearing a lo
 
 ## 2. Rotating Comedy Buckets & Cast
 
-Rotate across these three buckets so no two weeks feel identical:
+Weight episodes toward **Bucket 1 (Surface Confusion)** and **Bucket 2 (Literal Crab Logic)** for **3 out of every 4 episodes** (broadest shareability with viewers who know nothing about Moltology), keeping **Bucket 3 (Reef Breakroom Drama)** to roughly 1 in 4. Rotate across these buckets so no two episodes feel identical:
 
 | Bucket | Premise | Example |
 | --- | --- | --- |
@@ -60,18 +60,22 @@ Pick **2 or 3 characters** whose comic friction fits the beat (never repeat the 
 
 When placing **3 characters** on stage (`left`, `center`, `right`), specify explicit `"look"` directions (`"left"`, `"right"`, `"camera"`) on every scene so listeners face the actual speaker rather than defaulting to `cast[0]`.
 
-## 3. Custom Sets, Backdrops & Assets (Codex Encouraged)
+## 3. Custom Sets, Backdrops & Visual Gags (Native Image Gen by Default)
 
-Existing sets (`open-water`, `reef-office`, `codex-study`) work whenever a plain sea floor, office, or study fits. **However, Codex (or any agent running this skill) is explicitly encouraged to generate custom backdrops, new 3D sets, or visual assets whenever a joke hits harder in a specific setting** — e.g., an underwater grocery aisle, a glowing open refrigerator at night, a submarine breakroom with a broken coffee machine, or a tiny courtroom.
+Use **episode-specific 9:16 painted backdrops (Path A via Codex / Antigravity native image gen)** or one of the expanded permanent comedy sets (`reef-breakroom`, `surface-window`, `abyssal-court`, `reef-office`, `open-water`) as your **default**. Reserve plain `open-water` or `reef-office` only when an unadorned stage actually serves the bit—specific settings (a 2 a.m. glowing refrigerator, a submarine breakroom vending machine, an underwater courtroom bench, a kitchen window above the waterline) consistently stop thumbs and earn shares.
 
-Two supported paths:
+Three supported visual layers (all composable with the 3D cast):
 
-### Path A: Episode-specific 9:16 painted backdrop (fast, zero app/set edits)
+### Path A: Episode-specific 9:16 painted backdrop + scene cutaways (default, zero code edits)
 
 1. Match the art style in `content/animation/sets/art.json` (`Stylized, soft painterly look of a modern 3D animated feature film...`).
 2. Leave the lower third as a calm, empty floor where the 3D cast stands and casts shadows; keep the center calm; **no characters, no creatures, no people, no text, no logos**.
-3. Save the 1080×1920 PNG under your working directory (or alongside an example sketch) and set `"backdrop": "./custom-plate.png"` on the lesson JSON (or override per scene with `scene.backdrop`).
-4. Still pass `"set": "open-water"` (or `"reef-office"` / `"codex-study"`) so the 3D floor disc and lighting match the plate's tone (`open-water` cool sand, `reef-office` bright stone, `codex-study` warm wood + lamp flicker).
+3. Save the 1080×1920 PNG under your working directory (or alongside an example sketch) and set `"backdrop": "./custom-plate.png"` on the lesson JSON. You can also override `scene.backdrop` on individual scenes for mid-joke visual cutaways or escalating reveals.
+4. Still pass `"set": "open-water"` (or `"reef-office"` / `"codex-study"` / `"reef-breakroom"` / `"surface-window"` / `"abyssal-court"`) so the 3D floor disc and lighting match the plate's tone (`open-water` cool sand, `reef-office` / `reef-breakroom` bright stone/linoleum, `surface-window` cool slate, `codex-study` / `abyssal-court` warm wood + lamp flicker).
+
+### Path A-Overlay: Painted gag props & reaction stamps (`scene.overlay`)
+
+When a punchline hits harder with a painted prop card, fake receipt, scorecard, or deadpan verdict stamp (`"WEAK."`, `"RESPECT."`), generate a transparent 1080×1920 PNG (or chroma-key via [chroma-key-studio](../../chroma-key-studio/SKILL.md)) and wire `"overlay": "./prop-overlay.png"` on that scene. Keep artwork inside the upper half (`y < 920`) or side margins so it never covers character faces or subtitles (`y=1180`).
 
 ### Path A+: A costume backdrop
 
@@ -120,8 +124,8 @@ Now and then (at most one episode in five) the joke is the cast stuck inside an 
    - Check audio levels (`ffmpeg -i final.mp4 -af volumedetect -f null -`) and duration (`ffprobe`, target ~12–20s).
    - Run the boredom check: *Would a stranger who knows nothing about Moltology laugh and send this to a friend?* If no, punch up the timing or punchline before queueing.
 
-4. **Dry-run & queue to `Moltology Comedy Shorts`:**
-   Use `--queue-id 6b00c2052c18af30956c81c9` (also saved in `draft.json` via `sketch.queueId`), `--mascot none`, and `--cta-goal homepage`. **Never** queue into `Moltology Reels & Shorts` (`6a84b7702421e968ac81f5bd`). Never pass `--publish-now` without explicit user instruction.
+4. **Dry-run & queue to `Moltology Comedy Shorts` (Tue 18:30 & Sat 12:00 EST; produced Mon & Fri 14:00 EST):**
+   Use `--queue-id 6b00c2052c18af30956c81c9` (also saved in `draft.json` via `sketch.queueId`), `--mascot none`, and `--cta-goal homepage`. **Never** queue into `Moltology Reels & Shorts` (`6a84b7702421e968ac81f5bd`) or `Molt Pod Reacts` (`6b0a417a494a7f556edd91b9`). Never pass `--publish-now` without explicit user instruction.
 
    ```bash
    npm run reel:create -- --content-json tmp/anim-<id>/draft.json \

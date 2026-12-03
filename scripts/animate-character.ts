@@ -17,7 +17,7 @@ import { buildTimeline, castLook, castOf, lessonProblems, reelDraftFrom, softenC
 import { rehearse, type FrameClip } from '../src/lib/avatar3d/rehearse'
 import { voiceLesson } from './lib/character-animation/voices'
 import { renderFrames } from './lib/character-animation/render'
-import { defaultBackdrop, headlineOverlays, normaliseBackdrop, OUT_H, OUT_W, renderHeadlineCards, renderMonitorCard, renderOutroText, renderSceneClip, renderSourceClipScene, renderTagCard, setFrameSize } from './lib/character-animation/compose'
+import { defaultBackdrop, headlineOverlays, normaliseBackdrop, OUT_H, OUT_W, renderHeadlineCards, renderMonitorCard, renderMonitorImageCard, renderOutroText, renderSceneClip, renderSourceClipScene, renderTagCard, setFrameSize } from './lib/character-animation/compose'
 import { tokenizeScriptText } from './lib/tts-engine'
 import { setArtFiles, textureUrls } from './lib/character-animation/set-art'
 import { SHOTS } from '../src/lib/avatar3d/scripted'
@@ -355,6 +355,20 @@ async function main() {
         throw new Error(`Source clip not found: ${resolvedClip}`)
       }
     } else {
+      let monitorOverlay: { png: string; from: number; to: number }[] = []
+      if (scene.monitorImage) {
+        const imgFile = path.resolve(process.cwd(), scene.monitorImage.path)
+        const resolvedImg = fs.existsSync(imgFile) ? imgFile : rel(scene.monitorImage.path)
+        const monOut = path.join(outDir, `monitor-img-${i + 1}.png`)
+        if (fs.existsSync(resolvedImg)) {
+          await renderMonitorImageCard(resolvedImg, scene.monitorImage.label, monOut)
+        } else if (args.silent) {
+          renderMonitorCard(scene.monitorImage.label?.trim() || 'Exhibit', monOut, false)
+        } else {
+          throw new Error(`Monitor image not found: ${resolvedImg}`)
+        }
+        monitorOverlay = [{ png: monOut, from: 0, to: (last - first) / FPS + 1 }]
+      }
       clips.push(
         await renderSceneClip({
           framesDir,
@@ -363,7 +377,7 @@ async function main() {
           count: last - first,
           backdrop,
           outPath: path.join(outDir, `scene-${i + 1}.mp4`),
-          overlays: baseOverlays,
+          overlays: [...monitorOverlay, ...baseOverlays],
         })
       )
     }
@@ -402,11 +416,18 @@ async function main() {
   })
   const firstBody = words[hookCount]?.startMs ?? 0
   const clipMoments: Record<string, number> = {}
+  const monitorMoments: Record<string, number> = {}
   let clipIndex = 0
+  let monitorIndex = 0
   lesson.scenes.forEach((scene, i) => {
-    if (!scene.sourceClip || !windows[i]) return
-    clipIndex++
-    clipMoments[`clip-${clipIndex}`] = (windows[i].start + windows[i].end) / 2
+    if (!windows[i]) return
+    if (scene.sourceClip) {
+      clipIndex++
+      clipMoments[`clip-${clipIndex}`] = (windows[i].start + windows[i].end) / 2
+    } else if (scene.monitorImage) {
+      monitorIndex++
+      monitorMoments[`monitor-${monitorIndex}`] = (windows[i].start + windows[i].end) / 2
+    }
   })
   previewStills(final, path.join(outDir, 'checks'), {
     'frame-zero': 0,
@@ -414,6 +435,7 @@ async function main() {
     'last-hook-word': Math.max(0, hookEnd - 0.1),
     'first-body-phrase': firstBody / 1000 + 0.2,
     ...clipMoments,
+    ...monitorMoments,
     later: result.durationSeconds * 0.6,
     outro: noOutro ? Math.max(0, result.durationSeconds - 0.12) : result.durationSeconds - 1,
   })
