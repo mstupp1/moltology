@@ -30,13 +30,14 @@ A lesson is one JSON file. `npm run anim:create` checks it before rendering and 
 | `line` | Spoken text | The lines joined are the soundtrack |
 | `speaker` | Cast id or `narrator` | Default: the host. Each speaker uses their own voice from `cast.json`; only the speaker's mouth moves; the narrator is off screen |
 | `focus` | Cast id or `all` | Who the camera frames. Default: everyone in a `two` shot, otherwise the speaker |
-| `act` | `{ "<cast id>": { pose, react, gesture, acting, look, turn } }` | Direction for other characters in this scene. The scene's own `pose`, `react`, `gesture`, `acting`, `look` and `turn` go to the speaker (or the host when the narrator speaks). Reaction and gesture words still count words of this scene's line |
+| `act` | `{ "<cast id>": { pose, face, react, gesture, acting, look, turn } }` | Direction for other characters in this scene. The scene's own `pose`, `face`, `react`, `gesture`, `acting`, `look` and `turn` go to the speaker (or the host when the narrator speaks). Face, reaction and gesture words still count words of this scene's line |
 | `description` | One sentence | What the scene shows; stored as the reel's scene prompt |
 | `shot` | `wide`, `two`, `medium`, `close`, `extreme`, `low`, `high` | Two fits the whole cast; wide shows the whole body; medium is the everyday talking shot; close is head and shoulders; extreme fills the frame with the face (one punchline only); low makes the host look sure of itself; high makes it look small or thoughtful |
 | `move` | `cut` (default for a new idea), `glide`, `push-in`, `pull-out` | Scene 1 always opens on its shot. Glide eases there in half a second; push-in and pull-out creep across the whole scene. On a two-shot, a pull-out opens on the plain two-shot and eases wider, so outer claws never start cropped |
 | `frame` | `center`, `left`, `right` | Where the subject sits in frame; left or right leaves room for the eye to rest |
 | `pose` | `rest`, `wave`, `cheer`, `flex`, `think`, `point`, `shrug`, `victory`, `ready`, `strut` | The host blends into it over about half a second. `think` holds a claw over the mouth, so it is for listeners only (the check rejects it on a speaker) |
-| `react` | `[{ "kind", "word", "side" }]` | `snap` (claw snap: emphasis), `poke` (startled jump: surprise, a twist), `equip` (looks itself over: "check yourself"), `celebrate` (cheer and hop: the win). `word` is the 0-based word of this scene's line it lands on; `side` 1 or -1 picks the claw |
+| `react` | `[{ "kind", "word", "side" }]` | `word` is the 0-based word of this scene's line it lands on; `side` 1 or -1 picks the claw (or, for `doubletake` and `recoil`, the side the thing is on). See [Reactions](#reactions) |
+| `face` | A face name, or `[{ "face", "word" }]` | The expression the character wears: lids, brows and antennae blend to it in about a quarter of a second (at once on a cut). It carries over into later scenes until changed; `own` goes back to the character's own. A list changes face on words of the line. See [Faces](#faces) |
 | `gesture` | `[{ "kind", "word", "side" }]` | Hand-placed talking gestures (below), each landing on a word. Any here replace the automatic acting for that character in this scene |
 | `acting` | `auto`, `calm`, `none` | Overrides the lesson's `acting` for this character in this scene. `none` for a frozen beat (a stunned pause), `calm` for a quiet line |
 | `look` | `camera` (default), `other`, `wander`, `left`, `right`, `down`, `up` | `other` looks at whoever is speaking (or, for the speaker, at the nearest character). Listeners default to looking at the speaker and turn slightly toward them |
@@ -60,6 +61,46 @@ Characters act on their own unless told not to, so nobody stands frozen through 
 Hand-placed `gesture` kinds: `beat` (emphasis on a word), `open` (a big idea or a list), `offer` (giving the other character something: an answer, a turn to speak), `tilt` (a question, doubt), `nod` (agreeing), `shift` (a change of thought). `side` 1 is the character's own left claw (the viewer's right when it faces the camera). Use a reaction instead for anything bigger than a gesture (surprise, a win).
 
 Pose changes roll out from the body to the claws (shoulder first, pincers last), and every gesture winds up slightly the other way before it hits, which is what makes the motion read as drawn rather than stiff.
+
+## Faces
+
+Every character is built wearing its own expression from the creator. A `face` swaps it while the video plays, which is what makes a close-up land: the line says one thing, the face says another.
+
+| Face | Reads as | Use it for |
+| --- | --- | --- |
+| `deadpan` | Heavy lids, flat brows, antennae a touch flat | The unimpressed straight man; the beat before a hard cut |
+| `skeptical` | One brow up, eyes narrowed | "Really?" A listener hearing a bad idea |
+| `delighted` | Happy eyes, small open grin (while quiet), antennae up | A listener loving it; the payoff |
+| `shocked` | Wide eyes, a small round open mouth (while quiet), antennae shot up | The reveal landing on a listener |
+| `sad`, `worried` | Brows tipped up in the middle, antennae drooping | Defeat, dread |
+| `angry`, `focused` | Brows down, lids lowered | Indignation, determination |
+| `smug`, `wink` | One brow cocked / one eye shut | Being right; letting the viewer in on it |
+| `open`, `relaxed`, `chill`, `cheerful_squint` | The creator's everyday looks | Resetting to a mood |
+| `own` | The character's own expression | Back to normal |
+
+A face's mouth only shows while the character is quiet, so speech is never held open. Faces are the cheapest acting there is: give every listener in a two-shot a face, and change the speaker's face on the word that turns the line.
+
+## Reactions
+
+| Reaction | What happens | Use it for |
+| --- | --- | --- |
+| `snap` | A claw snap | Emphasis |
+| `poke` | A startled little jump, gasp | Surprise, a twist |
+| `equip` | Looks itself over | "Check yourself" |
+| `celebrate` | Cheer and two hops | The win |
+| `doubletake` | Glances at the thing, looks away, then snaps back wide-eyed with a jolt | Hearing something absurd a beat late. `side` is where the thing is (toward the other character) |
+| `jawdrop` | Jaw falls open and hangs, eyes wide, claws slack, antennae shoot up then wilt | Disbelief that needs a second to sink in |
+| `sigh` | Big breath in, then a full-body slump, lids half shut, antennae drooping | Defeat, patience running out |
+| `laugh` | Head bobs on each "ha", squeezed eyes, wide grin, body bouncing | A listener cracking up (keep it on a listener: it holds the mouth open) |
+| `recoil` | Leans and slides away, claws up between, wince | Disgust, a bad smell, a terrible idea. `side` is where the thing is |
+| `facepalm` | One claw up to the eyes, head drops into it, slow shake | Second-hand embarrassment. Best on a listener: the claw covers the face |
+| `stare` | Head comes round to the camera, lids heavy, still, one slow blink | The deadpan look to the viewer before a hard cut |
+
+Reactions are written by hand, never added by the automatic acting, because comic timing is the writer's call. One big reaction per scene reads; two on one character fight. A reaction on the last word of a sketch, followed by the hard cut, is the strongest button.
+
+## Eyes
+
+Eyes move like real eyes on their own: they dart to a new target in a couple of frames, the head turns after them, and a big change of look or a fast turn of the body carries a blink. A `look` change between scenes therefore reads as a thought, not a slide.
 
 ## Lip sync
 

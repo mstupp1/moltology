@@ -5,6 +5,7 @@
  */
 import type { AvatarPose } from '../avatar/traits'
 import type { Avatar3DLook } from './look'
+import type { FaceName } from './faces'
 import type { Gesture, Reaction } from './motion'
 import { isMouthShape, speechMouthTrack } from './mouth-shapes'
 import { buildSet, type SetArt, type SetName } from './sets'
@@ -58,6 +59,8 @@ export interface TimelineCue {
   react?: { kind: Reaction; side?: 1 | -1 }
   /** A talking gesture over the pose; `amount` scales it (1 full). */
   gesture?: { kind: Gesture; side?: 1 | -1; amount?: number }
+  /** A face to pull (faces.ts); with `snap` it lands at once. `own` goes back to the character's own. */
+  face?: FaceName
   /** Added by the acting pass rather than written by hand, so the clipping guard may tone it down. */
   auto?: boolean
   /** Turn of the whole character in radians (0 faces the viewer). */
@@ -139,6 +142,7 @@ export function timelinePlayer(stage: TimelineStage, timeline: AnimationTimeline
     const character = stage.member(who)
     if (cue.camera) stage.setCamera(cue.camera)
     if (cue.pose) character?.setPose(cue.pose, cue.snap)
+    if (cue.face) character?.setFace(cue.face, cue.snap)
     if (cue.react) character?.react(cue.react.kind, cue.react.side)
     if (cue.gesture) character?.gesture(cue.gesture.kind, cue.gesture.side, cue.gesture.amount)
     if (cue.yaw !== undefined) stage.setMemberYaw(who, cue.yaw)

@@ -101,7 +101,7 @@ Now and then (at most one episode in five) the joke is the cast stuck inside an 
    - `"format": "sketch"`, `"loudness": 4` (or `5`), `"outro": "none"`, `"turnGap": 0.14`, `"tail": 0.3`, `"bgVolume": 0`, `"queueId": "6b00c2052c18af30956c81c9"`.
    - **4 to 8 scenes**, **25 to 55 words total** (~12–18 seconds). Every line earns a cut or reaction.
    - **Scene 1 = exact `hookHeadline`**, sentence case, under 14 words, funny or weird immediately.
-   - **Pacing & direction:** Use `"move": "cut"` on snappy banter, `"push-in"` on an awkward pause, `"extreme"` close-up for the deadpan punchline, and reactions (`poke`, `snap`) timed to the punchline word (`0`-based index).
+   - **Pacing & direction:** Use `"move": "cut"` on snappy banter, `"push-in"` on an awkward pause, `"extreme"` close-up for the deadpan punchline, and reactions timed to the punchline word (`0`-based index): `doubletake` or `jawdrop` on the listener when the absurd line lands, `stare` (deadpan look to camera) or `sigh` as the button before the hard cut, `facepalm`/`recoil`/`laugh` on listeners. Give every listener a `face` (`deadpan`, `skeptical`, `shocked`), and swap the speaker's face on the word that turns the line ([Faces](../../animated-lessons/references/lesson-format.md#faces)).
    - **Clean copy:** Sentence case captions, max 3 hashtags, no keyword-comment or DM asks, `ctaGoal: "homepage"`, `firstComment: "More crustacean logic: https://moltology.org"`.
 
 ## 5. Rehearse, Render, Inspect, and Queue

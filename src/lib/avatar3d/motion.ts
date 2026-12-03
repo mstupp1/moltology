@@ -51,10 +51,40 @@ export const MOODS: Record<AvatarTemperament, Mood> = {
   goofy: { breathRate: 2, breathDepth: 1.1, sway: 0.034, swayRate: 0.9, bounce: 0.006, bounceRate: 3.6, tilt: 0.085, glance: 20, glanceEvery: 2.8, glanceHold: 0.9, blinkEvery: 3.4, snapEvery: 4.2, antennae: 2.6, tail: 3, legs: 2, fidgetEvery: 2.6, tuck: 0, lean: 0.01, arms: 0.04, sink: 0.01, follow: 1 },
 }
 
-export type Reaction = 'poke' | 'snap' | 'equip' | 'celebrate'
+/**
+ * Short reactions played over the pose. The first four are the app's (tapping the character,
+ * gear, saving); the rest are acting beats for scripted animation: a double take, a jaw drop, a
+ * deflating sigh, a laugh, a recoil, a claw to the face and a flat stare into the camera.
+ */
+export const REACTIONS = ['poke', 'snap', 'equip', 'celebrate', 'doubletake', 'jawdrop', 'sigh', 'laugh', 'recoil', 'facepalm', 'stare'] as const
+export type Reaction = (typeof REACTIONS)[number]
 
 /** How long each reaction runs, in seconds. */
-export const REACTION_SECONDS: Record<Reaction, number> = { poke: 0.75, snap: 0.6, equip: 0.9, celebrate: 1.7 }
+export const REACTION_SECONDS: Record<Reaction, number> = {
+  poke: 0.75,
+  snap: 0.6,
+  equip: 0.9,
+  celebrate: 1.7,
+  doubletake: 1.15,
+  jawdrop: 1.6,
+  sigh: 1.9,
+  laugh: 1.5,
+  recoil: 0.95,
+  facepalm: 1.9,
+  stare: 2.2,
+}
+
+/**
+ * How much of a reaction is played at p in 0..1, for the ones that rise, hold and let go: up
+ * over `rise`, held, then eased out over the last `fall` of it.
+ */
+export function holdCurve(p: number, rise: number, fall: number): number {
+  if (p <= 0 || p >= 1) return 0
+  const s = (x: number) => x * x * (3 - 2 * x)
+  if (p < rise) return s(p / rise)
+  if (p > 1 - fall) return s((1 - p) / fall)
+  return 1
+}
 
 /** Talking gestures for scripted animation (character.ts plays them over the pose). */
 export const GESTURES = ['beat', 'open', 'offer', 'tilt', 'nod', 'shift'] as const

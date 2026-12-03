@@ -7,7 +7,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { AVATAR_POSES, type AvatarPose } from '../../../src/lib/avatar/traits'
 import { lookFromConfig, type Avatar3DLook } from '../../../src/lib/avatar3d/look'
-import { GESTURES, GESTURE_SECONDS, jitter, type Gesture, type Reaction } from '../../../src/lib/avatar3d/motion'
+import { FACES, isFace, type FaceName } from '../../../src/lib/avatar3d/faces'
+import { GESTURES, GESTURE_SECONDS, jitter, REACTIONS as ALL_REACTIONS, type Gesture, type Reaction } from '../../../src/lib/avatar3d/motion'
 import { SET_NAMES, type SetName } from '../../../src/lib/avatar3d/sets'
 import { SHOTS, type AnimationTimeline, type CameraMove, type ShotName, type TimelineCue } from '../../../src/lib/avatar3d/scripted'
 import { parseLobsterAvatarConfig } from '../../../src/lib/lobster-avatar'
@@ -49,7 +50,7 @@ export interface MonitorImage {
 
 export type ClipWindowMap = Record<number, { start: number; end: number }>
 
-export const REACTIONS: readonly Reaction[] = ['poke', 'snap', 'equip', 'celebrate']
+export const REACTIONS: readonly Reaction[] = ALL_REACTIONS
 export const LOOKS = ['camera', 'wander', 'left', 'right', 'down', 'up'] as const
 export type LessonLook = (typeof LOOKS)[number]
 export const FRAMES = ['center', 'left', 'right'] as const
@@ -79,9 +80,17 @@ export const NARRATOR = 'narrator'
 export const ACTING = ['auto', 'calm', 'none'] as const
 export type Acting = (typeof ACTING)[number]
 
+/**
+ * A face for a scene: one name, pulled as the scene starts, or a list of faces each landing on a
+ * word of the line (a face with no word lands as the scene starts). Faces carry over into later
+ * scenes until changed; `own` goes back to the character's own expression.
+ */
+export type FaceDirection = FaceName | { face: FaceName; word?: number }[]
+
 /** What one character does in a scene. */
 export interface CharacterDirection {
   pose?: AvatarPose
+  face?: FaceDirection
   react?: { kind: Reaction; word?: number; side?: 1 | -1 }[]
   /** Hand-placed talking gestures, each on a word of the line. Any here replace the automatic ones. */
   gesture?: { kind: Gesture; word?: number; side?: 1 | -1 }[]
@@ -109,6 +118,8 @@ export interface LessonScene {
   frame?: LessonFrame
   /** Pose for the scene (the character blends into it). Default: keep the last one. */
   pose?: AvatarPose
+  /** Face for the scene's subject (see FaceDirection). Default: keep the last one. */
+  face?: FaceDirection
   /** Reactions, each on a word of this scene's line (0-based), or at the start without one. */
   react?: { kind: Reaction; word?: number; side?: 1 | -1 }[]
   /** Hand-placed talking gestures on words of the line; any here replace the automatic ones. */
@@ -390,6 +401,10 @@ export function lessonProblems(lesson: Lesson): string[] {
       const talking = !scene.sourceClip && (who === 'scene' ? speakerOf(lesson, scene) !== NARRATOR : who === speakerOf(lesson, scene))
       if (talking && d.pose === 'think') problems.push(`${at}: the speaker can't use the think pose (its claw covers the mouth); give it to a listener`)
       if (d.acting && !ACTING.includes(d.acting)) problems.push(`${at} acting "${d.acting}" is not one of ${ACTING.join(', ')}`)
+      for (const f of facesOf(d.face)) {
+        if (!isFace(f.face)) problems.push(`${at} face "${f.face}" is not one of ${FACES.join(', ')}`)
+        if (f.word !== undefined && (scene.sourceClip || f.word < 0 || f.word >= count)) problems.push(`${at} face word ${f.word} is outside its ${count}-word line`)
+      }
       for (const g of d.gesture ?? []) {
         if (!GESTURES.includes(g.kind)) problems.push(`${at} gesture "${g.kind}" is not one of ${GESTURES.join(', ')}`)
         if (scene.sourceClip || (g.word !== undefined && (g.word < 0 || g.word >= count))) {
@@ -654,6 +669,11 @@ export function buildTimeline(
       // On a cut the new shot opens already in its pose: a blend there only shows as a limb sweeping
       // across the frame (and through whoever stands beside it).
       if (own.pose && i > 0) cues.push({ t: t0, who, pose: own.pose, ...(move === 'cut' ? { snap: true } : {}) })
+      for (const f of facesOf(own.face)) {
+        const at = f.word === undefined || isClipScene ? t0 : words[firstWord + f.word].startMs / 1000 - FACE_LEAD
+        // On a cut the new shot opens already wearing its face.
+        cues.push({ t: Math.max(t0, Math.min(at, t1)), who, face: f.face, ...(f.word === undefined && move === 'cut' ? { snap: true } : {}) })
+      }
       cues.push({ t: t0, who, look: lookFor(member.id, look, partner) })
       cues.push({ t: t0, who, yaw: deg(own.turn ?? facing) })
       if (!isClipScene) {
@@ -701,6 +721,14 @@ export function buildTimeline(
 
 /** How far ahead of its word a gesture starts, so the hit lands on the word. */
 const GESTURE_LEAD = 0.12
+/** Faces change a moment before their word: an expression reads before the voice confirms it. */
+const FACE_LEAD = 0.1
+
+/** A face direction as a list. */
+export function facesOf(face: FaceDirection | undefined): { face: FaceName; word?: number }[] {
+  if (!face) return []
+  return typeof face === 'string' ? [{ face }] : face
+}
 
 const strip = (word: string) => word.replace(/[^a-z0-9']/gi, '')
 /** Words worth a gesture: long ones, numbers and anything said with an exclamation. */
