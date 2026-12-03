@@ -91,8 +91,10 @@ const WALK_SPEED = 1.5
 export interface WalkDirection {
   to: Mark | OffStage
   word?: number
-  /** How long the walk takes; default from the distance at a steady scuttle. */
+  /** How long the walk takes; default from the distance at a steady pace. */
   seconds?: number
+  /** `forward` (default): turns to face where it goes, walks, turns back. `sideways`: keeps facing the camera and scuttles like a crab. */
+  style?: 'forward' | 'sideways'
 }
 /** The narrator: a voice with no body, so no mouth moves while it speaks. */
 export const NARRATOR = 'narrator'
@@ -444,6 +446,7 @@ export function lessonProblems(lesson: Lesson): string[] {
       if (d.walk) {
         if (![...MARKS, ...OFF_STAGE].includes(d.walk.to)) problems.push(`${at} walk to "${d.walk.to}" is not one of ${[...MARKS, ...OFF_STAGE].join(', ')}`)
         if (d.walk.word !== undefined && (scene.sourceClip || d.walk.word < 0 || d.walk.word >= count)) problems.push(`${at} walk word ${d.walk.word} is outside its ${count}-word line`)
+        if (d.walk.style !== undefined && d.walk.style !== 'forward' && d.walk.style !== 'sideways') problems.push(`${at} walk style "${d.walk.style}" is forward or sideways`)
         if (d.walk.seconds !== undefined && !(d.walk.seconds >= 0.3 && d.walk.seconds <= 6)) problems.push(`${at} walk seconds should be 0.3 to 6`)
       }
       for (const f of facesOf(d.face)) {
@@ -765,7 +768,7 @@ export function buildTimeline(
         const arc = front && back ? -2.1 : front ? -1.25 : back ? 0.9 : 0
         const blocked = arc !== 0
         const seconds = walk.seconds ?? Math.min(4.5, Math.max(0.6, (Math.hypot(to.x - from.x, to.z - from.z) + (blocked ? 1.2 : 0)) / WALK_SPEED))
-        cues.push({ t: Math.max(t0, at), who, walk: { x: to.x, z: to.z, seconds, ...(arc ? { arc } : {}) } })
+        cues.push({ t: Math.max(t0, at), who, walk: { x: to.x, z: to.z, seconds, ...(arc ? { arc } : {}), ...(walk.style === 'sideways' ? { sideways: true } : {}) } })
       }
       cues.push({ t: t0, who, yaw: deg(own.turn ?? facing) })
       if (!isClipScene) {

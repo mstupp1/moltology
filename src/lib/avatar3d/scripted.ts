@@ -59,8 +59,12 @@ export interface TimelineCue {
   react?: { kind: Reaction; side?: 1 | -1 }
   /** A talking gesture over the pose; `amount` scales it (1 full). */
   gesture?: { kind: Gesture; side?: 1 | -1; amount?: number }
-  /** Walk to a spot on the floor (world units) over `seconds`, stepping all the way; starts and stops easily. */
-  walk?: { x: number; z?: number; seconds: number; arc?: number }
+  /**
+   * Walk to a spot on the floor (world units) over `seconds`, stepping all the way; starts and
+   * stops easily. The walker turns to face where it is going and turns back at the end, unless
+   * `sideways`, when it keeps its facing and scuttles like a crab.
+   */
+  walk?: { x: number; z?: number; seconds: number; arc?: number; sideways?: boolean }
   /** Jolt the camera (1 a punchline hit, 2 a crash); it dies away in about half a second. */
   shake?: number
   /** A face to pull (faces.ts); with `snap` it lands at once. `own` goes back to the character's own. */
@@ -133,7 +137,12 @@ export function timelinePlayer(stage: TimelineStage, timeline: AnimationTimeline
   stage.setCameraLife({ handheld: timeline.handheld ?? 0 })
   // Where each member stands, and the walk each is on: from, to, when it started and how long it takes.
   const placed = Array.from({ length: members }, (_, m) => ({ x: timeline.cast?.[m]?.x ?? 0, z: timeline.cast?.[m]?.z ?? 0 }))
-  const walks: ({ fromX: number; fromZ: number; toX: number; toZ: number; arc: number; start: number; seconds: number } | null)[] = placed.map(() => null)
+  const walks: ({ fromX: number; fromZ: number; toX: number; toZ: number; arc: number; start: number; seconds: number; sideways: boolean } | null)[] = placed.map(() => null)
+  // The turn each member was given (yaw cues); a forward walk turns away from it and back again.
+  const facing = Array.from({ length: members }, (_, m) => timeline.cast?.[m]?.yaw ?? 0)
+  const heading = Array.from({ length: members }, () => 0)
+  /** How long a walker takes to turn into its walk and back out of it, in seconds. */
+  const TURN = 0.32
   /** Share of the way along a walk at q in 0..1: eases in and out over its first and last fifth, steady between. */
   const along = (q: number) => {
     const e = 0.2
@@ -165,13 +174,16 @@ export function timelinePlayer(stage: TimelineStage, timeline: AnimationTimeline
     if (cue.face) character?.setFace(cue.face, cue.snap)
     if (cue.react) character?.react(cue.react.kind, cue.react.side)
     if (cue.gesture) character?.gesture(cue.gesture.kind, cue.gesture.side, cue.gesture.amount)
-    if (cue.yaw !== undefined) stage.setMemberYaw(who, cue.yaw)
+    if (cue.yaw !== undefined) {
+      facing[who] = cue.yaw
+      if (!walks[who] || walks[who]!.sideways) stage.setMemberYaw(who, cue.yaw)
+    }
     if (cue.spin !== undefined) stage.setSpin(cue.spin)
     if (cue.look !== undefined) character?.lookAt(cue.look)
     if (cue.shake) stage.setCameraLife({ shake: cue.shake })
     if (cue.walk) {
       const at = placed[who]
-      if (at) walks[who] = { fromX: at.x, fromZ: at.z, toX: cue.walk.x, toZ: cue.walk.z ?? at.z, arc: cue.walk.arc ?? 0, start: cue.t, seconds: Math.max(0.2, cue.walk.seconds) }
+      if (at) walks[who] = { fromX: at.x, fromZ: at.z, toX: cue.walk.x, toZ: cue.walk.z ?? at.z, arc: cue.walk.arc ?? 0, start: cue.t, seconds: Math.max(0.2, cue.walk.seconds), sideways: Boolean(cue.walk.sideways) }
     }
   }
   return {
@@ -198,9 +210,19 @@ export function timelinePlayer(stage: TimelineStage, timeline: AnimationTimeline
           const vz = (b.z - a.z) / (0.02 * w.seconds)
           placed[m] = { x, z }
           stage.setMemberPosition(m, x, z)
+          if (!w.sideways) {
+            // Face the way it is going: turn into the walk as it sets off, follow the path's bends,
+            // and turn back to the facing it was given as it arrives.
+            if (Math.hypot(b.x - a.x, b.z - a.z) > 1e-6) heading[m] = Math.atan2(b.x - a.x, b.z - a.z)
+            const into = Math.min(1, Math.max(0, Math.min(t - w.start, w.start + w.seconds - t) / TURN))
+            const k = into * into * (3 - 2 * into)
+            const turn = Math.atan2(Math.sin(heading[m] - facing[m]), Math.cos(heading[m] - facing[m]))
+            stage.setMemberYaw(m, facing[m] + turn * k)
+          }
           if (q >= 1) {
             walks[m] = null
             stage.member(m)?.setWalk(null)
+            if (!w.sideways) stage.setMemberYaw(m, facing[m])
           } else stage.member(m)?.setWalk({ x: vx, z: vz })
         })
         for (let m = 0; m < members; m++) {
