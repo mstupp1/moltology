@@ -2892,6 +2892,54 @@
         "graduationStrategy": "SS_PERFORMANCE"
       },
       "createdAt": "2026-12-02T17:17:17.327Z"
+    },
+    {
+      "id": "reel-1796325439776",
+      "topic": "Abyssal Court Ep. 1: Cora prosecutes a human for replying to a text inside their head and disappearing for four days; Bo defends nodding at the phone as a draft; Judge Otto rules guilty",
+      "hookHeadline": "The defendant replied to a text inside their head.",
+      "holidayOrEvent": null,
+      "relatedBlogSlug": null,
+      "characterArc": "otto, cora, bo (animated 3D cast)",
+      "narrationScript": "The defendant replied to a text inside their head. Then left their friend on read for four days. Your Honor, the reply was heartfelt. They just never pressed send. They did not even open the keyboard, Bo. Okay, but they nodded at the phone. That counts as a draft. Guilty. Maximum depth.",
+      "series": "Abyssal Court",
+      "episode": 1,
+      "format": "animated-sketch",
+      "cast": [
+        "otto",
+        "cora",
+        "bo"
+      ],
+      "stopper": "Judge Otto presiding center in Abyssal Court flanked by Cora and Bo under a 9-word courtroom charge, capped with a distressed crimson GUILTY. stamp overlay",
+      "loudness": 4,
+      "archivePath": "Social Archive/2026/12/reel-60063b1bc070b2d069ab7476",
+      "zernioMediaUrls": [
+        "https://media.zernio.com/temp/1796325441063_8e2e1cd3eb6de803_01.mp4"
+      ],
+      "thumbnailUrl": null,
+      "s3ThumbKey": null,
+      "durationSeconds": 17.166667,
+      "status": "queued",
+      "scheduledFor": "2026-12-04T23:30:00.000Z",
+      "queueId": "6b10f0a6904f9044c99cc13c",
+      "zernioInstagramPostId": "6b11c042944c0583ee144252",
+      "zernioYouTubePostId": "6b11c042944c0583ee144252",
+      "zernioPostId": "6b11c042944c0583ee144252",
+      "zernioCommentId": null,
+      "isAiGenerated": true,
+      "firstComment": "More crustacean logic: https://moltology.org",
+      "caption": "Replying to a text in your head does not count as sending it.\n\nBo insists nodding at the screen is a legal draft. Judge Otto disagreed. Guilty or innocent?\n\n#AbyssalCourt #CrabLogic #Moltology",
+      "hashtags": [
+        "#AbyssalCourt",
+        "#CrabLogic",
+        "#Moltology"
+      ],
+      "ctaGoal": "homepage",
+      "commentTriggerKeyword": "INITIATE",
+      "commentTriggerUrl": "https://moltology.org",
+      "trialParams": {
+        "graduationStrategy": "SS_PERFORMANCE"
+      },
+      "createdAt": "2026-12-03T19:17:23.979Z"
     }
   ]
 }
