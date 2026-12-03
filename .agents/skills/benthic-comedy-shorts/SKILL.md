@@ -124,8 +124,8 @@ Now and then (at most one episode in five) the joke is the cast stuck inside an 
    - Check audio levels (`ffmpeg -i final.mp4 -af volumedetect -f null -`) and duration (`ffprobe`, target ~12–20s).
    - Run the boredom check: *Would a stranger who knows nothing about Moltology laugh and send this to a friend?* If no, punch up the timing or punchline before queueing.
 
-4. **Dry-run & queue to `Moltology Comedy Shorts` (Tue 18:30 & Sat 12:00 EST; produced Mon & Fri 14:00 EST):**
-   Use `--queue-id 6b00c2052c18af30956c81c9` (also saved in `draft.json` via `sketch.queueId`), `--mascot none`, and `--cta-goal homepage`. **Never** queue into `Moltology Reels & Shorts` (`6a84b7702421e968ac81f5bd`) or `Molt Pod Reacts` (`6b0a417a494a7f556edd91b9`). Never pass `--publish-now` without explicit user instruction.
+4. **Dry-run & queue to `Moltology Comedy Shorts` (Tue & Sat 18:30 EST; produced Mon & Fri 14:00 EST):**
+   Use `--queue-id 6b00c2052c18af30956c81c9` (also saved in `draft.json` via `sketch.queueId`), `--mascot none`, and `--cta-goal homepage`. **Never** queue into `Moltology Reels & Shorts` (`6a84b7702421e968ac81f5bd`), `Molt Pod Reacts` (`6b0a417a494a7f556edd91b9`), or `Moltology 3D Format Lab` (`6b10f0a6904f9044c99cc13c`). Never pass `--publish-now` without explicit user instruction.
 
    ```bash
    npm run reel:create -- --content-json tmp/anim-<id>/draft.json \

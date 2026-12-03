@@ -20,8 +20,9 @@ Active automated social distribution is **100% 3D character video** (`Crab Logic
 | --- | --- | --- |
 | Codex scriptures | [codex-sync](../.agents/skills/codex-sync/SKILL.md); sources in [codex/](../codex/README.md) | On demand |
 | Academy courses and tracks | [academy-course-creator](../.agents/skills/academy-course-creator/SKILL.md); Markdown in [academy/](academy/README.md), ingested with `npm run academy:ingest` | On demand |
-| Benthic comedy shorts (Crab Logic) | [benthic-comedy-shorts](../.agents/skills/benthic-comedy-shorts/SKILL.md), `npm run anim:create`; `Moltology Comedy Shorts` queue (`6b00c2052c18af30956c81c9`) | Active · 2×/wk (Tue 18:30, Sat 12:00 EST) |
-| Molt Pod Reacts (YouTube commentary) | [molt-pod-reacts](../.agents/skills/molt-pod-reacts/SKILL.md), `npm run anim:clip` + `npm run anim:create`; `Molt Pod Reacts` queue (`6b0a417a494a7f556edd91b9`) | Active · 2×/wk (Mon, Thu 18:30 EST) |
+| Benthic comedy shorts (Crab Logic) | [benthic-comedy-shorts](../.agents/skills/benthic-comedy-shorts/SKILL.md), `npm run anim:create`; `Moltology Comedy Shorts` queue (`6b00c2052c18af30956c81c9`) | Active · 2×/wk (Tue & Sat 18:30 EST) |
+| Molt Pod Reacts (YouTube commentary) | [molt-pod-reacts](../.agents/skills/molt-pod-reacts/SKILL.md), `npm run anim:clip` + `npm run anim:create`; `Molt Pod Reacts` queue (`6b0a417a494a7f556edd91b9`) | Active · 2×/wk (Mon & Thu 18:30 EST) |
+| 3D Format Lab (rotating experiments) | [benthic-format-lab](../.agents/skills/benthic-format-lab/SKILL.md), `npm run anim:create`; `Moltology 3D Format Lab` queue (`6b10f0a6904f9044c99cc13c`) | Active · 1×/wk (Fri 18:30 EST) |
 | 3D Molt Pod & Codex conflict shorts | [animated-lessons](../.agents/skills/animated-lessons/SKILL.md), `npm run anim:create`; `Moltology Reels & Shorts` queue (`6a84b7702421e968ac81f5bd`) | Active · 1×/wk (Sun 18:30 EST) |
 | Blog dispatches | [blog-creator](../.agents/skills/blog-creator/SKILL.md) | Active · 1×/wk (Mon 09:00 EST) |
 | Cast stills, poses and reference sheets | [character-creator](../.agents/skills/character-creator/SKILL.md), `npm run cast:render`; cast in [characters/cast.json](characters/cast.json) | On demand |

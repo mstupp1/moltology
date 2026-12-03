@@ -1,0 +1,105 @@
+---
+name: benthic-format-lab
+description: >-
+  Write and produce weekly rotating experimental 3D character video formats (Abyssal Court,
+  Shell Check 3D, 3D Field Notes, Costumed Ad Parody) for Instagram Reels and YouTube Shorts
+  using Three.js + Fish Audio (npm run anim:create) paired with native image gen (monitorImage
+  exhibits, custom 9:16 backdrops, or scene.overlay props), then archive and queue strictly to
+  the dedicated Moltology 3D Format Lab Zernio queue (6b10f0a6904f9044c99cc13c, Fri 18:30 EST).
+  Use whenever running the 3D Format Lab or testing a new experimental 3D video format.
+---
+
+# Benthic 3D Format Lab
+
+Before starting, read and follow [content worktree hygiene](../../../docs/content-worktree-hygiene.md). Commit all intentional run-owned changes and sync content/ledger updates back to `main` (auto-merge PR when touching only `content/**`, normal PR for review if adding code or reusable sets in `src/`). Preserve and report unrelated work.
+
+The **3D Format Lab** tests new 3D character video formats cheaply (`~$0.005`/episode via `npm run anim:create`) in one dedicated Friday evening slot (**Fri 18:30 EST**, produced Thu 14:00 EST) to find high-comment, high-share winners that can graduate into permanent weekly slots.
+
+Read before writing:
+
+- `STYLE_GUIDE.md` (voice and bans, especially BAN 6: commit to the bit, never wink) and `BRAND_BIBLE.md` (world rules and cast).
+- The [writing playbook](../../../content/writing-playbook.md): loudness 4–5, concrete hooks, boredom check, cut list.
+- The [creative direction](../../../content/creative-direction.md) playbook: series voice, cast jobs, phone readability.
+- [Lesson format](../../animated-lessons/references/lesson-format.md): exact JSON fields (`monitorImage`, `overlay`, `backdrop`, `speaker: "narrator"`, shots, reactions, clipping checks).
+- [Reels production reference](../../reels-and-shorts-creator/references/production.md) for caption/disclosure/archive/queue guardrails.
+- `npm run social:continuity`: inspect the latest episodes so no two consecutive weeks run the same Lab format, lead cast, or hook.
+
+---
+
+## 1. Rotating Experimental Slate (Strict Rotation)
+
+Always check `npm run social:continuity` and pick the **next format in rotation** (or the least-recently-run format) so no two consecutive Fridays use the same series:
+
+**Rotation order:** `Abyssal Court` → `Shell Check 3D` → `3D Field Notes` → `Costumed Ad Parody` → repeat.
+
+### 1. `Abyssal Court` (15–22s · Petty Habit Trials)
+- **Settings:** `series: "Abyssal Court"`, `format: "sketch"`, `set: "abyssal-court"`, `outro: "none"`, `turnGap: 0.14`, `tail: 0.3`, `bgVolume: 0`, `loudness: 4`–`5`, `queueId: "6b10f0a6904f9044c99cc13c"`.
+- **Cast:** `otto` (`crab_otto_basalt`, `"center"` or `"left"`) presiding as judge, plus 1–2 cast members arguing a petty modern human "crime" (*"replying to a text in your head and forgetting for four days"*, *"sending 'quick question' with zero question"*).
+- **Shape:** Fast trial banter → Otto cuts dead on a 1–3 word verdict (`"Guilty."`, `"Weak."`, `"Life."`). Optionally paint a transparent `"GUILTY."` / stamp `scene.overlay` via [chroma-key-studio](../../chroma-key-studio/SKILL.md).
+- **Engagement hook:** Ask viewers to take a side in the caption (e.g., *"Guilty or innocent?"*). Zero productivity preaching.
+
+### 2. `Shell Check 3D` (20–30s · Podcast Tier Lists & Red-Flag Scorecards)
+- **Settings:** `series: "Shell Check 3D"`, `format: "sketch"` (or `"short"` if >65 words), `set: "podcast-studio"`, `outro: "none"`, `turnGap: 0.16`, `tail: 0.35`, `bgVolume: 0`, `loudness: 4`, `queueId: "6b10f0a6904f9044c99cc13c"`.
+- **Cast:** `vera` (`left`) and `bo` (`right`) (or `juno` + `vera`) at the `podcast-studio` desk.
+- **Visual centerpiece (`scene.monitorImage`):** Generate a clean, high-contrast **16:9 tier list, red-flag scorecard, or comparison graphic** via native image gen (keep text legible at phone scale, zero gibberish) and mount it inside the studio monitor on scenes 2+ via `"monitorImage": { "path": "tmp/anim-next/tier-card.png", "label": "Shell Check · Tier List" }`.
+- **Shape:** Hook line (`scene 1`, no `monitorImage`) → display the `monitorImage` scorecard while Vera and Bo argue over **one intentionally spicy/debatable placement** → hard cut on Vera's final verdict.
+- **Engagement hook:** Designed to spark *"No way X is C-tier"* comments.
+
+### 3. `3D Field Notes` (18–25s · Off-Screen Wildlife Narrator)
+- **Settings:** `series: "3D Field Notes"`, `format: "sketch"`, `set: "surface-window"` (or `"open-water"` / `"reef-breakroom"` with custom Path A 9:16 plate), `outro: "none"`, `turnGap: 0.18`, `tail: 0.35`, `bgVolume: 0`, `loudness: 3`–`4`, `queueId: "6b10f0a6904f9044c99cc13c"`.
+- **Cast:** `nell` (`lobster_nell_quill`) plus optional `bo` or `sol`. Every scene uses `"speaker": "narrator"` (off-screen dry wildlife documentary voice) while the 3D cast acts silently on stage (`pose`, `react`, `look`, `turn`, silent physical bits) observing a surface-human ritual through the window or in the wild.
+- **Shape:** Immediate frame-1 wildlife observation (`hookHeadline` spoken by `narrator`), rising absurdity as the crustacean reacts silently, deadpan documentary sign-off cut.
+
+### 4. `Costumed Ad Parody` (15–20s · Deadpan Commercial Spoofs)
+- **Settings:** `series: "Costumed Ad Parody"`, `format: "sketch"`, `outro: "none"`, `turnGap: 0.14`, `tail: 0.3`, `bgVolume: 0`, `loudness: 4`–`5`, `queueId: "6b10f0a6904f9044c99cc13c"`.
+- **Visual centerpiece (`Path A+`):** Pick a fresh commercial archetype from [costumes](../../../content/costumes.md) (energy drink shoot, biohacker retreat lobby, telehealth ad, productivity seminar stage) via `npm run costumes:brief -- --list`, paint a **9:16 costume backdrop (`backdrop`)** via native image gen (no text/logos in the plate), and match `"set"` floor lighting. Optionally add a fake product stamp/price-tag `scene.overlay` via [chroma-key-studio](../../chroma-key-studio/SKILL.md).
+- **Cast:** 2–3 cast members playing the commercial completely straight—then puncturing the premise with literal crustacean biology. Never break character, never reveal an actual Moltology pitch.
+
+---
+
+## 2. Pitch Three, Author & Rehearse
+
+1. Run `npm run social:continuity` to confirm which of the 4 Lab formats is up next and avoid repeating recent casts or hooks.
+2. Pitch three concrete hooks/premises for that format in `tmp/anim-next/pitches.md`, scoring each 1–5 on **Stop**, **Laugh**, **Debate/Comment**, **Share**, and **Fresh**. Rewrite any pitch under 3 on Stop or Laugh; build the highest score.
+3. Generate any required native-image-gen assets (`monitorImage` 16:9 exhibit, Path A / A+ `backdrop` 9:16 plate, or `scene.overlay` transparent PNG) into `tmp/anim-next/` and inspect them visually for zero gibberish text and clean framing.
+4. Author `tmp/anim-next/lab.json` with `"queueId": "6b10f0a6904f9044c99cc13c"`, `ctaGoal: "homepage"`, sentence-case `caption`, max 3 hashtags, and `firstComment: "More crustacean logic: https://moltology.org"`.
+5. Run schema and clipping checks:
+   ```bash
+   npm run anim:create -- --lesson tmp/anim-next/lab.json --silent --check
+   ```
+
+---
+
+## 3. Render, Inspect & Queue
+
+1. **Voice + full 1080×1920 render:**
+   ```bash
+   npm run anim:create -- --lesson tmp/anim-next/lab.json
+   ```
+2. **Inspect before queueing:**
+   - Open all `tmp/anim-<id>/checks/*.jpg` (including `checks/monitor-1.jpg` whenever `scene.monitorImage` is used).
+   - Confirm: headline clears faces/antennae, `monitorImage` sits crisply inside the monitor frame with zero gibberish text, `scene.overlay` clears faces/subtitles, no claw clipping, and hard cut lands cleanly without promo outro.
+   - Check audio levels (`ffmpeg -i final.mp4 -af volumedetect -f null -`) and duration (`ffprobe`).
+   - Boredom check: *Would a stranger who knows nothing about Moltology laugh, argue in the comments, or send this to a friend?*
+3. **Dry-run & queue strictly to `Moltology 3D Format Lab` (`6b10f0a6904f9044c99cc13c`, Fri 18:30 EST):**
+   Never queue into `Moltology Comedy Shorts`, `Molt Pod Reacts`, or `Moltology Reels & Shorts`. Never pass `--publish-now` without explicit user instruction.
+   ```bash
+   npm run reel:create -- --content-json tmp/anim-<id>/draft.json \
+     --custom-video tmp/anim-<id>/final.mp4 --mascot none --cta-goal homepage \
+     --queue-id 6b10f0a6904f9044c99cc13c --dry-run
+
+   npm run reel:create -- --content-json tmp/anim-<id>/draft.json \
+     --custom-video tmp/anim-<id>/final.mp4 --mascot none --cta-goal homepage \
+     --queue-id 6b10f0a6904f9044c99cc13c --commit
+   ```
+4. **Verify Zernio & sync Git:**
+   - Confirm via `GET /posts/<postId>` that `status` is `scheduled`, `queueId` is `6b10f0a6904f9044c99cc13c`, Instagram `isAiGenerated: true`, YouTube `containsSyntheticMedia: true`, and native `firstComment` entries match.
+   - Sync committed `content/**` updates back to `main` via PR per `docs/content-worktree-hygiene.md`.
+
+---
+
+## 4. Graduation & Kill Rules
+
+During the bi-weekly **Social performance review**, evaluate every Lab format with ≥2 published episodes against `Crab Logic` and `Molt Pod Reacts` on IG/YT median views, IG skip rate (`≤55%`), watch %, shares, and real viewer comments:
+- **Graduate:** A format that beats baseline or drives consistent comments/shares gets promoted to a dedicated queue or replaces a weaker slot.
+- **Kill / Rotate out:** A format that lags behind across 2–3 episodes is retired from the slate and replaced with a new experimental 3D format idea.
