@@ -719,6 +719,8 @@ export function buildCharacter(look: Avatar3DLook): Character3D {
   /** Each foot's stride this frame: how far ahead (+) or behind it reaches, and how high it lifts. */
   const strideAt = { L: new Vector3(), R: new Vector3() }
   const strideLift = { L: 0, R: 0 }
+  /** Each foot's own roll this frame (radians): up onto the toes (+) or back onto the heel (-). */
+  const strideToe = { L: 0, R: 0 }
   const footAt = new Vector3()
 
   const overlay = (name: string, axis: Vector3, angle: number) => {
@@ -999,6 +1001,7 @@ export function buildCharacter(look: Avatar3DLook): Character3D {
     strideAt.L.set(0, 0, 0)
     strideAt.R.set(0, 0, 0)
     strideLift.L = strideLift.R = 0
+    strideToe.L = strideToe.R = 0
 
     if (!idle) {
       if (reaction && held) aimPose(held, true)
@@ -1346,36 +1349,65 @@ export function buildCharacter(look: Avatar3DLook): Character3D {
             walk.dirZ = lz / walk.speed
           }
         }
-        // Steps quicken with speed; their length is whatever keeps the planted foot still.
-        const rate = Math.min(3.4, Math.max(1.6, walk.speed / (0.48 * legLength)))
+        // Two gaits, blended by which way the body faces its travel. Facing the way it goes it walks
+        // like a person: long, unhurried strides, heel down first and rolling off the toes, hips
+        // swaying over the standing leg and turning with the stride, the chest turning against them,
+        // claws swinging opposite the legs, head steady. Moving sideways it scuttles like a crab:
+        // quick short steps, claws up and out, middle legs pattering.
+        const ahead = Math.abs(walk.dirZ)
+        const human = ahead * ahead * (3 - 2 * ahead)
+        const crab = 1 - human
+        const fwd = Math.sign(walk.dirZ || 1)
+        // A person steps about twice a second, longer strides when faster; a crab takes quicker, shorter ones.
+        const humanRate = Math.min(2.6, Math.max(1.5, walk.speed / (4 * 0.32 * legLength)))
+        const crabRate = Math.min(3.4, Math.max(1.6, walk.speed / (0.48 * legLength)))
+        const rate = humanRate * human + crabRate * crab
+        // Each step's length is whatever keeps the planted foot still under the moving body.
         const reach = walk.speed / (4 * rate)
         walk.phase += dt * Math.PI * 2 * rate
         const ph = walk.phase
         for (const [tag, off] of [['L', 0], ['R', Math.PI]] as const) {
           const a = ph + off
-          strideAt[tag].x += Math.sin(a) * reach * walk.dirX * w
-          strideAt[tag].z += Math.sin(a) * reach * walk.dirZ * w
-          strideLift[tag] = Math.max(strideLift[tag], Math.max(0, Math.cos(a)) * 0.13 * legLength * w)
+          const ahead = Math.sin(a)
+          const swing = Math.max(0, Math.cos(a))
+          strideAt[tag].x += ahead * reach * walk.dirX * w
+          strideAt[tag].z += ahead * reach * walk.dirZ * w
+          // A person lifts the foot just enough to clear the ground, knee bending, and reaches the
+          // heel out in front; the crab picks its feet up higher.
+          strideLift[tag] = Math.max(strideLift[tag], (swing ** 1.4 * 0.1 * human + swing * 0.13 * crab) * legLength * w)
+          // Heel strike (toes up) as the foot comes down in front, push off the toes as it leaves behind.
+          strideToe[tag] += (0.42 * Math.max(0, -ahead) ** 3 - 0.24 * Math.max(0, ahead) ** 3 * fwd) * human * w
         }
-        // A bob on each step, a lean into the way it goes, claws held up and out, antennae trailing.
-        dy += (-0.025 + 0.03 * Math.abs(Math.cos(ph))) * legLength * w
-        overlay('chest', Zaxis, -walk.dirX * 0.06 * w)
-        overlay('chest', X, walk.dirZ * 0.06 * w)
-        overlay('pelvis', Zaxis, Math.sin(ph) * 0.04 * w)
-        // Walking forward the claws swing against the legs, as arms do; scuttling sideways they're held out.
-        const ahead = Math.abs(walk.dirZ)
+        // Human: highest as the legs pass under the body, lowest as the heel strikes; weight over the
+        // standing leg; hips turn with the stride and the chest turns back against them.
+        dy += (-0.012 + 0.014 * Math.cos(2 * ph)) * legLength * w * human
+        dx += -Math.cos(ph) * 0.018 * w * human
+        overlay('pelvis', Yaxis, Math.sin(ph) * 0.12 * w * human * fwd)
+        overlay('pelvis', Zaxis, Math.cos(ph) * 0.035 * w * human)
+        overlay('chest', Yaxis, -Math.sin(ph) * 0.16 * w * human * fwd)
+        overlay('chest', Zaxis, -Math.cos(ph) * 0.02 * w * human)
+        overlay('chest', X, 0.045 * fwd * w * human)
+        // Crab: a bob on every step and a lean into the way it goes.
+        dy += (-0.025 + 0.03 * Math.abs(Math.cos(ph))) * legLength * w * crab
+        overlay('chest', Zaxis, -walk.dirX * 0.06 * w * crab)
+        overlay('pelvis', Zaxis, Math.sin(ph) * 0.04 * w * crab)
         for (const [tag, sd, off] of [['L', 1, Math.PI], ['R', -1, 0]] as const) {
-          overlay(`arm${tag}`, Zaxis, sd * 0.1 * w * (1 - ahead))
-          overlay(`arm${tag}`, X, Math.sin(ph + off) * 0.28 * ahead * w * Math.sign(walk.dirZ || 1))
-          overlay(`antenna${tag}`, Zaxis, walk.dirX * 0.12 * w)
-          overlay(`antenna${tag}`, X, 0.08 * w)
+          // Each claw swings forward with the opposite leg, elbow soft, hanging a little lower than at rest.
+          const swingArm = Math.sin(ph + off) * fwd
+          aim(`arm${tag}`, aimAt.set(sd * 0.32, -0.92, 0.42 * swingArm), 0.45 * w * human)
+          aim(`forearm${tag}`, aimAt.set(sd * 0.12, -0.55, 0.6 + 0.35 * swingArm), 0.4 * w * human)
+          overlay(`arm${tag}`, Zaxis, sd * 0.1 * w * crab)
+          overlay(`antenna${tag}`, Zaxis, walk.dirX * 0.12 * w * crab)
+          overlay(`antenna${tag}`, X, 0.08 * w * crab + 0.05 * w * human)
         }
-        // The middle legs patter in a quick wave, front to back: the scuttle.
+        // The middle legs: pattering in a quick wave for the scuttle; tucked and just swaying when walking upright.
         for (const leg of sideLegs) {
           const step = Math.sin(ph * 2 - leg.k * 1.6 + (leg.s > 0 ? 0 : Math.PI))
-          legPose(leg, 0.12 * step * w, 0.12 * Math.max(0, step) * w, 0.08 * w, 0)
+          const sway = Math.sin(ph + leg.k * 0.5) * 0.04
+          legPose(leg, (0.12 * step * crab + sway * human) * w, (0.12 * Math.max(0, step) * crab + 0.06 * human) * w, (0.08 * crab + 0.1 * human) * w, 0)
         }
-        overlay('tail', X, Math.sin(ph * 2) * 0.05 * w)
+        overlay('tail', X, (Math.sin(ph * 2) * 0.05 * crab + Math.sin(ph * 2) * 0.02 * human) * w)
+        overlay('tail', Yaxis, Math.sin(ph) * 0.06 * human * w)
       }
       gait.fallW += ((gait.fall ? 1 : 0) - gait.fallW) * (1 - Math.exp(-dt * 8))
       if (gait.fallW > 0.001) {
@@ -1841,7 +1873,7 @@ export function buildCharacter(look: Avatar3DLook): Character3D {
       const peel = (raise + step) / legLength
       footAt.copy(leg.tag === 'L' ? extra.footL : extra.footR).add(strideAt[leg.tag])
       const stride = strideLift[leg.tag]
-      solveLeg(leg, footAt, lift + raise + step + stride, wrap(f.yaw - turned), toe + Math.min((peel + stride / legLength) * 3, 0.35))
+      solveLeg(leg, footAt, lift + raise + step + stride, wrap(f.yaw - turned), toe + Math.min((peel + stride / legLength) * 3, 0.35) * (walk.w > 0.2 ? 0 : 1) + strideToe[leg.tag])
     }
     if (eyeYaw || eyePitch) {
       for (const tag of ['L', 'R'] as const) {
