@@ -88,7 +88,7 @@ npm run anim:create -- --lesson tmp/anim-next/lesson.json
 
 This voices each run of lines by one speaker as a take in that speaker's Fish voice (the narrator is `BOOK RECORD REGULAR`, `--voice` to change), joins the takes with a short pause, works out the cartoon mouth shape for every frame of each take with Rhubarb Lip Sync ([Lip sync](references/lesson-format.md#lip-sync); fetched once on first use) so only the speaker's mouth moves, adds the acting, rehearses for clipping (a hand-written clip stops the run), renders every frame at 1080x1920 in Chrome on the Mac's GPU, builds one clip per scene over the backdrop with the hook headline, and finishes with the shared reel compositor (subtitles, ambient music, watermark, outro). Takes are cached by their words and voice, so editing one line re-voices only that take; `--reuse-frames` skips the 3D render when only backdrops or the outro changed.
 
-Backdrops: each set's art kit (below) supplies the backdrop. For a one-off look, such as a moonlit study for a night topic, generate a 9:16 plate with the set's `plate` prompt as a starting point and set `backdrop` in the lesson; a scene can override it too. `--no-art` renders without the kit, for comparison.
+Backdrops: each set's art kit (below) supplies the backdrop. For a one-off look, such as a moonlit study for a night topic, generate a 9:16 plate with the set's `plate` prompt as a starting point (flat back wall parallel to camera, baseboard around 55–60% down, open empty floor in the bottom 40–45%, no narrow corridors or scale-breaking baseboard props) and set `backdrop` in the lesson (or `scene.backdrop` per scene—swapped in 3D). When `lesson.backdrop` or `scene.backdrop` is used without `floor`, the renderer omits the permanent set's floor disc so shadows land cleanly on the painted floor, and samples `'scene'` lighting from the plate. `--no-art` renders without the kit, for comparison.
 
 ## Set art kits
 
@@ -96,7 +96,7 @@ Every set has a painted art kit, made with image generation and reused by every 
 
 | Slot | What it is | How the renderer uses it |
 | --- | --- | --- |
-| `plate` | 9:16 painted background, empty floor in the lower third, nothing in the foreground | A card at the back of the 3D scene, so the camera moves past the painting, the floor and the cast together |
+| `plate` | 9:16 painted background, flat parallel back wall, empty floor in the bottom 40–45%, nothing in the foreground | A card at the back of the 3D scene, so the camera moves past the painting, the floor and the cast together |
 | `floor` | Square seamless texture | On the floor disc the cast stands on, fading into the painting |
 | `rug` | Square, a round rug seen from above | On the study rug |
 
@@ -128,7 +128,9 @@ The studio's painted art kit is published in `content/animation/sets/manifest.js
 
 ## 7. Inspect and queue
 
-Before queueing, watch the final file once with sound on at phone size and run the playbook's phone proof on the stills in `checks/` (frame zero, mid-hook, last hook word, first body phrase, a later moment and the outro). Check that the right mouth moves with each voice and its shapes match the sounds (lips shut on M, B and P, a pucker on OO; if a line looks off, run `--mouth-check`, see [Mouth check](references/lesson-format.md#mouth-check)), no claw passes through anyone, the headline never overlaps the face, the subtitles never cover the eyes, and every reaction lands on its word.
+Before queueing, watch the final file once with sound on at phone size, check `tmp/anim-<id>/grounding.json`, and run the playbook's phone proof on the stills in `checks/` (every `scene-*.jpg`, plus `frame-zero`, `mid-hook`, `last-hook-word`, `first-body-phrase`, `later`, and `outro`). Check:
+- **Grounding Gate (every full-body `two`/`wide` scene):** (1) painted floor is clearly visible behind and above every standing character's heels (never feet over walls, doors, or baseboards); (2) crisp dark contact shadow sits directly under each foot; (3) no mismatched 3D floor disc or rug fogging across a custom `backdrop`; (4) cast brightness, exposure, and rim light match the room's color and mood.
+- **Sync, framing & acting:** the right mouth moves with each voice and its shapes match the sounds (lips shut on M, B and P, a pucker on OO; if a line looks off, run `--mouth-check`, see [Mouth check](references/lesson-format.md#mouth-check)), no claw passes through anyone, the headline never overlaps the face, the subtitles never cover the eyes, and every reaction lands on its word.
 
 Queue the inspected file through the reel CLI into `Moltology Reels & Shorts` (`6a84b7702421e968ac81f5bd`, **Sun 18:30 EST**; produced Sat 09:00 EST), which archives to Google Drive, uploads to Zernio and records the ledgers:
 

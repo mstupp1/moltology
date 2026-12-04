@@ -1,5 +1,9 @@
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { createCanvas } from '@napi-rs/canvas'
 import { describe, expect, it } from 'vitest'
-import { artPrompt, keyOut, loadArtSpec, makeSeamless, slotsOf } from './set-art'
+import { artPrompt, fileDataUrl, keyOut, loadArtSpec, makeSeamless, sampleBackdropLight, slotsOf } from './set-art'
 import { SET_NAMES } from '../../../src/lib/avatar3d/sets'
 
 function solid(w: number, h: number, rgb: number[]) {
@@ -40,6 +44,38 @@ describe('set art', () => {
       const left = out[(y * w) * 4]
       const right = out[(y * w + w - 1) * 4]
       expect(Math.abs(left - right)).toBeLessThanOrEqual(16)
+    }
+  })
+
+  it('samples distinct upper sky and lower ground colors and clamps exposure from a backdrop', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'set-art-light-'))
+    try {
+      const file = path.join(dir, 'two-tone.png')
+      const canvas = createCanvas(64, 64)
+      const ctx = canvas.getContext('2d')
+      ctx.fillStyle = '#40b8e8'
+      ctx.fillRect(0, 0, 64, 32)
+      ctx.fillStyle = '#8c5530'
+      ctx.fillRect(0, 32, 64, 32)
+      fs.writeFileSync(file, canvas.toBuffer('image/png'))
+
+      const light = await sampleBackdropLight(file)
+      expect(light.sky).toMatch(/^#[0-9a-f]{6}$/)
+      expect(light.ground).toMatch(/^#[0-9a-f]{6}$/)
+      expect(light.key).toMatch(/^#[0-9a-f]{6}$/)
+      expect(light.sky).not.toBe(light.ground)
+      // Cool blue sky has more blue than red; warm wood floor has more red than blue.
+      expect(parseInt(light.sky.slice(5, 7), 16)).toBeGreaterThan(parseInt(light.sky.slice(1, 3), 16))
+      expect(parseInt(light.ground.slice(1, 3), 16)).toBeGreaterThan(parseInt(light.ground.slice(5, 7), 16))
+      expect(light.exposure).toBeGreaterThanOrEqual(0.82)
+      expect(light.exposure).toBeLessThanOrEqual(1.04)
+
+      expect(fileDataUrl(file)).toMatch(/^data:image\/png;base64,/)
+      const webp = path.join(dir, 'sample.webp')
+      fs.writeFileSync(webp, Buffer.from([1, 2, 3]))
+      expect(fileDataUrl(webp)).toMatch(/^data:image\/webp;base64,/)
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true })
     }
   })
 })

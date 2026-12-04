@@ -10,13 +10,14 @@ import type { Gesture, Reaction } from './motion'
 import { isMouthShape, speechMouthTrack } from './mouth-shapes'
 import { buildSet, type SetArt, type SetName } from './sets'
 import type { Stage } from './stage'
+import type { SceneLightHint, StageLighting } from './stage-light'
 
 /** Named camera setups, so scripts say "close" rather than numbers. */
 export const SHOTS = {
   /** The whole figure, feet to antennae. */
-  wide: { zoom: 1, tilt: 0.04 },
+  wide: { zoom: 1, tilt: 0.1 },
   /** Two or three characters side by side, all in frame. */
-  two: { zoom: 0.5, tilt: 0.05 },
+  two: { zoom: 0.5, tilt: 0.11 },
   /** Knees up: the everyday talking shot. */
   medium: { zoom: 1.35, tilt: 0.06 },
   /** Head and shoulders. */
@@ -77,6 +78,8 @@ export interface TimelineCue {
   spin?: number
   /** Where the eyes look, in half-widths from the middle of the frame; null lets them wander. */
   look?: { x: number; y: number } | null
+  /** Optional per-scene back plate texture key (`'default'` or `'scene-<index>'`). */
+  plate?: string
 }
 
 export interface AnimationTimeline {
@@ -90,7 +93,9 @@ export interface AnimationTimeline {
   cues: TimelineCue[]
   /** Speech level per frame, 0..1. Shorter than `frames` means silent after it ends. */
   talk: number[]
-  lighting?: 'studio' | 'cinematic'
+  lighting?: StageLighting
+  /** Optional backdrop-sampled lighting hint used when `lighting` is `'scene'`. */
+  sceneLight?: SceneLightHint
   /**
    * Several characters: replaces `look` (the first member is the stage's own character) and
    * `talk` (one speech track per member, in the same order).
@@ -156,7 +161,10 @@ export function timelinePlayer(stage: TimelineStage, timeline: AnimationTimeline
   // Claws stay out of bodies, their own and each other's.
   const everyone = Array.from({ length: members }, (_, m) => stage.member(m)).filter((c): c is NonNullable<typeof c> => Boolean(c))
   for (const c of everyone) c.avoidContacts(true, everyone.filter((o) => o !== c).flatMap((o) => o.contacts()))
-  const set = timeline.set && options.set !== false ? buildSet(timeline.set, timeline.setArt) : null
+  const set =
+    (timeline.set || timeline.setArt?.plate || timeline.setArt?.scenePlates) && options.set !== false
+      ? buildSet(timeline.set ?? 'open-water', timeline.set ? timeline.setArt : { shadowOnlyFloor: true, ...timeline.setArt })
+      : null
   if (set) stage.setProps(set.root)
   if (set?.dress) {
     const placed = timeline.cast?.length ? timeline.cast : [{ x: 0, z: 0 }]
@@ -181,6 +189,7 @@ export function timelinePlayer(stage: TimelineStage, timeline: AnimationTimeline
     if (cue.spin !== undefined) stage.setSpin(cue.spin)
     if (cue.look !== undefined) character?.lookAt(cue.look)
     if (cue.shake) stage.setCameraLife({ shake: cue.shake })
+    if (cue.plate !== undefined) set?.setPlate(cue.plate === 'default' ? null : cue.plate)
     if (cue.walk) {
       const at = placed[who]
       if (at) walks[who] = { fromX: at.x, fromZ: at.z, toX: cue.walk.x, toZ: cue.walk.z ?? at.z, arc: cue.walk.arc ?? 0, start: cue.t, seconds: Math.max(0.2, cue.walk.seconds), sideways: Boolean(cue.walk.sideways) }

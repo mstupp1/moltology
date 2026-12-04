@@ -16,7 +16,18 @@
 import { DataTexture, DataUtils, EquirectangularReflectionMapping, HalfFloatType, LinearFilter, LinearSRGBColorSpace, RGBAFormat, Color, Vector3 } from 'three'
 import { ROOM_ENV, ROOM_ENV_RGBE } from './room-env'
 
-export type StageLighting = 'studio' | 'cinematic'
+export type StageLighting = 'studio' | 'cinematic' | 'scene'
+
+export interface SceneLightHint {
+  /** Upper ambient / soft rim tint (`#rrggbb`). */
+  sky: string
+  /** Lower floor bounce tint (`#rrggbb`). */
+  ground: string
+  /** Subtle key temperature tint (`#rrggbb`). */
+  key: string
+  /** Renderer `toneMappingExposure` (~0.82..1.04). */
+  exposure: number
+}
 
 interface Lobe {
   /** Where the light comes from (towards the light). */
@@ -89,6 +100,17 @@ export const LIGHT_RECIPES: Record<StageLighting, LightRecipe> = {
       { from: [3.4, 1.4, -1.4], color: 0xff8fc4, intensity: 3.2, sharpness: 12 },
     ],
   },
+  scene: {
+    room: 0.24,
+    sky: 0xe6f2f6,
+    ground: 0x3b352d,
+    hemi: 0.36,
+    lobes: [
+      { from: [-3.2, 1.8, 2.6], color: 0xdce8f4, intensity: 0.45, sharpness: 5 },
+      { from: [-2.6, 2.8, -2.4], color: 0xbce6f2, intensity: 1.8, sharpness: 10 },
+      { from: [3.0, 1.8, -1.8], color: 0xffe4c4, intensity: 0.9, sharpness: 8 },
+    ],
+  },
 }
 
 // 512 wide makes PMREM's sharpest level a 128 cube face (256 made it 64), so the panels stay crisp.
@@ -136,20 +158,25 @@ const built = new Map<StageLighting, Uint16Array>()
 
 /**
  * The baked light as an equirectangular half-float picture (512x256, laid out the way three
- * reads equirectangular maps). The pixels are made once per lighting and shared by every stage.
+ * reads equirectangular maps). The pixels are made once per lighting and shared by every stage
+ * unless a per-scene `sceneLight` hint customizes `'scene'` ambient/bounce/rim tints.
  */
-export function bakedLightTexture(lighting: StageLighting): DataTexture {
-  let data = built.get(lighting)
+export function bakedLightTexture(lighting: StageLighting, sceneLight?: SceneLightHint): DataTexture {
+  const useCustom = lighting === 'scene' && Boolean(sceneLight)
+  let data = useCustom ? undefined : built.get(lighting)
   if (!data) {
     const recipe = LIGHT_RECIPES[lighting]
-    const sky = new Color(recipe.sky)
-    const ground = new Color(recipe.ground)
-    const lobes = recipe.lobes.map((l) => ({
-      dir: new Vector3(...l.from).normalize(),
-      // Peak radiance of a lobe whose total over the sphere is the light's intensity.
-      rgb: new Color(l.color).multiplyScalar((l.intensity * l.sharpness) / (2 * Math.PI * (1 - Math.exp(-2 * l.sharpness)))),
-      sharpness: l.sharpness,
-    }))
+    const sky = useCustom ? new Color(0xeef4f7).lerp(new Color(sceneLight!.sky), 0.65) : new Color(recipe.sky)
+    const ground = useCustom ? new Color(0x3a3530).lerp(new Color(sceneLight!.ground), 0.7) : new Color(recipe.ground)
+    const lobes = recipe.lobes.map((l, idx) => {
+      const baseColor = useCustom && idx === 1 ? new Color(l.color).lerp(new Color(sceneLight!.sky), 0.5) : new Color(l.color)
+      return {
+        dir: new Vector3(...l.from).normalize(),
+        // Peak radiance of a lobe whose total over the sphere is the light's intensity.
+        rgb: baseColor.multiplyScalar((l.intensity * l.sharpness) / (2 * Math.PI * (1 - Math.exp(-2 * l.sharpness)))),
+        sharpness: l.sharpness,
+      }
+    })
     const panels = PANELS.map((p) => {
       const c = new Vector3(...p.from).normalize()
       const right = new Vector3(0, 1, 0).cross(c).normalize()
@@ -204,7 +231,7 @@ export function bakedLightTexture(lighting: StageLighting): DataTexture {
         data[i + 3] = DataUtils.toHalfFloat(1)
       }
     }
-    built.set(lighting, data)
+    if (!useCustom) built.set(lighting, data)
   }
   const texture = new DataTexture(data, WIDTH, HEIGHT, RGBAFormat, HalfFloatType)
   texture.mapping = EquirectangularReflectionMapping

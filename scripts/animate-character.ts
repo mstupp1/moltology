@@ -13,13 +13,13 @@ import 'dotenv/config'
 import fs from 'node:fs'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
-import { buildTimeline, castLook, castOf, lessonProblems, reelDraftFrom, softenClippingGestures, type Lesson } from './lib/character-animation/lesson'
+import { buildTimeline, castLook, castOf, groundingReport, lessonProblems, reelDraftFrom, softenClippingGestures, type Lesson } from './lib/character-animation/lesson'
 import { rehearse, type FrameClip } from '../src/lib/avatar3d/rehearse'
 import { voiceLesson } from './lib/character-animation/voices'
 import { renderFrames } from './lib/character-animation/render'
 import { defaultBackdrop, headlineOverlays, normaliseBackdrop, OUT_H, OUT_W, renderHeadlineCards, renderMonitorCard, renderMonitorImageCard, renderOutroText, renderSceneClip, renderSourceClipScene, renderTagCard, setFrameSize } from './lib/character-animation/compose'
 import { tokenizeScriptText } from './lib/tts-engine'
-import { setArtFiles, textureUrls } from './lib/character-animation/set-art'
+import { fileDataUrl, sampleBackdropLight, setArtFiles, textureUrls } from './lib/character-animation/set-art'
 import { SHOTS } from '../src/lib/avatar3d/scripted'
 import { finishMouthCheck, mouthCheckLabels, mouthCheckLesson } from './lib/character-animation/mouth-check'
 
@@ -91,10 +91,12 @@ function parseArgs(argv: string[]): Args {
 const even = (n: number) => Math.round(n / 2) * 2
 
 /** Stills of the finished file at the moments the reel rules ask to check. */
-function previewStills(video: string, outDir: string, moments: Record<string, number>) {
+function previewStills(video: string, outDir: string, moments: Record<string, number>, maxSeconds?: number) {
   fs.mkdirSync(outDir, { recursive: true })
+  const ceiling = maxSeconds !== undefined ? Math.max(0, maxSeconds - 0.08) : undefined
   for (const [name, t] of Object.entries(moments)) {
-    execFileSync('ffmpeg', ['-v', 'error', '-y', '-ss', Math.max(0, t).toFixed(3), '-i', video, '-frames:v', '1', '-q:v', '3', path.join(outDir, `${name}.jpg`)])
+    const clamped = ceiling !== undefined ? Math.min(Math.max(0, t), ceiling) : Math.max(0, t)
+    execFileSync('ffmpeg', ['-v', 'error', '-y', '-ss', clamped.toFixed(3), '-i', video, '-frames:v', '1', '-q:v', '3', path.join(outDir, `${name}.jpg`)])
   }
 }
 
@@ -231,19 +233,50 @@ async function main() {
   const gestures = timeline.cues.filter((c) => c.gesture)
   console.log(`🎭 Acting: ${gestures.length} gestures (${gestures.filter((c) => c.auto).length} automatic)`)
   checkClipping(timeline, castOf(lesson).map((c) => c.id), outDir, args.allowClipping || args.check)
+  const grounding = groundingReport(lesson, looks, timeline, windows)
+  fs.writeFileSync(path.join(outDir, 'grounding.json'), `${JSON.stringify(grounding, null, 2)}\n`)
+  if (grounding.scenes.length) {
+    const summary = grounding.scenes.map((s) => `s${s.scene}:${Math.round(s.footYFrac * 100)}%`).join(' ')
+    console.log(`📐 Grounding: ${summary}${grounding.warnings.length ? ` (${grounding.warnings.length} warning${grounding.warnings.length === 1 ? '' : 's'})` : ' (clean)'}`)
+    for (const w of grounding.warnings) console.log(`⚠️  Grounding: ${w}`)
+  }
   if (args.check) {
     fs.writeFileSync(path.join(outDir, 'timeline.json'), JSON.stringify({ ...timeline, talk: undefined, talkBy: undefined }, null, 2))
     return
   }
   // The set's painted art kit (content/animation/sets/), if it has one: textures go to the 3D set,
   // the plate becomes the default backdrop.
+  const hasCustomBackdrop = Boolean(lesson.backdrop || lesson.scenes.some((s) => s.backdrop))
   const art = args.art ? await setArtFiles(lesson.set) : {}
   // A lesson's own backdrop replaces the set's painted plate in 3D too, or the plate card covers it.
   if (lesson.backdrop) art.plate = rel(lesson.backdrop)
   // And its own floor tile replaces the set's, so the ground matches the painting.
   if (lesson.floor) art.floor = rel(lesson.floor)
-  if (Object.keys(art).length) console.log(`🎨 Set art: ${Object.keys(art).join(', ')}`)
-  timeline.setArt = textureUrls(art)
+  // Custom backdrops without a custom floor use a shadow-catcher-only floor so permanent set floors don't smear over them.
+  if (hasCustomBackdrop && !lesson.floor) {
+    delete art.floor
+    delete art.rug
+  }
+  const scenePlates: Record<string, string> = {}
+  lesson.scenes.forEach((scene, i) => {
+    if (!scene.backdrop) return
+    const file = rel(scene.backdrop)
+    if (!fs.existsSync(file)) throw new Error(`Scene ${i + 1} backdrop not found: ${file}`)
+    scenePlates[`scene-${i}`] = fileDataUrl(file)
+  })
+  if (Object.keys(art).length || Object.keys(scenePlates).length) {
+    console.log(`🎨 Set art: ${[...Object.keys(art), ...Object.keys(scenePlates)].join(', ')}`)
+  }
+  timeline.setArt = {
+    ...textureUrls(art),
+    ...(hasCustomBackdrop && !lesson.floor ? { shadowOnlyFloor: true } : {}),
+    ...(Object.keys(scenePlates).length ? { scenePlates } : {}),
+  }
+  const lightPlate = art.plate ?? (lesson.scenes[0]?.backdrop ? rel(lesson.scenes[0].backdrop) : undefined)
+  if (lightPlate && fs.existsSync(lightPlate)) {
+    timeline.sceneLight = await sampleBackdropLight(lightPlate)
+    console.log(`💡 Scene light: sky ${timeline.sceneLight.sky}, ground ${timeline.sceneLight.ground}, exposure ${timeline.sceneLight.exposure}`)
+  }
   fs.writeFileSync(path.join(outDir, 'timeline.json'), JSON.stringify({ ...timeline, talk: undefined, talkBy: undefined, setArt: Object.keys(timeline.setArt), windows, hookEnd }, null, 2))
   const setBackdrop = () =>
     lesson.backdrop
@@ -417,28 +450,43 @@ async function main() {
   const firstBody = words[hookCount]?.startMs ?? 0
   const clipMoments: Record<string, number> = {}
   const monitorMoments: Record<string, number> = {}
+  const sceneMoments: Record<string, number> = {}
   let clipIndex = 0
   let monitorIndex = 0
   lesson.scenes.forEach((scene, i) => {
-    if (!windows[i]) return
+    const w = windows[i]
+    if (!w) return
+    const sceneMid = w.start + Math.min(0.6, Math.max(0, (w.end - w.start) * 0.5))
+    if (sceneMid < result.durationSeconds - 0.04) {
+      sceneMoments[`scene-${String(i + 1).padStart(2, '0')}`] = sceneMid
+    }
     if (scene.sourceClip) {
       clipIndex++
-      clipMoments[`clip-${clipIndex}`] = (windows[i].start + windows[i].end) / 2
+      const t = (w.start + w.end) / 2
+      if (t < result.durationSeconds - 0.04) clipMoments[`clip-${clipIndex}`] = t
     } else if (scene.monitorImage) {
       monitorIndex++
-      monitorMoments[`monitor-${monitorIndex}`] = (windows[i].start + windows[i].end) / 2
+      const t = (w.start + w.end) / 2
+      if (t < result.durationSeconds - 0.04) monitorMoments[`monitor-${monitorIndex}`] = t
     }
   })
-  previewStills(final, path.join(outDir, 'checks'), {
-    'frame-zero': 0,
-    'mid-hook': hookEnd / 2,
-    'last-hook-word': Math.max(0, hookEnd - 0.1),
-    'first-body-phrase': firstBody / 1000 + 0.2,
-    ...clipMoments,
-    ...monitorMoments,
-    later: result.durationSeconds * 0.6,
-    outro: noOutro ? Math.max(0, result.durationSeconds - 0.12) : result.durationSeconds - 1,
-  })
+  const firstBodySec = firstBody / 1000 + 0.2
+  previewStills(
+    final,
+    path.join(outDir, 'checks'),
+    {
+      'frame-zero': 0,
+      'mid-hook': hookEnd / 2,
+      'last-hook-word': Math.max(0, hookEnd - 0.1),
+      ...(words[hookCount] && firstBodySec < result.durationSeconds - 0.04 ? { 'first-body-phrase': firstBodySec } : {}),
+      ...sceneMoments,
+      ...clipMoments,
+      ...monitorMoments,
+      later: result.durationSeconds * 0.6,
+      outro: noOutro ? Math.max(0, result.durationSeconds - 0.12) : result.durationSeconds - 1,
+    },
+    result.durationSeconds,
+  )
   fs.writeFileSync(path.join(outDir, 'draft.json'), JSON.stringify(reelDraftFrom(lesson), null, 2))
   console.log(`\n✅ ${final} (${result.durationSeconds.toFixed(1)}s)\n   checks: ${path.join(outDir, 'checks')}\n   draft:  ${path.join(outDir, 'draft.json')}`)
 }

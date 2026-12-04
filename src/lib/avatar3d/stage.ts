@@ -23,10 +23,10 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three'
-import type { Material, Object3D } from 'three'
+import type { Material, MeshStandardMaterial, Object3D, Texture } from 'three'
 import type { AvatarPose } from '../avatar/traits'
 import { buildCharacter, type Character3D } from './character'
-import { bakedLightTexture, KEY_WITH_PANELS } from './stage-light'
+import { bakedLightTexture, KEY_WITH_PANELS, type SceneLightHint, type StageLighting } from './stage-light'
 import type { BakeOptions } from './bake'
 import { lookChange, type Avatar3DLook } from './look'
 import { withLoftDetail } from './loft'
@@ -51,9 +51,12 @@ export interface StageOptions {
   /**
    * `studio` (default) is even, soft light for stills. `cinematic` is for the live full-body view:
    * a darker fill, a cyan rim on one edge and a pink kicker on the other (the glass portrait's
-   * colours), and a faint glowing ring on the floor. All but the key light are baked (stage-light.ts).
+   * colours), and a faint glowing ring on the floor. `scene` matches scripted backdrop scenes.
+   * All but the key light are baked (stage-light.ts).
    */
-  lighting?: 'studio' | 'cinematic'
+  lighting?: StageLighting
+  /** Optional backdrop-sampled lighting hint used when `lighting` is `'scene'`. */
+  sceneLight?: SceneLightHint
   /**
    * `low` is for phones and weaker machines: a lower pixel ratio, no cast shadow on a live stage
    * (stills keep a small one), a quicker bake and coarser meshes. Either way the stage lowers its own resolution if frames run slow.
@@ -193,6 +196,33 @@ function contactShadowTexture(): CanvasTexture {
   return new CanvasTexture(canvas)
 }
 
+function footShadowTexture(): CanvasTexture {
+  const size = 128
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = size
+  const ctx = canvas.getContext('2d')!
+  const g = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2)
+  g.addColorStop(0, 'rgba(0,0,0,0.85)')
+  g.addColorStop(0.32, 'rgba(0,0,0,0.58)')
+  g.addColorStop(0.65, 'rgba(0,0,0,0.18)')
+  g.addColorStop(1, 'rgba(0,0,0,0)')
+  ctx.fillStyle = g
+  ctx.fillRect(0, 0, size, size)
+  return new CanvasTexture(canvas)
+}
+
+/** Shared home camera math so the stage and automated grounding checks stay in lockstep. */
+export function homeFraming(characterHeight: number, aspect: number, fovDeg = 26) {
+  const tall = characterHeight + 0.62
+  const wide = 2.3
+  const vfov = (fovDeg * Math.PI) / 180
+  const distTall = tall / 2 / Math.tan(vfov / 2)
+  const distWide = wide / 2 / (Math.tan(vfov / 2) * Math.max(aspect, 1e-4))
+  const dist = Math.max(distTall, distWide) * 1.06
+  const centre = tall / 2 - 0.06
+  return { dist, centre, positionY: centre + 0.18, lookY: centre }
+}
+
 const ZOOM_MAX = 2.4
 const TILT_MIN = -0.12
 const TILT_MAX = 0.6
@@ -219,45 +249,104 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   renderer.toneMappingExposure = 1.05
   // A live character on a phone goes without the cast shadow: the baked creases and the soft
   // blob under its feet carry the depth, and the shadow map was the heaviest part of a frame.
-  renderer.shadowMap.enabled = options.shadows ?? !(low && !options.manual)
+  const shadowsEnabled = options.shadows ?? !(low && !options.manual)
+  renderer.shadowMap.enabled = shadowsEnabled
   renderer.shadowMap.type = VSMShadowMap
   renderer.setClearColor(0x000000, 0)
 
   const scene = new Scene()
-  const cinematic = options.lighting === 'cinematic'
+  const lighting = options.lighting ?? 'studio'
+  const cinematic = lighting === 'cinematic'
+  const sceneMode = lighting === 'scene'
   // The soft lights (sky and floor bounce, fill, rim and kicker) are baked into one environment
   // picture (stage-light.ts), so only the key light is worked out live.
   const pmrem = new PMREMGenerator(renderer)
-  const baked = bakedLightTexture(cinematic ? 'cinematic' : 'studio')
+  const baked = bakedLightTexture(lighting, options.sceneLight)
   const env = pmrem.fromEquirectangular(baked)
   baked.dispose()
   pmrem.dispose()
   scene.environment = env.texture
+  if (sceneMode) renderer.toneMappingExposure = options.sceneLight?.exposure ?? 0.96
 
   const camera = new PerspectiveCamera(26, 1, 0.1, 50)
 
-  const key = new DirectionalLight(0xfff4e8, (cinematic ? 3 : 3.2) * KEY_WITH_PANELS)
+  const key = new DirectionalLight(
+    sceneMode ? (options.sceneLight?.key ?? 0xfff5ea) : 0xfff4e8,
+    (sceneMode ? 2.65 : cinematic ? 3 : 3.2) * KEY_WITH_PANELS,
+  )
   key.position.set(2.2, 3.4, 4.4)
   key.castShadow = true
-  key.shadow.mapSize.set(low ? 512 : 1024, low ? 512 : 1024)
+  const shadowSize = low ? 512 : options.manual ? 2048 : 1024
+  key.shadow.mapSize.set(shadowSize, shadowSize)
   key.shadow.camera.left = key.shadow.camera.bottom = -3.0
   key.shadow.camera.right = key.shadow.camera.top = 3.0
   key.shadow.camera.near = 1
   key.shadow.camera.far = 12
   key.shadow.bias = -0.0004
   key.shadow.normalBias = 0.012
-  key.shadow.radius = 7
+  key.shadow.radius = 4.5
   key.shadow.blurSamples = low ? 8 : 16
   key.target.position.set(0, 1, 0)
   scene.add(key, key.target)
 
-  const ground = new Mesh(new PlaneGeometry(8, 8), new ShadowMaterial({ opacity: 0.34 }))
+  const groundMaterial = new ShadowMaterial({ opacity: 0.44 })
+  groundMaterial.depthWrite = false
+  const ground = new Mesh(new PlaneGeometry(8, 8), groundMaterial)
   ground.rotation.x = -Math.PI / 2
+  ground.position.y = 0.0015
+  ground.renderOrder = -1
   ground.receiveShadow = true
   const blobTexture = contactShadowTexture()
-  const blob = new Mesh(new PlaneGeometry(1.9, 1.3), new MeshBasicMaterial({ map: blobTexture, transparent: true, depthWrite: false, opacity: 0.7 }))
+  const blob = new Mesh(
+    new PlaneGeometry(1.9, 1.3),
+    new MeshBasicMaterial({ map: blobTexture, transparent: true, depthWrite: false, opacity: shadowsEnabled ? 0.42 : 0.7 }),
+  )
   blob.rotation.x = -Math.PI / 2
   blob.position.y = 0.002
+  const footShadowTex = footShadowTexture()
+  const makeFootShadows = (): [Mesh, Mesh] => {
+    const makeOne = () => {
+      const mesh = new Mesh(
+        new PlaneGeometry(0.52, 0.46),
+        new MeshBasicMaterial({ map: footShadowTex, transparent: true, depthWrite: false, opacity: 0.72 }),
+      )
+      mesh.rotation.x = -Math.PI / 2
+      mesh.position.y = 0.0025
+      mesh.renderOrder = -1
+      mesh.visible = false
+      scene.add(mesh)
+      return mesh
+    }
+    return [makeOne(), makeOne()]
+  }
+  const primaryFeet = makeFootShadows()
+  const solePos = new Vector3()
+  const updateFootShadows = (char: Character3D | null, seatY: number, bodyBlob: Mesh, footMeshes: [Mesh, Mesh]) => {
+    if (!char || !shadowsEnabled || seatY < -0.05) {
+      footMeshes[0].visible = false
+      footMeshes[1].visible = false
+      bodyBlob.visible = Boolean(char) && seatY >= -0.05
+      return
+    }
+    bodyBlob.visible = true
+    char.root.updateMatrixWorld(true)
+    const leg = char.rig.wear?.leg ?? { ankle: 0.12, footLength: 0.35 }
+    const tags = ['footL', 'footR'] as const
+    for (let i = 0; i < 2; i++) {
+      const bone = char.rig.bones.get(tags[i])
+      const mesh = footMeshes[i]
+      if (!bone) {
+        mesh.visible = false
+        continue
+      }
+      solePos.set(0, -leg.ankle, leg.footLength * 0.14).applyMatrix4(bone.matrixWorld)
+      const lift = Math.max(0, solePos.y)
+      mesh.visible = lift < 1.2
+      mesh.position.set(solePos.x, 0.0025, solePos.z)
+      mesh.scale.setScalar(1 + lift * 1.5)
+      ;(mesh.material as MeshBasicMaterial).opacity = 0.74 / (1 + lift * 4.5)
+    }
+  }
   scene.add(ground, blob)
   const ringTexture = cinematic ? floorRingTexture() : null
   const ring = ringTexture
@@ -290,16 +379,19 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   // any set dressing.
   let primaryX = 0
   let primaryZ = 0
-  let extras: { character: Character3D; x: number; z: number; yaw: number; blob: Mesh }[] = []
+  let extras: { character: Character3D; x: number; z: number; yaw: number; blob: Mesh; feet: [Mesh, Mesh] }[] = []
   let props: Object3D | null = null
   const freeProps = (node: Object3D) => {
     node.removeFromParent()
     node.traverse((child) => {
+      const extraTex = child.userData?.extraTextures as Texture[] | undefined
+      if (Array.isArray(extraTex)) for (const t of extraTex) t.dispose()
       const mesh = child as Mesh
       mesh.geometry?.dispose()
-      const material = mesh.material as MeshBasicMaterial | MeshBasicMaterial[] | undefined
+      const material = mesh.material as MeshStandardMaterial | MeshBasicMaterial | (MeshStandardMaterial | MeshBasicMaterial)[] | undefined
       for (const m of Array.isArray(material) ? material : material ? [material] : []) {
         m.map?.dispose()
+        if ('alphaMap' in m) m.alphaMap?.dispose()
         m.dispose()
       }
     })
@@ -310,6 +402,11 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       e.blob.removeFromParent()
       e.blob.geometry.dispose()
       ;(e.blob.material as MeshBasicMaterial).dispose()
+      for (const f of e.feet) {
+        f.removeFromParent()
+        f.geometry.dispose()
+        ;(f.material as MeshBasicMaterial).dispose()
+      }
     }
     extras = []
   }
@@ -408,15 +505,9 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       return
     }
     // Fit the whole figure, antennae and claws included, whatever the canvas shape.
-    const tall = (character?.height ?? 1.8) + 0.62
-    const wide = 2.3
-    const vfov = (camera.fov * Math.PI) / 180
-    const distTall = tall / 2 / Math.tan(vfov / 2)
-    const distWide = wide / 2 / (Math.tan(vfov / 2) * camera.aspect)
-    const dist = Math.max(distTall, distWide) * 1.06
-    const centre = tall / 2 - 0.06
-    home.position.set(0, centre + 0.18, dist)
-    home.look.set(0, centre, 0)
+    const framed = homeFraming(character?.height ?? 1.8, camera.aspect, camera.fov)
+    home.position.set(0, framed.positionY, framed.dist)
+    home.look.set(0, framed.lookY, 0)
     camera.updateProjectionMatrix()
     if (!started) place(home.position, home.look)
   }
@@ -453,9 +544,10 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       } else camera.lookAt(aim)
       started = true
     }
+    const primarySeatY = (character?.root.userData.seatY as number | undefined) ?? 0
     if (character) {
       character.root.rotation.y = yaw
-      character.root.position.set(primaryX, (character.root.userData.seatY as number | undefined) ?? 0, primaryZ)
+      character.root.position.set(primaryX, primarySeatY, primaryZ)
       character.update(dt, time, !options.reducedMotion)
     }
     blob.position.set(primaryX, 0.002, primaryZ)
@@ -469,6 +561,10 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     for (let pass = 0; extras.length && pass < 3; pass++) {
       character?.settleContacts()
       for (const e of extras) e.character.settleContacts()
+    }
+    updateFootShadows(character, primarySeatY, blob, primaryFeet)
+    for (const e of extras) {
+      updateFootShadows(e.character, (e.character.root.userData.seatY as number | undefined) ?? 0, e.blob, e.feet)
     }
     // A close portrait would be all halo, so only the whole figure wears it.
     halo.visible = glowing && framing === 'full'
@@ -791,14 +887,15 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
         const built = buildCharacter(m.look)
         dither(built.root)
         scene.add(built.root)
+        built.bake(renderer, options.bake ?? (low && !options.manual ? { directions: 24, size: 384 } : undefined))
         const shadow = new Mesh(blob.geometry.clone(), (blob.material as MeshBasicMaterial).clone())
         shadow.rotation.x = -Math.PI / 2
         shadow.position.set(m.x, 0.002, m.z ?? 0)
         scene.add(shadow)
-        extras.push({ character: built, x: m.x, z: m.z ?? 0, yaw: m.yaw ?? 0, blob: shadow })
+        extras.push({ character: built, x: m.x, z: m.z ?? 0, yaw: m.yaw ?? 0, blob: shadow, feet: makeFootShadows() })
       }
       // Widen the sun's shadow to take in everyone.
-      const reach = Math.max(1.7, ...members.map((m) => Math.abs(m.x) + 1.2))
+      const reach = Math.max(2.0, ...members.map((m) => Math.abs(m.x) + 1.4))
       key.shadow.camera.left = key.shadow.camera.bottom = -reach
       key.shadow.camera.right = key.shadow.camera.top = reach
       key.shadow.camera.updateProjectionMatrix()
@@ -854,6 +951,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       if (props) freeProps(props)
       env.dispose()
       blobTexture.dispose()
+      footShadowTex.dispose()
       glowTexture.dispose()
       halo.material.dispose()
       ringTexture?.dispose()
@@ -863,6 +961,10 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       ;(ground.material as ShadowMaterial).dispose()
       blob.geometry.dispose()
       ;(blob.material as MeshBasicMaterial).dispose()
+      for (const f of primaryFeet) {
+        f.geometry.dispose()
+        ;(f.material as MeshBasicMaterial).dispose()
+      }
       renderer.dispose()
     },
   }

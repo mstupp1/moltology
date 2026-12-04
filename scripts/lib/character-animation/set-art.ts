@@ -10,6 +10,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import crypto from 'node:crypto'
 import { createCanvas, loadImage, type Image } from '@napi-rs/canvas'
+import type { SceneLightHint } from '../../../src/lib/avatar3d/stage-light'
 
 export const ART_SLOTS = ['plate', 'floor', 'rug'] as const
 export type ArtSlot = (typeof ART_SLOTS)[number]
@@ -184,12 +185,67 @@ export async function setArtFiles(set: string | undefined): Promise<Partial<Reco
   return out
 }
 
+/** Encodes a local image file (png, webp, jpg/jpeg) as a data URL for the browser renderer. */
+export function fileDataUrl(file: string): string {
+  const ext = path.extname(file).toLowerCase()
+  const mime = ext === '.png' ? 'png' : ext === '.webp' ? 'webp' : 'jpeg'
+  return `data:image/${mime};base64,${fs.readFileSync(file).toString('base64')}`
+}
+
 /** Texture files as data URLs for the browser renderer. */
 export function textureUrls(files: Partial<Record<ArtSlot, string>>): Partial<Record<TextureSlot, string>> {
   const out: Partial<Record<TextureSlot, string>> = {}
   for (const slot of TEXTURE_SLOTS) {
     const file = files[slot]
-    if (file) out[slot] = `data:image/${file.endsWith('.png') ? 'png' : 'jpeg'};base64,${fs.readFileSync(file).toString('base64')}`
+    if (file) out[slot] = fileDataUrl(file)
   }
   return out
+}
+
+const toHex = (rgb: readonly [number, number, number]) =>
+  `#${rgb.map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('')}`
+
+/** Samples upper ambient, lower floor bounce, key temperature, and exposure from a backdrop image. */
+export async function sampleBackdropLight(imagePath: string): Promise<SceneLightHint> {
+  const image = await loadImage(fs.readFileSync(imagePath))
+  const size = 32
+  const canvas = createCanvas(size, size)
+  const ctx = canvas.getContext('2d')
+  ctx.drawImage(image, 0, 0, size, size)
+  const data = ctx.getImageData(0, 0, size, size).data
+  const avgRows = (yStart: number, yEnd: number): [number, number, number] => {
+    let r = 0
+    let g = 0
+    let b = 0
+    let count = 0
+    for (let y = yStart; y <= yEnd; y++) {
+      for (let x = 0; x < size; x++) {
+        const i = (y * size + x) * 4
+        r += data[i]
+        g += data[i + 1]
+        b += data[i + 2]
+        count++
+      }
+    }
+    return [r / count, g / count, b / count]
+  }
+  const skyRaw = avgRows(0, 12)
+  const groundRgb = avgRows(21, 31)
+  const allRgb = avgRows(0, 31)
+  const skyLuma = 0.2126 * skyRaw[0] + 0.7152 * skyRaw[1] + 0.0722 * skyRaw[2]
+  const skyLift = skyLuma < 45 ? (45 - skyLuma) * 0.65 : 0
+  const skyRgb: [number, number, number] = [skyRaw[0] + skyLift, skyRaw[1] + skyLift, skyRaw[2] + skyLift]
+  const keyRgb: [number, number, number] = [
+    255 * 0.75 + allRgb[0] * 0.25,
+    248 * 0.75 + allRgb[1] * 0.25,
+    239 * 0.75 + allRgb[2] * 0.25,
+  ]
+  const luma = (0.2126 * allRgb[0] + 0.7152 * allRgb[1] + 0.0722 * allRgb[2]) / 255
+  const exposure = Math.round(Math.min(1.04, Math.max(0.82, 0.82 + luma * 0.28)) * 100) / 100
+  return {
+    sky: toHex(skyRgb),
+    ground: toHex(groundRgb),
+    key: toHex(keyRgb),
+    exposure,
+  }
 }

@@ -18,7 +18,7 @@ A lesson is one JSON file. `npm run anim:create` checks it before rendering and 
 | `tag` | Optional small label on every scene, top left, at most 32 characters: `"Molt Pod · Ep. 3"` for show-style series |
 | `codex` | `{ id, title, url }` when teaching a passage |
 | `hookHeadline` | Scene 1's whole line, under 14 words |
-| `backdrop` | Optional 9:16 image, relative to the lesson file; overrides the set's painted plate |
+| `backdrop` | Optional 9:16 image, relative to the lesson file; overrides the set's painted plate. When set without `floor`, `anim:create` uses a transparent shadow-catcher floor and samples `'scene'` lighting from the plate |
 | `floor` | Optional square floor tile, relative to the lesson file; replaces the set's floor so the ground matches a custom backdrop (snow under a winter plate) |
 | `scenes` | Six to ten scenes (below) |
 | `caption`, `hashtags`, `firstComment`, `youtubeTitle`, `youtubeDescription`, `youtubeTags`, `ctaGoal` | Platform copy, same rules as reels |
@@ -46,7 +46,7 @@ A lesson is one JSON file. `npm run anim:create` checks it before rendering and 
 | `look` | `camera` (default), `other`, `wander`, `left`, `right`, `down`, `up` | `other` looks at whoever is speaking (or, for the speaker, at the nearest character). Listeners default to looking at the speaker and turn slightly toward them |
 | `turn` | Degrees | Turns the whole host; small values (10 to 25) add life to a static shot |
 | `spin` | Degrees per second | Slow turntable, for a "look at this" beat |
-| `backdrop` | Image path | Overrides the lesson backdrop for this scene |
+| `backdrop` | Image path | Overrides the lesson backdrop for this scene (swapped on the 3D back plate at the scene cut) |
 | `overlay` | Image path | A full-frame 1080x1920 transparent PNG over this scene, above the characters (a greeting title on a holiday sign-off, or a painted gag prop). Keep it clear of faces and the subtitle band at y 1180 |
 | `monitorImage` | `{ path, label? }` | A 16:9 image exhibit (native image gen graphic, chart, etc.) displayed inside the `podcast-studio` studio monitor (`960x540` at `(60, 304)`) while the cast continues speaking below it. Not allowed on scene 1 or combined with `sourceClip`; keep `path` outside `public/` and `src/` and `label` <= 90 chars |
 | `sourceClip` | `{ path, start, duration, attribution, ... }` | Reaction-only YouTube clip (`1.5s–9.5s`) shown inside the `podcast-studio` monitor while the cast watches silently (`line: ""`) |
@@ -154,10 +154,12 @@ Before any frame is drawn, `anim:create` rehearses the whole timeline in Node (a
 
 ## Layout facts
 
-- Output is 1080x1920 at 30 fps.
+- Output is 1080x1920 at 30 fps (or 1920x1080 for 16:9 long-form clips).
+- Portrait `two` shots (`zoom: 0.56`, `lift: 0.52` on standing sets, `0.65` in `podcast-studio`) and `two`/`wide` camera tilts (`0.10–0.11` rad) anchor cast feet in the lower floor zone (`~71%` down) so characters stand on the painted floor rather than floating over walls; `anim:create` writes projected foot/plate metrics to `grounding.json` and per-scene stills to `checks/scene-NN.jpg`.
+- Scripted clips render with `'scene'` lighting (backdrop-sampled upper sky/rim, floor bounce, key warmth, and exposure, with per-foot contact AO decals and baked AO for every cast member) instead of neon portrait studio rims.
 - The hook headline sits inside x 120-900, y 460-900 at 80 to 104px. The opening shot aims higher so the cast stands below the headline; that framing holds for all of scene 1 and changes on the cut to scene 2 (scene 2 always cuts in), so the frame never slides. Keep scene 1 short after the hook.
 - Regular subtitles sit at y 1180 (from the reel compositor). In a medium or close shot the host's face is above them; in an extreme close-up the subtitles cross the mouth, so keep extreme shots short.
-- With a cast, everyone shares one key light; a set's lamp adds a warm pool. Marks stand at ±1.05 so two characters' claws have room to gesture without crowding each other; the two shot (a little wider than before) fits them, and a three-character cast fits too, but tightly.
+- With a cast, everyone shares one key light; a set's lamp adds a warm pool. Marks stand at ±1.05 so two characters' claws have room to gesture without crowding each other; the two shot fits them, and a three-character cast fits too, but tightly.
 - On a cut, a character whose pose changes opens the new shot already in it (no blend), so a limb never sweeps across the frame or through a neighbour at the cut. A glide still blends.
 - The host's temperament (`lively` for Juno) drives breathing, sway, glances and blinks between cues. Talking adds the mouth shapes, a slow drift of the head, and a head dip with a brow lift on stressed words (see [Lip sync](#lip-sync)); the acting pass adds the gestures.
 

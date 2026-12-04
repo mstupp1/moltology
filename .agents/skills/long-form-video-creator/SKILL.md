@@ -106,7 +106,7 @@ codex exec --skip-git-repo-check -s workspace-write -m gpt-6-luna -c model_reaso
 
 Each prompt starts from the set art style in `content/animation/sets/art.json`. Files go in `content/academy/videos/<slug>/media/` (git-ignored; the Academy ingest uploads finished media):
 
-- `plates/<set>.png`: a 16:9 painted plate for each set a character beat uses (the 9:16 kits crop badly). A plate painted for an earlier episode is reused automatically. The set's `plate` prompt, rewritten as wide, with an empty floor in the lower third and nothing in front.
+- `plates/<set>.png`: a 16:9 painted plate for each set a character beat uses (the 9:16 kits crop badly). A plate painted for an earlier episode is reused automatically. The set's `plate` prompt, rewritten as wide, with a flat back wall parallel to the camera, baseboard around 55–60% down, an open, empty floor in the bottom 40–45%, and nothing in front.
 - `art/<name>.png`: scene layers. Backgrounds are 16:9 with a calm, darker left third; hero objects are square on solid magenta (#FF00FF) with no magenta on the subject, then keyed to `art/<name>-cut.png`. Ten to fifteen images cover a 5-minute video; scenes are reused with new type.
 - `stills/<name>.png`: the still beats, from their `prompt`.
 - `screens/<capture>.png`: app captures. The marketing previews (`/images/marketing/<id>_desktop_preview.webp`) are a fine first pass; record the real feature when the line is about a specific moment.
