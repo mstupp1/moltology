@@ -2940,6 +2940,54 @@
         "graduationStrategy": "SS_PERFORMANCE"
       },
       "createdAt": "2026-12-03T19:17:23.979Z"
+    },
+    {
+      "id": "reel-1796411905288",
+      "topic": "Crab Logic Ep. 3: Sol throws away his whole skeleton after waving back at the wrong person; Maris validates it and both are horrified humans keep the same bones for eighty years",
+      "hookHeadline": "I threw away my whole skeleton.",
+      "holidayOrEvent": null,
+      "relatedBlogSlug": null,
+      "characterArc": "maris, sol (animated 3D cast)",
+      "narrationScript": "I threw away my whole skeleton. Tough week? No. Someone waved at the guy behind me, and I waved back. Fair. You cannot keep living in those bones. Surface humans keep the exact same skeleton for eighty years. With all the memories still inside it? Deeply unsettling.",
+      "series": "Crab Logic",
+      "episode": 3,
+      "format": "animated-sketch",
+      "cast": [
+        "maris",
+        "sol"
+      ],
+      "stopper": "Sol striding in empty-handed under 'I threw away my whole skeleton.' while hollow pale-orange shell plates sit in the hallway trash bin behind him.",
+      "callback": "Continues Crab Logic's deadpan surface-vs-crustacean comparisons after Ep. 1 (walking forward) and Ep. 2 (the cold box).",
+      "loudness": 4,
+      "archivePath": "Social Archive/2026/12/reel-7ff896ff2f481afac6413756",
+      "zernioMediaUrls": [
+        "https://media.zernio.com/temp/1796411906306_c1d539fbda907be0_01.mp4"
+      ],
+      "thumbnailUrl": null,
+      "s3ThumbKey": null,
+      "durationSeconds": 17.566667,
+      "status": "queued",
+      "scheduledFor": "2026-12-05T23:30:00.000Z",
+      "queueId": "6b00c2052c18af30956c81c9",
+      "zernioInstagramPostId": "6b131203dc15735e84211b83",
+      "zernioYouTubePostId": "6b131203dc15735e84211b83",
+      "zernioPostId": "6b131203dc15735e84211b83",
+      "zernioCommentId": null,
+      "isAiGenerated": true,
+      "firstComment": "More crustacean logic: https://moltology.org",
+      "caption": "You waved back at the guy behind you. The skeleton has to go.\n\nKeeping the same bones for eighty years is wild.\n\n#CrabLogic #CrustaceanHumor #Moltology",
+      "hashtags": [
+        "#CrabLogic",
+        "#CrustaceanHumor",
+        "#Moltology"
+      ],
+      "ctaGoal": "homepage",
+      "commentTriggerKeyword": "INITIATE",
+      "commentTriggerUrl": "https://moltology.org",
+      "trialParams": {
+        "graduationStrategy": "SS_PERFORMANCE"
+      },
+      "createdAt": "2026-12-04T19:18:30.116Z"
     }
   ]
 }
