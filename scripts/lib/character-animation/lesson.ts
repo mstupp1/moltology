@@ -5,12 +5,14 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
+import { PerspectiveCamera, Vector3 } from 'three'
 import { AVATAR_POSES, type AvatarPose } from '../../../src/lib/avatar/traits'
 import { lookFromConfig, type Avatar3DLook } from '../../../src/lib/avatar3d/look'
 import { FACES, isFace, type FaceName } from '../../../src/lib/avatar3d/faces'
 import { GESTURES, GESTURE_SECONDS, jitter, REACTIONS as ALL_REACTIONS, type Gesture, type Reaction } from '../../../src/lib/avatar3d/motion'
-import { SET_NAMES, type SetName } from '../../../src/lib/avatar3d/sets'
+import { PLATE, SET_NAMES, type SetName } from '../../../src/lib/avatar3d/sets'
 import { SHOTS, type AnimationTimeline, type CameraMove, type ShotName, type TimelineCue } from '../../../src/lib/avatar3d/scripted'
+import { homeFraming } from '../../../src/lib/avatar3d/stage'
 import { parseLobsterAvatarConfig } from '../../../src/lib/lobster-avatar'
 import { tokenizeScriptText, type WordBoundaryEvent } from '../tts-engine'
 
@@ -18,6 +20,8 @@ import { tokenizeScriptText, type WordBoundaryEvent } from '../tts-engine'
 const DESK_SHOT_DROP = 0.16
 /** Keeps non-hook, non-monitor podcast-studio two-shots anchored in the lower frame instead of floating mid-screen. */
 const PODCAST_TWO_LIFT = 0.65
+/** Keeps non-hook portrait two-shots on standing sets anchored in the lower frame where painted floors sit. */
+const TWO_LIFT = 0.52
 
 export const MIN_CLIP_SECONDS = 1.5
 export const MAX_CLIP_SECONDS = 9.5
@@ -651,6 +655,8 @@ export function buildTimeline(
     const subject0 = speakerOf(lesson, s0) === NARRATOR ? lesson.host : speakerOf(lesson, s0)
     return (id === subject0 ? s0.pose : s0.act?.[id]?.pose) ?? looks[id].pose
   }
+  const portrait = options.height > options.width
+  const hasSceneBackdrops = lesson.scenes.some((s) => Boolean(s.backdrop))
 
   lesson.scenes.forEach((scene, i) => {
     const { start: t0, end: t1, firstWord } = windows[i]
@@ -691,18 +697,19 @@ export function buildTimeline(
         : (scene.move ?? 'glide')
     // A two-shot is framed wider, so it needs less lift to clear the headline; more would strand the
     // pair high above an empty floor.
+    const isHookTwo = i === 0 && Boolean(options.hookLift) && scene.shot === 'two'
     const hook = i === 0 && options.hookLift ? options.hookLift * (scene.shot === 'two' ? 0.8 : 1) : 0
     // While the studio monitor plays above (y 288..920), aim higher so the cast & desk sit below it.
     const monitorLift = monitorLayout ? (scene.shot === 'two' ? 1.02 : 1.05) : 0
-    const isPodcastTwo = (options.set ?? lesson.set) === 'podcast-studio' && i > 0 && !monitorLayout && scene.shot === 'two'
-    const podcastTwoLift = isPodcastTwo ? PODCAST_TWO_LIFT : 0
+    const isPodcastTwo = (options.set ?? lesson.set) === 'podcast-studio' && !monitorLayout && scene.shot === 'two' && !isHookTwo
+    const isPortraitTwo = portrait && !monitorLayout && scene.shot === 'two' && !isHookTwo
+    const twoLift = isPodcastTwo ? PODCAST_TWO_LIFT : isPortraitTwo ? TWO_LIFT : 0
     // At the podcast desk a single-speaker shot aims lower, so the mouth sits above the subtitle band
     // (centred at 61% of the height) instead of under it; the desk fills the bottom of the frame.
     const deskDrop = (options.set ?? lesson.set) === 'podcast-studio' && i > 0 && !monitorLayout && scene.shot !== 'two' && focus !== 'all' ? DESK_SHOT_DROP : 0
-    const lift = hook + monitorLift + podcastTwoLift - deskDrop
-    // The hook's two-shot comes in a step closer so the pair reads big under the headline. It holds
-    // a resting pose there; later two-shots keep the wider frame so pointing and cheering claws stay in.
-    const zoom = (i === 0 && options.hookLift && scene.shot === 'two') || (monitorLayout && scene.shot === 'two') || isPodcastTwo ? 0.56 : shot.zoom
+    const lift = hook + monitorLift + twoLift - deskDrop
+    // The hook's two-shot and portrait two-shots come in a step closer so feet anchor into the floor zone.
+    const zoom = isHookTwo || (monitorLayout && scene.shot === 'two') || isPodcastTwo || isPortraitTwo ? 0.56 : shot.zoom
     const camera = { zoom, tilt: shot.tilt, pan, lift, subject: focus === 'all' ? 0 : index.get(focus)! }
     if (move === 'push-in') {
       cues.push({ t: t0, camera: { ...camera, zoom: zoom * 0.82, cut: true } })
@@ -784,6 +791,7 @@ export function buildTimeline(
       }
     }
     cues.push({ t: t0, spin: deg(scene.spin ?? 0) })
+    if (hasSceneBackdrops) cues.push({ t: t0, plate: scene.backdrop ? `scene-${i}` : 'default' })
   })
   cues.push(...actingCues(lesson, words, windows, cues, homeX))
   cues.sort((a, b) => a.t - b.t)
@@ -807,13 +815,114 @@ export function buildTimeline(
       accentBy: options.accentBy?.map((m) => m.slice(0, frames)),
       cast: solo ? undefined : castLooks,
       set: options.set ?? lesson.set,
-      lighting: 'cinematic',
+      lighting: 'scene',
       // The Molt Pod monitor is laid over the picture afterwards, so its studio camera stays locked.
       handheld: lesson.handheld ?? (lesson.format === 'reaction' ? 0 : 1),
     },
     windows,
     hookEnd,
   }
+}
+
+export interface GroundingSceneReport {
+  scene: number
+  shot: ShotName
+  /** Highest projected foot y-position as fraction from top of frame (0..1). */
+  footYFrac: number
+  /** Lowest projected y-position along the 3D back plate as fraction from top of plate (0..1). */
+  plateYFrac: number
+  /** Non-empty when a portrait full-body shot risks putting feet over a painted wall/door. */
+  warning?: string
+}
+
+export interface GroundingReport {
+  scenes: GroundingSceneReport[]
+  warnings: string[]
+}
+
+/**
+ * Projects cast standing marks through the settled camera of each full-body (`two` / `wide`) scene
+ * to catch floating feet or backdrop-horizon mismatches before rendering.
+ */
+export function groundingReport(
+  lesson: Lesson,
+  looks: Record<string, Avatar3DLook>,
+  timeline: AnimationTimeline,
+  windows: ReturnType<typeof sceneWindows>,
+): GroundingReport {
+  const cast = castOf(lesson)
+  const aspect = timeline.width / Math.max(1, timeline.height)
+  const portrait = timeline.height > timeline.width
+  const hostLook = looks[lesson.host]
+  const hostHeight = (hostLook?.race === 'crab' ? 1.53 : 1.77) * (hostLook?.heightScale ?? 1)
+  const home = homeFraming(hostHeight, aspect, 26)
+  const plateH = PLATE.width * (16 / 9)
+  const plateTop = PLATE.centreY + plateH / 2
+  const speakerOfScene = (s: LessonScene) => (s.sourceClip ? NARRATOR : speakerOf(lesson, s))
+
+  let here = new Map(cast.map((c) => [c.id, spotPosition(c.from ?? c.at, cast.length)]))
+  let after = here
+  const scenes: GroundingSceneReport[] = []
+  const warnings: string[] = []
+
+  lesson.scenes.forEach((scene, i) => {
+    const speaker = speakerOfScene(scene)
+    const subject = speaker === NARRATOR ? lesson.host : speaker
+    here = after
+    after = new Map(here)
+    for (const member of cast) {
+      const w = member.id === subject ? scene.walk : scene.act?.[member.id]?.walk
+      if (w) after.set(member.id, spotPosition(w.to, cast.length))
+    }
+    if (scene.shot !== 'two' && scene.shot !== 'wide') return
+    const { start: t0, end: t1 } = windows[i]
+    const camCues = timeline.cues.filter((c) => c.camera && c.t >= t0 - 1e-6 && c.t <= Math.min(t1, t0 + 0.05) + 1e-6)
+    const cam = (camCues[camCues.length - 1] ?? timeline.cues.find((c) => c.camera && c.t <= t0 + 1e-6))?.camera
+    if (!cam) return
+
+    const zoom = cam.zoom ?? 1
+    const tilt = cam.tilt ?? 0
+    const pan = cam.pan ?? 0
+    const lift = cam.lift ?? 0
+    const near = Math.min(1, Math.max(0, (zoom - 1) / (2.4 - 1)))
+    const lookY = home.lookY + (hostHeight * 0.8 - home.lookY) * near + lift
+    const dist = home.dist / zoom
+    const rise = (home.positionY - home.lookY) / zoom
+    const camPos = new Vector3(pan, lookY + rise + dist * Math.sin(tilt), dist * Math.cos(tilt))
+    const camera = new PerspectiveCamera(26, aspect, 0.1, 50)
+    camera.position.copy(camPos)
+    camera.lookAt(pan, lookY, 0)
+    camera.updateMatrixWorld(true)
+    camera.updateProjectionMatrix()
+
+    const onStage = cast.filter((c) => Math.abs(after.get(c.id)!.x) < OFF_X - 0.5)
+    const marks = onStage.length ? onStage.map((c) => after.get(c.id)!) : [{ x: 0, z: 0 }]
+    let minFootYFrac = 1
+    let minPlateYFrac = 1
+    for (const p of marks) {
+      const foot = new Vector3(p.x, 0, p.z)
+      const ndc = foot.clone().project(camera)
+      const footYFrac = (1 - ndc.y) / 2
+      minFootYFrac = Math.min(minFootYFrac, footYFrac)
+      const denom = foot.z - camPos.z
+      if (Math.abs(denom) > 1e-5) {
+        const t = (PLATE.z - camPos.z) / denom
+        const plateY = camPos.y + t * (foot.y - camPos.y)
+        const plateYFrac = (plateTop - plateY) / plateH
+        minPlateYFrac = Math.min(minPlateYFrac, plateYFrac)
+      }
+    }
+    const footPct = Math.round(minFootYFrac * 1000) / 1000
+    const platePct = Math.round(minPlateYFrac * 1000) / 1000
+    let warning: string | undefined
+    if (portrait && (footPct < 0.67 || platePct < 0.64)) {
+      warning = `scene ${i + 1} (${scene.shot}): feet project to ${Math.round(footPct * 100)}% of frame and ${Math.round(platePct * 100)}% of back plate (aim >= 67% / >= 64% so characters stand on floor instead of floating over walls)`
+      warnings.push(warning)
+    }
+    scenes.push({ scene: i + 1, shot: scene.shot, footYFrac: footPct, plateYFrac: platePct, ...(warning ? { warning } : {}) })
+  })
+
+  return { scenes, warnings }
 }
 
 /** How far ahead of its word a gesture starts, so the hit lands on the word. */

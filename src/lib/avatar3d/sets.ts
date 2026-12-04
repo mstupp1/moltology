@@ -34,7 +34,15 @@ export const SET_NAMES = [
 export type SetName = (typeof SET_NAMES)[number]
 
 /** Painted art for a set (image URLs, usually data URLs). Any missing slot keeps the plain look. */
-export type SetArt = Partial<Record<'plate' | 'floor' | 'rug', string>>
+export interface SetArt {
+  plate?: string
+  floor?: string
+  rug?: string
+  /** Omit the opaque/tinted floor disc and rug so cast/contact shadows fall directly on a custom painted backdrop. */
+  shadowOnlyFloor?: boolean
+  /** Optional per-scene plate data URLs (e.g. `{ 'scene-2': 'data:...' }`) switched via `BuiltSet.setPlate`. */
+  scenePlates?: Record<string, string>
+}
 
 export interface BuiltSet {
   root: Group
@@ -44,13 +52,15 @@ export interface BuiltSet {
   ready: Promise<void>
   /** Fit furniture to the cast once it is on stage (the podcast desk, mics and headphones). */
   dress?: (members: DressMember[]) => void
+  /** Switch the back plate texture to a preloaded `scenePlates` key, or null for the default plate. */
+  setPlate: (key: string | null) => void
 }
 
 /**
  * The painted card: 9:16, far enough back that it covers the frame in the widest two-shot (with
  * room for the hook's raised framing) and in close shots panned to either side.
  */
-export const PLATE = { z: -5, width: 7, centreY: 1.0 }
+export const PLATE = { z: -5, width: 7.4, centreY: 1.65 }
 
 const SETS: Record<SetName, { floor: string; rug?: string; lamp?: [number, number, number] }> = {
   'codex-study': { floor: '#5a3f2c', rug: '#6e2f2b', lamp: [1.6, 1.4, -2.6] },
@@ -66,25 +76,31 @@ const SETS: Record<SetName, { floor: string; rug?: string; lamp?: [number, numbe
 function artLoader(art: SetArt) {
   const loader = new TextureLoader()
   const pending: Promise<void>[] = []
+  const load = (url: string, repeat = 1, onLoad?: (texture: Texture) => void) => {
+    pending.push(
+      loader.loadAsync(url).then((texture: Texture) => {
+        texture.colorSpace = SRGBColorSpace
+        if (repeat !== 1) {
+          texture.wrapS = texture.wrapT = RepeatWrapping
+          texture.repeat.set(repeat, repeat)
+        }
+        texture.anisotropy = 8
+        onLoad?.(texture)
+      }),
+    )
+  }
   return {
     pending,
-    apply(slot: keyof SetArt, material: MeshStandardMaterial | MeshBasicMaterial, repeat = 1, onLoad?: (texture: Texture) => void) {
+    load,
+    apply(slot: 'plate' | 'floor' | 'rug', material: MeshStandardMaterial | MeshBasicMaterial, repeat = 1, onLoad?: (texture: Texture) => void) {
       const url = art[slot]
       if (!url) return false
-      pending.push(
-        loader.loadAsync(url).then((texture: Texture) => {
-          texture.colorSpace = SRGBColorSpace
-          if (repeat !== 1) {
-            texture.wrapS = texture.wrapT = RepeatWrapping
-            texture.repeat.set(repeat, repeat)
-          }
-          texture.anisotropy = 8
-          material.map = texture
-          material.color.set('#ffffff')
-          material.needsUpdate = true
-          onLoad?.(texture)
-        })
-      )
+      load(url, repeat, (texture) => {
+        material.map = texture
+        material.color.set('#ffffff')
+        material.needsUpdate = true
+        onLoad?.(texture)
+      })
       return true
     },
   }
@@ -120,36 +136,74 @@ function floor(color: string, paint: ReturnType<typeof artLoader>, radius = 3.2)
 }
 
 /** The painted background as a card at the back of the scene, unlit so it keeps its own light. */
-function plateCard(paint: ReturnType<typeof artLoader>): Mesh | null {
+function plateCard(paint: ReturnType<typeof artLoader>, art: SetArt): { mesh: Mesh; setPlate: (key: string | null) => void } | null {
+  const sceneEntries = Object.entries(art.scenePlates ?? {}).filter(([, url]) => Boolean(url))
+  if (!art.plate && !sceneEntries.length) return null
   const material = new MeshBasicMaterial({ toneMapped: false, depthWrite: false })
   const height = PLATE.width * (16 / 9)
   const mesh = new Mesh(new PlaneGeometry(PLATE.width, height), material)
+  mesh.position.set(0, PLATE.centreY, PLATE.z)
+  mesh.renderOrder = -4
+  mesh.visible = false
+  const extraTextures: Texture[] = []
+  mesh.userData.extraTextures = extraTextures
+  let defaultTexture: Texture | null = null
+  const plateTextures = new Map<string, Texture>()
   // A landscape painting (long-form 16:9 plates) keeps the card's height and widens to its shape.
   const fit = (texture: Texture) => {
     const image = texture.image as { width?: number; height?: number } | undefined
     if (image?.width && image.height && image.width > image.height) mesh.scale.x = (height * (image.width / image.height)) / PLATE.width
+    else mesh.scale.x = 1
   }
-  if (!paint.apply('plate', material, 1, fit)) return null
-  mesh.position.set(0, PLATE.centreY, PLATE.z)
-  mesh.renderOrder = -4
-  return mesh
+  const show = (texture: Texture | null) => {
+    if (!texture) {
+      mesh.visible = false
+      material.map = null
+      material.needsUpdate = true
+      return
+    }
+    mesh.visible = true
+    material.map = texture
+    material.color.set('#ffffff')
+    fit(texture)
+    material.needsUpdate = true
+  }
+  if (art.plate) {
+    paint.load(art.plate, 1, (texture) => {
+      defaultTexture = texture
+      extraTextures.push(texture)
+      if (!material.map) show(texture)
+    })
+  }
+  for (const [key, url] of sceneEntries) {
+    paint.load(url, 1, (texture) => {
+      plateTextures.set(key, texture)
+      extraTextures.push(texture)
+    })
+  }
+  return {
+    mesh,
+    setPlate: (key) => show(key ? (plateTextures.get(key) ?? defaultTexture) : defaultTexture),
+  }
 }
 
 export function buildSet(name: SetName, art: SetArt = {}): BuiltSet {
   const spec = SETS[name]
   const root = new Group()
   const paint = artLoader(art)
-  const card = plateCard(paint)
-  if (card) root.add(card)
-  root.add(floor(spec.floor, paint))
-  if (spec.rug) {
-    const rugMat = new MeshStandardMaterial({ color: spec.rug, roughness: 0.95 })
-    paint.apply('rug', rugMat)
-    const rug = new Mesh(new CircleGeometry(1.5, 48), rugMat)
-    rug.rotation.x = -Math.PI / 2
-    rug.position.y = 0.001
-    rug.receiveShadow = true
-    root.add(rug)
+  const card = plateCard(paint, art)
+  if (card) root.add(card.mesh)
+  if (!art.shadowOnlyFloor) {
+    root.add(floor(spec.floor, paint))
+    if (spec.rug) {
+      const rugMat = new MeshStandardMaterial({ color: spec.rug, roughness: 0.95 })
+      paint.apply('rug', rugMat)
+      const rug = new Mesh(new CircleGeometry(1.5, 48), rugMat)
+      rug.rotation.x = -Math.PI / 2
+      rug.position.y = 0.001
+      rug.receiveShadow = true
+      root.add(rug)
+    }
   }
   // A warm light where the painting's lamp glows, so the cast catches it too.
   let flicker: PointLight | null = null
@@ -162,6 +216,7 @@ export function buildSet(name: SetName, art: SetArt = {}): BuiltSet {
     root,
     ready: Promise.all(paint.pending).then(() => undefined),
     dress: name === 'podcast-studio' ? (members) => root.add(dressPodcast(members)) : undefined,
+    setPlate: (key) => card?.setPlate(key),
     update(t) {
       if (flicker) flicker.intensity = 2.2 + Math.sin(t * 7.3) * 0.05 + Math.sin(t * 2.1) * 0.05
     },

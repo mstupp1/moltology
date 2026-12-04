@@ -68,10 +68,10 @@ Three supported visual layers (all composable with the 3D cast):
 
 ### Path A: Episode-specific 9:16 painted backdrop + scene cutaways (default, zero code edits)
 
-1. Match the art style in `content/animation/sets/art.json` (`Stylized, soft painterly look of a modern 3D animated feature film...`).
-2. Leave the lower third as a calm, empty floor where the 3D cast stands and casts shadows; keep the center calm; **no characters, no creatures, no people, no text, no logos**.
-3. Save the 1080×1920 PNG under your working directory (or alongside an example sketch) and set `"backdrop": "./custom-plate.png"` on the lesson JSON. You can also override `scene.backdrop` on individual scenes for mid-joke visual cutaways or escalating reveals.
-4. Still pass `"set": "open-water"` (or `"reef-office"` / `"codex-study"` / `"reef-breakroom"` / `"surface-window"` / `"abyssal-court"`) so the 3D floor disc and lighting match the plate's tone (`open-water` cool sand, `reef-office` / `reef-breakroom` bright stone/linoleum, `surface-window` cool slate, `codex-study` / `abyssal-court` warm wood + lamp flicker).
+1. Match the art style and plate spec in `content/animation/sets/art.json` (`Stylized, soft painterly look of a modern 3D animated feature film...`).
+2. **Perspective & floor horizon contract:** Paint a **wide, open room with a flat back wall parallel to the camera** (mild telephoto lens, slight depth-of-field blur) and place the horizontal wall-meets-floor baseboard around **55–60% from the top** so the **bottom 40–45%** is an open, empty receding floor where the 3D cast stands and casts shadows. **Never** generate narrow converging 1-point hallways/corridors, foreground clutter, or tiny baseboard props (baskets, stools, floor vents) that break character scale. **No characters, no creatures, no people, no text, no logos.**
+3. Save the 1080×1920 PNG under your working directory (or alongside an example sketch) and set `"backdrop": "./custom-plate.png"` on the lesson JSON. You can also set `"backdrop"` on individual scenes (`scene.backdrop`) for mid-joke 3D plate cutaways—`anim:create` swaps the 3D back plate cleanly across scenes.
+4. Keep `"set": "open-water"` (or `"reef-office"` / `"codex-study"` / `"reef-breakroom"` / `"surface-window"` / `"abyssal-court"`). When `lesson.backdrop` is set without `lesson.floor`, `anim:create` automatically omits the permanent set's floor disc and uses a transparent shadow-catcher floor (so shadows land directly on your painted floor with zero mismatched disc smear) and samples ambient/bounce lighting from your backdrop. If an experimental custom backdrop has an awkward perspective or narrow corridor, frame with `medium`/`close` shots instead of full-body `two`/`wide`.
 
 ### Path A-Overlay: Painted gag props & reaction stamps (`scene.overlay`)
 
@@ -119,7 +119,12 @@ Now and then (at most one episode in five) the joke is the cast stuck inside an 
    Only re-renders changed takes on subsequent edits. Run `--mouth-check` if a character's lip sync looks off.
 
 3. **Inspect before queueing:**
-   - Open `tmp/anim-<id>/checks/*.jpg` (`frame-zero`, `mid-hook`, `last-hook-word`, `first-body-phrase`, `later`, `outro` = final punchline frame).
+   - Check `tmp/anim-<id>/grounding.json` and open `tmp/anim-<id>/checks/*.jpg` (every `scene-*.jpg`, plus `frame-zero`, `mid-hook`, `last-hook-word`, `first-body-phrase`, `later`, `outro` = final punchline frame).
+   - **Mandatory Grounding Gate (every full-body `two`/`wide` scene):**
+     1. Painted floor is clearly visible *behind and above* every standing character's heels (never feet floating over walls, doors, or baseboards).
+     2. Crisp dark contact shadow sits directly under *each* foot (not just one faint central smudge).
+     3. No mismatched 3D floor disc or rug fogging across a custom `backdrop`.
+     4. Cast brightness, exposure, and rim light match the room's color and mood.
    - Verify the hook headline clears all faces/antennae, subtitles sit cleanly below faces (`y=1180`), no claws clip, expressions fit the beat, and there is no promo outro.
    - Check audio levels (`ffmpeg -i final.mp4 -af volumedetect -f null -`) and duration (`ffprobe`, target ~12–20s).
    - Run the boredom check: *Would a stranger who knows nothing about Moltology laugh and send this to a friend?* If no, punch up the timing or punchline before queueing.

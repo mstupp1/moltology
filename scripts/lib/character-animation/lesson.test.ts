@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { buildTimeline, castLook, castOf, estimateWords, lessonProblems, narrationOf, reelDraftFrom, sceneWindows, talkFromWords, type Lesson } from './lesson'
+import { buildTimeline, castLook, castOf, estimateWords, groundingReport, lessonProblems, narrationOf, reelDraftFrom, sceneWindows, talkFromWords, type Lesson } from './lesson'
 import { segmentsOf } from './voices'
 import { talkFromSamples } from './talk'
 
@@ -518,5 +518,68 @@ describe('animated lessons', () => {
     expect(camAfter.cut).toBe(true)
     // Cast still speaks and gets acting cues during a monitorImage scene
     expect(timeline.cues.some((c) => c.gesture && c.t >= windows[1].start && c.t <= windows[1].end)).toBe(true)
+  })
+
+  it('anchors portrait two-shots low, emits per-scene plate cues, uses scene lighting, and validates grounding', () => {
+    const looks = Object.fromEntries(castOf(dialogue).map((c) => [c.id, castLook(c.id)]))
+    const words = estimateWords(narrationOf(dialogue))
+    const { timeline, windows } = buildTimeline(dialogue, looks, words, [[], []], {
+      width: 540,
+      height: 960,
+      fps: 30,
+      hookLift: 0.9,
+    })
+    expect(timeline.lighting).toBe('scene')
+    // Non-hook portrait two-shots on standing sets anchor at lift 0.52 and zoom 0.56.
+    const twoCam = timeline.cues.find((c) => c.t === windows[7].start && c.camera)!.camera!
+    expect(twoCam.lift).toBe(0.52)
+    expect(twoCam.zoom).toBe(0.56)
+
+    // Podcast studio keeps its dedicated 0.65 two-shot lift.
+    const pod = { ...dialogue, set: 'podcast-studio' as const }
+    const podTimeline = buildTimeline(pod, looks, words, [[], []], { width: 540, height: 960, fps: 30, hookLift: 0.9 }).timeline
+    const podTwoCam = podTimeline.cues.find((c) => c.t === windows[7].start && c.camera)!.camera!
+    expect(podTwoCam.lift).toBe(0.65)
+    expect(podTwoCam.zoom).toBe(0.56)
+
+    // Landscape 16:9 keeps two-shots at lift 0, zoom 0.5.
+    const wideTimeline = buildTimeline(dialogue, looks, words, [[], []], { width: 1920, height: 1080, fps: 30, hookLift: 0 }).timeline
+    const wideTwoCam = wideTimeline.cues.find((c) => c.t === windows[7].start && c.camera)!.camera!
+    expect(wideTwoCam.lift).toBe(0)
+    expect(wideTwoCam.zoom).toBe(0.5)
+
+    // Per-scene backdrop switches emit plate cues.
+    const cutaways: Lesson = {
+      ...dialogue,
+      scenes: dialogue.scenes.map((s, i) => (i === 2 ? { ...s, backdrop: './cutaway.png' } : s)),
+    }
+    const cutawayTimeline = buildTimeline(cutaways, looks, words, [[], []], { width: 540, height: 960, fps: 30, hookLift: 0.9 }).timeline
+    const plateCues = cutawayTimeline.cues.filter((c) => c.plate !== undefined)
+    expect(plateCues.find((c) => c.t === windows[0].start)?.plate).toBe('default')
+    expect(plateCues.find((c) => c.t === windows[2].start)?.plate).toBe('scene-2')
+    expect(plateCues.find((c) => c.t === windows[3].start)?.plate).toBe('default')
+
+    // Grounding check passes cleanly for both dialogue and 3-character sketch.
+    const diagReport = groundingReport(dialogue, looks, timeline, windows)
+    expect(diagReport.warnings).toEqual([])
+    expect(diagReport.scenes.length).toBeGreaterThan(0)
+    for (const s of diagReport.scenes) {
+      expect(s.footYFrac).toBeGreaterThanOrEqual(0.67)
+      expect(s.plateYFrac).toBeGreaterThanOrEqual(0.64)
+    }
+
+    const sketchLooks = Object.fromEntries(castOf(sketch).map((c) => [c.id, castLook(c.id)]))
+    const sketchWords = estimateWords(narrationOf(sketch))
+    const sketchBuilt = buildTimeline(sketch, sketchLooks, sketchWords, [[], [], []], { width: 540, height: 960, fps: 30, hookLift: 0.9 })
+    expect(groundingReport(sketch, sketchLooks, sketchBuilt.timeline, sketchBuilt.windows).warnings).toEqual([])
+
+    // Removing lift from a portrait two-shot triggers a grounding warning.
+    const floatingTimeline = {
+      ...timeline,
+      cues: timeline.cues.map((c) => (c.t === windows[7].start && c.camera ? { ...c, camera: { ...c.camera, lift: 0, zoom: 0.5 } } : c)),
+    }
+    const badReport = groundingReport(dialogue, looks, floatingTimeline, windows)
+    expect(badReport.warnings.length).toBeGreaterThan(0)
+    expect(badReport.warnings[0]).toContain('scene 8 (two)')
   })
 })

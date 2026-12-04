@@ -87,8 +87,8 @@ npm run anim:clip -- transcript <youtube-url> --from 0 --to 300
    ```
    `anim:create` automatically runs loudnorm (`-16 LUFS`) + steep smooth audio/visual entrance and exit fades (`50ms`/`180ms` qsin audio fades + `140ms`/`180ms` monitor overlay fades) on every YouTube clip, seats the cast behind the broadcast desk with studio chairs, keeps cast mouths shut during `sourceClip` scenes, enforces the fair-use runtime cap, and captures check stills including `checks/clip-1.jpg`, `checks/clip-2.jpg`, etc.
 3. **Inspect every check still & audio:**
-   - Open `tmp/anim-<id>/checks/*.jpg` (`frame-zero`, `mid-hook`, `clip-1`, `first-body-phrase`, `clip-2`, `later`, `outro`).
-   - Confirm: the studio monitor frame (`y: 288..920`) never overlaps Juno or Vera's heads/antennae, YouTube frames are crisp and non-black, `Source: ...` attribution is readable, no episode pill appears, subtitles sit cleanly below faces on spoken scenes and are absent during clip scenes.
+   - Open `tmp/anim-<id>/checks/*.jpg` (every `scene-*.jpg`, `frame-zero`, `mid-hook`, `clip-1`, `first-body-phrase`, `clip-2`, `later`, `outro`) and verify `tmp/anim-<id>/grounding.json` reports clean framing.
+   - Confirm: the studio monitor frame (`y: 288..920`) never overlaps Juno or Vera's heads/antennae, YouTube frames are crisp and non-black, `Source: ...` attribution is readable, no episode pill appears, cast lighting/exposure matches the warm studio backdrop with zero stray foot shadows below seated hosts, subtitles sit cleanly below faces on spoken scenes and are absent during clip scenes.
    - Check audio balance between TTS and YouTube clip (`ffmpeg -i tmp/anim-<id>/final.mp4 -af volumedetect -f null -`) and duration (`ffprobe`, target **24–36s**).
    - Run the playbook's boredom check: *Would someone send this to a friend who saw the original clip?*
 4. **Dry-run & queue to `Molt Pod Reacts` (`6b0a417a494a7f556edd91b9`, Mon & Thu 18:30 EST; produced Sun & Wed 14:00 EST):**

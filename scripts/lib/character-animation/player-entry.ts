@@ -29,7 +29,15 @@ window.__anim = {
     canvas.style.width = `${timeline.width}px`
     canvas.style.height = `${timeline.height}px`
     document.body.appendChild(canvas)
-    stage = createStage(canvas, { manual: true, preserveDrawingBuffer: true, pixelRatio: 1, lighting: timeline.lighting ?? 'cinematic', quality: 'high', shadows: options?.shadows })
+    stage = createStage(canvas, {
+      manual: true,
+      preserveDrawingBuffer: true,
+      pixelRatio: 1,
+      lighting: timeline.lighting ?? 'scene',
+      sceneLight: timeline.sceneLight,
+      quality: 'high',
+      shadows: options?.shadows,
+    })
     player = timelinePlayer(stage, timeline)
     await player.ready
   },

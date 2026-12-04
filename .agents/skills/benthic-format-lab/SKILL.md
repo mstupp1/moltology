@@ -61,7 +61,7 @@ Always check `npm run social:continuity` and pick the **next format in rotation*
 
 1. Run `npm run social:continuity` to confirm which of the 4 Lab formats is up next and avoid repeating recent casts or hooks.
 2. Pitch three concrete hooks/premises for that format in `tmp/anim-next/pitches.md`, scoring each 1–5 on **Stop**, **Laugh**, **Debate/Comment**, **Share**, and **Fresh**. Rewrite any pitch under 3 on Stop or Laugh; build the highest score.
-3. Generate any required native-image-gen assets (`monitorImage` 16:9 exhibit, Path A / A+ `backdrop` 9:16 plate, or `scene.overlay` transparent PNG) into `tmp/anim-next/` and inspect them visually for zero gibberish text and clean framing.
+3. Generate any required native-image-gen assets (`monitorImage` 16:9 exhibit, Path A / A+ `backdrop` 9:16 plate, or `scene.overlay` transparent PNG) into `tmp/anim-next/` and inspect them visually for zero gibberish text and clean framing. For any Path A / A+ `backdrop`, paint a **wide room with a flat back wall parallel to the camera** (no narrow converging corridors, no tiny scale-breaking baseboard props) with the baseboard around **55–60% down** and the **bottom 40–45%** an open, empty floor (`anim:create` automatically drops the permanent floor disc for a shadow-catcher floor and samples room lighting from the plate; if a custom plate has risky horizon geometry, use `medium`/`close` instead of full-body `two`/`wide`).
 4. Author `tmp/anim-next/lab.json` with `"queueId": "6b10f0a6904f9044c99cc13c"`, `ctaGoal: "homepage"`, sentence-case `caption`, max 3 hashtags, and `firstComment: "More crustacean logic: https://moltology.org"`.
 5. Run schema and clipping checks:
    ```bash
@@ -77,7 +77,12 @@ Always check `npm run social:continuity` and pick the **next format in rotation*
    npm run anim:create -- --lesson tmp/anim-next/lab.json
    ```
 2. **Inspect before queueing:**
-   - Open all `tmp/anim-<id>/checks/*.jpg` (including `checks/monitor-1.jpg` whenever `scene.monitorImage` is used).
+   - Check `tmp/anim-<id>/grounding.json` and open all `tmp/anim-<id>/checks/*.jpg` (every `scene-*.jpg`, plus `checks/monitor-1.jpg` whenever `scene.monitorImage` is used).
+   - **Mandatory Grounding Gate (every full-body `two`/`wide` scene):**
+     1. Painted floor is clearly visible *behind and above* every standing character's heels (never feet over walls, doors, or baseboards).
+     2. Crisp dark contact shadow sits directly under *each* foot.
+     3. No mismatched 3D floor disc fogging across a custom `backdrop`.
+     4. Cast brightness, exposure, and rim light match the room's color and mood.
    - Confirm: headline clears faces/antennae, `monitorImage` sits crisply inside the monitor frame with zero gibberish text, `scene.overlay` clears faces/subtitles, no claw clipping, and hard cut lands cleanly without promo outro.
    - Check audio levels (`ffmpeg -i final.mp4 -af volumedetect -f null -`) and duration (`ffprobe`).
    - Boredom check: *Would a stranger who knows nothing about Moltology laugh, argue in the comments, or send this to a friend?*

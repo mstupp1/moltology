@@ -4,7 +4,7 @@
     "plate": {
       "size": "1080x1920",
       "aspect": "9:16 vertical",
-      "note": "The painted background, seen at eye level. The lower third is an empty floor in soft focus where characters will stand; keep the centre of the frame calm so characters read in front of it. Nothing in the foreground: no furniture, plants or objects close to the viewer or at the bottom corners. Slight depth-of-field blur."
+      "note": "The painted background, seen at eye level with a mild telephoto lens (no wide-angle distortion) and a flat back wall parallel to the camera. The horizontal wall-meets-floor baseboard sits around 55 to 60% from the top so the bottom 40 to 45% is an open, receding, empty floor in soft focus where characters stand and cast shadows. Keep the centre of the frame calm so characters read clearly. Avoid narrow converging hallways/corridors and avoid tiny furniture or baskets at the baseboard that break character scale. Nothing in the foreground: no furniture, plants or objects close to the viewer or at the bottom corners. Slight depth-of-field blur."
     },
     "floor": {
       "size": "1024x1024",
@@ -20,32 +20,32 @@
   },
   "sets": {
     "codex-study": {
-      "plate": "Interior of a cozy underwater scholar's study at depth: tall wooden bookshelves full of old leather books along the back wall, a warm brass desk lamp glow on the right, soft blue-green water light filtering from above, gentle caustic ripples, floating specks. The lower third is an empty wooden floor.",
+      "plate": "Interior of a cozy underwater scholar's study at depth: tall wooden bookshelves full of old leather books along a flat back wall parallel to the camera, a warm brass desk lamp glow on the right, soft blue-green water light filtering from above, gentle caustic ripples, floating specks. The bottom 40% is an open, empty wooden floor.",
       "floor": "Old warm-brown wooden floorboards, worn and polished, planks running left to right, a faint sandy dust in the grooves.",
       "rug": "A worn round woven rug in deep coral red and amber with a simple concentric shell-spiral border pattern and a soft fringe."
     },
     "reef-office": {
-      "plate": "A bright, modern underwater office carved into a reef: a large round window on the back wall looking out into sunny turquoise water with distant coral, pale stone walls, a soft cyan glow from screens, potted sea plants. The lower third is an empty pale stone tile floor.",
+      "plate": "A bright, modern underwater office carved into a reef: a large round window on a flat back wall parallel to the camera looking out into sunny turquoise water with distant coral, pale stone walls, a soft cyan glow from screens, potted sea plants. The bottom 40% is an open, empty pale stone tile floor.",
       "floor": "Pale sand-coloured stone floor tiles with thin grout lines, slightly polished, a few faint ripples of light."
     },
     "open-water": {
-      "plate": "The open sea floor at dusk depth: a wide sandy plain with distant rock formations and kelp forest silhouettes fading into deep blue-teal water, long sun shafts from the surface far above, drifting particles. The lower third is empty rippled sand.",
+      "plate": "The open sea floor at dusk depth: a wide sandy plain with distant rock formations and kelp forest silhouettes fading into deep blue-teal water, long sun shafts from the surface far above, drifting particles. The bottom 40% is open, empty rippled sand.",
       "floor": "Rippled pale golden sea-floor sand with tiny shell fragments."
     },
     "podcast-studio": {
-      "plate": "Interior of a cozy underwater podcast studio at depth: the back wall covered in warm brown acoustic foam panels, a round porthole on one side showing deep blue water with drifting light, a small round lit emblem near the very top of the back wall, centred, in the top fifth of the image just under the ceiling, no wider than a fifth of the image: a softly backlit amber disc with a flat cyan silhouette of a whole crab seen from above inside it (round shell, two raised claws, little legs on each side, like a simple pictogram), no letters or words anywhere, two warm practical lamps, a shelf with a few plants and vinyl records, soft teal caustic light from above mixing with amber lamp pools. No desk, no microphones, no furniture in the foreground. The lower third is an empty dark wooden floor.",
+      "plate": "Interior of a cozy underwater podcast studio at depth: the flat back wall parallel to the camera covered in warm brown acoustic foam panels, a round porthole on one side showing deep blue water with drifting light, a small round lit emblem near the very top of the back wall, centred, in the top fifth of the image just under the ceiling, no wider than a fifth of the image: a softly backlit amber disc with a flat cyan silhouette of a whole crab seen from above inside it (round shell, two raised claws, little legs on each side, like a simple pictogram), no letters or words anywhere, two warm practical lamps, a shelf with a few plants and vinyl records, soft teal caustic light from above mixing with amber lamp pools. No desk, no microphones, no furniture in the foreground. The bottom 40% is an open, empty dark wooden floor.",
       "floor": "Dark warm walnut floorboards, satin finish, planks running left to right, faint soft reflections."
     },
     "reef-breakroom": {
-      "plate": "Interior of a cozy underwater office breakroom inside a submarine reef station: along the back wall a softly glowing glass-front snack vending machine on the left, a stone counter with a steaming glass coffee carafe and stacked mugs, a blank cork bulletin board pinned with blank coral and amber note cards, a round porthole looking out into deep teal water, warm overhead practical light mixing with cool underwater caustics. No furniture or tables in the foreground. The lower third is an empty pale speckled linoleum floor.",
+      "plate": "Interior of a cozy underwater office breakroom inside a submarine reef station: along a flat back wall parallel to the camera a softly glowing glass-front snack vending machine on the left, a stone counter with a steaming glass coffee carafe and stacked mugs, a blank cork bulletin board pinned with blank coral and amber note cards, a round porthole looking out into deep teal water, warm overhead practical light mixing with cool underwater caustics. No furniture or tables in the foreground. The bottom 40% is an open, empty pale speckled linoleum floor.",
       "floor": "Pale warm-grey speckled linoleum office floor tiles with thin clean grout seams, flat even lighting."
     },
     "surface-window": {
-      "plate": "An underwater observation gallery looking slightly upward through a huge arched glass aquarium window on the back wall toward a softly blurred sunlit surface-human kitchen counter and desk silhouette above the waterline, cool cyan caustic shafts pouring down through the glass, dark slate stone framing along the left and right walls, subtle rising bubbles. No furniture in the foreground. The lower third is an empty cool slate stone floor.",
+      "plate": "An underwater observation gallery looking slightly upward through a huge arched glass aquarium window on a flat back wall parallel to the camera toward a softly blurred sunlit surface-human kitchen counter and desk silhouette above the waterline, cool cyan caustic shafts pouring down through the glass, dark slate stone framing along the left and right walls, subtle rising bubbles. No furniture in the foreground. The bottom 40% is an open, empty cool slate stone floor.",
       "floor": "Smooth cool blue-grey slate stone floor slabs with thin joints and faint sunlit caustic ripples."
     },
     "abyssal-court": {
-      "plate": "A dramatic miniature underwater courtroom carved from dark aged wood and basalt stone along the back wall: an elevated carved wooden judge's bench centered in the upper background with a warm brass banker's lamp glow, tall arched deep-sea windows on either side letting in soft teal water shafts, deep burgundy velvet drapery, calm warm amber and deep teal balance. No furniture or railings in the foreground. The lower third is an empty polished dark oak floor.",
+      "plate": "A dramatic miniature underwater courtroom carved from dark aged wood and basalt stone along a flat back wall parallel to the camera: an elevated carved wooden judge's bench centered in the upper background with a warm brass banker's lamp glow, tall arched deep-sea windows on either side letting in soft teal water shafts, deep burgundy velvet drapery, calm warm amber and deep teal balance. No furniture or railings in the foreground. The bottom 40% is an open, empty polished dark oak floor.",
       "floor": "Dark polished oak parquet floorboards, satin finish, planks cleanly fitted, subtle warm reflections."
     }
   }
