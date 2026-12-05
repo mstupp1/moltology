@@ -16,7 +16,7 @@ import {
 } from '@/lib/merch'
 import { getMerchCatalogFn, getMerchProductBySlugFn } from '@/lib/server/merch-api'
 import { StorePolicies } from './StorePolicies'
-import { MerchImage } from './MerchImage'
+import { MerchImage, MerchThumbnailFrame } from './MerchImage'
 import { useMerchCart, type StoreOrderingState } from './MerchCartProvider'
 import { merchGalleryAlt, merchGalleryCaption } from '@/lib/merch-gallery'
 import { MERCH_CUTOUTS } from '@/lib/merch-cutouts'
@@ -360,12 +360,12 @@ export function ProductDetail({ slug }: { slug: string }) {
               return (
                 <li key={item.id}>
                   <Link to="/store/$slug" params={{ slug: item.slug }} className={`group block rounded-card ${FOCUS}`}>
-                    <div className={`aspect-square overflow-hidden rounded-card ${cutout?.background ?? 'bg-surface-1'}`}>
+                    <MerchThumbnailFrame className="aspect-square rounded-card">
                       <MerchImage
                         src={cutout?.src ?? item.featuredImageUrl}
                         className={`h-full w-full transition duration-500 group-hover:scale-[1.03] ${cutout ? 'object-contain p-5 sm:p-10' : 'object-cover'}`}
                       />
-                    </div>
+                    </MerchThumbnailFrame>
                     <p className="mt-3 font-grotesk text-sm font-medium text-ink group-hover:text-cyan-glow">{item.title}</p>
                     <p className="text-sm text-ink-body">{merchPriceLabel(item)}</p>
                   </Link>
