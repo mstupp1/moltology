@@ -2988,6 +2988,54 @@
         "graduationStrategy": "SS_PERFORMANCE"
       },
       "createdAt": "2026-12-04T19:18:30.116Z"
+    },
+    {
+      "id": "reel-1796479839899",
+      "topic": "Molt Pod Ep. 1: Vera puts Juno's chaotic 'Quick Morning List' on the studio monitor and breaks down Codex SCR-031 (Hold One Objective)",
+      "hookHeadline": "Vera put my to-do list on the studio monitor without asking.",
+      "holidayOrEvent": null,
+      "relatedBlogSlug": null,
+      "characterArc": "juno, vera (animated 3D cast)",
+      "narrationScript": "Vera put my to-do list on the studio monitor without asking. Number two says fix entire life. Number five is reorganize cables. They are in order! Everything on that pad is priority one. Juggling five jobs behind a closed door is still just noise. The Codex rule is simple. Pick one clear job for two hours. The rest waits. Fine. I am crossing off learn cello. You do not even own a cello.",
+      "series": "Molt Pod",
+      "episode": 1,
+      "format": "animated-lesson",
+      "cast": [
+        "juno",
+        "vera"
+      ],
+      "stopper": "Angry Juno and smug Vera at the podcast desk under a 12-word monitor-betrayal hook, followed immediately by a handwritten legal-pad exhibit ('2. FIX ENTIRE LIFE', '4. Learn cello??', 'ALL PRIORITY 1!!')",
+      "callback": "Launches the flagship Molt Pod series (Ep. 1) using the same Juno & Vera studio desk dynamic established in Molt Pod Reacts Ep. 1–2",
+      "loudness": 4,
+      "archivePath": "Social Archive/2026/12/reel-f81e5b500261a919972ab3e0",
+      "zernioMediaUrls": [
+        "https://media.zernio.com/temp/1796479841116_541167886c6d0dfc_01.mp4"
+      ],
+      "thumbnailUrl": null,
+      "s3ThumbKey": null,
+      "durationSeconds": 28.966667,
+      "status": "queued",
+      "scheduledFor": "2026-12-06T23:30:00.000Z",
+      "queueId": "6a84b7702421e968ac81f5bd",
+      "zernioInstagramPostId": "6b141b6296a47ee2f446a1f4",
+      "zernioYouTubePostId": "6b141b6296a47ee2f446a1f4",
+      "zernioPostId": "6b141b6296a47ee2f446a1f4",
+      "zernioCommentId": null,
+      "isAiGenerated": true,
+      "firstComment": "Read The Isolation Protocols (SCR-031): https://moltology.org/codex/scr-031",
+      "caption": "Vera put my to-do list on the studio monitor without asking.\n\nIf five things are priority one, nothing is. Pick one clear job for two hours and let the rest wait outside the door.\n\nRead The Isolation Protocols at moltology.org.",
+      "hashtags": [
+        "#MoltPod",
+        "#DeepWork",
+        "#Moltology"
+      ],
+      "ctaGoal": "codex",
+      "commentTriggerKeyword": "CODEX",
+      "commentTriggerUrl": "https://moltology.org/codex",
+      "trialParams": {
+        "graduationStrategy": "SS_PERFORMANCE"
+      },
+      "createdAt": "2026-12-05T14:10:45.110Z"
     }
   ]
 }
