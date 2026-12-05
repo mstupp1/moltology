@@ -586,6 +586,14 @@ export interface MerchCategoryInfo {
 
 /** Product facts by category. Shown on product pages; the blanks are fixed per category. */
 export const MERCH_CATEGORY_INFO: Record<string, MerchCategoryInfo> = {
+  Notebooks: {
+    details: ['6″ × 8″', '118 ruled pages (59 sheets)', 'Metal spiral binding and dark gray back cover'],
+    care: ['Keep the paper dry'],
+  },
+  Stickers: {
+    details: ['3″ × 3″ backing', 'Kiss-cut adhesive vinyl'],
+    care: ['Clean and dry the surface before applying'],
+  },
   Hoodies: {
     details: ['65% ring-spun cotton and 35% polyester, with a 100% cotton face', 'Front pouch pocket, matching flat drawstrings, and a three-panel hood', 'Red emblem on the left chest; white Moltology wordmark on the back', 'This style runs small; Printful recommends ordering one size larger than usual'],
     care: ['Machine wash cold, inside out, with similar colors', 'Tumble dry low or hang dry', 'Do not iron the print'],

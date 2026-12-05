@@ -22,7 +22,7 @@ export interface MerchLayer {
 export interface MerchDesign {
   key: string
   /** What the mockup generator should call the blank. */
-  blank: 'mug' | 'tee' | 'hat' | 'deskMat' | 'hoodie' | 'tote'
+  blank: 'mug' | 'tee' | 'hat' | 'deskMat' | 'hoodie' | 'tote' | 'notebook' | 'sticker'
   width: number
   height: number
   /** Solid wrap color, or null for a transparent print file. */
@@ -46,6 +46,22 @@ const face = (side: 'left' | 'right', source: MerchLayerSource, scale = 0.72): M
 })
 
 export const MERCH_DESIGNS: MerchDesign[] = [
+  {
+    // Proof canvas; verify the live bleed, placement and binding margin before uploading.
+    key: 'notebook-field-notes-v1', blank: 'notebook', width: 1800, height: 2400, background: '#0b1114',
+    layers: [
+      { source: { repo: 'content/merch/art/field-notes-cover-v1.svg' }, cx: 0.5, cy: 0.5, maxWidth: 1, maxHeight: 1 },
+      { source: { repo: `${KIT}/parts/icon.svg` }, cx: 0.32, cy: 0.24, maxWidth: 0.15, maxHeight: 0.13 },
+      { source: { repo: `${KIT}/parts/merch-v2/moltology-stacked-dark.svg` }, cx: 0.74, cy: 0.865, maxWidth: 0.24, maxHeight: 0.08 },
+    ],
+  },
+  {
+    key: 'sticker-synaptic-emblem-v1', blank: 'sticker', width: 900, height: 900, background: null,
+    layers: [
+      { source: { repo: 'content/merch/art/synaptic-emblem-seal-v1.svg' }, cx: 0.5, cy: 0.5, maxWidth: 1, maxHeight: 1 },
+      { source: { repo: `${KIT}/parts/icon.svg` }, cx: 0.5, cy: 0.5, maxWidth: 0.53, maxHeight: 0.53 },
+    ],
+  },
   {
     key: 'hoodie-moltology-front-v1', blank: 'hoodie', width: 3600, height: 3600, background: null,
     // Wearer's left chest, about three inches wide on a twelve-inch print area.

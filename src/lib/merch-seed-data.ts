@@ -73,6 +73,10 @@ export const PRINTFUL_BLANKS = {
   hoodie: 380,
   /** Econscious EC8000 organic cotton twill tote. */
   tote: 367,
+  /** Ruled Line Spiral Notebook, 6″ × 8″. */
+  notebook: 946,
+  /** White vinyl kiss-cut sticker. */
+  sticker: 358,
 } as const
 
 const MUG_SIZES = [
@@ -330,6 +334,29 @@ const BASE_CATALOG: MerchSeedProduct[] = [
     printful: { catalogProductId: PRINTFUL_BLANKS.tote, placement: 'front' },
     variants: [{ id: uuid(15, 1), title: 'Black / One size', size: 'One size', color: 'Black', colorHex: '#0c0c0c',
       priceCents: 3000, imageUrl: image('moltology-tote-v1-black'), printfulSyncVariantId: placeholderSyncId(15, 1), design: 'tote-moltology-v1' }],
+  },
+  // Keep these hidden until template, mockup, cutout and sync checks pass.
+  {
+    id: uuid(16, 0), title: 'Field Notes Notebook', slug: 'field-notes-notebook',
+    description: 'A spiral notebook with depth contours and a red emblem on the cover. Inside are 118 ruled pages.',
+    category: 'Notebooks', featuredImageUrl: image('field-notes-notebook-v1'),
+    galleryImageUrls: [image('field-notes-notebook-v1')],
+    basePriceCents: 2000, isPublished: false, sortOrder: 16,
+    printful: { catalogProductId: PRINTFUL_BLANKS.notebook, placement: 'default' },
+    variants: [{ id: uuid(16, 1), title: '6″ × 8″', size: 'One size', color: null, colorHex: null,
+      priceCents: 2000, imageUrl: image('field-notes-notebook-v1'),
+      printfulSyncVariantId: placeholderSyncId(16, 1), design: 'notebook-field-notes-v1' }],
+  },
+  {
+    id: uuid(17, 0), title: 'Synaptic Emblem Sticker', slug: 'synaptic-emblem-sticker',
+    description: 'The red emblem on a dark circular vinyl sticker. Peel it from the backing and stick it to a clean, smooth surface.',
+    category: 'Stickers', featuredImageUrl: image('synaptic-emblem-sticker-v1'),
+    galleryImageUrls: [image('synaptic-emblem-sticker-v1')],
+    basePriceCents: 600, isPublished: false, sortOrder: 17,
+    printful: { catalogProductId: PRINTFUL_BLANKS.sticker, placement: 'default' },
+    variants: [{ id: uuid(17, 1), title: '3″ × 3″', size: '3″×3″', color: 'White', colorHex: null,
+      priceCents: 600, imageUrl: image('synaptic-emblem-sticker-v1'),
+      printfulSyncVariantId: placeholderSyncId(17, 1), design: 'sticker-synaptic-emblem-v1' }],
   },
 ]
 

@@ -1,0 +1,33 @@
+{
+  "status": "unpublished-proofs",
+  "brief": "Evergreen desk accessories with December's quiet reflection theme. Reuse the canonical Synaptic Path emblem and the outlined Moltology lockup without altering their geometry.",
+  "products": [
+    {
+      "slug": "field-notes-notebook",
+      "catalogNumber": 16,
+      "printfulCatalogProductId": 946,
+      "printfulCatalogVariantId": 24305,
+      "design": "notebook-field-notes-v1",
+      "proofPixels": [1800, 2400],
+      "draftPriceCents": 2000,
+      "providerReference": "https://www.printful.com/custom/stationery/notebooks/ruled-line-spiral-notebook"
+    },
+    {
+      "slug": "synaptic-emblem-sticker",
+      "catalogNumber": 17,
+      "printfulCatalogProductId": 358,
+      "printfulCatalogVariantId": 10163,
+      "design": "sticker-synaptic-emblem-v1",
+      "proofPixels": [900, 900],
+      "draftPriceCents": 600,
+      "providerReference": "https://www.printful.com/custom/stickers/die-cut/kiss-cut-stickers"
+    }
+  ],
+  "verified": ["Public Printful catalog blank and variant IDs", "Local proof rendering"],
+  "notAttempted": ["Provider or bucket uploads", "Printful product sync", "Development seed", "Production publication"],
+  "handoff": [
+    "Run merch templates for the two slugs in the configured Manual/API workspace. Confirm printable area, binding and bleed on the notebook; confirm the cut margin and transparency on the sticker. Adjust proof canvases and placements to the live provider result before uploading.",
+    "Check available provider mockup styles before generation; these blanks may not support the existing Flat group. Review official photos and make separate transparent cutouts for the shared slate frame. Register the cutouts and verify both desktop and mobile on dev.",
+    "Sync only these two items, review draft retail prices, and seed only verified dev with real variant mappings after the photos are ready. Production release is separate. Do not enable live payments or fulfillment."
+  ]
+}

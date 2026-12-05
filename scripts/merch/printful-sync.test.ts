@@ -11,6 +11,17 @@ const teeBlanks = ['Black', 'White'].flatMap((color, c) =>
   ['S', 'M', 'L', 'XL', '2XL'].map((size, s) => ({ id: 4000 + c * 10 + s, size, color })),
 )
 
+const blanksByCategory: Record<string, Parameters<typeof matchCatalogVariant>[0]> = {
+  Mugs: mugBlanks,
+  Tees: teeBlanks,
+  Hoodies: teeBlanks,
+  Hats: [{ id: 7854, size: 'One size', color: 'Black' }],
+  Totes: [{ id: 7854, size: 'One size', color: 'Black' }],
+  'Desk mats': [{ id: 22327, size: '16″×32″', color: 'Black' }],
+  Notebooks: [{ id: 24305, size: 'One size', color: null }],
+  Stickers: [{ id: 10163, size: '3″×3″', color: 'White' }],
+}
+
 describe('Printful sync payloads', () => {
   it('matches mugs on size and tees on color and size', () => {
     expect(matchCatalogVariant(mugBlanks, { size: '11 oz', color: 'Abyss' }, false)?.id).toBe(1320)
@@ -22,7 +33,7 @@ describe('Printful sync payloads', () => {
     for (const product of INITIAL_MERCH_PRODUCTS) {
       const { payload, missing } = buildSyncProductPayload({
         product,
-        catalogVariants: product.category === 'Mugs' ? mugBlanks : product.category === 'Tees' || product.category === 'Hoodies' ? teeBlanks : product.category === 'Hats' || product.category === 'Totes' ? [{ id: 7854, size: 'One size', color: 'Black' }] : [{ id: 22327, size: '16″×32″', color: 'Black' }],
+        catalogVariants: blanksByCategory[product.category] ?? [],
         printFileUrl: (design) => `https://example.test/${design}.png`,
         thumbnailUrl: 'https://example.test/thumb.jpg',
       })

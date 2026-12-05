@@ -42,6 +42,15 @@ describe('merch catalog', () => {
     expect(isPlaceholderSyncId(4123456789)).toBe(false)
   })
 
+  it('keeps the two new proofs out of the storefront until the provider checks are complete', () => {
+    const slugs = ['field-notes-notebook', 'synaptic-emblem-sticker']
+    const drafts = INITIAL_MERCH_PRODUCTS.filter(product => slugs.includes(product.slug))
+    expect(drafts.map(product => product.sortOrder)).toEqual([16, 17])
+    expect(drafts.every(product => !product.isPublished)).toBe(true)
+    expect(drafts.flatMap(product => product.variants).every(variant => isPlaceholderSyncId(variant.printfulSyncVariantId))).toBe(true)
+    expect(merchCatalogView().some(product => slugs.includes(product.slug))).toBe(false)
+  })
+
   it('builds the store view without Printful fields', () => {
     const view = merchCatalogView()
     expect(view.map((product) => product.category)).toContain('Mugs')
