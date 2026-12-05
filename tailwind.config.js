@@ -10,6 +10,7 @@ export default {
           1: '#0a1112',
           2: '#101a1c',
           3: '#172325',
+          product: '#839493', // Image-only backdrop for dark merchandise cutouts.
           crimson: '#140a0b'
         },
         line: {
