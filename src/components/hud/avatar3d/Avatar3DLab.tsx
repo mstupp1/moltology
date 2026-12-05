@@ -37,6 +37,7 @@ const EXPRESSIONS = Object.keys(AVATAR_EXPRESSION_LABELS) as Expression[]
 
 const SLOT_LABELS: Record<EquipSlotId, string> = {
   head: 'Head',
+  face: 'Face',
   carapace: 'Chest',
   'claws-1': 'Left claw',
   'claws-2': 'Right claw',

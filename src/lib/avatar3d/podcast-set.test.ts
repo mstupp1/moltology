@@ -33,4 +33,38 @@ describe('podcast studio', () => {
     const desk = new Box3().setFromObject(props.children[0])
     expect(desk.max.y).toBeLessThan(mouth.y)
   })
+
+  it('routes studio headphones behind the head when wearing a hat, and avoids doubling ear gear', () => {
+    const junoBase = CAST.find((m) => m.key === 'crab_juno_marsh')!.config
+    const junoWithHat = buildCharacter(
+      lookFromConfig({
+        ...junoBase,
+        equipment: { head: { visualKey: 'santa-hat', rarity: 'uncommon' } },
+      } as never),
+    )
+    const nellWithHat = buildCharacter(
+      lookFromConfig({
+        ...CAST.find((m) => m.key === 'lobster_nell_quill')!.config,
+        equipment: {
+          head: { visualKey: 'snow-pom-beanie', rarity: 'common' },
+          face: { visualKey: 'creator-headset', rarity: 'common' },
+        },
+      } as never),
+    )
+    const props = dressPodcast([
+      { character: junoWithHat, x: -1.05, z: 0 },
+      { character: nellWithHat, x: 1.05, z: 0 },
+    ])
+    expect(props.children.filter((c) => c.name === 'podcast:mic')).toHaveLength(2)
+    // Juno gets podcast headphones routed behind the head (back of band in -Z, not +Y crown).
+    const junoPhones = junoWithHat.rig.sockets.get('ears')!.node.getObjectByName('podcast:headphones')!
+    expect(junoPhones).toBeTruthy()
+    const bandBox = new Box3().setFromObject(junoPhones.children[0])
+    expect(bandBox.min.z).toBeLessThan(-0.3)
+    expect(bandBox.max.y).toBeLessThan(0.2)
+    // Nell already wears creator-headset in `face`, so dressPodcast does not stack podcast:headphones on top.
+    const nellEars = nellWithHat.rig.sockets.get('ears')!.node
+    expect(nellEars.children).toHaveLength(1)
+    expect(nellEars.getObjectByName('podcast:headphones')).toBeUndefined()
+  })
 })

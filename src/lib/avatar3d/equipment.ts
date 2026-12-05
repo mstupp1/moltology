@@ -490,7 +490,7 @@ type ShapeBuilder = (kit: Kit, wear: Wearable, side: 'L' | 'R') => void
  * One builder per shape. A new shape goes here (and in SHAPE_SLOT in src/lib/gear/catalog.ts);
  * hats are the exception, built by `equipHat` from their own socket.
  */
-const SHAPE_BUILDERS: Record<Exclude<GearShape, 'hat'>, ShapeBuilder> = {
+const SHAPE_BUILDERS: Record<Exclude<GearShape, 'hat' | 'face-accessory'>, ShapeBuilder> = {
   'shell-plate': (kit, wear) => torsoArmour(kit, wear),
   'belt-plate': (kit, wear) => belt(kit, wear),
   'leg-plate': (kit, wear) => legArmour(kit, wear),
@@ -508,30 +508,54 @@ export function supportsEquipment(key: string): boolean {
   return Boolean(getEquipmentVisual(key))
 }
 
-/** Slots in build order: the body goes on first, so later pieces sit on the bare surface, not on other gear. */
-const BUILD_ORDER = ['carapace', 'belt', 'legs', 'claws-1', 'claws-2', 'antennae', 'head'] as const
+/**
+ * Slots in build order: body first so later pieces sit on the bare surface, and `head` before
+ * `face` so ear/face headsets know when a hat occupies the crown.
+ */
+const BUILD_ORDER = ['carapace', 'belt', 'legs', 'claws-1', 'claws-2', 'antennae', 'head', 'face'] as const
 
 /**
  * Build and mount everything a character has equipped. Call after the rig is finalized and the
  * rest positions are baked. A hat set through the legacy `accessory` field is used when the
- * head slot is empty.
+ * head slot is empty (or face slot is empty for legacy visor/headset).
  */
 export function equipAll(rig: Rig, equipment: EquippedAppearance | undefined, accessory: Parameters<typeof equipAccessory>[1]): GearItem[] {
   const wear = rig.wear
   const items: GearItem[] = []
   let headDone = false
+  const mountHeadWear = (key: string, visual: ReturnType<typeof getEquipmentVisual>) => {
+    const piece = visual?.hat ?? visual?.faceGear
+    if (!visual || !piece) return
+    // The original base hats keep their own colours; rarer versions are tinted like the rest of
+    // their tier, and collection hats wear their collection's palette.
+    const { baseKey, rarity } = parseVariantKey(key)
+    const designed = GEAR_PIECE_BY_KEY.get(baseKey)?.ladder === false
+    const mounted = equipHat(rig, piece, designed || (rarity && rarity !== 'common') ? visual : undefined)
+    if (mounted) items.push(mounted)
+  }
+  const applyLegacyAccessory = () => {
+    if (headDone || accessory === 'none') return
+    headDone = true
+    if ((accessory === 'visor' || accessory === 'headset') && equipment?.face?.visualKey) return
+    const hat = equipAccessory(rig, accessory)
+    if (hat) {
+      items.push(hat)
+      const headSocket = rig.sockets.get('head')
+      if (headSocket?.node.children.length) headSocket.node.userData.occupied = true
+    }
+  }
   for (const slot of BUILD_ORDER) {
+    if (slot === 'face') applyLegacyAccessory()
     const key = equipment?.[slot]?.visualKey
     const visual = key ? getEquipmentVisual(key) : undefined
     if (!visual) continue
-    if (slot === 'head') headDone = true
-    if (visual.shape === 'hat') {
-      // The original base hats keep their own colours; rarer versions are tinted like the rest of
-      // their tier, and collection hats wear their collection's palette.
-      const { baseKey, rarity } = parseVariantKey(key ?? '')
-      const designed = GEAR_PIECE_BY_KEY.get(baseKey)?.ladder === false
-      const hat = visual.hat && equipHat(rig, visual.hat, designed || (rarity && rarity !== 'common') ? visual : undefined)
-      if (hat) items.push(hat)
+    if (slot === 'head') {
+      headDone = true
+      const headSocket = rig.sockets.get('head')
+      if (headSocket) headSocket.node.userData.occupied = true
+    }
+    if (visual.shape === 'hat' || visual.shape === 'face-accessory') {
+      mountHeadWear(key ?? '', visual)
       continue
     }
     if (!wear) continue
@@ -539,9 +563,6 @@ export function equipAll(rig: Rig, equipment: EquippedAppearance | undefined, ac
     SHAPE_BUILDERS[visual.shape](kit, wear, slot === 'claws-2' ? 'R' : 'L')
     items.push(kit.finish())
   }
-  if (!headDone) {
-    const hat = equipAccessory(rig, accessory)
-    if (hat) items.push(hat)
-  }
+  applyLegacyAccessory()
   return items
 }

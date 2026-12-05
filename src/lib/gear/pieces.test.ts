@@ -5,7 +5,7 @@ import { SHAPE_SLOT } from './catalog'
 import { GEAR_COLLECTIONS } from './collections'
 import { GEAR_PALETTES } from './palettes'
 import { GEAR_PIECES } from './pieces'
-import { HATS } from './types'
+import { FACE_GEAR, HATS } from './types'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-8[0-9a-f]{3}-[0-9a-f]{12}$/
 
@@ -24,11 +24,13 @@ describe('gear piece definitions', () => {
     GEAR_PIECES.forEach((p, i) => expect(p.n, p.key).toBe(i + 1))
   })
 
-  it('puts every shape in its own slot, and names a known hat for every hat', () => {
+  it('puts every shape in its own slot, and names a known hat or face accessory for each', () => {
     for (const p of GEAR_PIECES) {
       expect(SHAPE_SLOT[p.shape], p.key).toBe(p.slot)
       if (p.shape === 'hat') expect(HATS, p.key).toContain(p.hat)
       else expect(p.hat, p.key).toBeUndefined()
+      if (p.shape === 'face-accessory') expect(FACE_GEAR, p.key).toContain(p.faceGear)
+      else expect(p.faceGear, p.key).toBeUndefined()
     }
   })
 

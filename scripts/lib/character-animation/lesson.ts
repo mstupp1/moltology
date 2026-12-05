@@ -204,8 +204,12 @@ export interface Lesson {
   cast?: CastSpot[]
   /** Set dressing in front of the backdrop: codex-study, reef-office, open-water or podcast-studio. */
   set?: SetName
-  /** A small tag on every scene, e.g. "Molt Pod · Ep. 3" (show-style series). */
-  tag?: string
+  /** Optional seasonal variant of the set (e.g. "christmas", "winter", "autumn"). */
+  setVariant?: string
+  /** Optional holiday or seasonal anchor name recorded into draft.json and the reel ledger. */
+  holidayOrEvent?: string
+  /** Calendar band intensity applied to this piece. */
+  seasonalTreatment?: 'evergreen' | 'season-only' | 'restrained' | 'strong'
   /** How much the cast acts on their own while talking and listening. Default auto. */
   acting?: Acting
   /** The Codex passage taught, when there is one. */
@@ -328,6 +332,12 @@ function clipProblems(lesson: Lesson): string[] {
   const ids = castOf(lesson).map((c) => c.id)
   if (!ids.includes(lesson.host)) problems.push('cast must include the host')
   if (lesson.set && !SET_NAMES.includes(lesson.set)) problems.push(`set "${lesson.set}" is not one of ${SET_NAMES.join(', ')}`)
+  if (lesson.setVariant !== undefined && !/^[a-z0-9-]+$/.test(lesson.setVariant)) {
+    problems.push('setVariant must be lowercase kebab-case (a-z, 0-9, -)')
+  }
+  if (Object.prototype.hasOwnProperty.call(lesson, 'tag') && (lesson as { tag?: unknown }).tag !== undefined) {
+    problems.push('remove "tag" — floating top-left corner pills are not allowed')
+  }
   lesson.scenes?.forEach((scene, i) => {
     const at = `scene ${i + 1}`
     if (!scene.line?.trim()) problems.push(`${at} has no line`)
@@ -371,8 +381,19 @@ export function lessonProblems(lesson: Lesson): string[] {
     if (c.from && !walks) problems.push(`${c.id} starts off stage but never walks on`)
   }
   if (lesson.acting && !ACTING.includes(lesson.acting)) problems.push(`acting "${lesson.acting}" is not one of ${ACTING.join(', ')}`)
-  if (lesson.tag !== undefined && (typeof lesson.tag !== 'string' || lesson.tag.length > 32)) problems.push('tag is a short label of at most 32 characters')
+  if (Object.prototype.hasOwnProperty.call(lesson, 'tag') && (lesson as { tag?: unknown }).tag !== undefined) {
+    problems.push('remove "tag" — floating top-left corner pills are not allowed')
+  }
   if (lesson.set && !SET_NAMES.includes(lesson.set)) problems.push(`set "${lesson.set}" is not one of ${SET_NAMES.join(', ')}`)
+  if (lesson.setVariant !== undefined && !/^[a-z0-9-]+$/.test(lesson.setVariant)) {
+    problems.push('setVariant must be lowercase kebab-case (a-z, 0-9, -)')
+  }
+  if (
+    lesson.seasonalTreatment !== undefined &&
+    !['evergreen', 'season-only', 'restrained', 'strong'].includes(lesson.seasonalTreatment)
+  ) {
+    problems.push('seasonalTreatment must be evergreen, season-only, restrained or strong')
+  }
   if (!Array.isArray(lesson.hashtags) || lesson.hashtags.length > 3) problems.push('at most three hashtags')
   const scenes = Array.isArray(lesson.scenes) ? lesson.scenes : []
   let clipCount = 0
@@ -1077,6 +1098,17 @@ export function softenClippingGestures(timeline: AnimationTimeline, clips: { fra
 
 /** The reel draft `npm run reel:create -- --custom-video` needs to archive and queue the finished file. */
 export function reelDraftFrom(lesson: Lesson): Record<string, unknown> {
+  const baseCast = loadCast()
+  const wardrobeSet = new Set<string>()
+  for (const spot of castOf(lesson)) {
+    if (!spot.equipment) continue
+    const own = (baseCast[spot.id]?.config?.equipment ?? {}) as Record<string, { visualKey?: string }>
+    for (const [slot, piece] of Object.entries(spot.equipment)) {
+      if (!piece?.visualKey) continue
+      if (own[slot]?.visualKey !== piece.visualKey) wardrobeSet.add(piece.visualKey)
+    }
+  }
+  const wardrobe = [...wardrobeSet].sort()
   const sourceClips = lesson.scenes
     .filter((s) => s.sourceClip)
     .map((s) => ({
@@ -1101,6 +1133,10 @@ export function reelDraftFrom(lesson: Lesson): Record<string, unknown> {
     cast: castOf(lesson).map((c) => c.id),
     ...(lesson.loudness !== undefined ? { loudness: lesson.loudness } : {}),
     ...(lesson.queueId ? { queueId: lesson.queueId } : {}),
+    ...(lesson.holidayOrEvent?.trim() ? { holidayOrEvent: lesson.holidayOrEvent.trim() } : {}),
+    ...(lesson.seasonalTreatment ? { seasonalTreatment: lesson.seasonalTreatment } : {}),
+    ...(lesson.setVariant?.trim() ? { setVariant: lesson.setVariant.trim() } : {}),
+    ...(wardrobe.length ? { wardrobe } : {}),
     ...(sourceClips.length ? { sourceClips } : {}),
     hookHeadline: lesson.hookHeadline,
     narrationScript: narrationOf(lesson),

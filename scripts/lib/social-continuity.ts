@@ -3,6 +3,7 @@
  * `npm run social:continuity` prints before a creative brief.
  * The fields and series are defined in content/creative-direction.md.
  */
+import { formatSeasonalBrief, resolveSeasonalContext, type SeasonalContext } from './seasonal-calendar'
 
 export interface ContinuityFields {
   series?: string
@@ -15,6 +16,11 @@ export interface ContinuityFields {
   /** Benefit-page costume the piece wore (content/costumes.md), and the benefit page it points to. */
   costume?: string
   benefit?: string
+  /** Seasonal metadata and non-default temporary 3D cast wardrobe worn in the episode. */
+  holidayOrEvent?: string
+  seasonalTreatment?: string
+  setVariant?: string
+  wardrobe?: string[]
 }
 
 type Draft = Record<string, unknown> | null | undefined
@@ -43,6 +49,9 @@ export function continuityFields(draft: Draft): ContinuityFields {
         ? [str(draft.mascot) as string]
         : undefined
 
+  const wardrobeRaw = pick('wardrobe')
+  const wardrobe = Array.isArray(wardrobeRaw) ? wardrobeRaw.map(str).filter((w): w is string => !!w) : undefined
+
   const fields: ContinuityFields = {
     series: str(pick('series')),
     episode: num(pick('episode')),
@@ -53,6 +62,10 @@ export function continuityFields(draft: Draft): ContinuityFields {
     loudness: num(pick('loudness')),
     costume: str(pick('costume')),
     benefit: str(pick('benefit')),
+    holidayOrEvent: str(pick('holidayOrEvent')),
+    seasonalTreatment: str(pick('seasonalTreatment')),
+    setVariant: str(pick('setVariant')),
+    wardrobe: wardrobe && wardrobe.length ? wardrobe : undefined,
   }
   return Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined)) as ContinuityFields
 }
@@ -84,6 +97,8 @@ export interface ContinuityReport {
   /** Recent pieces that wore a costume. */
   costumed: number
   untracked: number
+  /** Seasonal calendar window, unlocked 3D gear, set plate cache status, and lookahead. */
+  seasonal?: SeasonalContext
 }
 
 const normalizeHook = (hook: string) =>
@@ -102,7 +117,12 @@ function toChannelEntries(posts: LedgerEntry[], reels: LedgerEntry[]): ChannelEn
 }
 
 /** Builds the report from the two ledgers' entry arrays. `recentCount` bounds every section. */
-export function summarizeContinuity(posts: LedgerEntry[], reels: LedgerEntry[], recentCount = 12): ContinuityReport {
+export function summarizeContinuity(
+  posts: LedgerEntry[],
+  reels: LedgerEntry[],
+  recentCount = 12,
+  opts?: { forDate?: Date | string; lookaheadDays?: number },
+): ContinuityReport {
   const entries = toChannelEntries(posts, reels)
   const recent = entries.slice(0, recentCount)
 
@@ -138,6 +158,11 @@ export function summarizeContinuity(posts: LedgerEntry[], reels: LedgerEntry[], 
     costumeCounts: [...costumes.entries()].map(([costume, count]) => ({ costume, count })).sort((a, b) => b.count - a.count),
     costumed: recent.filter((e) => e.costume).length,
     untracked: recent.filter((e) => !e.series).length,
+    seasonal: resolveSeasonalContext({
+      forDate: opts?.forDate,
+      lookaheadDays: opts?.lookaheadDays,
+      recentEntries: entries,
+    }),
   }
 }
 
@@ -175,6 +200,9 @@ export function formatContinuityReport(report: ContinuityReport): string {
 
   if (report.untracked) {
     lines.push('', `${report.untracked} recent pieces have no series recorded (made before the creative-direction playbook).`)
+  }
+  if (report.seasonal) {
+    lines.push('', formatSeasonalBrief(report.seasonal))
   }
   return lines.join('\n')
 }

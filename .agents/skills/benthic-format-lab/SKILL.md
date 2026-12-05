@@ -22,7 +22,8 @@ Read before writing:
 - The [creative direction](../../../content/creative-direction.md) playbook: series voice, cast jobs, phone readability.
 - [Lesson format](../../animated-lessons/references/lesson-format.md): exact JSON fields (`monitorImage`, `overlay`, `backdrop`, `speaker: "narrator"`, shots, reactions, clipping checks).
 - [Reels production reference](../../reels-and-shorts-creator/references/production.md) for caption/disclosure/archive/queue guardrails.
-- `npm run social:continuity`: inspect the latest episodes so no two consecutive weeks run the same Lab format, lead cast, or hook.
+- [Annual content calendar](../../../content/annual-content-calendar.md#3d-character-video-adaptations-3-dial-system): seasonal 3-dial rules and cast wardrobe personalities.
+- `npm run social:continuity`: inspect the latest episodes AND the live **Seasonal & 3D Wardrobe Brief** so no two consecutive weeks run the same Lab format, lead cast, or hook.
 
 ---
 
@@ -59,10 +60,12 @@ Always check `npm run social:continuity` and pick the **next format in rotation*
 
 ## 2. Pitch Three, Author & Rehearse
 
-1. Run `npm run social:continuity` to confirm which of the 4 Lab formats is up next and avoid repeating recent casts or hooks.
+1. Run `npm run social:continuity` to confirm which of the 4 Lab formats is up next, avoid repeating recent casts or hooks, and read the **Seasonal & 3D Wardrobe Brief** for the Friday slot date:
+   - **Apply all 3 seasonal dials where natural:** Dress cast in `cast[].equipment` (`head` + `face` + `carapace`/`belt`, e.g., Otto in a deadpan `santa-hat` for `Abyssal Court` or Vera/Bo in festive sweaters for `Shell Check 3D`), apply `"setVariant"` on recurring sets (or seasonal Path A plates for `3D Field Notes` / `Costumed Ad Parody`, festive `monitorImage` tier cards for `Shell Check 3D`), and weave seasonal habits into the premise during active windows.
+   - **Self-evolving seasonal set plates:** If `social:continuity` flags `<set>@<variant>` as **missing** for your chosen set (`abyssal-court`, `podcast-studio`, `surface-window`), generate/import/inspect/upload it once with `npm run anim:art -- <prompts|generate|import|upload> --set <set> --variant <variant>` and commit `content/animation/sets/manifest.json`.
 2. Pitch three concrete hooks/premises for that format in `tmp/anim-next/pitches.md`, scoring each 1–5 on **Stop**, **Laugh**, **Debate/Comment**, **Share**, and **Fresh**. Rewrite any pitch under 3 on Stop or Laugh; build the highest score.
 3. Generate any required native-image-gen assets (`monitorImage` 16:9 exhibit, Path A / A+ `backdrop` 9:16 plate, or `scene.overlay` transparent PNG) into `tmp/anim-next/` and inspect them visually for zero gibberish text and clean framing. For any Path A / A+ `backdrop`, paint a **wide room with a flat back wall parallel to the camera** (no narrow converging corridors, no tiny scale-breaking baseboard props) with the baseboard around **55–60% down** and the **bottom 40–45%** an open, empty floor (`anim:create` automatically drops the permanent floor disc for a shadow-catcher floor and samples room lighting from the plate; if a custom plate has risky horizon geometry, use `medium`/`close` instead of full-body `two`/`wide`).
-4. Author `tmp/anim-next/lab.json` with `"queueId": "6b10f0a6904f9044c99cc13c"`, `ctaGoal: "homepage"`, sentence-case `caption`, max 3 hashtags, and `firstComment: "More crustacean logic: https://moltology.org"`.
+4. Author `tmp/anim-next/lab.json` with `"queueId": "6b10f0a6904f9044c99cc13c"`, `ctaGoal: "homepage"`, sentence-case `caption`, max 3 hashtags, `firstComment: "More crustacean logic: https://moltology.org"`, and seasonal metadata (`"holidayOrEvent"`, `"seasonalTreatment"`, optional `"setVariant"`).
 5. Run schema and clipping checks:
    ```bash
    npm run anim:create -- --lesson tmp/anim-next/lab.json --silent --check

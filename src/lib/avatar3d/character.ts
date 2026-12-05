@@ -242,6 +242,7 @@ export interface Focus3D {
  */
 const FOCUS: Record<string, { on: string[]; size: number; yaw: number }> = {
   head: { on: ['head', 'face'], size: 0.95, yaw: 0.35 },
+  face: { on: ['face', 'head'], size: 0.9, yaw: 0.25 },
   antennae: { on: ['antennaL', 'antennaR', 'head'], size: 1.05, yaw: -0.3 },
   carapace: { on: ['chest', 'waist'], size: 1.25, yaw: 0.3 },
   belt: { on: ['waist'], size: 1, yaw: 0.45 },

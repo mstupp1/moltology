@@ -1104,7 +1104,7 @@ export async function createDailyReel(options: CreateDailyReelOptions = {}): Pro
       id: `reel-${timestamp}`,
       topic: scriptData.topic,
       hookHeadline: scriptData.hookHeadline,
-      holidayOrEvent: scriptData.holidayOrEvent || null,
+      holidayOrEvent: scriptData.holidayOrEvent || options.holidayOrEvent || null,
       relatedBlogSlug: scriptData.relatedBlogSlug || null,
       characterArc: scriptData.characterArc,
       narrationScript: scriptData.narrationScript,

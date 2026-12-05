@@ -157,6 +157,7 @@ const SLOT_WORDS: Record<string, string> = {
   belt: 'belt',
   claws: 'pincer',
   head: 'head',
+  face: 'face',
   legs: 'leg',
   antennae: 'antennae',
 }

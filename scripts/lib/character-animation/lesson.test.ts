@@ -17,11 +17,17 @@ describe('animated lessons', () => {
     expect(look.temperament).toBe('lively')
   })
 
-  it('dresses a cast member for one lesson over their own gear', () => {
-    const look = castLook('bo', undefined, { carapace: { visualKey: 'turkey-suit', rarity: 'legendary' }, head: { visualKey: 'turkey-hat', rarity: 'uncommon' } })
+  it('dresses a cast member for one lesson over their own gear, including simultaneous head and face slots', () => {
+    const look = castLook('bo', undefined, {
+      carapace: { visualKey: 'turkey-suit', rarity: 'legendary' },
+      head: { visualKey: 'turkey-hat', rarity: 'uncommon' },
+      face: { visualKey: 'wire-reading-glasses', rarity: 'uncommon' },
+    })
     expect(look.equipment?.carapace?.visualKey).toBe('turkey-suit')
     expect(look.equipment?.head?.visualKey).toBe('turkey-hat')
+    expect(look.equipment?.face?.visualKey).toBe('wire-reading-glasses')
     expect(castLook('bo').equipment?.head?.visualKey).toBe('creator-beanie')
+    expect(castLook('nell').equipment?.face?.visualKey).toBe('creator-headset')
     expect(() => castLook('bo', undefined, { head: { visualKey: 'turkey-suit', rarity: 'legendary' } })).toThrow(/does not fit/)
   })
 
@@ -581,5 +587,56 @@ describe('animated lessons', () => {
     const badReport = groundingReport(dialogue, looks, floatingTimeline, windows)
     expect(badReport.warnings.length).toBeGreaterThan(0)
     expect(badReport.warnings[0]).toContain('scene 8 (two)')
+  })
+
+  it('validates setVariant and seasonalTreatment, and forwards seasonal metadata and wardrobe to draft.json', () => {
+    const badVariant: Lesson = { ...dialogue, setVariant: 'Christmas_2026!' }
+    expect(lessonProblems(badVariant).some((p) => p.includes('setVariant'))).toBe(true)
+
+    const withTag = { ...dialogue, tag: 'Holiday Test' } as Lesson
+    expect(lessonProblems(withTag)).toContain('remove "tag" — floating top-left corner pills are not allowed')
+    expect(lessonProblems({ ...withTag, format: 'clip' })).toContain('remove "tag" — floating top-left corner pills are not allowed')
+
+    const badTreatment: Lesson = { ...dialogue, seasonalTreatment: 'loud' as never }
+    expect(lessonProblems(badTreatment).some((p) => p.includes('seasonalTreatment'))).toBe(true)
+
+    const festive: Lesson = {
+      ...dialogue,
+      set: 'podcast-studio',
+      setVariant: 'christmas',
+      holidayOrEvent: 'Christmas restrained (Dec 5)',
+      seasonalTreatment: 'restrained',
+      cast: [
+        {
+          id: 'juno',
+          at: 'left',
+          equipment: {
+            head: { visualKey: 'santa-hat', rarity: 'uncommon' },
+            face: { visualKey: 'wire-reading-glasses', rarity: 'uncommon' },
+            carapace: { visualKey: 'snowflake-sweater', rarity: 'epic' },
+          },
+        },
+        {
+          id: 'nell',
+          at: 'right',
+          equipment: {
+            head: { visualKey: 'snow-pom-beanie', rarity: 'common' },
+            // Same as nell's default creator-headset in cast.json: should not be listed as temporary wardrobe
+            face: { visualKey: 'creator-headset', rarity: 'common' },
+          },
+        },
+      ],
+      scenes: dialogue.scenes.map((s) => ({
+        ...s,
+        ...(s.speaker === 'kit' ? { speaker: 'nell' } : {}),
+        ...(s.act?.kit ? { act: { ...Object.fromEntries(Object.entries(s.act).filter(([k]) => k !== 'kit')), nell: s.act.kit } } : {}),
+      })),
+    }
+    expect(lessonProblems(festive)).toEqual([])
+    const draft = reelDraftFrom(festive)
+    expect(draft.setVariant).toBe('christmas')
+    expect(draft.holidayOrEvent).toBe('Christmas restrained (Dec 5)')
+    expect(draft.seasonalTreatment).toBe('restrained')
+    expect(draft.wardrobe).toEqual(['santa-hat', 'snow-pom-beanie', 'snowflake-sweater', 'wire-reading-glasses'])
   })
 })

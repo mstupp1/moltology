@@ -152,6 +152,37 @@ Format adaptations:
 - **Changelog:** mention the season only if a real release connects to it. Release facts
   and the user's concrete benefit determine whether an entry exists.
 
+## 3D character video adaptations (3-dial system)
+
+Automated social distribution runs on 3D character videos (`Crab Logic`, `Molt Pod Reacts`, `3D Format Lab`, `Molt Pod` / `Codex Lessons`). Run `npm run social:continuity` at the start of every session to read the live **Seasonal & 3D Wardrobe Brief** (active window, upcoming boundary shift, unlocked seasonal gear keys, cached vs. missing seasonal plates, and recent seasonal share).
+
+Seasonal influence operates as three independent dials that scale with the active band:
+
+| Series | Wardrobe (`cast[].equipment`) | Set / Backdrop (`setVariant` / Path A) | Writing / Topic |
+| --- | --- | --- | --- |
+| **Crab Logic** (`2×/wk`) | **High.** Full holiday costumes (`santa-suit`, `elf-tunic`, `snowman-suit`, `santa-hat`, `turkey-suit`) or cozy seasonal pieces work naturally even on non-holiday gags. | **High.** Paint seasonal Path A 9:16 plates natively (snowy breakroom, lit kitchen window, gift-wrap pile) or pass `setVariant`. | **High.** Surface-human holiday habits (bringing a tree indoors, chimneys, gift receipts, Secret Santa) fit *Surface Confusion* & *Literal Crab Logic* (~50% seasonal in `restrained`, ~75%+ in `strong`). |
+| **3D Format Lab** (`1×/wk`) | **High.** Deadpan judge `otto` in a lone `santa-hat` or `evergreen-cape`; `vera` and `bo` in seasonal sweaters for `Shell Check 3D`. | **High.** Seasonal `setVariant` on `abyssal-court` / `podcast-studio`, custom Path A plates (`3D Field Notes`, `Costumed Ad Parody`), or festive `monitorImage` tier cards. | **High.** Petty holiday habit trials, holiday red-flag tier lists, wildlife narration of holiday shopping/decorating, luxury holiday ad spoofs. |
+| **Molt Pod & Codex Shorts** (`1×/wk`) | **Medium–High.** Seasonal sweaters/scarves (`snowflake-sweater`, `cable-knit-sweater`, `holly-scarf`) plus holiday gear on guests. | **Medium–High.** Use `setVariant` on `podcast-studio` or `codex-study` during active windows. | **Medium–High.** Year-end obligations, shedding unfinished work, holiday boundaries, rest amid crowded schedules. |
+| **Molt Pod Reacts** (`2×/wk`) | **Always eligible.** Juno and Vera wear seasonal gear (`snowflake-sweater`, `holly-scarf`, `santa-hat` + `wire-reading-glasses`) behind the desk regardless of clip topic. | **Always eligible.** Use `setVariant` on `podcast-studio` so the studio reflects the active season. | **Opportunistic (never forced).** Prefer fresh seasonal/holiday-prep creator clips when a strong music-free one exists, never a weak clip just to force a theme. |
+
+### Cast wardrobe personalities & `head` + `face` layering
+
+Characters keep their canonical anatomy, shell colors, markings, eyes, build, and voices (`cast.json`), while putting on temporary shop gear via `cast[].equipment`. Hats mount on `head` and eyewear/visors/headsets mount on `face`, so characters can wear both at once (and `podcast-studio` automatically routes studio headphones behind the head when a character wears a hat, or defers to `creator-headset` / `headset-microphone` if already worn in `face`):
+
+- `bo`: Eagerly wears full costumes (`santa-suit`, `snowman-suit`, `turkey-suit`, `elf-hat`).
+- `sol`: Overcommits to themed gear (`elf-tunic` + `elf-hat`, `snowman-top-hat`).
+- `vera`: Understated and sharp (`holly-scarf`, `evergreen-cape`, `dark-sunglasses`, occasional dry `elf-hat`).
+- `otto`: Plays full deadpan with one lone seasonal piece (`santa-hat` or `snowman-top-hat`) over obsidian armor.
+- `juno`: Warm festive knits and accessories (`snowflake-sweater`, `santa-hat` + `wire-reading-glasses`).
+- `nell`: Keeps `creator-headset` (or reading glasses) in `face` and layers a seasonal hat (`snow-pom-beanie`, `elf-hat`) on `head`.
+- `moss` & `cora`: Cozy knits, robes, scarves, cocoa (`cable-knit-sweater`, `evergreen-cape`, `brass-reading-glasses`, `peppermint-cocoa`).
+
+### Self-evolving seasonal set plates & tentpoles
+
+- **Lazy-cached seasonal plates:** When `npm run social:continuity` reports that the active `setVariant` plate is **missing** for the set a run needs (for example `abyssal-court@christmas` or `podcast-studio@newyear`), the first scheduled run using that set generates it with `npm run anim:art -- prompts --set <set> --variant <variant>`, inspects `sheet.jpg`, uploads via `npm run anim:art -- upload --set <set> --variant <variant>`, and commits `content/animation/sets/manifest.json` so every subsequent run reuses the cached plate automatically.
+- **Metadata tracking:** Set `holidayOrEvent`, `seasonalTreatment`, and `setVariant` on the lesson JSON so `anim:create` records them (along with auto-derived `wardrobe`) into `draft.json` and `instagram-reel-history.json`.
+- **Holiday tentpoles:** Dedicated greeting sketches (such as `content/animation/holidays/christmas-2026/sketch.json` for Dec 24–25) anchor peak days; weekly runs should complement them without duplicating their exact bit.
+
 ## Maintenance
 
 Keep annual themes here instead of copying holiday lists into individual skills.

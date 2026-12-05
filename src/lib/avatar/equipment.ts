@@ -2,7 +2,7 @@
 import type { EquipmentCategory } from '../../db/schema'
 import { GEAR_PIECES } from '../gear/pieces'
 import { resolveColours } from '../gear/palettes'
-import type { GearMotif, GearShape, Hat, Print, Prop } from '../gear/types'
+import type { FaceGear, GearMotif, GearShape, Hat, Print, Prop } from '../gear/types'
 import { TIER_FINISH, mixHex, parseVariantKey } from '../gear-variants'
 import type { GearSurface } from '../avatar3d/textures'
 
@@ -18,6 +18,8 @@ export interface EquipmentVisual {
   motif: GearMotif
   /** For hats: which hat. */
   hat?: Hat
+  /** For face accessories: which eyewear/visor/headset. */
+  faceGear?: FaceGear
   /** For held props: what is held. */
   prop?: Prop
   /** For cloth: a printed pattern. */
@@ -38,6 +40,7 @@ export const EQUIPMENT_VISUALS: Readonly<Record<string, EquipmentVisual>> = Obje
       construction: p.construction,
       motif: p.motif,
       ...(p.hat ? { hat: p.hat } : {}),
+      ...(p.faceGear ? { faceGear: p.faceGear } : {}),
       ...(p.prop ? { prop: p.prop } : {}),
       ...(p.print ? { print: p.print } : {}),
       surface: p.surface ?? 'metal',

@@ -17,7 +17,7 @@ import { buildTimeline, castLook, castOf, groundingReport, lessonProblems, reelD
 import { rehearse, type FrameClip } from '../src/lib/avatar3d/rehearse'
 import { voiceLesson } from './lib/character-animation/voices'
 import { renderFrames } from './lib/character-animation/render'
-import { defaultBackdrop, headlineOverlays, normaliseBackdrop, OUT_H, OUT_W, renderHeadlineCards, renderMonitorCard, renderMonitorImageCard, renderOutroText, renderSceneClip, renderSourceClipScene, renderTagCard, setFrameSize } from './lib/character-animation/compose'
+import { defaultBackdrop, headlineOverlays, normaliseBackdrop, OUT_H, OUT_W, renderHeadlineCards, renderMonitorCard, renderMonitorImageCard, renderOutroText, renderSceneClip, renderSourceClipScene, setFrameSize } from './lib/character-animation/compose'
 import { tokenizeScriptText } from './lib/tts-engine'
 import { fileDataUrl, sampleBackdropLight, setArtFiles, textureUrls } from './lib/character-animation/set-art'
 import { SHOTS } from '../src/lib/avatar3d/scripted'
@@ -147,7 +147,7 @@ async function mouthCheck(
   fs.mkdirSync(dir, { recursive: true })
   const { timeline } = buildTimeline(mouthCheckLesson(lesson), looks, words, talkBy, { width: o.width, height: o.height, fps: FPS, tail: 0.8, hookLift: 0, mouthBy, emphasisBy, accentBy, clipWindows })
   if (o.maxSeconds) timeline.frames = Math.min(timeline.frames, Math.ceil(o.maxSeconds * FPS))
-  const art = o.art ? await setArtFiles(lesson.set) : {}
+  const art = o.art ? await setArtFiles(lesson.set, lesson.setVariant) : {}
   timeline.setArt = textureUrls(art)
   const framesDir = path.join(dir, 'frames')
   fs.rmSync(framesDir, { recursive: true, force: true })
@@ -247,7 +247,7 @@ async function main() {
   // The set's painted art kit (content/animation/sets/), if it has one: textures go to the 3D set,
   // the plate becomes the default backdrop.
   const hasCustomBackdrop = Boolean(lesson.backdrop || lesson.scenes.some((s) => s.backdrop))
-  const art = args.art ? await setArtFiles(lesson.set) : {}
+  const art = args.art ? await setArtFiles(lesson.set, lesson.setVariant) : {}
   // A lesson's own backdrop replaces the set's painted plate in 3D too, or the plate card covers it.
   if (lesson.backdrop) art.plate = rel(lesson.backdrop)
   // And its own floor tile replaces the set's, so the ground matches the painting.
@@ -335,8 +335,6 @@ async function main() {
   const defaultSet = await setBackdrop()
   const hookCount = lesson.hookHeadline ? tokenizeScriptText(lesson.hookHeadline).length : 0
   const cards = lesson.hookHeadline ? renderHeadlineCards(lesson.hookHeadline, path.join(outDir, 'headline')) : []
-  // Molt Pod and other show-style series carry a small tag on every scene.
-  const tag = lesson.tag ? renderTagCard(lesson.tag, path.join(outDir, 'tag.png')) : null
   const clips: string[] = []
   const durations: number[] = []
   for (let i = 0; i < lesson.scenes.length; i++) {
@@ -347,7 +345,6 @@ async function main() {
     const scene = lesson.scenes[i]
     const backdrop = scene.backdrop ? await normaliseBackdrop(rel(scene.backdrop), path.join(outDir, `backdrop-${i + 1}.png`)) : defaultSet
     const baseOverlays = [
-      ...(tag ? [{ png: tag, from: 0, to: (last - first) / FPS + 1 }] : []),
       ...(i === 0 && cards.length ? headlineOverlays(cards, words.slice(0, hookCount), hookEnd) : []),
       ...(scene.overlay ? [{ png: rel(scene.overlay), from: 0, to: (last - first) / FPS + 1 }] : []),
     ]

@@ -22,7 +22,8 @@ Read before writing:
 - The [creative direction](../../../content/creative-direction.md) playbook: the Codex Lessons series, type scale and phone proof.
 - [references/lesson-format.md](references/lesson-format.md): every lesson field, shot, move, pose, reaction and gaze, with direction tips.
 - [The reels skill's production reference](../reels-and-shorts-creator/references/production.md) for the CTA, crop, caption and queue rules, which apply here unchanged.
-- `npm run social:continuity`: avoid the last three topics and hooks.
+- [Annual content calendar](../../../content/annual-content-calendar.md#3d-character-video-adaptations-3-dial-system): seasonal 3-dial rules and cast wardrobe personalities.
+- `npm run social:continuity`: avoid the last three topics and hooks AND read the live **Seasonal & 3D Wardrobe Brief**.
 
 ## 1. Pick the passage and the one idea
 
@@ -37,6 +38,11 @@ Pitch three hooks and shapes for the same idea (for example: claim then steps, m
 ## 3. Pick a format and cast
 
 Social slots (`Moltology Reels & Shorts`, Sun 18:30 EST; produced Sat 09:00 EST) perform best when characters argue or demonstrate a concrete workplace clash rather than lecturing solo. **Default to `Molt Pod` clips (`podcast-studio` + optional `monitorImage` or costumed guests) or 2-character comedy-conflict `Codex Lessons` (e.g., `moss` + `sol` friction)**; do not produce solo-host (`juno` alone) lecture shorts for automated social distribution.
+
+Check the **Seasonal & 3D Wardrobe Brief** printed by `npm run social:continuity` for the Sunday slot date:
+- Dress cast in seasonal `cast[].equipment` (`head` + `face` + `carapace`/`belt`) matching their personalities (`podcast-studio` routes studio headphones behind hats automatically).
+- Set `"setVariant"` on `podcast-studio` / `codex-study`, `"holidayOrEvent"`, and `"seasonalTreatment"` in `lesson.json`. If `social:continuity` flags `<set>@<variant>` as **missing**, generate/import/inspect/upload it once with `npm run anim:art -- <prompts|generate|import|upload> --set <set> --variant <variant>` and commit `content/animation/sets/manifest.json`.
+- Lean into timely Codex / Molt Pod themes (e.g., year-end obligations, holiday boundaries, rest amid crowded schedules) when natural, never inventing fake stats or breaking lore.
 
 | Format | Cast | Who speaks |
 | --- | --- | --- |
@@ -119,7 +125,7 @@ Molt Pod clips are highlights from a podcast that doesn't exist yet: the cast at
 
 - **Cast.** `juno` and `vera` host (marks `left` and `right`); a guest from the cast takes `center` in a three-person episode. Keep the hosts the same every episode so the show feels real.
 - **Shape.** 20 to 45 seconds, cut as if from a longer episode: open mid-conversation on the best line (that line is `hookHeadline`), one honest question, one real answer, a laugh or a turn, and the doable action said plainly. 50 to 90 words. No "welcome to the show" or intro; the cold open is the format.
-- **Tag.** Omit `"tag"` (no floating top-left episode pill; the `podcast-studio` desk and mics carry the show identity), and still record `series: "Molt Pod"` with the next `episode` from `npm run social:continuity`.
+- **Show identity.** Never draw a floating top-left corner pill (`tag` is disallowed; the `podcast-studio` desk and mics carry the show identity), and still record `series: "Molt Pod"` with the next `episode` from `npm run social:continuity`.
 - **Shots.** Open on `two` (the desk, both hosts), cut to `close` or `medium` on whoever speaks, back to `two` for the laugh. Hosts mostly `look: "other"`; the line meant for the viewer turns to camera. Keep gestures small (`acting: "calm"` suits the listener), so claws stay above the desk.
 - **Costumed guests & `monitorImage` exhibits.** A guest can pitch in one of the benefit-page [costumes](../../../content/costumes.md) (the energy drink rep, the ledger advisor, the seminar author): take the pitch from `npm run costumes:brief -- --topic <slug>`, play it straight for two lines, then the hosts talk it back to the real practice. Paint an episode backdrop for the guest only if the joke needs it. Record `costume` and `benefit` in the draft. Costume outfits for the cast come later from the shop collections. When a point hits harder with a visual gag, chart, or illustrated exhibit (from native image gen or a blog dispatch), attach `scene.monitorImage: { path, label? }` on a spoken scene (`i > 0`) to show it inside the `podcast-studio` monitor while Juno and Vera debate underneath it.
 - **Ending.** Either land on a crisp punchline/takeaway with `"outro": "none"` (recommended when a hard cut protects watch completion, keeping the URL in `firstComment`) or use a single matched website invitation and the standard outro.

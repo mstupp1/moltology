@@ -484,6 +484,13 @@
       "when": 1796099825641,
       "tag": "0068_pokes",
       "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1796484056264,
+      "tag": "0069_face_equipment_slot",
+      "breakpoints": true
     }
   ]
 }

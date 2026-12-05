@@ -371,11 +371,20 @@ export function parseLobsterAvatarConfig(raw: unknown): LobsterAvatarConfig | nu
   if (typeof obj.still === 'string' && /^[a-z0-9]{4,16}$/.test(obj.still)) config.still = obj.still
   if (obj.equipment && typeof obj.equipment === 'object') {
     config.equipment = {}
+    const rawEquipment = obj.equipment as Record<string, unknown>
     for (const slot of EQUIP_SLOT_IDS) {
-      const value = (obj.equipment as Record<string, unknown>)[slot] as { visualKey?: unknown; rarity?: unknown } | undefined
+      const value = rawEquipment[slot] as { visualKey?: unknown; rarity?: unknown } | undefined
       const visual = typeof value?.visualKey === 'string' ? getEquipmentVisual(value.visualKey) : null
       if (visual && visual.category === equipSlotCategory(slot) && isOneOf(EQUIPMENT_RARITIES, value?.rarity)) {
         config.equipment[slot] = { visualKey: visual.key, rarity: value.rarity }
+      }
+    }
+    // Legacy configs saved before the `face` slot existed may carry eyewear/headsets under `head`.
+    if (!config.equipment.face) {
+      const legacyHead = rawEquipment.head as { visualKey?: unknown; rarity?: unknown } | undefined
+      const visual = typeof legacyHead?.visualKey === 'string' ? getEquipmentVisual(legacyHead.visualKey) : null
+      if (visual && visual.category === 'face' && isOneOf(EQUIPMENT_RARITIES, legacyHead?.rarity)) {
+        config.equipment.face = { visualKey: visual.key, rarity: legacyHead.rarity }
       }
     }
   }

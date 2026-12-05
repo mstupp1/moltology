@@ -72,5 +72,11 @@
       "key": "animation/sets/abyssal-court/floor.jpg",
       "sha": "01b2e6e52e09"
     }
+  },
+  "podcast-studio@christmas": {
+    "plate": {
+      "key": "animation/sets/podcast-studio/variants/christmas/plate.jpg",
+      "sha": "bf86e2dd5eee"
+    }
   }
 }
