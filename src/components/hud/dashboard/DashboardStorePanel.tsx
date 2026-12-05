@@ -1,7 +1,7 @@
 import React from 'react'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { ShoppingBag } from 'lucide-react'
-import { MerchImage } from '@/components/store/MerchImage'
+import { MerchImage, MerchThumbnailFrame } from '@/components/store/MerchImage'
 import { useAuthSession } from '@/hooks/useAuthSession'
 import { getAuthJWTToken } from '@/lib/jwt'
 import { merchPriceLabel, type MerchProductView } from '@/lib/merch'
@@ -65,13 +65,13 @@ export function DashboardStorePanel() {
                 params={{ slug: product.slug }}
                 className={cn('group block rounded-control -m-1 p-1 hover:bg-surface-2 transition-colors', DASHBOARD_FOCUS)}
               >
-                <span className={cn('block aspect-[4/3] overflow-hidden rounded-control border border-line-subtle', image?.background ?? 'bg-surface-3')}>
+                <MerchThumbnailFrame className="aspect-[4/3] rounded-control border border-line-subtle">
                   <MerchImage
                     src={image?.src ?? product.featuredImageUrl}
                     alt={image?.alt ?? product.title}
                     className={cn('h-full w-full transition duration-500 group-hover:scale-[1.03]', image ? 'object-contain p-3' : 'object-cover')}
                   />
-                </span>
+                </MerchThumbnailFrame>
                 <span className="mt-2 block text-sm font-semibold text-ink group-hover:text-cyan-glow transition-colors leading-snug line-clamp-2">
                   {product.title}
                 </span>

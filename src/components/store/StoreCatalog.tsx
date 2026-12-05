@@ -8,7 +8,7 @@ import { MERCH_CUTOUTS } from '@/lib/merch-cutouts'
 import { getAssetUrl } from '@/lib/assets'
 import { getMerchCatalogFn } from '@/lib/server/merch-api'
 import { StorePolicies } from './StorePolicies'
-import { MerchImage } from './MerchImage'
+import { MerchImage, MerchThumbnailFrame } from './MerchImage'
 import { useMerchCart } from './MerchCartProvider'
 
 const FOCUS = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow'
@@ -236,7 +236,7 @@ function ProductCard({ product, eager }: { product: MerchProductView; eager: boo
 
   return (
     <article className="group relative">
-      <div className={`relative aspect-[4/3] overflow-hidden rounded-card ${cutout?.background ?? 'bg-line-subtle'}`}>
+      <MerchThumbnailFrame className="relative aspect-[4/3] rounded-card">
         <Link to="/store/$slug" params={{ slug: product.slug }} className={`block h-full w-full rounded-card ${FOCUS}`}>
           <span className="sr-only">{product.title}</span>
           <MerchImage
@@ -265,7 +265,7 @@ function ProductCard({ product, eager }: { product: MerchProductView; eager: boo
             </div>
           </div>
         ) : null}
-      </div>
+      </MerchThumbnailFrame>
       <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
         <div className="min-w-0">
           <h2 className="font-grotesk text-sm font-medium text-ink sm:text-base">
