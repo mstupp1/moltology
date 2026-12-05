@@ -22,8 +22,10 @@ export type GearShape =
   | 'helmet'
   /** Sleeves, bands and tips on the character's own antennae. */
   | 'antenna-fittings'
-  /** A hat on the head socket; `hat` names which one. Glasses are hats too. */
+  /** A hat on the head socket; `hat` names which one. */
   | 'hat'
+  /** Glasses, visors, headsets and mics on the face or ears socket; `faceGear` names which one. */
+  | 'face-accessory'
   /** Cloth over the torso (and arms, with sleeves); `motif` picks the cut. */
   | 'garment'
   /** Shoes over the feet; `motif` picks the style. */
@@ -92,8 +94,15 @@ export type GearMotif =
   | 'none'
 
 /** Hats with their own 3D build (src/lib/avatar3d/gear.ts). */
-export const HATS = ['hard_hat', 'crown', 'visor', 'headset', 'halo', 'bow', 'beanie', 'reading_glasses', 'sunglasses', 'sweatband', 'sun_hat', 'bucket_hat', 'headset_mic', 'tortoise_glasses', 'diving_helmet', 'cap', 'flower_crown', 'pilgrim_hat', 'turkey_hat', 'santa_hat', 'elf_hat', 'top_hat', 'menorah_hat'] as const
+export const HATS = ['hard_hat', 'crown', 'halo', 'bow', 'beanie', 'sweatband', 'sun_hat', 'bucket_hat', 'diving_helmet', 'cap', 'flower_crown', 'pilgrim_hat', 'turkey_hat', 'santa_hat', 'elf_hat', 'top_hat', 'menorah_hat'] as const
 export type Hat = (typeof HATS)[number]
+
+/** Eyewear, visors and headsets worn in the `face` slot, alongside any hat. */
+export const FACE_GEAR = ['visor', 'headset', 'reading_glasses', 'sunglasses', 'headset_mic', 'tortoise_glasses'] as const
+export type FaceGear = (typeof FACE_GEAR)[number]
+
+/** Anything built by `HEAD_GEAR` (either on `head` or on `face`/`ears`). */
+export type HeadWear = Hat | FaceGear
 
 /** Things a claw can hold (src/lib/avatar3d/gear-props.ts). */
 export const PROPS = ['clipboard', 'can', 'controller', 'tea_cup', 'watering_can', 'book', 'phone', 'marshmallow_stick', 'lantern', 'staff', 'sceptre', 'mug', 'ice_lolly', 'gift', 'pie', 'dreidel', 'kinara'] as const
@@ -136,6 +145,8 @@ export interface GearPiece {
   shape: GearShape
   motif: GearMotif
   hat?: Hat
+  /** For face accessories (eyewear, visors, headsets): which one. */
+  faceGear?: FaceGear
   /** For held props: what is held. */
   prop?: Prop
   /** For garments and scarves: a printed pattern over the cloth. */

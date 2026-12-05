@@ -958,7 +958,7 @@ export const userAvatars = pgTable('user_avatars', {
 ])
 
 /** Chassis equipment categories (equip slots). */
-export type EquipmentCategory = 'carapace' | 'claws' | 'head' | 'legs' | 'antennae' | 'belt'
+export type EquipmentCategory = 'carapace' | 'claws' | 'head' | 'face' | 'legs' | 'antennae' | 'belt'
 
 /** Paper-doll hardpoint ids — claws use dual sub-slots. */
 export type EquipSlotId =

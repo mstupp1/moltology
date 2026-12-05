@@ -34,6 +34,7 @@ export const EQUIPMENT_CATEGORIES: EquipmentCategory[] = [
   'carapace',
   'claws',
   'head',
+  'face',
   'legs',
   'antennae',
   'belt',
@@ -49,6 +50,7 @@ export type EquipSlotId = Exclude<EquipmentCategory, 'claws'> | ClawEquipSlot
 
 export const EQUIP_SLOT_IDS: EquipSlotId[] = [
   'head',
+  'face',
   'carapace',
   'claws-1',
   'claws-2',
@@ -59,6 +61,7 @@ export const EQUIP_SLOT_IDS: EquipSlotId[] = [
 
 export const EQUIP_SLOT_LABELS: Record<EquipSlotId, string> = {
   head: 'Head',
+  face: 'Face',
   carapace: 'Carapace',
   belt: 'Belt',
   legs: 'Legs',
@@ -120,6 +123,7 @@ export const CATEGORY_LABELS: Record<EquipmentCategory, string> = {
   carapace: 'Carapace',
   claws: 'Claws',
   head: 'Head',
+  face: 'Face',
   legs: 'Legs',
   antennae: 'Antennae',
   belt: 'Belt',
@@ -158,6 +162,7 @@ export const VISUAL_TYPE_LABELS: Record<ChassisVisualType, string> = {
 
 export const SLOT_DEFAULT_VISUAL: Record<EquipmentCategory, ChassisVisualType> = {
   head: 'helm',
+  face: 'helm',
   carapace: 'carapace',
   claws: 'pincer',
   antennae: 'antennae',

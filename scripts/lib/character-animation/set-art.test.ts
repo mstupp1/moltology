@@ -3,7 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { createCanvas } from '@napi-rs/canvas'
 import { describe, expect, it } from 'vitest'
-import { artPrompt, fileDataUrl, keyOut, loadArtSpec, makeSeamless, sampleBackdropLight, slotsOf } from './set-art'
+import { artKey, artPrompt, bucketKey, fileDataUrl, keyOut, loadArtSpec, makeSeamless, sampleBackdropLight, setArtFiles, slotsOf } from './set-art'
 import { SET_NAMES } from '../../../src/lib/avatar3d/sets'
 
 function solid(w: number, h: number, rgb: number[]) {
@@ -74,6 +74,46 @@ describe('set art', () => {
       const webp = path.join(dir, 'sample.webp')
       fs.writeFileSync(webp, Buffer.from([1, 2, 3]))
       expect(fileDataUrl(webp)).toMatch(/^data:image\/webp;base64,/)
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('builds variant keys, seasonal prompts, variant bucket paths, and falls back to base art when a variant is missing', async () => {
+    const spec = loadArtSpec()
+    expect(artKey('podcast-studio')).toBe('podcast-studio')
+    expect(artKey('podcast-studio', 'christmas')).toBe('podcast-studio@christmas')
+    expect(bucketKey('podcast-studio', 'plate', 'christmas')).toBe('animation/sets/podcast-studio/variants/christmas/plate.jpg')
+
+    const christmasPodPrompt = artPrompt(spec, 'podcast-studio', 'plate', 'christmas')
+    expect(christmasPodPrompt).toContain('decorated for Christmas')
+    expect(christmasPodPrompt).toContain('No characters')
+
+    const genericChristmasCourt = artPrompt(spec, 'abyssal-court', 'plate', 'christmas')
+    expect(genericChristmasCourt).toContain('courtroom')
+    expect(genericChristmasCourt).toContain('Seasonal Christmas adaptation')
+    expect(() => artPrompt(spec, 'podcast-studio', 'plate', 'nonexistent-season')).toThrow(/Unknown variant/)
+
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'set-art-variant-'))
+    try {
+      const baseDir = path.join(dir, 'podcast-studio')
+      fs.mkdirSync(baseDir, { recursive: true })
+      const basePlate = path.join(baseDir, 'plate.jpg')
+      const baseFloor = path.join(baseDir, 'floor.jpg')
+      fs.writeFileSync(basePlate, 'base-plate')
+      fs.writeFileSync(baseFloor, 'base-floor')
+
+      // Missing variant falls back cleanly to base plate + floor.
+      const fallback = await setArtFiles('podcast-studio', 'halloween', { artDir: dir, manifest: {} })
+      expect(fallback).toEqual({ plate: basePlate, floor: baseFloor })
+
+      // Present variant plate overrides only plate while keeping base floor.
+      const varDir = path.join(dir, 'podcast-studio@christmas')
+      fs.mkdirSync(varDir, { recursive: true })
+      const varPlate = path.join(varDir, 'plate.jpg')
+      fs.writeFileSync(varPlate, 'xmas-plate')
+      const combined = await setArtFiles('podcast-studio', 'christmas', { artDir: dir, manifest: {} })
+      expect(combined).toEqual({ plate: varPlate, floor: baseFloor })
     } finally {
       fs.rmSync(dir, { recursive: true, force: true })
     }

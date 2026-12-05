@@ -209,34 +209,6 @@ export function renderHeadlineCards(headline: string, outDir: string): string[] 
   return cards
 }
 
-/**
- * A small series tag ("Molt Pod · Ep. 3") as a pill near the top left, on every scene, so a clip
- * reads as cut from a longer show. Sits below the platform's top overlay.
- */
-export function renderTagCard(tag: string, outPath: string): string {
-  const canvas = createCanvas(OUT_W, OUT_H)
-  const ctx = canvas.getContext('2d')
-  // Small and tucked to the left edge, so it clears the studio's wall emblem (top centre).
-  ctx.font = `700 34px ${FONT}`
-  const width = ctx.measureText(tag).width + 50
-  const x = 72
-  const y = 250
-  ctx.fillStyle = 'rgba(8,12,18,0.78)'
-  ctx.beginPath()
-  ctx.roundRect(x, y, width, 58, 29)
-  ctx.fill()
-  ctx.fillStyle = '#f59e0b'
-  ctx.beginPath()
-  ctx.arc(x + 27, y + 29, 8, 0, Math.PI * 2)
-  ctx.fill()
-  ctx.fillStyle = '#ffffff'
-  ctx.textBaseline = 'middle'
-  ctx.fillText(tag, x + 43, y + 30)
-  fs.mkdirSync(path.dirname(outPath), { recursive: true })
-  fs.writeFileSync(outPath, canvas.toBuffer('image/png'))
-  return outPath
-}
-
 /** A centred line of text near the top of the frame, for the outro. */
 export function renderOutroText(lines: string[], outPath: string): string {
   const canvas = createCanvas(OUT_W, OUT_H)

@@ -23,7 +23,8 @@ Read before writing:
 - The [creative direction](../../../content/creative-direction.md) playbook: Crab Logic series, cast jobs, phone readability.
 - [Lesson format](../../animated-lessons/references/lesson-format.md): exact JSON fields, shots, moves, poses, reactions, acting, and clipping checks.
 - [Reels production reference](../../reels-and-shorts-creator/references/production.md) for caption/disclosure/archive/queue guardrails.
-- `npm run social:continuity`: check recent cast usage, episode numbers, and hooks so nothing repeats.
+- [Annual content calendar](../../../content/annual-content-calendar.md#3d-character-video-adaptations-3-dial-system): seasonal 3-dial matrix (wardrobe, backdrop/setVariant, writing) and cast wardrobe personalities.
+- `npm run social:continuity`: check recent cast usage, episode numbers, hooks, AND the live **Seasonal & 3D Wardrobe Brief** (active window, unlocked seasonal gear keys, cached vs. missing seasonal plates, and recent seasonal share).
 
 ## 1. The Anti-Ad Rules (Non-Negotiable)
 
@@ -95,10 +96,13 @@ Now and then (at most one episode in five) the joke is the cast stuck inside an 
 
 ## 4. Pitch Three, Write Tight
 
-1. Run `npm run social:continuity`. Avoid the last three topics, hooks, and overused leads.
+1. Run `npm run social:continuity`. Avoid the last three topics, hooks, and overused leads. Check the **Seasonal & 3D Wardrobe Brief** for your scheduled publication date (especially if a window shift lands within 7 days):
+   - **High-fit seasonal dials:** Crab Logic takes full advantage of seasonal wardrobe (`cast[].equipment` across `head` + `face` + `carapace`/`belt`/`claws-1`), seasonal Path A 9:16 backdrops (or `setVariant` on permanent sets), and holiday human-habit jokes (*Surface Confusion* / *Literal Crab Logic*). Target the brief's seasonal share (~60% in `restrained`, ~75–90% in `strong`) while still honoring the `content/animation/holidays/` Dec 24–25 tentpole without duplicating it.
+   - **Self-evolving seasonal set plates:** If you use a permanent set with `setVariant` and `social:continuity` lists `<set>@<variant>` as **missing**, generate, import, inspect `sheet.jpg`, and upload it once with `npm run anim:art -- <prompts|generate|import|upload> --set <set> --variant <variant>`, then commit `content/animation/sets/manifest.json`.
 2. Write three different premises (across different buckets or casts) to `tmp/anim-next/pitches.md` and score each 1–5 on **Stop**, **Laugh**, **Replay**, **Share**, and **Fresh**. Rewrite any pitch under 3 on Stop or Laugh. Build the highest score.
 3. Author `tmp/anim-next/sketch.json` (see `content/animation/examples/walking-forward.json` for a complete working episode):
    - `"format": "sketch"`, `"loudness": 4` (or `5`), `"outro": "none"`, `"turnGap": 0.14`, `"tail": 0.3`, `"bgVolume": 0`, `"queueId": "6b00c2052c18af30956c81c9"`.
+   - Record `"holidayOrEvent"`, `"seasonalTreatment"` (`"evergreen" | "season-only" | "restrained" | "strong"`), and optional `"setVariant"` whenever seasonal context applies (alongside seasonal `cast[].equipment` keys from the continuity brief).
    - **4 to 8 scenes**, **25 to 55 words total** (~12–18 seconds). Every line earns a cut or reaction.
    - **Scene 1 = exact `hookHeadline`**, sentence case, under 14 words, funny or weird immediately.
    - **Pacing & direction:** Use `"move": "cut"` on snappy banter, `"push-in"` on an awkward pause, `"extreme"` close-up for the deadpan punchline, and reactions timed to the punchline word (`0`-based index): `doubletake` or `jawdrop` on the listener when the absurd line lands, `stare` (deadpan look to camera) or `sigh` as the button before the hard cut, `facepalm`/`recoil`/`laugh` on listeners. Give every listener a `face` (`deadpan`, `skeptical`, `shocked`), and swap the speaker's face on the word that turns the line ([Faces](../../animated-lessons/references/lesson-format.md#faces)). Open on motion when you can (a character scuttling on from `off-left` during the hook), use one `crash` move or `punch` zoom on the turn of the joke, and let a character walk off (`off-right`) with a `wave` for a button; walks are forward by default, `"style": "sideways"` for a crab scuttle ([Walking](../../animated-lessons/references/lesson-format.md#walking)).

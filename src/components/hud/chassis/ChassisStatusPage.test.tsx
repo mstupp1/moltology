@@ -82,7 +82,8 @@ describe('unified character workspace', () => {
   })
   it('shows a live loadout with only owned pieces and no usable powers', async () => {
     await mount()
-    expect(preview().equipment.head.visualKey).toBe('soft-shell-visor')
+    expect(preview().equipment.face.visualKey).toBe('soft-shell-visor')
+    expect(preview().equipment.head).toBeUndefined()
     // Nothing to save yet, so the stage shows no Save or Discard.
     expect(screen.queryByRole('button', { name: 'Save changes' })).not.toBeInTheDocument()
     expect(screen.queryByText('Preview only')).not.toBeInTheDocument()
@@ -102,10 +103,12 @@ describe('unified character workspace', () => {
     choose('Bow')
     fireEvent.click(screen.getByRole('button', { name: 'Equip on head' }))
     expect(preview().equipment.head.visualKey).toBe('creator-bow')
+    expect(preview().equipment.face.visualKey).toBe('soft-shell-visor')
     expect(saveCharacterFn).not.toHaveBeenCalled()
     expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled()
     fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }))
-    expect(preview().equipment.head.visualKey).toBe('soft-shell-visor')
+    expect(preview().equipment.head).toBeUndefined()
+    expect(preview().equipment.face.visualKey).toBe('soft-shell-visor')
     expect(screen.queryByRole('button', { name: 'Save changes' })).not.toBeInTheDocument()
   })
   it('lists only owned pieces and sends try-ons to the shop', async () => {
@@ -135,8 +138,8 @@ describe('unified character workspace', () => {
     expect(data.release).toEqual([])
     expect(data.placements).toHaveLength(20)
     expect(data.placements.find((p) => p.equippedSlot === 'head')?.id).toBe(data.grants?.[0].id)
-    const oldHead = payload.items.find((i) => i.equippedSlot === 'head')!
-    expect(data.placements.find((p) => p.id === oldHead.id)?.vaultIndex).not.toBeNull()
+    const oldFace = payload.items.find((i) => i.equippedSlot === 'face')!
+    expect(data.placements.find((p) => p.id === oldFace.id)?.equippedSlot).toBe('face')
   })
   it('retains draft edits after a rejected save and allows retry', async () => {
     vi.mocked(saveCharacterFn).mockRejectedValueOnce(

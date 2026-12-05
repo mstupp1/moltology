@@ -67,16 +67,12 @@ suite(
           equippedSlot: i.equippedSlot,
           vaultIndex: i.vaultIndex,
         }))
-      const head = placements.find((i) => i.equippedSlot === 'head')!,
-        bow = p.items.find(
+      const bow = p.items.find(
           (i) => p.catalog.find((c) => c.id === i.catalogItemId)?.slug === 'creator-bow',
         )!,
         b = placements.find((i) => i.id === bow.id)!
-      const index = b.vaultIndex
       b.equippedSlot = 'head'
       b.vaultIndex = null
-      head.equippedSlot = null
-      head.vaultIndex = index
       const result = await saveCharacterHandler({
         context,
         data: {
@@ -159,12 +155,12 @@ suite(
     })
     it('legacy gear moves use the same revision and appearance contract', async () => {
       const p = await load(),
-        head = p.items.find((i) => i.equippedSlot === 'head')!
+        face = p.items.find((i) => i.equippedSlot === 'face')!
       const result = await moveGearItemHandler({
         context,
-        data: { itemId: head.id, target: { type: 'vault', index: 19 } },
+        data: { itemId: face.id, target: { type: 'vault', index: 19 } },
       })
-      expect(result.config?.equipment?.head).toBeUndefined()
+      expect(result.config?.equipment?.face).toBeUndefined()
       expect(result.appearanceRevision).toBe(p.appearanceRevision! + 1)
     })
   },

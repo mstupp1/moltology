@@ -46,7 +46,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'earn', label: 'Earn gems' },
   { id: 'credits', label: 'Credits' },
 ]
-const SLOTS: EquipmentCategory[] = ['head', 'antennae', 'carapace', 'claws', 'belt', 'legs']
+const SLOTS: EquipmentCategory[] = ['head', 'face', 'antennae', 'carapace', 'claws', 'belt', 'legs']
 export const PAGE_SIZE = 24
 
 type Sort = 'featured' | 'price-asc' | 'price-desc' | 'rarity'

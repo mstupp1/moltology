@@ -165,7 +165,7 @@
         "gaze": "ahead",
         "temperament": "calm",
         "equipment": {
-          "head": {
+          "face": {
             "visualKey": "creator-headset",
             "rarity": "common"
           }

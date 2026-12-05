@@ -129,13 +129,21 @@ function anchors(member: DressMember) {
 }
 
 /** Closed-back studio headphones on the ears socket (built at radius 1, scaled to the head). */
-function headphones(rise: number): Group {
+function headphones(rise: number, behindHead = false): Group {
   const group = new Group()
   group.name = 'podcast:headphones'
   const shell = new MeshPhysicalMaterial({ color: new Color(DARK), roughness: 0.35, clearcoat: 0.6 })
   const pad = mat('#2a2c31', 0.9)
   const band = new TorusGeometry(1.06, 0.08, 10, 40, Math.PI)
-  band.scale(1, rise * 1.08, 1)
+  if (behindHead) {
+    // Route behind the nape of the neck when the host wears a hat or helmet on the crown.
+    band.rotateX(-Math.PI / 2)
+    band.scale(1, 1, 1.08)
+    band.rotateX(-0.18)
+    band.translate(0, -0.02, 0)
+  } else {
+    band.scale(1, rise * 1.08, 1)
+  }
   group.add(shadowed(new Mesh(band, shell)))
   for (const side of [1, -1]) {
     const cup = new Mesh(new CylinderGeometry(0.34, 0.34, 0.22, 28), shell)
@@ -314,9 +322,11 @@ export function dressPodcast(members: DressMember[]): Group {
     const base = new Vector3(member.x + side * 0.56, deskY + 0.04, centreZ - depth / 2 + 0.06)
     props.add(boomMic(worldMouth, base, side, deskY))
     props.add(studioChair(member.x, member.z, worldMouth.y, deskY))
-    if (ears) {
+    if (ears && !ears.node.children.length) {
+      const headSocket = member.character.rig.sockets.get('head')
+      const hasHeadGear = Boolean(headSocket?.node.children.length || headSocket?.node.userData?.occupied)
       const rise = (ears.rise ?? ears.radius) / ears.radius
-      const phones = headphones(rise)
+      const phones = headphones(rise, hasHeadGear)
       phones.scale.setScalar(ears.radius)
       ears.node.add(phones)
     }

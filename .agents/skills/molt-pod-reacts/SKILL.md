@@ -24,7 +24,8 @@ Read before writing:
 - The [creative direction](../../../content/creative-direction.md) playbook: Molt Pod series rules and phone readability.
 - [Lesson format](../../animated-lessons/references/lesson-format.md): camera shots, poses, reactions, acting, and clipping checks.
 - [Reels production reference](../../reels-and-shorts-creator/references/production.md) for caption/disclosure/archive/queue guardrails.
-- `npm run social:continuity`: check recent episodes, hooks, and topics so nothing repeats.
+- [Annual content calendar](../../../content/annual-content-calendar.md#3d-character-video-adaptations-3-dial-system): seasonal 3-dial rules for `Molt Pod Reacts` and cast wardrobe personalities.
+- `npm run social:continuity`: check recent episodes, hooks, topics, AND the live **Seasonal & 3D Wardrobe Brief**.
 
 ---
 
@@ -51,7 +52,7 @@ npm run anim:clip -- transcript <youtube-url> --from 0 --to 300
 1. **Short bursts only:** Each `sourceClip` scene must be **1.5s to 9.5s** (`MIN_CLIP_SECONDS`..`MAX_CLIP_SECONDS`). Use **1 to 2 clips max** per episode and **enter clip 1 within the first 3–4 seconds** right after the hook so pacing never drags.
 2. **Total clip budget:** Keep total `sourceClip` duration **≤ 12.0s** (hard code cap `16.0s`) and **≤ 35–38% of total runtime** (the rest is original Juno & Vera commentary), targeting a tight **24–36s total episode**.
 3. **Transformative commentary + optional `monitorImage` exhibits:** Every `sourceClip` must be explicitly referenced and analyzed/satirized by the very next line. Never use third-party clips as decorative B-roll. When a visual comparison or joke payoff works better as an original 16:9 native-image-gen graphic, chart, or illustration inside the same studio monitor, attach `scene.monitorImage: { path, label? }` on a spoken scene.
-4. **Studio monitor + visible credit:** Clips always render inside the 16:9 Molt Pod studio monitor frame (`960×540` at `(60, 304)`) above the desk with a readable `Source: <Channel · Title>` bar (`<= 90` chars). Omit `"tag"` so there is no floating top-left episode pill. Never upload full-screen raw re-uploads.
+4. **Studio monitor + visible credit:** Clips always render inside the 16:9 Molt Pod studio monitor frame (`960×540` at `(60, 304)`) above the desk with a readable `Source: <Channel · Title>` bar (`<= 90` chars). Floating top-left corner pills are disabled (`tag` is disallowed). Never upload full-screen raw re-uploads.
 5. **Organic social only:** Never run or boost a `Molt Pod Reacts` episode as a paid ad.
 6. **Ephemeral local storage only:** Save downloaded/trimmed clips strictly inside `tmp/` (e.g. `tmp/molt-pod-ep01/clip-1.mp4`). Never put third-party clips in `public/`, `content/`, `src/`, or Neon S3.
 
@@ -59,14 +60,17 @@ npm run anim:clip -- transcript <youtube-url> --from 0 --to 300
 
 ## 3. Pitch Three & Write the Reaction Episode
 
-1. Run `npm run social:continuity` and check recent `Molt Pod Reacts` episodes.
+1. Run `npm run social:continuity` and check recent `Molt Pod Reacts` episodes plus the **Seasonal & 3D Wardrobe Brief** for the intended slot date:
+   - **Wardrobe & studio set are always seasonal-eligible:** Even when reacting to an evergreen pop-culture clip, dress Juno and Vera in seasonal `cast[].equipment` matching their personalities (`head` hats + `face` eyewear + `carapace`/`belt`; `podcast-studio` automatically routes studio headphones behind hats) and set `"setVariant"` (plus `"holidayOrEvent"` and `"seasonalTreatment"`) during active windows.
+   - **Self-evolving studio plates:** If `social:continuity` flags `podcast-studio@<variant>` as **missing**, generate/import/inspect/upload it once with `npm run anim:art -- <prompts|generate|import|upload> --set podcast-studio --variant <variant>` and commit `content/animation/sets/manifest.json`.
+   - **Opportunistic clip topics:** Prefer fresh seasonal, holiday-prep, or year-end creator clips when a strong music-free one exists, but never pick a weak clip just to force the calendar.
 2. Pitch three hooks/targets in `tmp/anim-next/pitches.md` and score 1–5 on **Stop**, **Laugh**, **Pull**, **Keep**, and **Fresh**. Rewrite any pitch under 3 on Stop or Laugh.
 3. Fetch the winning clip(s) into `tmp/molt-pod-ep<n>/` and verify clean word boundaries, video stream, and audio levels:
    ```bash
    npm run anim:clip -- fetch <url> --start <sec> --duration <sec> --out tmp/molt-pod-ep<n>/clip-1.mp4
    ```
 4. Author `tmp/anim-next/reaction.json` (see `content/animation/examples/heated-eyelid-protocol.json` for a complete structure):
-   - `"format": "reaction"`, `"loudness": 4` (or `3`), `"set": "podcast-studio"`, `"series": "Molt Pod Reacts"`, `"episode": <n>`, `"outro": "none"`, `"turnGap": 0.22`, `"tail": 0.35`, `"bgVolume": 0`, `"queueId": "6b0a417a494a7f556edd91b9"` (omit `"tag"` so no episode pill is drawn).
+   - `"format": "reaction"`, `"loudness": 4` (or `3`), `"set": "podcast-studio"`, `"series": "Molt Pod Reacts"`, `"episode": <n>`, `"outro": "none"`, `"turnGap": 0.22`, `"tail": 0.35`, `"bgVolume": 0`, `"queueId": "6b0a417a494a7f556edd91b9"` (do not include `"tag"`).
    - **Cast:** `host: "juno"`, `cast: [{ "id": "juno", "at": "left" }, { "id": "vera", "at": "right" }]` (optionally add a `center` guest if the bit needs three).
    - **Scene 1 (Spoken Hook):** `juno` on `two`, `line` === `hookHeadline` (< 14 words, concrete, sets up why the clip is absurd). Scene 1 can never be a `sourceClip`.
    - **Clip scenes (`sourceClip`):** `line: ""`, `shot: "two"` (or `"wide"`), `sourceClip: { path, start: 0, duration, attribution, url, publishedAt, transcript }`. Cast defaults to `look: "up"` watching the studio monitor below it (`y > 920`). Put `"vera": { "acting": "none", "pose": "rest" }` or subtle reaction in `act` so she watches deadpan.
@@ -88,7 +92,7 @@ npm run anim:clip -- transcript <youtube-url> --from 0 --to 300
    `anim:create` automatically runs loudnorm (`-16 LUFS`) + steep smooth audio/visual entrance and exit fades (`50ms`/`180ms` qsin audio fades + `140ms`/`180ms` monitor overlay fades) on every YouTube clip, seats the cast behind the broadcast desk with studio chairs, keeps cast mouths shut during `sourceClip` scenes, enforces the fair-use runtime cap, and captures check stills including `checks/clip-1.jpg`, `checks/clip-2.jpg`, etc.
 3. **Inspect every check still & audio:**
    - Open `tmp/anim-<id>/checks/*.jpg` (every `scene-*.jpg`, `frame-zero`, `mid-hook`, `clip-1`, `first-body-phrase`, `clip-2`, `later`, `outro`) and verify `tmp/anim-<id>/grounding.json` reports clean framing.
-   - Confirm: the studio monitor frame (`y: 288..920`) never overlaps Juno or Vera's heads/antennae, YouTube frames are crisp and non-black, `Source: ...` attribution is readable, no episode pill appears, cast lighting/exposure matches the warm studio backdrop with zero stray foot shadows below seated hosts, subtitles sit cleanly below faces on spoken scenes and are absent during clip scenes.
+   - Confirm: the studio monitor frame (`y: 288..920`) never overlaps Juno or Vera's heads/antennae, YouTube frames are crisp and non-black, `Source: ...` attribution is readable, no corner pill appears, cast lighting/exposure matches the warm studio backdrop with zero stray foot shadows below seated hosts, subtitles sit cleanly below faces on spoken scenes and are absent during clip scenes.
    - Check audio balance between TTS and YouTube clip (`ffmpeg -i tmp/anim-<id>/final.mp4 -af volumedetect -f null -`) and duration (`ffprobe`, target **24–36s**).
    - Run the playbook's boredom check: *Would someone send this to a friend who saw the original clip?*
 4. **Dry-run & queue to `Molt Pod Reacts` (`6b0a417a494a7f556edd91b9`, Mon & Thu 18:30 EST; produced Sun & Wed 14:00 EST):**

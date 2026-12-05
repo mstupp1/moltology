@@ -88,6 +88,7 @@ const TIER_AFFIX: Record<EquipmentRarity, number> = {
 
 const SECONDARY_STAT: Record<EquipmentCategory, EquipmentAffix['stat']> = {
   head: 'depthTolerance',
+  face: 'depthTolerance',
   carapace: 'neuralLatency',
   claws: 'ecdysisDiscipline',
   legs: 'depthTolerance',
@@ -100,6 +101,10 @@ const TIER_ABILITIES: Record<EquipmentCategory, { epic: EquipmentUniquePower; le
   head: {
     epic: { name: 'Composure Brim', description: 'Unsolicited advice slides off the brim before it reaches your ears.' },
     legendary: { name: 'Crown of Quiet Rooms', description: 'Group chats go silent as you walk past. Nobody knows why.' },
+  },
+  face: {
+    epic: { name: 'Clear Sight', description: 'Glare and small print give up before you even squint.' },
+    legendary: { name: 'Unbothered Gaze', description: 'You read the whole room in one glance and keep walking.' },
   },
   carapace: {
     epic: { name: 'Shed-Proof Plating', description: 'Absorbs one bad take per day without denting.' },

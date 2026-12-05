@@ -21,7 +21,7 @@ import { createCanvas, loadImage } from '@napi-rs/canvas'
 import { BASE_EQUIPMENT_CATALOG, VARIANT_EQUIPMENT_CATALOG } from '../src/lib/equipment-seed-data'
 import { GEAR_PIECES } from '../src/lib/gear/pieces'
 import { variantKey } from '../src/lib/gear-variants'
-import type { EquipmentRarity } from '../src/db/schema'
+import type { EquipmentCategory, EquipmentRarity } from '../src/db/schema'
 import type { EquipSlotId } from '../src/lib/chassis-loadout'
 import { parseLobsterAvatarConfig, LOBSTER_AVATAR_STYLE } from '../src/lib/lobster-avatar'
 import { lookFromConfig } from '../src/lib/avatar3d/look'
@@ -97,7 +97,7 @@ function parseArgs(argv: string[]): Args {
 interface Piece {
   key: string
   name: string
-  slot: 'head' | 'carapace' | 'claws' | 'legs' | 'antennae' | 'belt'
+  slot: EquipmentCategory
 }
 
 function choosePieces(args: Args): Piece[] {

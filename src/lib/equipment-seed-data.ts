@@ -125,7 +125,7 @@ export const STARTER_EQUIPPED_SLOTS = [
   'carapace',
   'claws-1',
   'claws-2',
-  'head',
+  'face',
   'legs',
   'antennae',
   'belt',

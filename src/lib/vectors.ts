@@ -50,7 +50,7 @@ export const VECTORS: Record<VectorKey, VectorMeta> = {
     label: 'Synapse',
     short: 'SYN',
     description: 'How quickly a signal turns into action.',
-    slots: ['head'],
+    slots: ['head', 'face'],
   },
   ecdysisDiscipline: {
     key: 'ecdysisDiscipline',
@@ -74,6 +74,7 @@ export const SLOT_VECTOR: Record<EquipmentCategory, VectorKey> = {
   belt: 'shellHardness',
   claws: 'pincerTorque',
   head: 'neuralLatency',
+  face: 'neuralLatency',
   legs: 'ecdysisDiscipline',
   antennae: 'depthTolerance',
 }

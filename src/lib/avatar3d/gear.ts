@@ -4,7 +4,7 @@
  */
 import { BoxGeometry, BufferAttribute, BufferGeometry, CatmullRomCurve3, CircleGeometry, Color, ConeGeometry, CylinderGeometry, Group, IcosahedronGeometry, Mesh, MeshPhysicalMaterial, SphereGeometry, TorusGeometry, TubeGeometry, Vector3, type Material } from 'three'
 import type { AvatarAccessory } from '../avatar/traits'
-import type { Hat } from '../gear/types'
+import type { HeadWear } from '../gear/types'
 import type { Rig, SocketInfo } from './rig'
 import { workedSurface } from './materials'
 
@@ -140,8 +140,14 @@ function slouch(r: number, h: number, bend: number, droop: number, back: number)
   return { geo, tip }
 }
 
-/** Every hat's build. A new hat goes here and in HATS (src/lib/gear/types.ts). */
-const HEAD_GEAR: Record<Hat, (socket?: SocketInfo, c?: GearColours, rig?: Rig) => SocketGear> = {
+/** Whether a hat or helmet already occupies the crown, so headsets route behind the head instead. */
+function headOccupied(rig?: Rig): boolean {
+  const head = rig?.sockets.get('head')
+  return Boolean(head?.node.children.length || head?.node.userData?.occupied)
+}
+
+/** Every hat and face accessory build. A new hat goes in HATS, a new face piece in FACE_GEAR (src/lib/gear/types.ts). */
+const HEAD_GEAR: Record<HeadWear, (socket?: SocketInfo, c?: GearColours, rig?: Rig) => SocketGear> = {
   santa_hat: (_s, c) =>
     item('head', (add) => {
       // Plush red, slouching over to one side, a thick fur band and a pom at the tip.
@@ -352,12 +358,18 @@ const HEAD_GEAR: Record<Hat, (socket?: SocketInfo, c?: GearColours, rig?: Rig) =
       knot.translate(0.45, 0.33, 0.3)
       add(knot, cloth(c?.trim ?? '#e0356b'))
     }),
-  headset: (socket, c) =>
+  headset: (socket, c, rig) =>
     item('ears', (add) => {
       const dark = gloss(c ? darker(c.material, 0.35) : '#1c2430')
-      // The band arches from ear to ear over the crown, whatever the head's proportions.
+      // Arch over the crown when bare, or wrap behind the nape when a hat or helmet sits on top.
       const band = new TorusGeometry(1.04, 0.07, 10, 40, Math.PI)
-      band.scale(1, ((socket?.rise ?? socket?.radius ?? 1) / (socket?.radius ?? 1)) * 1.06, 1)
+      if (headOccupied(rig)) {
+        band.rotateX(-Math.PI / 2)
+        band.scale(1, 1, 1.08)
+        band.rotateX(-0.18)
+      } else {
+        band.scale(1, ((socket?.rise ?? socket?.radius ?? 1) / (socket?.radius ?? 1)) * 1.06, 1)
+      }
       add(band, dark)
       for (const side of [1, -1]) {
         const cup = new CylinderGeometry(0.26, 0.26, 0.16, 24)
@@ -467,14 +479,20 @@ const HEAD_GEAR: Record<Hat, (socket?: SocketInfo, c?: GearColours, rig?: Rig) =
       rim.translate(0, -0.35, 0)
       add(rim, canvas)
     }),
-  headset_mic: (socket, c) =>
+  headset_mic: (socket, c, rig) =>
     item('ears', (add) => {
-      // A thin band over the crown, a small ear piece on one side and a fine boom that curves
-      // round the cheek to a mic just off the corner of the mouth.
+      // A thin band over the crown (or behind the head if a hat is worn), a small ear piece on one
+      // side and a fine boom that curves round the cheek to a mic just off the corner of the mouth.
       const dark = gloss(c?.material ?? '#22252c')
       const steel = metal(c?.trim ?? '#a9aeb7', 0.3)
       const band = new TorusGeometry(1.04, 0.03, 8, 48, Math.PI)
-      band.scale(1, ((socket?.rise ?? socket?.radius ?? 1) / (socket?.radius ?? 1)) * 1.06, 1)
+      if (headOccupied(rig)) {
+        band.rotateX(-Math.PI / 2)
+        band.scale(1, 1, 1.08)
+        band.rotateX(-0.18)
+      } else {
+        band.scale(1, ((socket?.rise ?? socket?.radius ?? 1) / (socket?.radius ?? 1)) * 1.06, 1)
+      }
       add(band, steel)
       for (const side of [1, -1]) {
         const pad = new CylinderGeometry(side > 0 ? 0.2 : 0.12, side > 0 ? 0.2 : 0.12, 0.1, 20)
@@ -908,10 +926,10 @@ function glasses(rig: Rig | undefined, c: GearColours | undefined, style: 'wire'
 }
 
 /** Accessories this renderer can already build. */
-export const SUPPORTED_ACCESSORIES = Object.keys(HEAD_GEAR) as Hat[]
+export const SUPPORTED_ACCESSORIES = Object.keys(HEAD_GEAR) as HeadWear[]
 
-/** Mount a hat on its socket, in catalog colours when given. */
-export function equipHat(rig: Rig, hat: Hat, colours?: GearColours): GearItem | null {
+/** Mount a hat or face accessory on its socket, in catalog colours when given. */
+export function equipHat(rig: Rig, hat: HeadWear, colours?: GearColours): GearItem | null {
   const make = HEAD_GEAR[hat]
   if (!make) return null
   const gear = make(rig.sockets.get('ears'), colours, rig)

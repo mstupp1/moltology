@@ -17,7 +17,7 @@ import { olderThanRow } from './keyset'
 import type { ChangelogEntry } from '../changelogs-data'
 import { tryCheckGemMilestones } from './gems'
 import { getPokeState } from './pokes'
-import { GEAR_CATALOG, STARTER_EQUIPMENT_CATALOG_IDS } from '../equipment-seed-data'
+import { GEAR_CATALOG, STARTER_EQUIPMENT_CATALOG_IDS, gearCatalogRow } from '../equipment-seed-data'
 import { ensureGearCatalog } from './gear-catalog'
 import { guestStarterItems } from '../guest-character'
 import { resolveWriteAuth } from './write-auth'
@@ -4041,10 +4041,14 @@ export const getActivityFeedHandler = async ({
 
 function toGearState(row: typeof userGearItems.$inferSelect): GearItemState {
   const look = isLookSlot(row.equippedSlot) ? row.equippedSlot : null
+  let equippedSlot = look ? null : normalizeEquipSlot(row.equippedSlot as EquipSlotId | 'claws' | null)
+  if (equippedSlot === 'head' && gearCatalogRow(row.catalogItemId)?.category === 'face') {
+    equippedSlot = 'face'
+  }
   return {
     id: row.id,
     catalogItemId: row.catalogItemId,
-    equippedSlot: look ? null : normalizeEquipSlot(row.equippedSlot as EquipSlotId | 'claws' | null),
+    equippedSlot,
     vaultIndex: row.vaultIndex ?? null,
     lookSlot: look,
   }

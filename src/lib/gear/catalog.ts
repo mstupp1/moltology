@@ -17,6 +17,7 @@ export const SHAPE_SLOT: Record<GearShape, EquipmentCategory> = {
   helmet: 'head',
   'antenna-fittings': 'antennae',
   hat: 'head',
+  'face-accessory': 'face',
   garment: 'carapace',
   shoes: 'legs',
   'held-prop': 'claws',
@@ -24,6 +25,7 @@ export const SHAPE_SLOT: Record<GearShape, EquipmentCategory> = {
 
 const SLOT_VISUAL_TYPE: Record<EquipmentCategory, ChassisVisualType> = {
   head: 'helm',
+  face: 'helm',
   carapace: 'carapace',
   claws: 'pincer',
   legs: 'greaves',

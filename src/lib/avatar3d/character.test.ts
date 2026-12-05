@@ -8,7 +8,7 @@ import { ALL_EQUIPMENT_CATALOG } from '../equipment-seed-data'
 import { buildCharacter } from './character'
 import { supportsEquipment } from './equipment'
 import { SUPPORTED_ACCESSORIES } from './gear'
-import { HATS } from '../gear/types'
+import { FACE_GEAR, HATS } from '../gear/types'
 import { resolveAvatarTraits, type LobsterAvatarConfig } from '../lobster-avatar'
 import { baselineLook, lookChange, lookFromConfig } from './look'
 import { REACTION_SECONDS } from './motion'
@@ -126,8 +126,8 @@ describe('avatar3d', () => {
     }
   })
 
-  it('has a 3D build for every hat, old accessory hats included', () => {
-    expect([...SUPPORTED_ACCESSORIES].sort()).toEqual([...HATS].sort())
+  it('has a 3D build for every hat and face accessory, old accessory values included', () => {
+    expect([...SUPPORTED_ACCESSORIES].sort()).toEqual([...HATS, ...FACE_GEAR].sort())
     for (const a of AVATAR_ACCESSORIES) if (a !== 'none') expect(SUPPORTED_ACCESSORIES).toContain(a)
   })
 
@@ -139,8 +139,23 @@ describe('avatar3d', () => {
     character.dispose()
   })
 
+  it('wears a hat on head and eyewear or headset on face simultaneously without errors', () => {
+    for (const race of AVATAR_RACES) {
+      for (const faceKey of ['wire-reading-glasses', 'creator-headset'] as const) {
+        const equipment: EquippedAppearance = {
+          head: { visualKey: 'santa-hat', rarity: 'uncommon' },
+          face: { visualKey: faceKey, rarity: 'common' },
+        }
+        const character = buildCharacter({ ...baselineLook(race), equipment })
+        expect(character.rig.sockets.get('head')!.node.children.length).toBeGreaterThan(0)
+        expect(gearMeshes(character.root).length).toBeGreaterThan(1)
+        character.dispose()
+      }
+    }
+  })
+
   it.each(AVATAR_RACES)('builds every catalog item on a %s, attached to the body part it covers', (race) => {
-    const slotsFor = { carapace: ['carapace'], belt: ['belt'], legs: ['legs'], antennae: ['antennae'], head: ['head'], claws: ['claws-1', 'claws-2'] } as const
+    const slotsFor = { carapace: ['carapace'], belt: ['belt'], legs: ['legs'], antennae: ['antennae'], head: ['head'], face: ['face'], claws: ['claws-1', 'claws-2'] } as const
     for (const visual of Object.values(EQUIPMENT_VISUALS)) {
       for (const slot of slotsFor[visual.category]) {
         const equipment: EquippedAppearance = { [slot]: { visualKey: visual.key, rarity: 'common' } }
