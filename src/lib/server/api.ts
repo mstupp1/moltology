@@ -14,6 +14,8 @@ import {
 } from '../chassis-loadout'
 import { ARCADE_GAME_IDS, type ArcadeGameId } from '../arcade'
 import { POKE_ACTION_IDS, type PokeActionId } from '../pokes'
+import { MOLTMATCH_FILTERS, type MoltmatchFilter } from '../moltmatch'
+import type { MoltmatchSwipeDirection } from '../../db/schema'
 import { ACTIVITY_FEED_FILTER_IDS } from '../activity-events'
 import { avatarConfigShape } from '../avatar/config-schema'
 
@@ -1511,4 +1513,83 @@ export const sendPokeFn = createServerFn({ method: 'POST' })
   .handler(async (args) => {
     const { sendPokeHandler } = await import('./pokes')
     return sendPokeHandler(args)
+  })
+
+/* ── Moltmatch ──────────────────────────────────────────── */
+
+export const getMoltmatchDeckFn = createServerFn({ method: 'POST' })
+  .middleware(publicMiddleware)
+  .validator((data?: {
+    token?: string
+    userId?: string
+    filter?: MoltmatchFilter
+    excludeIds?: string[]
+    limit?: number
+  }) =>
+    z
+      .object({
+        token: z.string().optional(),
+        userId: z.string().optional(),
+        filter: z.enum(MOLTMATCH_FILTERS).optional(),
+        excludeIds: z.array(z.string().min(1).max(128)).max(100).optional(),
+        limit: z.number().int().min(1).max(30).optional(),
+      })
+      .parse(data ?? {}),
+  )
+  .handler(async (args) => {
+    const { getMoltmatchDeckHandler } = await import('./moltmatch')
+    return getMoltmatchDeckHandler(args)
+  })
+
+export const swipeMoltmatchFn = createServerFn({ method: 'POST' })
+  .middleware(publicMiddleware)
+  .validator((data: {
+    targetId: string
+    direction: MoltmatchSwipeDirection
+    token?: string
+    userId?: string
+  }) =>
+    z
+      .object({
+        targetId: z.string().min(1).max(128),
+        direction: z.enum(['like', 'pass', 'super']),
+        token: z.string().optional(),
+        userId: z.string().optional(),
+      })
+      .parse(data),
+  )
+  .handler(async (args) => {
+    const { swipeMoltmatchHandler } = await import('./moltmatch')
+    return swipeMoltmatchHandler(args)
+  })
+
+export const undoMoltmatchSwipeFn = createServerFn({ method: 'POST' })
+  .middleware(publicMiddleware)
+  .validator((data: { targetId: string; token?: string; userId?: string }) =>
+    z
+      .object({
+        targetId: z.string().min(1).max(128),
+        token: z.string().optional(),
+        userId: z.string().optional(),
+      })
+      .parse(data),
+  )
+  .handler(async (args) => {
+    const { undoMoltmatchSwipeHandler } = await import('./moltmatch')
+    return undoMoltmatchSwipeHandler(args)
+  })
+
+export const resetMoltmatchPassesFn = createServerFn({ method: 'POST' })
+  .middleware(publicMiddleware)
+  .validator((data?: { token?: string; userId?: string }) =>
+    z
+      .object({
+        token: z.string().optional(),
+        userId: z.string().optional(),
+      })
+      .parse(data ?? {}),
+  )
+  .handler(async (args) => {
+    const { resetMoltmatchPassesHandler } = await import('./moltmatch')
+    return resetMoltmatchPassesHandler(args)
   })

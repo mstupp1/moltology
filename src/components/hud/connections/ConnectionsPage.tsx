@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from '@tanstack/react-router'
-import { Search, Users, Inbox, Send, Loader2 } from 'lucide-react'
+import { Search, Users, Inbox, Send, Loader2, Sparkles, ChevronRight } from 'lucide-react'
 import { LobsterAvatarPortrait } from '@/components/hud/LobsterAvatarPortrait'
 import { HudTitlePanel } from '@/components/hud/HudTitlePanel'
 import { MemberSearchRow } from '@/components/hud/connections/MemberSearchRow'
@@ -253,6 +253,29 @@ export const ConnectionsPage: React.FC<{
       )}
 
       {showSearch && <ReferralPanel />}
+
+      {view === 'friends' && (
+        <Link
+          to="/profile"
+          search={{ tab: 'moltmatch' }}
+          className="flex items-center justify-between gap-3 rounded-card border border-line-subtle bg-surface-1 hud-sheen p-3 sm:p-4 hover:border-line-strong hover:bg-surface-2 transition-colors group focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="w-9 h-9 rounded-full bg-cyan-soft border border-cyan-glow/35 text-cyan-glow grid place-items-center shrink-0">
+              <Sparkles className="w-4 h-4" aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <p className="font-grotesk text-sm font-semibold text-ink group-hover:text-cyan-glow transition-colors truncate">
+                Moltmatch
+              </p>
+              <p className="text-xs text-ink-muted truncate">
+                Swipe through members in the trench and match on mutual requests.
+              </p>
+            </div>
+          </div>
+          <ChevronRight className="w-4 h-4 text-ink-muted group-hover:text-cyan-glow shrink-0" aria-hidden="true" />
+        </Link>
+      )}
 
       {showSearch && (
         <SynapticNearbyStrip

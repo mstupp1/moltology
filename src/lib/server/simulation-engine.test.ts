@@ -13,6 +13,7 @@ import {
   mutateSimulatedPersona,
   simulateConnections,
   simulateRelationships,
+  simulateMoltmatchSwipes,
   DEFAULT_GROWTH_CONFIG,
   getSimulationCandidateModelIds,
   generateSimulationText,
@@ -24,7 +25,17 @@ import {
   formatForumTopicPrompt,
 } from './simulation-engine'
 import { CANONICAL_ALIGNMENT_TASKS } from '../alignment-tasks'
-import { profiles, forumCategories, forumTopics, forumPosts } from '../../db/schema'
+import {
+  profiles,
+  forumCategories,
+  forumTopics,
+  forumPosts,
+  friendships,
+  friendRequests,
+  moltmatchSwipes,
+  suggestionDismissals,
+} from '../../db/schema'
+import { backdateSimulationTick } from './simulation-backdate'
 
 vi.mock('ai', () => ({
   generateText: vi.fn(),
@@ -43,6 +54,8 @@ vi.mock('./simulation-xp', () => ({ awardSimulatedTaskXp: vi.fn().mockResolvedVa
 vi.mock('./db-services', () => ({
   recordForumMentions: vi.fn().mockResolvedValue(['mock-user-id']),
   recordForumReplyNotifications: vi.fn().mockResolvedValue(1),
+  acceptPendingFriendRequest: vi.fn().mockResolvedValue(undefined),
+  createPendingFriendRequest: vi.fn().mockResolvedValue({ requestId: 'req-sim', status: 'pending' }),
 }))
 
 describe('Simulation Engine', () => {
@@ -1070,6 +1083,143 @@ describe('Simulation Engine', () => {
       expect(res.fromUserId).toBe('a')
       expect(res.toUserId).toBe('b')
       expect(mockDb.insert).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('simulateMoltmatchSwipes', () => {
+    it('reciprocates incoming requests into matches and skips capped real members in dry run', async () => {
+      const simA = { id: 'sim-a', handle: 'SimA', larvaId: 'L1', stage: 2, isSimulated: true, simulatedPersona: {} }
+      const simB = { id: 'sim-b', handle: 'SimB', larvaId: 'L2', stage: 2, isSimulated: true, simulatedPersona: {} }
+      const realCapped = { id: 'real-1', handle: 'RealMember', larvaId: 'L9', stage: 2, isSimulated: false }
+
+      let profileCall = 0
+      const mockDb: any = {
+        select: vi.fn().mockReturnThis(),
+        from: vi.fn((table: any) => {
+          if (table === profiles) {
+            profileCall += 1
+            if (profileCall === 1) {
+              return { where: vi.fn().mockResolvedValue([simA, simB]) }
+            }
+            return {
+              where: vi.fn().mockReturnValue({
+                orderBy: vi.fn().mockReturnValue({
+                  limit: vi.fn().mockResolvedValue([realCapped]),
+                }),
+              }),
+            }
+          }
+          if (table === friendships) {
+            return { where: vi.fn().mockResolvedValue([]) }
+          }
+          if (table === friendRequests) {
+            return {
+              where: vi.fn().mockResolvedValue([
+                { id: 'req-incoming', senderId: 'real-1', recipientId: 'sim-a' },
+                // Already 2 pending sim requests to real-1 -> hits MAX_SIM_PENDING_REQUESTS_PER_REAL_MEMBER
+                { id: 'req-cap-1', senderId: 'sim-a', recipientId: 'real-1' },
+                { id: 'req-cap-2', senderId: 'sim-b', recipientId: 'real-1' },
+              ]),
+            }
+          }
+          if (table === moltmatchSwipes || table === suggestionDismissals) {
+            return { where: vi.fn().mockResolvedValue([]) }
+          }
+          return { where: vi.fn().mockResolvedValue([]) }
+        }),
+        insert: vi.fn(),
+        update: vi.fn(),
+      }
+
+      const res = await simulateMoltmatchSwipes(mockDb, DEFAULT_GROWTH_CONFIG, {
+        dryRun: true,
+        rng: () => 0.1,
+      })
+
+      expect(res.matches).toBeGreaterThanOrEqual(1)
+      expect(res.simToRealMatches).toBe(1)
+      expect(res.simToRealLikes).toBe(0)
+      expect(mockDb.insert).not.toHaveBeenCalled()
+    })
+
+    it('writes friendships and swipes when not in dry run', async () => {
+      const { acceptPendingFriendRequest, createPendingFriendRequest } = await import('./db-services')
+      const simA = { id: 'sim-a', handle: 'SimA', larvaId: 'L1', stage: 2, isSimulated: true, simulatedPersona: {} }
+      const simB = { id: 'sim-b', handle: 'SimB', larvaId: 'L2', stage: 2, isSimulated: true, simulatedPersona: {} }
+
+      let profileCall = 0
+      const mockDb: any = {
+        select: vi.fn().mockReturnThis(),
+        from: vi.fn((table: any) => {
+          if (table === profiles) {
+            profileCall += 1
+            if (profileCall === 1) {
+              return { where: vi.fn().mockResolvedValue([simA, simB]) }
+            }
+            return {
+              where: vi.fn().mockReturnValue({
+                orderBy: vi.fn().mockReturnValue({
+                  limit: vi.fn().mockResolvedValue([]),
+                }),
+              }),
+            }
+          }
+          if (table === friendRequests) {
+            return {
+              where: vi.fn().mockResolvedValue([
+                { id: 'req-sim-1', senderId: 'sim-b', recipientId: 'sim-a' },
+              ]),
+            }
+          }
+          return { where: vi.fn().mockResolvedValue([]) }
+        }),
+        insert: vi.fn().mockReturnValue({
+          values: vi.fn().mockReturnValue({
+            onConflictDoUpdate: vi.fn().mockResolvedValue([]),
+          }),
+        }),
+        update: vi.fn().mockReturnValue({
+          set: vi.fn().mockReturnValue({
+            where: vi.fn().mockResolvedValue([]),
+          }),
+        }),
+      }
+
+      const res = await simulateMoltmatchSwipes(mockDb, DEFAULT_GROWTH_CONFIG, {
+        dryRun: false,
+        rng: () => 0.1,
+      })
+
+      expect(res.matches).toBeGreaterThanOrEqual(1)
+      expect(acceptPendingFriendRequest).toHaveBeenCalled()
+      expect(createPendingFriendRequest).not.toHaveBeenCalled()
+      expect(mockDb.insert).toHaveBeenCalled()
+    })
+  })
+
+  describe('backdateSimulationTick', () => {
+    it('backdates friend requests and moltmatch swipes alongside other simulated tables', async () => {
+      const updatedTables: any[] = []
+      const mockDb: any = {
+        update: vi.fn((table: any) => {
+          updatedTables.push(table)
+          return {
+            set: vi.fn().mockReturnValue({
+              where: vi.fn().mockResolvedValue([]),
+            }),
+          }
+        }),
+      }
+
+      await backdateSimulationTick(mockDb, {
+        since: new Date('2026-12-05T10:00:00.000Z'),
+        at: new Date('2026-12-01T10:00:00.000Z'),
+        finishedAt: new Date('2026-12-05T10:05:00.000Z'),
+        simulatedIds: ['sim-1'],
+      })
+
+      expect(updatedTables).toContain(friendRequests)
+      expect(updatedTables).toContain(moltmatchSwipes)
     })
   })
 

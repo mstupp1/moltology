@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { getTableConfig } from 'drizzle-orm/pg-core'
-import { merchVariants, profiles, users, userStats, routines, routineCompletions, routineDaySummaries, routineStreakCarries, activityEvents, changelogs, neonAuthUser, authUser, authSession, authAccount, authVerification, authJwks, aiThreads, aiMessages, aiUsageDailySummaries, blogPosts, blogComments, leads, friendRequests, friendships, suggestionDismissals, memberBonds, notifications, academyTracks, academyCourses, academyTrackCourses, academyModules, academyLessons, academyQuizQuestions, academyEnrollments, academyLessonProgress, academyCertificates, academyCertificateAwards, signupRiskEvents } from './schema'
+import { merchVariants, profiles, users, userStats, routines, routineCompletions, routineDaySummaries, routineStreakCarries, activityEvents, changelogs, neonAuthUser, authUser, authSession, authAccount, authVerification, authJwks, aiThreads, aiMessages, aiUsageDailySummaries, blogPosts, blogComments, leads, friendRequests, friendships, suggestionDismissals, moltmatchSwipes, memberBonds, notifications, academyTracks, academyCourses, academyTrackCourses, academyModules, academyLessons, academyQuizQuestions, academyEnrollments, academyLessonProgress, academyCertificates, academyCertificateAwards, signupRiskEvents } from './schema'
 
 describe('Database Schema & RLS Policies', () => {
   it('stores large Printful variant identifiers without a 32-bit limit', () => {
@@ -32,6 +32,7 @@ describe('Database Schema & RLS Policies', () => {
     expect(friendRequests).toBeDefined()
     expect(friendships).toBeDefined()
     expect(suggestionDismissals).toBeDefined()
+    expect(moltmatchSwipes).toBeDefined()
     expect(memberBonds).toBeDefined()
     expect(notifications).toBeDefined()
     expect(academyTracks).toBeDefined()
@@ -67,6 +68,14 @@ describe('Database Schema & RLS Policies', () => {
       .filter((idx) => idx.config.unique)
       .map((idx) => idx.config.name)
     expect(dismissalUniques).toContain('suggestion_dismissals_viewer_target_uidx')
+    expect(moltmatchSwipes.viewerId).toBeDefined()
+    expect(moltmatchSwipes.targetId).toBeDefined()
+    expect(moltmatchSwipes.direction).toBeDefined()
+    expect(moltmatchSwipes.createdAt).toBeDefined()
+    const moltmatchUniques = getTableConfig(moltmatchSwipes).indexes
+      .filter((idx) => idx.config.unique)
+      .map((idx) => idx.config.name)
+    expect(moltmatchUniques).toContain('moltmatch_swipes_viewer_target_uidx')
     expect(memberBonds.fromUserId).toBeDefined()
     expect(memberBonds.toUserId).toBeDefined()
     expect(memberBonds.kind).toBeDefined()

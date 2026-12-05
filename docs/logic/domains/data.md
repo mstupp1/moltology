@@ -41,7 +41,7 @@ rules:
   - id: data.retention-windows
     title: Lean retention windows
     kind: threshold
-    statement: By default, activity events and read notifications keep 14 days, unread notifications 90, per-task completions 45 (daily counts 400), and Oracle messages 90 days before summarize and archive. The lenient profile relaxes all of them.
+    statement: By default, activity events and read notifications keep 14 days, unread notifications 90, Moltmatch swipes 30, per-task completions 45 (daily counts 400), and Oracle messages 90 days before summarize and archive. The lenient profile relaxes all of them.
     dependsOn: [data.storage-headroom]
     anchors:
       - file: src/lib/data-retention.ts

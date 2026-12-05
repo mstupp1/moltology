@@ -30,6 +30,7 @@ async function main() {
   const votesOnly = args.includes('--votes-only')
   const mutationsOnly = args.includes('--mutations-only')
   const socialOnly = args.includes('--social-only')
+  const moltmatchOnly = args.includes('--moltmatch-only')
   const reviewOnly = args.includes('--review-only')
   const wardrobeOnly = args.includes('--wardrobe-only')
 
@@ -72,6 +73,7 @@ async function main() {
         votesOnly,
         mutationsOnly,
         socialOnly,
+        moltmatchOnly,
         reviewOnly,
         wardrobeOnly,
         schedule,
@@ -99,6 +101,7 @@ async function main() {
         votesOnly,
         mutationsOnly,
         socialOnly,
+        moltmatchOnly,
         reviewOnly,
         wardrobeOnly,
         outPath: preparePath,
@@ -132,6 +135,7 @@ async function main() {
       votesOnly,
       mutationsOnly,
       socialOnly,
+      moltmatchOnly,
       reviewOnly,
       wardrobeOnly,
       at,

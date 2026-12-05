@@ -43,6 +43,10 @@ vi.mock('@/components/hud/connections/ConnectionsPage', () => ({
   ConnectionsPage: ({ view, tab }: { view: string; tab?: string }) => <div>{`connections ${view} ${tab}`}</div>,
 }))
 
+vi.mock('@/components/hud/moltmatch/MoltmatchPage', () => ({
+  MoltmatchPage: () => <div>moltmatch deck</div>,
+}))
+
 vi.mock('@/lib/jwt', () => ({
   getAuthJWTToken: vi.fn().mockResolvedValue('a.b.c'),
 }))
@@ -102,7 +106,7 @@ describe('/profile own-dossier route', () => {
     expect(await screen.findByText('Loading member profile.')).toBeInTheDocument()
   })
 
-  it('links the four profile sections and marks the open one', async () => {
+  it('links the profile sections and marks the open one', async () => {
     vi.mocked(authClient.useSession).mockReturnValue({ data: { user: { id: 'user-1' } } } as any)
     mockSearch = { tab: 'friends' }
     const Component = Route.options.component!
@@ -115,6 +119,7 @@ describe('/profile own-dossier route', () => {
       '/profile?tab=activity',
       '/profile?tab=friends',
       '/profile?tab=requests',
+      '/profile?tab=moltmatch',
     ])
     expect(links[2]).toHaveAttribute('aria-current', 'page')
     expect(await screen.findByText('connections friends friends')).toBeInTheDocument()
@@ -126,6 +131,7 @@ describe('/profile own-dossier route', () => {
     ['activity', 'activity feed'],
     ['incoming', 'connections requests incoming'],
     ['sent', 'connections requests sent'],
+    ['moltmatch', 'moltmatch deck'],
   ])('opens the %s tab', async (tab, text) => {
     vi.mocked(authClient.useSession).mockReturnValue({ data: { user: { id: 'user-1' } } } as any)
     mockSearch = { tab }

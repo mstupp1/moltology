@@ -1198,6 +1198,45 @@ export const suggestionDismissals = pgTable('suggestion_dismissals', {
   }),
 ])
 
+export type MoltmatchSwipeDirection = 'like' | 'pass' | 'super'
+
+/**
+ * Per-viewer Moltmatch swipe history for pass cooldowns, deck reset, undo, and simulation.
+ * Owner-only: a pass never notifies the other member.
+ */
+export const moltmatchSwipes = pgTable('moltmatch_swipes', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  viewerId: text('viewerId').notNull().references(() => profiles.id, { onDelete: 'cascade' }),
+  targetId: text('targetId').notNull().references(() => profiles.id, { onDelete: 'cascade' }),
+  direction: text('direction').$type<MoltmatchSwipeDirection>().notNull(),
+  createdAt: timestamp('createdAt').defaultNow().notNull(),
+}, (table) => [
+  uniqueIndex('moltmatch_swipes_viewer_target_uidx').on(table.viewerId, table.targetId),
+  index('moltmatch_swipes_viewer_created_idx').on(table.viewerId, table.createdAt),
+  pgPolicy('moltmatch_swipes_owner_select_policy', {
+    for: 'select',
+    using: sql`"viewerId" = (NULLIF(current_setting('request.jwt.claims', true), '')::json->>'sub')
+      OR (current_setting('request.jwt.claims', true) IS NULL)`,
+  }),
+  pgPolicy('moltmatch_swipes_owner_insert_policy', {
+    for: 'insert',
+    withCheck: sql`"viewerId" = (NULLIF(current_setting('request.jwt.claims', true), '')::json->>'sub')
+      OR (current_setting('request.jwt.claims', true) IS NULL)`,
+  }),
+  pgPolicy('moltmatch_swipes_owner_update_policy', {
+    for: 'update',
+    using: sql`"viewerId" = (NULLIF(current_setting('request.jwt.claims', true), '')::json->>'sub')
+      OR (current_setting('request.jwt.claims', true) IS NULL)`,
+    withCheck: sql`"viewerId" = (NULLIF(current_setting('request.jwt.claims', true), '')::json->>'sub')
+      OR (current_setting('request.jwt.claims', true) IS NULL)`,
+  }),
+  pgPolicy('moltmatch_swipes_owner_delete_policy', {
+    for: 'delete',
+    using: sql`"viewerId" = (NULLIF(current_setting('request.jwt.claims', true), '')::json->>'sub')
+      OR (current_setting('request.jwt.claims', true) IS NULL)`,
+  }),
+])
+
 /**
  * Typed bonds beyond platform friendships: nest-mates, mentors, and brought-in sponsors.
  * `fromUserId` is the sponsor/mentor for directed kinds; nest-mates store lex-ordered ids.

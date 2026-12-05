@@ -46,6 +46,7 @@ export type RetentionWindows = {
   aiUsageEventsHotDays: number
   aiUsageDailySummaryDays: number
   friendRequestClosedDays: number
+  moltmatchSwipesHotDays: number
   leadsUnconvertedDays: number
   simulatedTelemetryDays: number
 }
@@ -62,6 +63,7 @@ export const LEAN_WINDOWS: RetentionWindows = {
   aiUsageEventsHotDays: 30,
   aiUsageDailySummaryDays: 400,
   friendRequestClosedDays: 30,
+  moltmatchSwipesHotDays: 30,
   leadsUnconvertedDays: 730,
   simulatedTelemetryDays: 14,
 }
@@ -77,6 +79,7 @@ export const LENIENT_WINDOWS: RetentionWindows = {
   aiUsageEventsHotDays: 90,
   aiUsageDailySummaryDays: 1095,
   friendRequestClosedDays: 90,
+  moltmatchSwipesHotDays: 90,
   leadsUnconvertedDays: 1825,
   simulatedTelemetryDays: 90,
 }
@@ -237,6 +240,14 @@ export function buildTablePolicies(windows: RetentionWindows): TableRetentionPol
       hotDays: windows.friendRequestClosedDays,
       deleteAfterDays: windows.friendRequestClosedDays,
       notes: 'Delete rejected/cancelled after the closed window. Accepted rows may drop once a friendship exists.',
+    },
+    {
+      table: 'moltmatch_swipes',
+      retentionClass: 'hot-delete',
+      hotDays: windows.moltmatchSwipesHotDays,
+      deleteAfterDays: windows.moltmatchSwipesHotDays,
+      simulatedDays: windows.simulatedTelemetryDays,
+      notes: 'Moltmatch discovery swipe history (cooldown passes and likes). Delete after the hot window.',
     },
     {
       table: 'routine_completions',

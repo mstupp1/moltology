@@ -174,7 +174,7 @@ import {
 } from '../forum-replies'
 
 /** Public render data contains visuals only, never inventory instances or vault contents. */
-const publicAvatarConfig = sql<LobsterAvatarConfig | null>`CASE WHEN ${profiles.avatarConfig} IS NULL THEN NULL ELSE (${profiles.avatarConfig} - 'accessory' - 'claws' - 'equipment') || jsonb_build_object('equipment', CASE WHEN ${profiles.equipmentVersion} = 1 THEN ${profiles.equippedAppearance} ELSE '{}'::jsonb END) END`
+export const publicAvatarConfig = sql<LobsterAvatarConfig | null>`CASE WHEN ${profiles.avatarConfig} IS NULL THEN NULL ELSE (${profiles.avatarConfig} - 'accessory' - 'claws' - 'equipment') || jsonb_build_object('equipment', CASE WHEN ${profiles.equipmentVersion} = 1 THEN ${profiles.equippedAppearance} ELSE '{}'::jsonb END) END`
 function withCharacterAppearance<
   T extends { avatarConfig?: unknown; equipmentVersion?: number; equippedAppearance?: unknown },
 >(profile: T) {
@@ -4317,7 +4317,7 @@ async function loadMemberEquippedLoadout(dbClient: Db, targetUserId: string) {
   }
 }
 
-async function resolveRelationship(
+export async function resolveRelationship(
   dbClient: Db,
   viewerId: string,
   targetId: string
@@ -4479,7 +4479,7 @@ export async function recordForumReplyNotifications(
   return written
 }
 
-async function insertNotification(
+export async function insertNotification(
   dbClient: Db,
   input: {
     userId: string
@@ -4758,6 +4758,110 @@ export const searchMembersHandler = async ({
 }
 
 
+export async function createPendingFriendRequest(
+  dbClient: Db,
+  sender: { id: string; larvaId?: string | null; handle?: string | null },
+  recipientId: string,
+): Promise<{ requestId: string; status: 'pending' }> {
+  const [created] = await dbClient
+    .insert(friendRequests)
+    .values({
+      senderId: sender.id,
+      recipientId,
+      status: 'pending',
+    })
+    .returning()
+
+  const copy = presentFriendNotification('friend_request', {
+    userId: sender.id,
+    handle: sender.handle,
+    larvaId: sender.larvaId,
+  })
+  await insertNotification(dbClient, {
+    userId: recipientId,
+    kind: 'friend_request',
+    actorUserId: sender.id,
+    title: copy.title,
+    detail: copy.detail,
+    payload: { requestId: created.id, profileId: sender.id },
+    sourceKey: friendRequestSourceKey(created.id),
+  })
+
+  return { requestId: created.id, status: 'pending' }
+}
+
+export async function acceptPendingFriendRequest(
+  dbClient: Db,
+  request: { id: string; senderId: string; recipientId: string },
+  actor?: { id: string; larvaId?: string | null; handle?: string | null } | null,
+): Promise<void> {
+  await dbClient
+    .update(friendRequests)
+    .set({ status: 'accepted', respondedAt: new Date() })
+    .where(eq(friendRequests.id, request.id))
+
+  const resolvedActor =
+    actor ??
+    (
+      await dbClient
+        .select({ id: profiles.id, larvaId: profiles.larvaId, handle: profiles.handle })
+        .from(profiles)
+        .where(eq(profiles.id, request.recipientId))
+        .limit(1)
+    )[0]
+
+  const [userAId, userBId] = normalizeFriendPair(request.senderId, request.recipientId)
+  await dbClient
+    .insert(friendships)
+    .values({ userAId, userBId })
+    .onConflictDoNothing()
+  await Promise.all([userAId, userBId].map((id) => tryCheckGemMilestones(dbClient, id)))
+
+  const copy = presentFriendNotification('friend_accepted', {
+    userId: request.recipientId,
+    handle: resolvedActor?.handle,
+    larvaId: resolvedActor?.larvaId,
+  })
+  await insertNotification(dbClient, {
+    userId: request.senderId,
+    kind: 'friend_accepted',
+    actorUserId: request.recipientId,
+    title: copy.title,
+    detail: copy.detail,
+    payload: { requestId: request.id, profileId: request.recipientId },
+    sourceKey: friendAcceptedSourceKey(request.id),
+  })
+
+  try {
+    const [sender] = await dbClient
+      .select({ id: profiles.id, larvaId: profiles.larvaId, handle: profiles.handle })
+      .from(profiles)
+      .where(eq(profiles.id, request.senderId))
+      .limit(1)
+    if (sender) {
+      await recordConnectionAcceptedEvents(
+        dbClient,
+        { id: request.recipientId, handle: resolvedActor?.handle, larvaId: resolvedActor?.larvaId },
+        { id: sender.id, handle: sender.handle, larvaId: sender.larvaId }
+      )
+    }
+  } catch (err) {
+    console.warn('[acceptPendingFriendRequest] Activity persist error:', err)
+  }
+
+  // Mark the recipient's actionable notification as read
+  await dbClient
+    .update(notifications)
+    .set({ readAt: new Date() })
+    .where(
+      and(
+        eq(notifications.userId, request.recipientId),
+        eq(notifications.sourceKey, friendRequestSourceKey(request.id)),
+        isNull(notifications.readAt)
+      )
+    )
+}
+
 export const sendFriendRequestHandler = async ({
   data,
   context,
@@ -4788,31 +4892,11 @@ export const sendFriendRequestHandler = async ({
     .where(eq(profiles.id, auth.userId))
     .limit(1)
 
-  const [created] = await auth.dbClient
-    .insert(friendRequests)
-    .values({
-      senderId: auth.userId,
-      recipientId: data.recipientId,
-      status: 'pending',
-    })
-    .returning()
-
-  const copy = presentFriendNotification('friend_request', {
-    userId: auth.userId,
-    handle: sender?.handle,
-    larvaId: sender?.larvaId,
-  })
-  await insertNotification(auth.dbClient, {
-    userId: data.recipientId,
-    kind: 'friend_request',
-    actorUserId: auth.userId,
-    title: copy.title,
-    detail: copy.detail,
-    payload: { requestId: created.id, profileId: auth.userId },
-    sourceKey: friendRequestSourceKey(created.id),
-  })
-
-  return { requestId: created.id, status: created.status as string }
+  return createPendingFriendRequest(
+    auth.dbClient,
+    { id: auth.userId, handle: sender?.handle, larvaId: sender?.larvaId },
+    data.recipientId,
+  )
 }
 
 
@@ -4839,11 +4923,6 @@ export const respondFriendRequestHandler = async ({
   }
 
   const nextStatus = data.action === 'accept' ? 'accepted' : 'rejected'
-  await auth.dbClient
-    .update(friendRequests)
-    .set({ status: nextStatus, respondedAt: new Date() })
-    .where(eq(friendRequests.id, request.id))
-
   const [actor] = await auth.dbClient
     .select({ id: profiles.id, larvaId: profiles.larvaId, handle: profiles.handle })
     .from(profiles)
@@ -4851,60 +4930,29 @@ export const respondFriendRequestHandler = async ({
     .limit(1)
 
   if (data.action === 'accept') {
-    const [userAId, userBId] = normalizeFriendPair(request.senderId, request.recipientId)
-    await auth.dbClient
-      .insert(friendships)
-      .values({ userAId, userBId })
-      .onConflictDoNothing()
-    await Promise.all([userAId, userBId].map((id) => tryCheckGemMilestones(auth.dbClient, id)))
-
-    const copy = presentFriendNotification('friend_accepted', {
-      userId: auth.userId,
-      handle: actor?.handle,
-      larvaId: actor?.larvaId,
-    })
-    await insertNotification(auth.dbClient, {
-      userId: request.senderId,
-      kind: 'friend_accepted',
-      actorUserId: auth.userId,
-      title: copy.title,
-      detail: copy.detail,
-      payload: { requestId: request.id, profileId: auth.userId },
-      sourceKey: friendAcceptedSourceKey(request.id),
-    })
-
-    try {
-      const [sender] = await auth.dbClient
-        .select({ id: profiles.id, larvaId: profiles.larvaId, handle: profiles.handle })
-        .from(profiles)
-        .where(eq(profiles.id, request.senderId))
-        .limit(1)
-      if (sender) {
-        await recordConnectionAcceptedEvents(
-          auth.dbClient,
-          { id: auth.userId, handle: actor?.handle, larvaId: actor?.larvaId },
-          { id: sender.id, handle: sender.handle, larvaId: sender.larvaId }
-        )
-      }
-    } catch (err) {
-      console.warn('[respondFriendRequestFn] Activity persist error:', err)
-    }
-  } else {
-    const copy = presentFriendNotification('friend_rejected', {
-      userId: auth.userId,
-      handle: actor?.handle,
-      larvaId: actor?.larvaId,
-    })
-    await insertNotification(auth.dbClient, {
-      userId: request.senderId,
-      kind: 'friend_rejected',
-      actorUserId: auth.userId,
-      title: copy.title,
-      detail: copy.detail,
-      payload: { requestId: request.id, profileId: auth.userId },
-      sourceKey: friendRejectedSourceKey(request.id),
-    })
+    await acceptPendingFriendRequest(auth.dbClient, request, actor)
+    return { requestId: request.id, status: nextStatus }
   }
+
+  await auth.dbClient
+    .update(friendRequests)
+    .set({ status: nextStatus, respondedAt: new Date() })
+    .where(eq(friendRequests.id, request.id))
+
+  const copy = presentFriendNotification('friend_rejected', {
+    userId: auth.userId,
+    handle: actor?.handle,
+    larvaId: actor?.larvaId,
+  })
+  await insertNotification(auth.dbClient, {
+    userId: request.senderId,
+    kind: 'friend_rejected',
+    actorUserId: auth.userId,
+    title: copy.title,
+    detail: copy.detail,
+    payload: { requestId: request.id, profileId: auth.userId },
+    sourceKey: friendRejectedSourceKey(request.id),
+  })
 
   // Mark the recipient's actionable notification as read
   await auth.dbClient
