@@ -14,6 +14,9 @@ const LazyActivityStreamPage = lazy(() =>
 const LazyConnectionsPage = lazy(() =>
   import('@/components/hud/connections/ConnectionsPage').then((m) => ({ default: m.ConnectionsPage }))
 )
+const LazyMoltmatchPage = lazy(() =>
+  import('@/components/hud/moltmatch/MoltmatchPage').then((m) => ({ default: m.MoltmatchPage }))
+)
 
 /** Each section and the tab its link opens, so the address always names a real tab. */
 const SECTIONS: Array<{ id: ProfilePageSection; label: string; tab: ProfilePageTab | undefined }> = [
@@ -21,9 +24,10 @@ const SECTIONS: Array<{ id: ProfilePageSection; label: string; tab: ProfilePageT
   { id: 'activity', label: 'Activity', tab: 'activity' },
   { id: 'friends', label: 'Friends', tab: 'friends' },
   { id: 'requests', label: 'Requests', tab: 'requests' },
+  { id: 'moltmatch', label: 'Moltmatch', tab: 'moltmatch' },
 ]
 
-/** The profile area's section tabs (pass as the band's `sections`): Overview, Activity, Friends, Requests. */
+/** The profile area's section tabs (pass as the band's `sections`): Overview, Activity, Friends, Requests, Moltmatch. */
 export function ProfileSectionNav({ current, requestCount = 0 }: { current: ProfilePageSection; requestCount?: number }) {
   const sections: BandSection<ProfilePageSection>[] = SECTIONS.map((section) => ({
     id: section.id,
@@ -68,6 +72,8 @@ export function ProfileTabsPage({
           <LazyActivityStreamPage />
         ) : section === 'friends' ? (
           <LazyConnectionsPage view="friends" tab="friends" />
+        ) : section === 'moltmatch' ? (
+          <LazyMoltmatchPage />
         ) : (
           <LazyConnectionsPage
             view="requests"

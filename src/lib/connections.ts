@@ -417,14 +417,14 @@ export function toMemberSummary(row: {
 }
 
 /**
- * Your profile (/profile) holds your page, your activity feed, your friends
- * and friend requests. Its `tab` search value picks one of those.
+ * Your profile (/profile) holds your page, your activity feed, your friends,
+ * friend requests, and Moltmatch discovery. Its `tab` search value picks one of those.
  */
-export const PROFILE_PAGE_TABS = ['profile', 'activity', 'requests', ...CONNECTIONS_TABS] as const
+export const PROFILE_PAGE_TABS = ['profile', 'activity', 'requests', 'moltmatch', ...CONNECTIONS_TABS] as const
 export type ProfilePageTab = (typeof PROFILE_PAGE_TABS)[number]
-export type ProfilePageSection = 'profile' | 'activity' | 'friends' | 'requests'
+export type ProfilePageSection = 'profile' | 'activity' | 'friends' | 'requests' | 'moltmatch'
 
-export const PROFILE_PAGE_DESCRIPTION = 'Your profile, your activity, your friends and friend requests.'
+export const PROFILE_PAGE_DESCRIPTION = 'Your profile, your activity, your friends, friend requests, and Moltmatch.'
 
 /**
  * Reads the tab from the address. `feed` is the old name of Activity on /friends.
@@ -432,7 +432,8 @@ export const PROFILE_PAGE_DESCRIPTION = 'Your profile, your activity, your frien
  */
 export function parseProfilePageTab(value: unknown): ProfilePageTab | undefined {
   if (value === 'feed') return 'activity'
-  return value === 'profile' || value === 'activity' || value === 'requests' || isConnectionsTab(value)
+  if (value === 'match') return 'moltmatch'
+  return value === 'profile' || value === 'activity' || value === 'requests' || value === 'moltmatch' || isConnectionsTab(value)
     ? value
     : undefined
 }
@@ -442,5 +443,13 @@ export function profilePageSection(tab: ProfilePageTab | undefined): ProfilePage
   if (tab === 'activity') return 'activity'
   if (tab === 'friends') return 'friends'
   if (tab === 'requests' || tab === 'incoming' || tab === 'sent') return 'requests'
+  if (tab === 'moltmatch') return 'moltmatch'
   return 'profile'
+}
+
+export function moltmatchLocation(): {
+  to: '/profile'
+  search: { tab: 'moltmatch' }
+} {
+  return { to: '/profile', search: { tab: 'moltmatch' } }
 }

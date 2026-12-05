@@ -26,6 +26,27 @@ export const DEFAULT_CONNECTION_CHANCE = 0.22
 export const DEFAULT_BOND_CHANCE = 0.1
 export const DEFAULT_MAX_BONDS_PER_MEMBER = 4
 
+export const DEFAULT_MOLTMATCH_SWIPERS_PER_TICK = 3
+export const DEFAULT_MOLTMATCH_SWIPES_PER_ACTOR = 2
+export const MAX_SIM_PENDING_REQUESTS_PER_REAL_MEMBER = 2
+export const MOLTMATCH_SIM_RECIPROCATE_BASE_CHANCE = 0.72
+export const MOLTMATCH_SIM_LIKE_BASE_CHANCE = 0.58
+
+export function computeSimulatedSwipeLikeChance(input: {
+  actorStage: number
+  targetStage: number
+  affinity?: number | null
+  isReciprocating?: boolean
+}): number {
+  const base = input.isReciprocating
+    ? MOLTMATCH_SIM_RECIPROCATE_BASE_CHANCE
+    : MOLTMATCH_SIM_LIKE_BASE_CHANCE
+  const stageDiff = Math.abs(input.actorStage - input.targetStage)
+  const stageBonus = stageDiff === 0 ? 0.1 : stageDiff === 1 ? 0.04 : -0.08
+  const affinityBonus = (input.affinity ?? 0) * 0.2
+  return Number(Math.min(0.92, Math.max(0.15, base + stageBonus + affinityBonus)).toFixed(4))
+}
+
 export const DEFAULT_JOIN_SOURCE_WEIGHTS: Record<MemberJoinSource, number> = {
   organic: 0.45,
   word_of_mouth: 0.35,

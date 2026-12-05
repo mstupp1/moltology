@@ -5,8 +5,10 @@ import {
   forumPosts,
   forumTopics,
   forumVotes,
+  friendRequests,
   friendships,
   memberBonds,
+  moltmatchSwipes,
   notifications,
   profiles,
 } from '../../db/schema'
@@ -72,6 +74,16 @@ export async function backdateSimulationTick(
     .update(notifications)
     .set({ createdAt: sql`${notifications.createdAt} - ${shift}` })
     .where(and(gte(notifications.createdAt, since), inArray(notifications.actorUserId, ids)))
+
+  await dbClient
+    .update(friendRequests)
+    .set({ createdAt: sql`${friendRequests.createdAt} - ${shift}` })
+    .where(and(gte(friendRequests.createdAt, since), inArray(friendRequests.senderId, ids)))
+
+  await dbClient
+    .update(moltmatchSwipes)
+    .set({ createdAt: sql`${moltmatchSwipes.createdAt} - ${shift}` })
+    .where(and(gte(moltmatchSwipes.createdAt, since), inArray(moltmatchSwipes.viewerId, ids)))
 
   await dbClient
     .update(friendships)

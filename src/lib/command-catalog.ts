@@ -181,6 +181,15 @@ export const COMMAND_CATALOG: CommandCatalogItem[] = [
     keywords: ['friends', 'connections', 'people', 'fellows', 'followers', 'activity', 'activity stream', 'stream', 'feed', 'requests'],
   },
   {
+    id: 'nav-moltmatch',
+    label: 'Moltmatch',
+    category: 'Page',
+    icon: 'connections',
+    to: '/profile',
+    search: { tab: 'moltmatch' },
+    keywords: ['moltmatch', 'match', 'swipe', 'discover', 'friends', 'tinder'],
+  },
+  {
     id: 'nav-premium',
     label: 'Oracle MAX',
     category: 'Page',

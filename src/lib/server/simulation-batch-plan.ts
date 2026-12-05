@@ -48,6 +48,7 @@ type PrepareOptions = Pick<
   | 'votesOnly'
   | 'mutationsOnly'
   | 'socialOnly'
+  | 'moltmatchOnly'
   | 'reviewOnly'
   | 'wardrobeOnly'
 >

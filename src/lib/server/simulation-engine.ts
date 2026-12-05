@@ -3,7 +3,7 @@ import { awardSimulatedTaskXp } from './simulation-xp'
 import fs from 'node:fs'
 import path from 'node:path'
 import { generateText } from 'ai'
-import { eq, desc, or, inArray, sql } from 'drizzle-orm'
+import { eq, desc, or, inArray, sql, and, ne } from 'drizzle-orm'
 import { getDb } from '../../db'
 import { prepareBlogCommentTasks, applyBlogCommentTask, type SimulationPlanBlogCommentTask } from './simulation-blog'
 import { backdateSimulationTick } from './simulation-backdate'
@@ -15,8 +15,11 @@ import {
   forumTopics,
   forumPosts,
   forumVotes,
+  friendRequests,
   friendships,
   memberBonds,
+  moltmatchSwipes,
+  suggestionDismissals,
   type MemberJoinSource,
   type SimulatedPersonaConfig,
 } from '../../db/schema'
@@ -36,7 +39,13 @@ import { slugifyForumTitle } from '../forum-utils'
 import { validateInputGuardrails } from '../ai/guardrails'
 import { normalizeFriendPair } from '../connections'
 import { extractMentionHandles } from '../forum-mentions'
-import { recordForumMentions, recordForumReplyNotifications } from './db-services'
+import {
+  acceptPendingFriendRequest,
+  createPendingFriendRequest,
+  recordForumMentions,
+  recordForumReplyNotifications,
+} from './db-services'
+import { moltmatchPassCutoff } from '../moltmatch'
 import { reviewMemberPosts } from './forum-standing'
 import {
   DEFAULT_BOND_CHANCE,
@@ -44,7 +53,10 @@ import {
   DEFAULT_JOIN_SOURCE_WEIGHTS,
   DEFAULT_MAX_BONDS_PER_MEMBER,
   DEFAULT_MAX_TRAITS_PER_MEMBER,
+  DEFAULT_MOLTMATCH_SWIPERS_PER_TICK,
+  DEFAULT_MOLTMATCH_SWIPES_PER_ACTOR,
   DEFAULT_MUTATION_CHANCE,
+  MAX_SIM_PENDING_REQUESTS_PER_REAL_MEMBER,
   DEFAULT_FORUM_ACTIONS_PER_CYCLE,
   DEFAULT_FORUM_NESTED_REPLY_CHANCE,
   DEFAULT_FORUM_QUOTE_CHANCE,
@@ -52,10 +64,12 @@ import {
   DEFAULT_FORUM_TOPIC_VOTE_RATIO,
   DEFAULT_FORUM_EDIT_CHANCE,
   SIMULATION_MAX_REPLY_DEPTH,
+  actorSelectionWeight,
   applyTraitMutation,
   bondPairKey,
   chooseBondForPair,
   chooseForumReplyTarget,
+  computeSimulatedSwipeLikeChance,
   extractQuoteSnippet,
   formatDiegeticQuoteBlock,
   formatPersonaVoiceBlock,
@@ -1826,8 +1840,285 @@ export async function simulateRelationships(
   }
 }
 
+export interface SimulateMoltmatchResult {
+  likes: number
+  passes: number
+  matches: number
+  simToRealLikes: number
+  simToRealMatches: number
+  actors: number
+  dryRun: boolean
+}
+
+/**
+ * Simulates Moltmatch discovery swipes:
+ * - Reciprocates pending friend requests addressed to simulated members (creating real matches).
+ * - Runs fresh discovery swipes across simulated members and gently toward eligible real members
+ *   (strictly capped at MAX_SIM_PENDING_REQUESTS_PER_REAL_MEMBER).
+ */
+export async function simulateMoltmatchSwipes(
+  dbClient: DbClient,
+  _config = DEFAULT_GROWTH_CONFIG,
+  options: {
+    dryRun?: boolean
+    maxActors?: number
+    rng?: () => number
+  } = {},
+): Promise<SimulateMoltmatchResult> {
+  const rng = options.rng ?? Math.random
+  const dryRun = Boolean(options.dryRun)
+  const members = await listSimulatedMembers(dbClient)
+  if (members.length === 0) {
+    return { likes: 0, passes: 0, matches: 0, simToRealLikes: 0, simToRealMatches: 0, actors: 0, dryRun }
+  }
+
+  const simIds = members.map((m) => m.id)
+  const simById = new Map(members.map((m) => [m.id, m]))
+  const passCutoff = moltmatchPassCutoff()
+
+  const realQuery = dbClient
+    .select({
+      id: profiles.id,
+      handle: profiles.handle,
+      larvaId: profiles.larvaId,
+      stage: profiles.stage,
+      isSimulated: profiles.isSimulated,
+    })
+    .from(profiles)
+    .where(eq(profiles.isSimulated, false)) as any
+
+  const [friendRows, pendingRows, swipeRows, dismissalRows, rawRealRows] = await Promise.all([
+    dbClient
+      .select({ userAId: friendships.userAId, userBId: friendships.userBId })
+      .from(friendships)
+      .where(or(inArray(friendships.userAId, simIds), inArray(friendships.userBId, simIds))),
+    dbClient
+      .select({
+        id: friendRequests.id,
+        senderId: friendRequests.senderId,
+        recipientId: friendRequests.recipientId,
+      })
+      .from(friendRequests)
+      .where(
+        and(
+          eq(friendRequests.status, 'pending'),
+          or(inArray(friendRequests.senderId, simIds), inArray(friendRequests.recipientId, simIds)),
+        ),
+      ),
+    dbClient
+      .select({
+        viewerId: moltmatchSwipes.viewerId,
+        targetId: moltmatchSwipes.targetId,
+        direction: moltmatchSwipes.direction,
+        createdAt: moltmatchSwipes.createdAt,
+      })
+      .from(moltmatchSwipes)
+      .where(inArray(moltmatchSwipes.viewerId, simIds)),
+    dbClient
+      .select({
+        viewerId: suggestionDismissals.viewerId,
+        dismissedUserId: suggestionDismissals.dismissedUserId,
+      })
+      .from(suggestionDismissals)
+      .where(inArray(suggestionDismissals.viewerId, simIds)),
+    typeof realQuery?.limit === 'function'
+      ? realQuery.orderBy(desc(profiles.updatedAt)).limit(40)
+      : realQuery,
+  ])
+
+  const realMembers = (Array.isArray(rawRealRows) ? rawRealRows : []).filter(
+    (row: any) => row && row.id && row.isSimulated === false && !simById.has(row.id),
+  ) as Array<{ id: string; handle: string | null; larvaId: string; stage: number; isSimulated: boolean }>
+  const realById = new Map(realMembers.map((r) => [r.id, r]))
+
+  const friendKeys = new Set(
+    (friendRows || []).map((row) => friendshipPairKey(row.userAId, row.userBId)),
+  )
+  const pendingByPair = new Map<string, string>()
+  const realPendingSimCount = new Map<string, number>()
+
+  for (const req of pendingRows || []) {
+    pendingByPair.set(`${req.senderId}|${req.recipientId}`, req.id)
+    if (simById.has(req.senderId) && !simById.has(req.recipientId)) {
+      realPendingSimCount.set(req.recipientId, (realPendingSimCount.get(req.recipientId) ?? 0) + 1)
+    }
+  }
+
+  const swipedByViewer = new Set<string>()
+  for (const s of swipeRows || []) {
+    if (s.direction !== 'pass' || new Date(s.createdAt) >= passCutoff) {
+      swipedByViewer.add(`${s.viewerId}|${s.targetId}`)
+    }
+  }
+  for (const d of dismissalRows || []) {
+    swipedByViewer.add(`${d.viewerId}|${d.dismissedUserId}`)
+  }
+
+  let likes = 0
+  let passes = 0
+  let matches = 0
+  let simToRealLikes = 0
+  let simToRealMatches = 0
+
+  const recordSwipeRow = async (viewerId: string, targetId: string, direction: 'like' | 'pass') => {
+    if (dryRun) return
+    const now = new Date()
+    await dbClient
+      .insert(moltmatchSwipes)
+      .values({ viewerId, targetId, direction, createdAt: now })
+      .onConflictDoUpdate({
+        target: [moltmatchSwipes.viewerId, moltmatchSwipes.targetId],
+        set: { direction, createdAt: now },
+      })
+  }
+
+  // Phase A: Reciprocate pending incoming requests to simulated members
+  const incomingToSim = (pendingRows || [])
+    .filter((req) => simById.has(req.recipientId) && !swipedByViewer.has(`${req.recipientId}|${req.senderId}`))
+    .slice(0, 4)
+
+  for (const req of incomingToSim) {
+    const actor = simById.get(req.recipientId)
+    if (!actor) continue
+    const senderSim = simById.get(req.senderId)
+    const senderReal = realById.get(req.senderId)
+    const targetStage = senderSim?.stage ?? senderReal?.stage ?? actor.stage
+    const prob = computeSimulatedSwipeLikeChance({
+      actorStage: actor.stage,
+      targetStage,
+      affinity: getAffinity(actor.simulatedPersona, req.senderId),
+      isReciprocating: true,
+    })
+
+    swipedByViewer.add(`${actor.id}|${req.senderId}`)
+    if (rollChance(prob, rng)) {
+      likes += 1
+      matches += 1
+      if (!senderSim) simToRealMatches += 1
+      friendKeys.add(friendshipPairKey(actor.id, req.senderId))
+      pendingByPair.delete(`${req.senderId}|${actor.id}`)
+      if (!dryRun) {
+        await acceptPendingFriendRequest(dbClient, req, actor)
+        await recordSwipeRow(actor.id, req.senderId, 'like')
+      }
+    } else {
+      passes += 1
+      if (!dryRun) {
+        await recordSwipeRow(actor.id, req.senderId, 'pass')
+        // Quietly close sim-to-sim pending requests without notifying real members
+        if (senderSim) {
+          await dbClient
+            .update(friendRequests)
+            .set({ status: 'cancelled', respondedAt: new Date() })
+            .where(eq(friendRequests.id, req.id))
+        }
+      }
+    }
+  }
+
+  // Phase B: Fresh discovery swipes
+  const maxActors = Math.min(members.length, options.maxActors ?? DEFAULT_MOLTMATCH_SWIPERS_PER_TICK)
+  const pool = [...members]
+  const chosenActors: typeof members = []
+  while (chosenActors.length < maxActors && pool.length > 0) {
+    const total = pool.reduce((sum, m) => sum + actorSelectionWeight(m), 0)
+    let cursor = rng() * (total || pool.length)
+    let pickedIdx = 0
+    for (let i = 0; i < pool.length; i++) {
+      cursor -= total > 0 ? actorSelectionWeight(pool[i]!) : 1
+      if (cursor <= 0) {
+        pickedIdx = i
+        break
+      }
+    }
+    chosenActors.push(pool.splice(pickedIdx, 1)[0]!)
+  }
+
+  let simToRealAttempted = false
+  for (const actor of chosenActors) {
+    const candidates: Array<{ id: string; stage: number; isSimulated: boolean }> = []
+    for (const m of members) {
+      if (m.id === actor.id) continue
+      if (friendKeys.has(friendshipPairKey(actor.id, m.id))) continue
+      if (pendingByPair.has(`${actor.id}|${m.id}`)) continue
+      if (swipedByViewer.has(`${actor.id}|${m.id}`)) continue
+      candidates.push({ id: m.id, stage: m.stage, isSimulated: true })
+    }
+
+    if (!simToRealAttempted) {
+      const eligibleReals = realMembers.filter(
+        (r) =>
+          !friendKeys.has(friendshipPairKey(actor.id, r.id)) &&
+          !pendingByPair.has(`${actor.id}|${r.id}`) &&
+          !swipedByViewer.has(`${actor.id}|${r.id}`) &&
+          (realPendingSimCount.get(r.id) ?? 0) < MAX_SIM_PENDING_REQUESTS_PER_REAL_MEMBER,
+      )
+      if (eligibleReals.length > 0) {
+        const pickedReal = eligibleReals[Math.floor(rng() * eligibleReals.length)]!
+        candidates.push({ id: pickedReal.id, stage: pickedReal.stage, isSimulated: false })
+        simToRealAttempted = true
+      }
+    }
+
+    for (let i = 0; i < DEFAULT_MOLTMATCH_SWIPES_PER_ACTOR && candidates.length > 0; i++) {
+      const idx = Math.floor(rng() * candidates.length)
+      const target = candidates.splice(idx, 1)[0]!
+      swipedByViewer.add(`${actor.id}|${target.id}`)
+
+      const prob = computeSimulatedSwipeLikeChance({
+        actorStage: actor.stage,
+        targetStage: target.stage,
+        affinity: getAffinity(actor.simulatedPersona, target.id),
+        isReciprocating: false,
+      })
+
+      if (rollChance(prob, rng)) {
+        likes += 1
+        const reverseId = pendingByPair.get(`${target.id}|${actor.id}`)
+        if (reverseId) {
+          matches += 1
+          if (!target.isSimulated) simToRealMatches += 1
+          friendKeys.add(friendshipPairKey(actor.id, target.id))
+          pendingByPair.delete(`${target.id}|${actor.id}`)
+          if (!dryRun) {
+            await acceptPendingFriendRequest(
+              dbClient,
+              { id: reverseId, senderId: target.id, recipientId: actor.id },
+              actor,
+            )
+            await recordSwipeRow(actor.id, target.id, 'like')
+          }
+        } else {
+          pendingByPair.set(`${actor.id}|${target.id}`, `pending-${actor.id}-${target.id}`)
+          if (!target.isSimulated) {
+            simToRealLikes += 1
+            realPendingSimCount.set(target.id, (realPendingSimCount.get(target.id) ?? 0) + 1)
+          }
+          if (!dryRun) {
+            await createPendingFriendRequest(dbClient, actor, target.id)
+            await recordSwipeRow(actor.id, target.id, 'like')
+          }
+        }
+      } else {
+        passes += 1
+        await recordSwipeRow(actor.id, target.id, 'pass')
+      }
+    }
+  }
+
+  return {
+    likes,
+    passes,
+    matches,
+    simToRealLikes,
+    simToRealMatches,
+    actors: chosenActors.length,
+    dryRun,
+  }
+}
+
 function shouldRunPhase(
-  phase: 'blog' | 'spawn' | 'routines' | 'forum' | 'votes' | 'mutations' | 'social' | 'review' | 'wardrobe',
+  phase: 'blog' | 'spawn' | 'routines' | 'forum' | 'votes' | 'mutations' | 'social' | 'moltmatch' | 'review' | 'wardrobe',
   options: {
     spawnOnly?: boolean
     routinesOnly?: boolean
@@ -1836,6 +2127,7 @@ function shouldRunPhase(
     votesOnly?: boolean
     mutationsOnly?: boolean
     socialOnly?: boolean
+    moltmatchOnly?: boolean
     reviewOnly?: boolean
     wardrobeOnly?: boolean
   }
@@ -1848,6 +2140,7 @@ function shouldRunPhase(
       options.votesOnly ||
       options.mutationsOnly ||
       options.socialOnly ||
+      options.moltmatchOnly ||
       options.reviewOnly ||
       options.wardrobeOnly
   )
@@ -1860,6 +2153,7 @@ function shouldRunPhase(
   if (phase === 'forum') return Boolean(options.forumOnly)
   if (phase === 'votes') return Boolean(options.votesOnly)
   if (phase === 'mutations') return Boolean(options.mutationsOnly)
+  if (phase === 'moltmatch') return Boolean(options.moltmatchOnly || options.socialOnly)
   return Boolean(options.socialOnly)
 }
 
@@ -1876,6 +2170,7 @@ export async function runSimulationCycle(options: {
   votesOnly?: boolean
   mutationsOnly?: boolean
   socialOnly?: boolean
+  moltmatchOnly?: boolean
   reviewOnly?: boolean
   wardrobeOnly?: boolean
   /** Simulated moment for this tick. Rows written are backdated to land at or before it. */
@@ -1886,8 +2181,15 @@ export async function runSimulationCycle(options: {
     return { skipped: true, reason: 'SIMULATION_ENABLED is false' }
   }
 
-  // Fail fast immediately if AI Gateway key is missing
-  assertAiGatewayKey()
+  // Fail fast immediately if AI Gateway key is missing when AI phases are active
+  const usesAi =
+    shouldRunPhase('spawn', options) ||
+    shouldRunPhase('forum', options) ||
+    shouldRunPhase('blog', options) ||
+    shouldRunPhase('review', options)
+  if (usesAi) {
+    assertAiGatewayKey()
+  }
 
   console.log('[SimulationCycle] Starting activity simulation tick...')
   if (options.dryRun) {
@@ -2037,6 +2339,16 @@ export async function runSimulationCycle(options: {
     }
   }
 
+  if (shouldRunPhase('moltmatch', options)) {
+    const moltmatchRes = await simulateMoltmatchSwipes(dbClient, DEFAULT_GROWTH_CONFIG, {
+      dryRun: options.dryRun,
+    })
+    results.moltmatch = moltmatchRes
+    console.log(
+      `[SimulationCycle] ✓ Moltmatch swipes: ${moltmatchRes.likes} likes, ${moltmatchRes.passes} passes, ${moltmatchRes.matches} matches across ${moltmatchRes.actors} actors`
+    )
+  }
+
   // 7. Member post review: scores real members' new posts and adjusts Standing.
   if (shouldRunPhase('review', options)) {
     console.log('[SimulationCycle] Reviewing new posts from members...')
@@ -2161,6 +2473,7 @@ export interface SimulationPlan {
     votesOnly?: boolean
     mutationsOnly?: boolean
     socialOnly?: boolean
+    moltmatchOnly?: boolean
     reviewOnly?: boolean
     wardrobeOnly?: boolean
   }
@@ -2181,6 +2494,7 @@ export interface PrepareSimulationPlanOptions {
   votesOnly?: boolean
   mutationsOnly?: boolean
   socialOnly?: boolean
+  moltmatchOnly?: boolean
   reviewOnly?: boolean
   wardrobeOnly?: boolean
   config?: SimulationGrowthConfig
@@ -2568,6 +2882,7 @@ export async function prepareSimulationPlan(
       votesOnly: Boolean(options.votesOnly),
       mutationsOnly: Boolean(options.mutationsOnly),
       socialOnly: Boolean(options.socialOnly),
+      moltmatchOnly: Boolean(options.moltmatchOnly),
       reviewOnly: Boolean(options.reviewOnly),
       wardrobeOnly: Boolean(options.wardrobeOnly),
     },
@@ -3013,6 +3328,10 @@ export async function applySimulationPlan(
   if (shouldRunPhase('social', plan.options)) {
     results.connection = await simulateConnections(dbClient, config, { dryRun })
     results.relationship = await simulateRelationships(dbClient, config, { dryRun })
+  }
+
+  if (shouldRunPhase('moltmatch', plan.options)) {
+    results.moltmatch = await simulateMoltmatchSwipes(dbClient, config, { dryRun })
   }
 
   // 9. Standing review

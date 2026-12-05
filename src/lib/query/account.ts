@@ -26,6 +26,7 @@ export const accountKeys = {
   friendRequests: (userId: string) => ['account', userId, 'friend-requests'] as const,
   /** Friends, incoming and sent. `variant` separates the page's paged read from the plain summary. */
   connections: (userId: string, variant: string = 'summary') => ['account', userId, 'connections', variant] as const,
+  moltmatch: (userId: string, filter: string = 'all') => ['account', userId, 'moltmatch', filter] as const,
   activity: (userId: string, params: Record<string, unknown>) => ['account', userId, 'activity', params] as const,
   market: (userId: string | null) => ['account', userId ?? 'guest', 'market'] as const,
   /** Oracle skills with this member's access, plus the auto-pick setting. Guests get the catalog. */
@@ -40,7 +41,7 @@ export function invalidateConnections(client: QueryClient): Promise<void> {
   return client.invalidateQueries({
     predicate: (query) => {
       const part = query.queryKey[2]
-      return query.queryKey[0] === 'account' && (part === 'connections' || part === 'member-profile' || part === 'friend-requests')
+      return query.queryKey[0] === 'account' && (part === 'connections' || part === 'member-profile' || part === 'friend-requests' || part === 'moltmatch')
     },
   })
 }

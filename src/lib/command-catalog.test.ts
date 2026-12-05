@@ -55,6 +55,7 @@ describe('command catalog', () => {
       'nav-forum',
       'nav-arcade',
       'nav-friends',
+      'nav-moltmatch',
       'nav-premium',
       'nav-news',
       'nav-profile',
@@ -73,6 +74,8 @@ describe('command catalog', () => {
     expect(filterCommandCatalog('chassis').map((cmd) => cmd.id)).toContain('nav-chassis')
     expect(filterCommandCatalog('news').map((cmd) => cmd.id)).toContain('nav-news')
     expect(filterCommandCatalog('stream').map((cmd) => cmd.id)).toContain('nav-friends')
+    expect(filterCommandCatalog('moltmatch').map((cmd) => cmd.id)).toContain('nav-moltmatch')
+    expect(filterCommandCatalog('swipe').map((cmd) => cmd.id)).toContain('nav-moltmatch')
   })
 
   it('maps isolation to the Isolation Protocols liturgy instead of a removed HUD route', () => {

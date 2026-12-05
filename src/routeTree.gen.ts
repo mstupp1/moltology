@@ -23,6 +23,7 @@ import { Route as GuideRouteImport } from './routes/guide'
 import { Route as LandingRouteImport } from './routes/landing'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as MarketRouteImport } from './routes/market'
+import { Route as MoltmatchRouteImport } from './routes/moltmatch'
 import { Route as MoltmaxRouteImport } from './routes/moltmax'
 import { Route as MoltmaxxingRouteImport } from './routes/moltmaxxing'
 import { Route as NewsDotmdRouteImport } from './routes/news[.]md'
@@ -178,6 +179,11 @@ const LoginRoute = LoginRouteImport.update({
 const MarketRoute = MarketRouteImport.update({
   id: '/market',
   path: '/market',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MoltmatchRoute = MoltmatchRouteImport.update({
+  id: '/moltmatch',
+  path: '/moltmatch',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MoltmaxRoute = MoltmaxRouteImport.update({
@@ -640,6 +646,7 @@ export interface FileRoutesByFullPath {
   '/landing': typeof LandingRoute
   '/login': typeof LoginRoute
   '/market': typeof MarketRoute
+  '/moltmatch': typeof MoltmatchRoute
   '/moltmax': typeof MoltmaxRoute
   '/moltmaxxing': typeof MoltmaxxingRoute
   '/news.md': typeof NewsDotmdRoute
@@ -742,6 +749,7 @@ export interface FileRoutesByTo {
   '/landing': typeof LandingRoute
   '/login': typeof LoginRoute
   '/market': typeof MarketRoute
+  '/moltmatch': typeof MoltmatchRoute
   '/moltmax': typeof MoltmaxRoute
   '/moltmaxxing': typeof MoltmaxxingRoute
   '/news.md': typeof NewsDotmdRoute
@@ -839,6 +847,7 @@ export interface FileRoutesById {
   '/landing': typeof LandingRoute
   '/login': typeof LoginRoute
   '/market': typeof MarketRoute
+  '/moltmatch': typeof MoltmatchRoute
   '/moltmax': typeof MoltmaxRoute
   '/moltmaxxing': typeof MoltmaxxingRoute
   '/news.md': typeof NewsDotmdRoute
@@ -943,6 +952,7 @@ export interface FileRouteTypes {
     | '/landing'
     | '/login'
     | '/market'
+    | '/moltmatch'
     | '/moltmax'
     | '/moltmaxxing'
     | '/news.md'
@@ -1045,6 +1055,7 @@ export interface FileRouteTypes {
     | '/landing'
     | '/login'
     | '/market'
+    | '/moltmatch'
     | '/moltmax'
     | '/moltmaxxing'
     | '/news.md'
@@ -1141,6 +1152,7 @@ export interface FileRouteTypes {
     | '/landing'
     | '/login'
     | '/market'
+    | '/moltmatch'
     | '/moltmax'
     | '/moltmaxxing'
     | '/news.md'
@@ -1245,6 +1257,7 @@ export interface RootRouteChildren {
   LandingRoute: typeof LandingRoute
   LoginRoute: typeof LoginRoute
   MarketRoute: typeof MarketRoute
+  MoltmatchRoute: typeof MoltmatchRoute
   MoltmaxRoute: typeof MoltmaxRoute
   MoltmaxxingRoute: typeof MoltmaxxingRoute
   NewsDotmdRoute: typeof NewsDotmdRoute
@@ -1387,6 +1400,13 @@ declare module '@tanstack/react-router' {
       path: '/market'
       fullPath: '/market'
       preLoaderRoute: typeof MarketRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/moltmatch': {
+      id: '/moltmatch'
+      path: '/moltmatch'
+      fullPath: '/moltmatch'
+      preLoaderRoute: typeof MoltmatchRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/moltmax': {
@@ -2186,6 +2206,7 @@ const rootRouteChildren: RootRouteChildren = {
   LandingRoute: LandingRoute,
   LoginRoute: LoginRoute,
   MarketRoute: MarketRoute,
+  MoltmatchRoute: MoltmatchRoute,
   MoltmaxRoute: MoltmaxRoute,
   MoltmaxxingRoute: MoltmaxxingRoute,
   NewsDotmdRoute: NewsDotmdRoute,
