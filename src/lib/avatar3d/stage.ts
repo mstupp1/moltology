@@ -30,7 +30,10 @@ import { bakedLightTexture, KEY_WITH_PANELS, type SceneLightHint, type StageLigh
 import type { BakeOptions } from './bake'
 import { lookChange, type Avatar3DLook } from './look'
 import { withLoftDetail } from './loft'
-import type { Reaction } from './motion'
+import { REACTION_SECONDS, type Reaction } from './motion'
+import { createSpinFx, type SpinFx } from './spin-fx'
+import { createSpinTracker, NORMAL_DECAY, SPIN_JOY_DECAY, spinJoyVelocity } from './spin-physics'
+import { playSpinWhoosh, unlockSpinSound } from './spin-sound'
 
 export interface StageOptions {
   /** Hold still: no breathing, blinking or drift. */
@@ -297,9 +300,10 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   ground.renderOrder = -1
   ground.receiveShadow = true
   const blobTexture = contactShadowTexture()
+  const blobBaseOpacity = shadowsEnabled ? 0.42 : 0.7
   const blob = new Mesh(
     new PlaneGeometry(1.9, 1.3),
-    new MeshBasicMaterial({ map: blobTexture, transparent: true, depthWrite: false, opacity: shadowsEnabled ? 0.42 : 0.7 }),
+    new MeshBasicMaterial({ map: blobTexture, transparent: true, depthWrite: false, opacity: blobBaseOpacity }),
   )
   blob.rotation.x = -Math.PI / 2
   blob.position.y = 0.002
@@ -322,16 +326,17 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   const primaryFeet = makeFootShadows()
   const solePos = new Vector3()
   const updateFootShadows = (char: Character3D | null, seatY: number, bodyBlob: Mesh, footMeshes: [Mesh, Mesh]) => {
-    if (!char || !shadowsEnabled || Math.abs(seatY) > 0.05) {
+    if (!char || Math.abs(seatY) > 0.05) {
       footMeshes[0].visible = false
       footMeshes[1].visible = false
-      bodyBlob.visible = Boolean(char) && Math.abs(seatY) <= 0.05
+      bodyBlob.visible = false
       return
     }
     bodyBlob.visible = true
     char.root.updateMatrixWorld(true)
     const leg = char.rig.wear?.leg ?? { ankle: 0.12, footLength: 0.35 }
     const tags = ['footL', 'footR'] as const
+    let minLift = Infinity
     for (let i = 0; i < 2; i++) {
       const bone = char.rig.bones.get(tags[i])
       const mesh = footMeshes[i]
@@ -341,11 +346,19 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       }
       solePos.set(0, -leg.ankle, leg.footLength * 0.14).applyMatrix4(bone.matrixWorld)
       const lift = Math.max(0, solePos.y)
-      mesh.visible = lift < 1.2
-      mesh.position.set(solePos.x, 0.0025, solePos.z)
-      mesh.scale.setScalar(1 + lift * 1.5)
-      ;(mesh.material as MeshBasicMaterial).opacity = 0.74 / (1 + lift * 4.5)
+      if (lift < minLift) minLift = lift
+      if (shadowsEnabled) {
+        mesh.visible = lift < 1.2
+        mesh.position.set(solePos.x, 0.0025, solePos.z)
+        mesh.scale.setScalar(1 + lift * 1.5)
+        ;(mesh.material as MeshBasicMaterial).opacity = 0.74 / (1 + lift * 4.5)
+      } else {
+        mesh.visible = false
+      }
     }
+    const airLift = Number.isFinite(minLift) ? minLift : 0
+    bodyBlob.scale.setScalar(1 / (1 + airLift * 0.55))
+    ;(bodyBlob.material as MeshBasicMaterial).opacity = blobBaseOpacity / (1 + airLift * 1.4)
   }
   scene.add(ground, blob)
   const ringTexture = cinematic ? floorRingTexture() : null
@@ -470,7 +483,6 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   let spin = 0
   let velocity = 0
   let dragging = false
-  let lastX = 0
   let lastY = 0
   let disposed = false
   let raf = 0
@@ -566,6 +578,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     for (const e of extras) {
       updateFootShadows(e.character, (e.character.root.userData.seatY as number | undefined) ?? 0, e.blob, e.feet)
     }
+    spinFx?.update(dt)
     // A close portrait would be all halo, so only the whole figure wears it.
     halo.visible = glowing && framing === 'full'
     if (!render) return
@@ -609,7 +622,8 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
         yaw += options.reducedMotion ? delta : delta * (1 - Math.exp(-dt * 6))
         if (!focused && Math.abs(delta) < 1e-3) focusYaw = null
       } else yaw += (spin + velocity) * dt
-      velocity *= Math.exp(-dt * 3)
+      const decay = clock < spinJoyUntil ? SPIN_JOY_DECAY : NORMAL_DECAY
+      velocity *= Math.exp(-dt * decay)
     }
     if (options.reducedMotion) {
       const moving = eye.distanceToSquared(wantPosition) > 1e-6 || aim.distanceToSquared(wantLook) > 1e-6
@@ -643,9 +657,35 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     else character.react('poke')
     wake()
   }
+  let spinFx: SpinFx | null = null
+  const ensureSpinFx = () => {
+    if (!spinFx) spinFx = createSpinFx(scene, { low })
+    return spinFx
+  }
+  const spinTracker = createSpinTracker()
+  let spinJoyUntil = 0
+  let spinJoyStartedAt = -Infinity
+  let spinJoyDir: 1 | -1 = 1
+  let spinJoyTriggeredThisDrag = false
+
+  const triggerSpinJoy = (dir: 1 | -1, rawSpeed: number, boostVelocity: boolean) => {
+    if (!character || options.reducedMotion || !options.interactive || focused) return
+    const intensity = clamp(rawSpeed / 16, 0.85, 1.35)
+    character.react('twirl', dir)
+    ensureSpinFx().burst(character.height, dir, intensity, { x: primaryX, z: primaryZ })
+    playSpinWhoosh(intensity)
+    spinJoyStartedAt = clock
+    spinJoyUntil = clock + REACTION_SECONDS.twirl
+    spinJoyDir = dir
+    spinJoyTriggeredThisDrag = true
+    if (boostVelocity) velocity = spinJoyVelocity(yaw, dir, rawSpeed)
+    wake()
+  }
+
   const onDown = (e: PointerEvent) => {
     touches.set(e.pointerId, { x: e.clientX, y: e.clientY })
     canvas.setPointerCapture(e.pointerId)
+    if (!options.reducedMotion) unlockSpinSound()
     if (touches.size === 2) {
       // Two fingers: pinch to zoom.
       pinch = { span: span() || 1, zoom }
@@ -657,9 +697,10 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     press = { x: e.clientX, y: e.clientY, at: performance.now(), moved: 0 }
     // The visitor takes over the turn; the close-up stays.
     focusYaw = null
-    lastX = e.clientX
     lastY = e.clientY
     velocity = 0
+    spinJoyTriggeredThisDrag = false
+    spinTracker.begin(e.clientX, performance.now())
   }
   const onMove = (e: PointerEvent) => {
     const touch = touches.get(e.pointerId)
@@ -672,15 +713,18 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       return
     }
     if (!dragging) return
-    const dx = e.clientX - lastX
     const dy = e.clientY - lastY
-    lastX = e.clientX
     lastY = e.clientY
-    if (press) press.moved += Math.abs(dx) + Math.abs(dy)
-    yaw += dx * 0.01
-    velocity = dx * 0.6
+    const now = performance.now()
+    const sample = spinTracker.move(e.clientX, now)
+    if (press) press.moved += Math.abs(sample.dx) + Math.abs(dy)
+    yaw += sample.dx * 0.01
+    velocity = sample.velocity
     // A mouse can also tilt the view; on a touch screen an up and down drag scrolls the page.
     if (e.pointerType === 'mouse') tilt = clamp(tilt + dy * 0.005, TILT_MIN, TILT_MAX)
+    if (sample.triggerMidDrag && !spinJoyTriggeredThisDrag && clock >= spinJoyUntil - 0.15 && !focused) {
+      triggerSpinJoy(sample.dir, Math.abs(sample.velocity), false)
+    }
   }
   const onUp = (e: PointerEvent) => {
     touches.delete(e.pointerId)
@@ -688,7 +732,12 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     if (!dragging) return
     dragging = false
     const now = performance.now()
-    if (e.type === 'pointerup' && press && press.moved < 6 && now - press.at < 350) {
+    if (e.type === 'pointercancel') {
+      velocity *= 0.5
+      press = null
+      return
+    }
+    if (press && press.moved < 6 && now - press.at < 350) {
       if (now - lastTap < 320) {
         // Double tap: in close, or back out.
         zoom = zoom > 1.3 ? 1 : 1.9
@@ -698,6 +747,17 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       } else {
         lastTap = now
         tap(e)
+      }
+    } else {
+      const released = spinTracker.end(now)
+      velocity = released.velocity
+      if (spinJoyTriggeredThisDrag && clock - spinJoyStartedAt < 0.45 && !focused) {
+        const dir = Math.abs(released.velocity) >= 2 ? released.dir : spinJoyDir
+        const rawSpeed = Math.max(Math.abs(released.velocity), 14)
+        velocity = spinJoyVelocity(yaw, dir, rawSpeed)
+        wake()
+      } else if (released.triggerRelease && clock >= spinJoyUntil - 0.15 && !focused) {
+        triggerSpinJoy(released.dir, Math.abs(released.velocity), true)
       }
     }
     press = null
@@ -784,6 +844,9 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     react(kind, side) {
       if (options.reducedMotion) return
       character?.react(kind, side)
+      if (kind === 'twirl' && options.interactive && character) {
+        ensureSpinFx().burst(character.height, side ?? 1, 1, { x: primaryX, z: primaryZ })
+      }
       wake()
     },
     setSwim(on) {
@@ -888,7 +951,9 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
         dither(built.root)
         scene.add(built.root)
         built.bake(renderer, options.bake ?? (low && !options.manual ? { directions: 24, size: 384 } : undefined))
-        const shadow = new Mesh(blob.geometry.clone(), (blob.material as MeshBasicMaterial).clone())
+        const shadowMat = (blob.material as MeshBasicMaterial).clone()
+        shadowMat.opacity = blobBaseOpacity
+        const shadow = new Mesh(blob.geometry.clone(), shadowMat)
         shadow.rotation.x = -Math.PI / 2
         shadow.position.set(m.x, 0.002, m.z ?? 0)
         scene.add(shadow)
@@ -949,6 +1014,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       character?.dispose()
       clearExtras()
       if (props) freeProps(props)
+      spinFx?.dispose()
       env.dispose()
       blobTexture.dispose()
       footShadowTex.dispose()

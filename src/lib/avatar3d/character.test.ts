@@ -328,6 +328,75 @@ describe('avatar3d', () => {
     character.dispose()
   })
 
+  it('keeps feet and legs completely stationary while rotating the character', () => {
+    for (const race of AVATAR_RACES) {
+      const turned = buildCharacter({ ...baselineLook(race), temperament: 'calm' })
+      const still = buildCharacter({ ...baselineLook(race), temperament: 'calm' })
+      const legBones = ['thighL', 'shinL', 'footL', 'thighR', 'shinR', 'footR'] as const
+      let t = 0
+      for (let i = 0; i < 60; i++) {
+        t += 1 / 60
+        turned.root.rotation.y += 0.14
+        turned.update(1 / 60, t, true)
+        still.update(1 / 60, t, true)
+        for (const name of legBones) {
+          const a = turned.rig.bone(name)
+          const b = still.rig.bone(name)
+          expect(a.position.distanceTo(b.position), `${race} ${name} f${i}`).toBeLessThan(1e-6)
+          expect(a.quaternion.angleTo(b.quaternion), `${race} ${name} f${i}`).toBeLessThan(1e-6)
+        }
+      }
+      turned.dispose()
+      still.dispose()
+    }
+  })
+
+  it('jumps high with happy eyes and smiling mouth during twirl, then restores expression and pose', () => {
+    for (const race of AVATAR_RACES) {
+      const character = buildCharacter({ ...baselineLook(race), pose: 'rest', expression: 'angry' })
+      const footL = character.rig.bone('footL')
+      const mouth = character.rig.bone('mouthOpen')
+      const lidUp = character.rig.bone('lidUpL')
+      const lidLo = character.rig.bone('lidLoL')
+      const restBones = [...character.rig.bones.values()].map((b) => b.quaternion.clone())
+
+      character.update(0, 0, false)
+      character.root.updateMatrixWorld(true)
+      const restFootY = footL.getWorldPosition(new Vector3()).y
+      const angryUp = lidUp.quaternion.clone()
+      const angryLo = lidLo.quaternion.clone()
+
+      character.react('twirl', 1)
+      let t = 0
+      let maxFootLift = 0
+      let sawMouthOpen = false
+      let maxUpShift = 0
+      let maxLoShift = 0
+      const steps = Math.ceil((REACTION_SECONDS.twirl + 0.35) / 0.04)
+      for (let i = 0; i < steps; i++) {
+        character.update(0.04, (t += 0.04), true)
+        character.root.updateMatrixWorld(true)
+        maxFootLift = Math.max(maxFootLift, footL.getWorldPosition(new Vector3()).y - restFootY)
+        if (mouth.visible) sawMouthOpen = true
+        maxUpShift = Math.max(maxUpShift, lidUp.quaternion.angleTo(angryUp))
+        maxLoShift = Math.max(maxLoShift, lidLo.quaternion.angleTo(angryLo))
+      }
+
+      expect(maxFootLift, race).toBeGreaterThan(0.24)
+      expect(sawMouthOpen, race).toBe(true)
+      expect(maxUpShift, race).toBeGreaterThan(0.15)
+      expect(maxLoShift, race).toBeGreaterThan(0.15)
+
+      character.update(0, t, false)
+      expect(mouth.visible, race).toBe(false)
+      expect(lidUp.quaternion.angleTo(angryUp), race).toBeLessThan(1e-3)
+      expect(lidLo.quaternion.angleTo(angryLo), race).toBeLessThan(1e-3)
+      const endBones = [...character.rig.bones.values()].map((b) => b.quaternion.clone())
+      expect(Math.max(...endBones.map((q, i) => q.angleTo(restBones[i]!))), race).toBeLessThan(1e-3)
+      character.dispose()
+    }
+  })
+
   it('plays a reaction and then returns to the pose it was holding', () => {
     const character = buildCharacter({ ...baselineLook('lobster'), pose: 'wave' })
     const pose = () => [...character.rig.bones.values()].map((b) => b.quaternion.clone())

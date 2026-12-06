@@ -21,7 +21,7 @@ describe('rehearsal and clipping', () => {
         cues.push({ t, react: { kind: 'poke' } })
         t += 0.8
       }
-      for (const kind of ['doubletake', 'jawdrop', 'sigh', 'laugh', 'recoil', 'facepalm', 'stare'] as const) {
+      for (const kind of ['twirl', 'doubletake', 'jawdrop', 'sigh', 'laugh', 'recoil', 'facepalm', 'stare'] as const) {
         cues.push({ t, react: { kind, side: -1 } })
         t += REACTION_SECONDS[kind] + 0.2
       }
