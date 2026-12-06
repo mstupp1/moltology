@@ -13,7 +13,7 @@ interface StageStrataProps {
   onSelectStage: (stageNum: number) => void
 }
 
-/** Full-bleed stage portraits with a shared detail section below. */
+/** Stage illustrations with a shared detail section below. */
 export function StageStrata({ currentIndex, selectedStage, onSelectStage }: StageStrataProps) {
   const currentStage = PIPELINE_CLEARANCES[currentIndex].stageNum
   const rowRef = useRef<HTMLElement>(null)
@@ -58,13 +58,13 @@ export function StageStrata({ currentIndex, selectedStage, onSelectStage }: Stag
             <img
               src={getAssetUrl(STAGE_ART[stage.stageNum])}
               alt=""
-              width={1536}
-              height={1024}
+              width={1254}
+              height={1254}
               loading="lazy"
               decoding="async"
-              className="absolute inset-0 -z-20 h-full w-full object-cover object-right motion-safe:transition-transform motion-safe:duration-500 motion-safe:group-hover:scale-105 motion-safe:group-focus-visible:scale-105"
+              className="absolute inset-x-0 top-[45%] -z-20 h-auto w-full -translate-y-1/2 [mask-image:linear-gradient(to_bottom,transparent,black_12%,black_82%,transparent)] motion-safe:transition-transform motion-safe:duration-500 motion-safe:group-hover:scale-105 motion-safe:group-focus-visible:scale-105"
             />
-            <span aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-t from-abyss via-abyss/60 to-transparent" />
+            <span aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-t from-abyss via-abyss/85 via-25% to-transparent to-60%" />
             <span className="absolute inset-x-0 top-0 h-20 -z-10 bg-gradient-to-b from-abyss/70 to-transparent" aria-hidden="true" />
             <span className={cn('eyebrow absolute left-4 right-4 top-4', accent.text)}>
               Stage {stage.stageNum}
