@@ -1,7 +1,7 @@
 /**
  * Builds one character from a look and keeps it alive: pose changes with a little wind-up and
- * overshoot, breathing, blinking, feet that step round as it turns, and springy antennae, tail,
- * claws and hats. Changing the look rebuilds the character; changing the pose only retargets bones.
+ * overshoot, breathing, blinking, and springy antennae, tail, claws and hats. Changing the look
+ * rebuilds the character; changing the pose only retargets bones.
  */
 import { Box3, BufferAttribute, Mesh, Quaternion, SkinnedMesh, Vector3, Vector4, type Group, type Material, type Object3D, type WebGLRenderer } from 'three'
 import type { AvatarPose, AvatarTemperament } from '../avatar/traits'
@@ -13,7 +13,7 @@ import { BODY, bodySpheres, SWINGS, type BodySphere } from './collide'
 import { buildOccluders, buildSprings, type Spring } from './flex'
 import { bakeWorkPos, buildMaterials, disposeMaterials, repaintMaterials, setShellCore, shadeWith } from './materials'
 import { faceSpec, sideOf, type FaceName, type FaceSpec, type SideFace } from './faces'
-import { arc, GESTURE_SECONDS, gestureCurve, holdCurve, hops, jitter, jump, legTap, MOODS, REACTION_SECONDS, type Gesture, type Mood, type Reaction } from './motion'
+import { arc, GESTURE_SECONDS, gestureCurve, holdCurve, hops, jitter, jump, legTap, MOODS, REACTION_SECONDS, twirlJump, type Gesture, type Mood, type Reaction } from './motion'
 import { blendMouth, LIP_TUBE, MOUTH_HOLE, MOUTH_PARAMS, mouthParams, type MouthParams, type MouthShape } from './mouth-shapes'
 import { POSES, poseExtras, poseTargets } from './poses'
 import { aimQuaternion, Rig, type MaterialSlot } from './rig'
@@ -39,10 +39,6 @@ const LAGS: [RegExp, number][] = [
 ]
 const MAX_LAG = 0.12
 const lagOf = (name: string) => LAGS.find(([test]) => test.test(name))?.[1] ?? 0
-/** How long one step takes when the feet catch up with a turn. */
-const STEP_SECONDS = 0.26
-/** How far the body turns past its feet before one of them steps round. */
-const STEP_AFTER = 0.32
 /**
  * Springs for each link of an antenna, base to tip: looser toward the tip, damped lightly enough
  * that it wobbles a couple of times before it settles. `kick` is how hard a flick moves it.
@@ -60,6 +56,7 @@ const REACTION_KICK: Record<Reaction, number> = {
   equip: 0.7,
   snap: 0.35,
   celebrate: 0.5,
+  twirl: 1.1,
   doubletake: 1,
   jawdrop: 0.6,
   sigh: 0.3,
@@ -83,8 +80,6 @@ export function poseEase(p: number): number {
   return 1 + (c1 + 1) * q * q * q + c1 * q * q
 }
 
-/** An angle brought into -PI..PI. */
-const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
 const X = new Vector3(1, 0, 0)
 const Zaxis = new Vector3(0, 0, 1)
 const Yaxis = new Vector3(0, 1, 0)
@@ -466,18 +461,15 @@ export function buildCharacter(look: Avatar3DLook): Character3D {
   const thighQ = new Quaternion()
   const shinQ = new Quaternion()
   const inv = new Quaternion()
-  const twistQ = new Quaternion()
   const footQ = new Quaternion()
-  /** `twist` turns where the foot stands (and the way it points) round the character's middle. */
   const toeQ = new Quaternion()
   /**
    * `toe` (radians) rolls the foot up onto its toes: the heel lifts, the ankle rises with it and the
    * toes stay on the ground, as in a step or a push off.
    */
-  const solveLeg = (leg: (typeof legs)[number], offset: Vector3, lift: number, twist = 0, toe = 0) => {
+  const solveLeg = (leg: (typeof legs)[number], offset: Vector3, lift: number, toe = 0) => {
     hipAt.copy(leg.thigh.position).applyQuaternion(pelvisBone.quaternion).add(pelvisBone.position)
-    twistQ.setFromAxisAngle(Yaxis, twist)
-    reach.copy(leg.ankle).applyQuaternion(twistQ).add(offset)
+    reach.copy(leg.ankle).add(offset)
     reach.y += lift + Math.sin(Math.max(toe, 0)) * leg.lower * TOE_REACH
     reach.sub(hipAt)
     const far = reach.length()
@@ -496,7 +488,7 @@ export function buildCharacter(look: Avatar3DLook): Character3D {
     leg.thigh.quaternion.copy(inv.copy(pelvisBone.quaternion).invert()).multiply(thighQ)
     leg.shin.quaternion.copy(inv.copy(thighQ).invert()).multiply(shinQ)
     toeQ.setFromAxisAngle(X, -toe)
-    leg.foot.quaternion.copy(inv.copy(shinQ).invert()).multiply(footQ.copy(twistQ).multiply(toeQ).multiply(leg.footQ))
+    leg.foot.quaternion.copy(inv.copy(shinQ).invert()).multiply(footQ.copy(toeQ).multiply(leg.footQ))
   }
 
   // Loose parts lag behind the body and spring back: each antenna link by link, the tail fan,
@@ -534,11 +526,6 @@ export function buildCharacter(look: Avatar3DLook): Character3D {
     springs.push({ node: socket.node, tip: new Vector3(0, Math.max(socket.radius, 0.12), 0), stiffness: 160, damping: 9.5, limit: 0.17, kick: 0.3 })
   }
   const spring = buildSprings(springs)
-  // Where each foot is planted, as a turn of the whole character, and the step it is taking.
-  const feet = {
-    L: { yaw: null as number | null, step: null as { from: number; to: number; start: number } | null },
-    R: { yaw: null as number | null, step: null as { from: number; to: number; start: number } | null },
-  }
 
   let pose: AvatarPose = look.pose
   let targets = poseTargets(rig, POSES[pose])
@@ -630,6 +617,21 @@ export function buildCharacter(look: Avatar3DLook): Character3D {
   // The face it is pulling (faces.ts): the lids and brows it was built with, where they are now and
   // where they are heading. Lid bones are rebuilt from their base turn so a lid can roll as well as open.
   const ownFace = faceSpec('own', look.expression)
+  const twirlAirFace: FaceSpec = {
+    lids: { up: 58, lo: 38, roll: 0, browTilt: 0, browLift: 0.02 },
+    antennae: -0.18,
+    mouth: 0,
+    round: 0,
+    bright: 0.75,
+  }
+  const twirlBeamFace: FaceSpec = {
+    lids: { up: 50, lo: 28, roll: 0, browTilt: 0, browLift: 0.018 },
+    antennae: -0.12,
+    mouth: 0,
+    round: 0,
+    bright: 0.55,
+  }
+  let baseFace: FaceSpec = ownFace
   let faceWant: FaceSpec = ownFace
   const faceBuilt = { L: sideOf(ownFace, 'L'), R: sideOf(ownFace, 'R') }
   const faceNow = { L: { ...faceBuilt.L }, R: { ...faceBuilt.R }, antennae: 0, mouth: 0, round: 0, bright: 0 }
@@ -972,6 +974,14 @@ export function buildCharacter(look: Avatar3DLook): Character3D {
     if (!idle || progress >= 1 + MAX_LAG / POSE_SECONDS) transition = null
     for (const { node, rest } of sockets) node.quaternion.copy(rest)
     // The face: lids and brows blend toward the one asked for (held still, they land on it).
+    if (!idle) {
+      faceWant = baseFace
+    } else if (reaction?.kind === 'twirl') {
+      const pFace = reaction.start === null ? 0 : (time - reaction.start) / REACTION_SECONDS.twirl
+      faceWant = pFace < 0.45 ? twirlAirFace : pFace < 0.9 ? twirlBeamFace : baseFace
+    } else {
+      faceWant = baseFace
+    }
     blendFace(idle ? 1 - Math.exp(-dt * 13) : 1)
     for (const l of lidBase) {
       const n = faceNow[l.tag]
@@ -1072,9 +1082,9 @@ export function buildCharacter(look: Avatar3DLook): Character3D {
       // Eyes: follow the pointer when there is one, otherwise glance about now and then.
       let wantYaw = 0
       let wantPitch = 0
-      // A stare locks the eyes on the camera, whatever they were following.
+      // A stare locks the eyes on the camera, whatever they were following; a twirl keeps gaze cheerful and centered.
       const staring = reaction?.kind === 'stare'
-      const target = staring ? CAMERA : pointer
+      const target = staring ? CAMERA : reaction?.kind === 'twirl' ? null : pointer
       if (target) {
         const turned = Math.atan2(Math.sin(rig.root.rotation.y), Math.cos(rig.root.rotation.y))
         const facing = staring ? 1 : Math.max(0, 1 - Math.abs(turned) / 1.9)
@@ -1646,6 +1656,50 @@ export function buildCharacter(look: Avatar3DLook): Character3D {
           closed = Math.max(closed * (1 - k), 0.42 * k, slow)
           browUp -= 0.004 * k
           dy -= 0.006 * k * legLength
+        } else if (reaction.kind === 'twirl') {
+          // Joyous fast-spin leap: quick crouch, spring high into the air, claws flung wide & pumping,
+          // middle legs fluttering, happy feet kicking, beaming smile and bright smiling eyes.
+          const j = twirlJump(p, 0.24 / legLength, 0.18)
+          dy += j.body * legLength
+          lift = j.feet * legLength
+          toe = j.toe * JUMP_TOE * 1.4
+          const airborne = p > 0.14 && p < 0.72 ? holdCurve((p - 0.14) / 0.58, 0.16, 0.24) : 0
+          const joy = holdCurve(p, 0.08, 0.16)
+          const armsUp = holdCurve(p, 0.12, 0.22)
+          const smile = holdCurve(p, 0.06, 0.12)
+          overlay('chest', X, 0.16 * j.lean - 0.12 * airborne)
+          overlay('chest', Zaxis, reaction.side * 0.08 * airborne + Math.sin(p * Math.PI * 6) * 0.03 * joy)
+          overlay('pelvis', Zaxis, -reaction.side * 0.05 * airborne)
+          for (const [tag, sd] of [['L', 1], ['R', -1]] as const) {
+            if (j.lean > 0) overlay(`arm${tag}`, Zaxis, sd * 0.16 * j.lean)
+            const pump = Math.sin(p * Math.PI * 8 + (sd > 0 ? 0 : Math.PI * 0.4))
+            if (armsUp > 0.001) {
+              aim(`arm${tag}`, aimAt.set(sd * 0.96, 0.44 + 0.1 * pump, 0.22), 0.82 * armsUp)
+              aim(`forearm${tag}`, aimAt.set(sd * 0.56, 0.8, 0.24), 0.78 * armsUp)
+              overlay(`thumb${tag}`, Zaxis, -sd * (0.45 + 0.12 * Math.max(0, pump)) * armsUp)
+            }
+            overlay(`antenna${tag}`, X, -0.22 * airborne + Math.sin(p * 32 + sd) * 0.08 * joy)
+          }
+          if (airborne > 0.05) {
+            const kick = Math.sin(p * Math.PI * 10)
+            strideLift.L = Math.max(0, kick) * 0.07 * legLength * airborne
+            strideLift.R = Math.max(0, -kick) * 0.07 * legLength * airborne
+            strideAt.L.z = kick * 0.06 * legLength * airborne
+            strideAt.R.z = -kick * 0.06 * legLength * airborne
+          }
+          for (const leg of sideLegs) {
+            const flutter = Math.sin(p * 42 - leg.k * 1.4 + (leg.s > 0 ? 0 : Math.PI))
+            legPose(leg, 0.16 * flutter * joy, (0.18 + 0.14 * Math.max(0, flutter)) * joy, 0.24 * airborne + 0.1 * joy, 0.12 * airborne)
+          }
+          overlay('tail', X, -0.18 * airborne + Math.sin(p * 26) * 0.18 * joy)
+          fanSpread += 0.16 * joy
+          fanCurl = joy
+          bright = Math.max(bright, 0.75 * smile)
+          mouthOpen = Math.max(mouthOpen, (0.92 + 0.12 * Math.abs(Math.sin(p * Math.PI * 6))) * smile)
+          mouthRound = 0
+          browUp += 0.014 * smile
+          eyePitch -= 8 * airborne
+          closed *= 1 - smile
         } else {
           // Celebrate: claws up and two jumps.
           // Two real jumps: crouch, spring off the toes, tuck, land on bent knees.
@@ -1842,39 +1896,19 @@ export function buildCharacter(look: Avatar3DLook): Character3D {
       if (curl) overlay(name, X, curl)
     })
     for (const e of eyeSockets) e.bone.scale.set(e.base.x * (1 - squash * 0.4), e.base.y * (1 + squash), e.base.z)
-    // Feet stay planted while the body turns above them; once it has turned far enough, one
-    // steps round to catch up, then the other.
-    const turned = rig.root.rotation.y
+    // Feet stay stationary on turns, only moving for pose shifts, jumps, walks, and runs.
     for (const leg of legs) {
-      const f = feet[leg.tag]
-      const other = feet[leg.tag === 'L' ? 'R' : 'L']
-      let raise = 0
-      // Walking, the feet go wherever the body faces: the stride does the stepping.
-      if (!idle || f.yaw === null || walk.w > 0.2) {
-        f.yaw = turned
-        f.step = null
-      } else if (f.step) {
-        const p = (time - f.step.start) / STEP_SECONDS
-        if (p >= 1) {
-          f.yaw = f.step.to
-          f.step = null
-        } else {
-          const s = p * p * (3 - 2 * p)
-          f.yaw = f.step.from + wrap(f.step.to - f.step.from) * s
-          raise = arc(p) * 0.1 * legLength
-        }
-      } else {
-        const behind = wrap(turned - f.yaw)
-        // Never let the legs wind up too far, however fast it is spun.
-        if (Math.abs(behind) > 1.1) f.yaw = wrap(turned - Math.sign(behind) * 1.1)
-        if (Math.abs(behind) > STEP_AFTER && !other.step) f.step = { from: f.yaw, to: turned + Math.sign(behind) * 0.08, start: time }
-      }
       const step = leg.tag === 'L' ? stepL : stepR
       // A stepping foot peels off heel first and sets down flat.
-      const peel = (raise + step) / legLength
+      const peel = step / legLength
       footAt.copy(leg.tag === 'L' ? extra.footL : extra.footR).add(strideAt[leg.tag])
       const stride = strideLift[leg.tag]
-      solveLeg(leg, footAt, lift + raise + step + stride, wrap(f.yaw - turned), toe + Math.min((peel + stride / legLength) * 3, 0.35) * (walk.w > 0.2 ? 0 : 1) + strideToe[leg.tag])
+      solveLeg(
+        leg,
+        footAt,
+        lift + step + stride,
+        toe + Math.min((peel + stride / legLength) * 3, 0.35) * (walk.w > 0.2 ? 0 : 1) + strideToe[leg.tag],
+      )
     }
     if (eyeYaw || eyePitch) {
       for (const tag of ['L', 'R'] as const) {
@@ -1999,7 +2033,8 @@ export function buildCharacter(look: Avatar3DLook): Character3D {
       gait.tumbleQueued = true
     },
     setFace(name, immediate = false) {
-      faceWant = faceSpec(name, look.expression)
+      baseFace = faceSpec(name, look.expression)
+      faceWant = baseFace
       if (immediate) blendFace(1)
     },
     react(kind, side = 1) {

@@ -56,7 +56,7 @@ export const MOODS: Record<AvatarTemperament, Mood> = {
  * gear, saving); the rest are acting beats for scripted animation: a double take, a jaw drop, a
  * deflating sigh, a laugh, a recoil, a claw to the face and a flat stare into the camera.
  */
-export const REACTIONS = ['poke', 'snap', 'equip', 'celebrate', 'doubletake', 'jawdrop', 'sigh', 'laugh', 'recoil', 'facepalm', 'stare'] as const
+export const REACTIONS = ['poke', 'snap', 'equip', 'celebrate', 'twirl', 'doubletake', 'jawdrop', 'sigh', 'laugh', 'recoil', 'facepalm', 'stare'] as const
 export type Reaction = (typeof REACTIONS)[number]
 
 /** How long each reaction runs, in seconds. */
@@ -65,6 +65,7 @@ export const REACTION_SECONDS: Record<Reaction, number> = {
   snap: 0.6,
   equip: 0.9,
   celebrate: 1.7,
+  twirl: 1.55,
   doubletake: 1.15,
   jawdrop: 1.6,
   sigh: 1.9,
@@ -196,4 +197,18 @@ export function jump(q: number, height: number, squat = 0.16): Jump {
     out.lean = Math.max(0, -out.body / squat)
   }
   return out
+}
+
+/**
+ * Joyous fast-spin jump over p in 0..1: snaps into a quick crouch, launches off the toes with
+ * extended airborne hang-time, and lands softly into bent knees before settling tall.
+ */
+export function twirlJump(p: number, height: number, squat = 0.19): Jump {
+  if (p <= 0 || p >= 0.88) return { body: 0, feet: 0, toe: 0, lean: 0 }
+  let q: number
+  if (p < 0.09) q = (p / 0.09) * 0.22
+  else if (p < 0.16) q = 0.22 + ((p - 0.09) / 0.07) * 0.1
+  else if (p < 0.66) q = 0.32 + ((p - 0.16) / 0.5) * 0.38
+  else q = 0.7 + ((p - 0.66) / 0.22) * 0.3
+  return jump(q, height, squat)
 }
