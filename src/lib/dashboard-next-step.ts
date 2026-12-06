@@ -46,13 +46,3 @@ export function pickDashboardNextStep({
 
   return { kind: 'oracle', label: 'Consult the Oracle' }
 }
-
-/** One-line status under the Today heading. Plain readout, no economy lines. */
-export function describeAlignmentToday(completedCount: number, totalCount: number, restDay = false): string {
-  if (totalCount <= 0) return ''
-  if (restDay) return 'Rest day. Nothing is due and your streak is safe.'
-  if (completedCount >= totalCount) return 'All liturgies done today. The shell holds.'
-  if (completedCount === 0) return `${totalCount} liturgies waiting today.`
-  const remaining = totalCount - completedCount
-  return `${remaining} ${remaining === 1 ? 'liturgy' : 'liturgies'} left today.`
-}
