@@ -13,7 +13,7 @@ const GAP = 'gap-2 sm:gap-4 lg:gap-5'
 const STACK = '2xl:space-y-5'
 
 /**
- * The member's home in the app. The member's own day comes first (Today),
+ * The member's home in the app. The member's own day comes first,
  * then their people, then places to go, then what is new. Nothing here rotates on its own.
  *
  * One tree, two layouts. Below 2xl every card flows in one grid in `order`. From 2xl the
@@ -22,8 +22,7 @@ const STACK = '2xl:space-y-5'
  */
 export default function DashboardView() {
   return (
-    // No header band here: the Today hero is the band, running to the panel's top and sides.
-    <div className="hud-page-hero-top space-y-2 sm:space-y-4 lg:space-y-5 font-sans">
+    <div className="space-y-2 sm:space-y-4 lg:space-y-5 font-sans">
       <DashboardTodayStrip />
 
       <div

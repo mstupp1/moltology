@@ -1,4 +1,5 @@
 import React from 'react'
+import { HudTitlePanel } from '@/components/hud/HudTitlePanel'
 import { HudGhostSkeleton, HudGhostCard, HudGhostStatBox } from '@/components/ui/HudGhostLoader'
 
 /** Card shell overrides so ghost primitives match the live card shape. */
@@ -91,29 +92,23 @@ export function HudSectionGhost() {
   )
 }
 
-/**
- * Dashboard first paint: the Today strip, then the three people panels.
- */
+/** Dashboard first paint: the page heading, daily stats and community panels. */
 export function DashboardGhost() {
   return (
     <div className="space-y-2 sm:space-y-4 lg:space-y-5 font-sans select-none animate-in fade-in duration-150" data-testid="dashboard-ghost">
-      <div className="rounded-card border border-line-subtle bg-surface-1 overflow-hidden">
-        <div className="relative p-4 sm:p-5 lg:p-6 lg:p-8 min-h-[330px] sm:min-h-[300px] space-y-5">
-          <div className="absolute right-0 top-0 w-2/5 h-full bg-surface-2/40" />
-          <HudGhostSkeleton variant="neutral" preset="text" width={140} height={11} />
-          <HudGhostSkeleton variant="neutral" preset="text" width={180} height={18} />
-          <div className="space-y-3 pt-6">
-            <HudGhostSkeleton variant="cyan" preset="text" width={70} height={11} />
-            <HudGhostSkeleton variant="neutral" preset="heading" width={240} height={36} />
-            <HudGhostSkeleton variant="neutral" preset="text" width={180} height={14} />
+      <HudTitlePanel
+        title="Dashboard"
+        treatment="band"
+        actions={<HudGhostSkeleton variant="neutral" preset="button" width="10rem" height="2rem" />}
+      />
+      <div className="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)] divide-x divide-line-subtle rounded-card border border-line-subtle bg-surface-1 p-3 sm:grid-cols-3 sm:p-4">
+        {Array.from({ length: 3 }).map((_, i) => (
+          <div key={i} className="min-w-0 space-y-2 px-2 first:pl-0 last:pr-0 sm:px-4">
+            <HudGhostSkeleton variant="neutral" preset="text" width="50%" height={12} />
+            <HudGhostSkeleton variant="neutral" preset="heading" width="70%" height={20} />
+            <HudGhostSkeleton variant="neutral" preset="text" width="80%" height={10} />
           </div>
-          <HudGhostSkeleton variant="cyan" preset="button" width={200} height={40} />
-        </div>
-        <div className="grid grid-cols-3 gap-2 p-3 border-t border-line-subtle">
-          {Array.from({ length: 3 }).map((_, i) => (
-            <HudGhostStatBox key={i} variant="neutral" className={GHOST_CARD} />
-          ))}
-        </div>
+        ))}
       </div>
       <div className="grid grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3 gap-2 sm:gap-4 lg:gap-5">
         {Array.from({ length: 3 }).map((_, i) => (

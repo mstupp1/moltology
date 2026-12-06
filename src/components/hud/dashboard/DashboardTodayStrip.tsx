@@ -1,72 +1,66 @@
-import React, { useEffect, useState } from 'react'
+import React, { useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
-import { ArrowRight, Flame } from 'lucide-react'
 import { AuthModal } from '@/components/AuthModal'
+import { HudTitlePanel } from '@/components/hud/HudTitlePanel'
 import { HudButton } from '@/components/ui'
+import { PendingBar, REVEAL_CLASS } from '@/components/ui/PendingBar'
 import { useAuthSession } from '@/hooks/useAuthSession'
 import { useDailyAlignment } from '@/hooks/useDailyAlignment'
 import { useLastOracleThread } from '@/hooks/useLastOracleThread'
 import { openAlignmentPanel } from '@/lib/alignment-panel'
 import { oracleRouteSearch } from '@/lib/ai/last-oracle-thread'
-import { describeAlignmentToday, pickDashboardNextStep } from '@/lib/dashboard-next-step'
+import { pickDashboardNextStep } from '@/lib/dashboard-next-step'
+import { STAGE_THRESHOLDS } from '@/lib/progression'
 import { cn } from '@/lib/utils'
-import { getAssetUrl } from '@/lib/assets'
-import { STAGE_ART } from '@/lib/stage-art'
-import { PendingBar, REVEAL_CLASS } from '@/components/ui/PendingBar'
-
-function firstName(name?: string | null): string | null {
-  const first = (name || '').trim().split(/\s+/)[0]
-  return first ? first : null
-}
 
 function Meter({ ratio, done = false, label }: { ratio: number; done?: boolean; label: string }) {
   const pct = Math.round(Math.max(0, Math.min(1, ratio)) * 100)
   return (
     <div
-      className="h-1.5 w-full bg-surface-3 rounded-chip overflow-hidden"
+      className="h-1 w-full overflow-hidden rounded-chip bg-surface-3"
       role="progressbar"
       aria-label={label}
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={pct}
     >
-      <div
-        className={cn('h-full transition-[width] duration-500 motion-reduce:transition-none', done ? 'bg-emerald-500' : 'bg-cyan-glow')}
-        style={{ width: `${pct}%` }}
-      />
+      <div className={cn('h-full', done ? 'bg-emerald-500' : 'bg-cyan-glow')} style={{ width: `${pct}%` }} />
     </div>
   )
 }
 
-function Readout({ label, children, footer }: { label: string; children: React.ReactNode; footer?: React.ReactNode }) {
+function Readout({ label, children, track, detail }: {
+  label: string
+  children: React.ReactNode
+  track?: React.ReactNode
+  detail?: React.ReactNode
+}) {
   return (
-    <div className="min-w-0 px-3 py-2.5 flex flex-col gap-1.5">
-      <span className="eyebrow truncate">{label}</span>
-      <div className="font-grotesk text-lg font-semibold text-ink leading-none tabular-nums truncate">{children}</div>
-      {footer}
+    <div className="row-span-4 grid min-w-0 grid-rows-subgrid px-2 first:pl-0 last:pr-0 sm:px-4">
+      <dt className="text-xs text-ink-muted">{label}</dt>
+      <dd className="row-span-3 grid grid-rows-subgrid">
+        <div className="break-words font-grotesk text-base font-semibold leading-tight tabular-nums text-ink sm:text-lg">{children}</div>
+        <div>{track}</div>
+        <div className="text-2xs text-ink-muted">{detail}</div>
+      </dd>
     </div>
   )
 }
 
-/**
- * Seven small marks, oldest to today: lit when that day's liturgies were all done.
- * An off day with nothing done is a thin dash, so it doesn't read as a miss.
- */
-function WeekMarks({ days }: { days: Array<{ date: string; pct: number; isToday?: boolean; offDay?: boolean }> }) {
+/** Seven small marks, oldest to today. A rest day with no activity is a thin dash. */
+function WeekMarks({ days }: { days: Array<{ date: string; pct: number; offDay?: boolean }> }) {
   return (
-    <div className="flex items-center gap-1 h-1.5" aria-hidden="true">
+    <div className="flex h-1 items-center gap-1" aria-hidden="true">
       {days.map((day) => (
         <span
           key={day.date}
           className={cn(
             'flex-1 rounded-chip',
             day.pct >= 100
-              ? 'h-1.5 bg-cyan-glow'
+              ? 'h-1 bg-cyan-glow'
               : day.pct > 0
-                ? 'h-1.5 bg-cyan-glow/35'
-                : day.offDay
-                  ? 'h-0.5 bg-surface-3'
-                  : 'h-1.5 bg-surface-3',
+                ? 'h-1 bg-cyan-glow/35'
+                : cn(day.offDay ? 'h-0.5' : 'h-1', 'bg-surface-3'),
           )}
         />
       ))}
@@ -74,35 +68,24 @@ function WeekMarks({ days }: { days: Array<{ date: string; pct: number; isToday?
   )
 }
 
-/**
- * Top of the dashboard: who you are, where you stand today, and the one thing to do next.
- * Every number here is a live value from the alignment and progression state.
- */
+/** The member's current stage, next action, and daily activity. */
 export function DashboardTodayStrip() {
   const navigate = useNavigate()
   const session = useAuthSession()
   const { completedCount, totalCount, streakDays, streakHistory, progression, isLoading, xpReady, streakReady, showRestDay } =
     useDailyAlignment()
   const lastThread = useLastOracleThread()
-  const [dateLabel, setDateLabel] = useState('')
   const [isAuthOpen, setIsAuthOpen] = useState(false)
 
-  useEffect(() => {
-    setDateLabel(new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }))
-  }, [])
-
   const isGuest = session.isGuest
-  const name = firstName(session.user?.name)
   const restDay = !isGuest && showRestDay
   const step = pickDashboardNextStep({ isGuest, completedCount, totalCount, lastThread, restDay })
   const ready = !isLoading && !session.isPending
-  // Stage and streak each wait for their own reading, so nothing paints as Stage 1 / 0 first.
-  const stageKnown = isGuest || (!session.isPending && xpReady)
+  const stageKnown = !session.isPending && xpReady
   const streakKnown = !session.isPending && streakReady
   const alignmentDone = completedCount >= totalCount
   const xpToNext = Math.max(0, progression.xpNeededForNextStage - progression.xpIntoStage)
-
-  const stageName = progression.stageTitle.toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase())
+  const stageName = progression.stageTitle.replace(/^THE /, '').toLowerCase().replace(/\b[a-z]/g, (letter) => letter.toUpperCase())
 
   const runStep = () => {
     switch (step.kind) {
@@ -120,145 +103,63 @@ export function DashboardTodayStrip() {
     }
   }
 
-  return (
-    <section
-      aria-labelledby="dashboard-today-heading"
-      data-testid="dashboard-today"
-      className="hud-band-hero relative isolate overflow-hidden rounded-card border border-line-subtle bg-surface-1 shadow-sheen-inset"
+  const nextAction = ready || isGuest ? (
+    <HudButton
+      variant="primary"
+      size="sm"
+      onClick={runStep}
+      title={step.kind === 'resume-oracle' ? step.threadTitle : undefined}
+      data-testid="dashboard-next-step"
     >
-      <div className="relative">
-        <div aria-hidden="true" className="pointer-events-none absolute top-0 right-0 h-[210px] sm:h-full w-[72%] sm:w-3/5 overflow-hidden">
-          {stageKnown && (
-          <img
-            key={progression.stage}
-            src={getAssetUrl(STAGE_ART[progression.stage] ?? STAGE_ART[1])}
-            alt=""
-            width={1536}
-            height={1024}
-            fetchPriority="high"
-            className="absolute right-0 top-0 h-full w-full object-cover object-right motion-safe:animate-in motion-safe:fade-in motion-safe:duration-700"
-          />
-          )}
-          {/* Phones stack the greeting over the art, so the scrim holds further across there. */}
-          <div className="absolute inset-0 bg-gradient-to-r from-surface-1 via-surface-1/60 sm:via-surface-1/20 to-transparent" />
-          <div className="absolute inset-0 bg-gradient-to-t from-surface-1 via-transparent to-transparent" />
-        </div>
+      {step.label}
+    </HudButton>
+  ) : (
+    <PendingBar width="10rem" className="h-8 rounded-control" label="Loading your next step" />
+  )
 
-        <div className="relative z-10 p-4 sm:p-5 lg:p-6 lg:p-8 sm:min-h-[300px] flex flex-col items-start">
-          <div className="max-w-[60%] sm:max-w-[55%] space-y-2">
-            <p className="text-2xs font-semibold text-ink-muted min-h-[1em]">
-              {dateLabel ? `Today · ${dateLabel}` : 'Today'}
-            </p>
-            <h1 id="dashboard-today-heading" className="font-grotesk text-base sm:text-lg font-medium text-ink-body leading-tight">
-              {isGuest ? 'Welcome to the shallows' : name ? `Welcome back, ${name}` : 'Welcome back'}
-            </h1>
-          </div>
+  return (
+    <>
+      <HudTitlePanel title="Dashboard" treatment="band" actions={nextAction} />
 
-          <div className="mt-14 sm:mt-7 max-w-full sm:max-w-[55%]">
-            <p className="eyebrow mb-2">
-              {isGuest ? 'Your journey begins here' : stageKnown ? `Stage ${progression.stage}` : <PendingBar width="7ch" label="Loading your stage" />}
-            </p>
-            <h2 className="font-grotesk text-3xl lg:text-4xl font-semibold text-ink leading-tight tracking-tight">
-              {stageKnown ? <span key="stage" className={REVEAL_CLASS}>{stageName}</span> : <PendingBar width="9ch" />}
-            </h2>
-            {!isGuest && (
-              <p className="mt-2 text-sm text-ink-body" data-testid="dashboard-clearance">
-                {stageKnown ? (
-                  <span className={REVEAL_CLASS}>
-                    <span className="font-mono text-cyan-glow">{progression.subStage.code}</span>
-                    <span className="mx-2 text-ink-muted" aria-hidden="true">·</span>
-                    {progression.subStage.shortTitle}
-                  </span>
-                ) : (
-                  <PendingBar width="14ch" />
-                )}
-              </p>
-            )}
-            <p className="mt-3 text-xs text-ink-body leading-relaxed max-w-sm">
-              {isGuest
-                ? 'Look around freely. An account keeps your liturgies, streak and Oracle threads.'
-                : ready
-                  ? describeAlignmentToday(completedCount, totalCount, restDay)
-                  : 'Reading today’s liturgies…'}
-            </p>
-          </div>
-
-          <div className="mt-5 flex flex-col gap-1 min-w-0 w-full sm:w-auto">
-            <HudButton
-              variant="primary"
-              size="md"
-              onClick={runStep}
-              disabled={!ready && !isGuest}
-              icon={<ArrowRight className="w-4 h-4" />}
-              iconPosition="right"
-              className="w-full sm:w-auto whitespace-nowrap"
-              data-testid="dashboard-next-step"
+      {!isGuest && (
+        <section aria-label="Progress and daily alignment" data-testid="dashboard-today">
+          <dl className="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)] gap-y-1.5 divide-x divide-line-subtle rounded-card border border-line-subtle bg-surface-1 p-3 sm:grid-cols-3 sm:p-4">
+            <Readout
+              label={stageKnown ? `Stage ${progression.stage} of ${STAGE_THRESHOLDS.length}` : 'Stage'}
+              track={stageKnown && !progression.isMaxStage && (
+                <Meter ratio={progression.progressRatio} label="Progress to the next stage" />
+              )}
+              detail={!stageKnown ? <PendingBar width="8ch" /> : progression.isMaxStage ? null : (
+                <>{xpToNext.toLocaleString('en-US')} XP to <span className="whitespace-nowrap">Stage {progression.stage + 1}</span></>
+              )}
             >
-              {step.label}
-            </HudButton>
-            {step.kind === 'resume-oracle' && (
-              <span className="text-2xs text-ink-muted truncate max-w-full sm:max-w-[16rem]" title={step.threadTitle}>
-                {step.threadTitle}
-              </span>
-            )}
-          </div>
-        </div>
-      </div>
-
-      <div className="relative grid grid-cols-3 min-w-0 border-t border-line-subtle bg-abyss/40 divide-x divide-line-subtle px-2 py-2 sm:px-3">
-        <Readout
-          label="Progress"
-          footer={
-            <>
-              <Meter ratio={stageKnown ? progression.progressRatio : 0} label="Progress to the next stage" />
-              <span className="text-2xs text-ink-muted truncate">
-                {!stageKnown ? (
-                  <PendingBar width="9ch" />
-                ) : progression.isMaxStage ? (
-                  'Final stage'
-                ) : (
-                  <>
-                    {xpToNext.toLocaleString('en-US')} XP
-                    <span className="hidden sm:inline"> to Stage {progression.stage + 1}</span>
-                    <span className="sm:hidden"> to go</span>
-                  </>
-                )}
-              </span>
-            </>
-          }
-        >
-          {stageKnown && !session.isPending ? `${Math.round(progression.progressRatio * 100)}%` : <PendingBar width="3ch" />}
-        </Readout>
-        <Readout
-          label="Streak"
-          footer={
-            <>
-              <WeekMarks days={streakKnown ? streakHistory.slice(-7) : []} />
-              <span className="text-2xs text-ink-muted truncate">{streakDays === 1 ? 'day in a row' : 'days in a row'}</span>
-            </>
-          }
-        >
-          <span className="inline-flex items-center gap-1.5">
-            <Flame className={cn('w-4 h-4 shrink-0', streakDays > 0 ? 'text-crimson-text' : 'text-ink-muted')} aria-hidden="true" />
-            {streakKnown ? streakDays : <PendingBar width="2ch" />}
-          </span>
-        </Readout>
-        <Readout
-          label="Alignment"
-          footer={
-            <>
-              <Meter ratio={completedCount / Math.max(totalCount, 1)} done={alignmentDone} label="Today’s alignment" />
-              <span className={cn('text-2xs truncate', alignmentDone ? 'text-emerald-500' : 'text-ink-muted')}>
-                {alignmentDone ? 'Done today' : ready && restDay ? 'rest day' : 'done today'}
-              </span>
-            </>
-          }
-        >
-          {!ready ? <PendingBar width="3ch" /> : restDay ? 'Off' : `${completedCount}/${totalCount}`}
-        </Readout>
-      </div>
+              {stageKnown ? <span className={REVEAL_CLASS}>{stageName}</span> : <PendingBar width="8ch" label="Loading your stage" />}
+            </Readout>
+            <Readout
+              label="Streak"
+              track={streakKnown && <WeekMarks days={streakHistory.slice(-7)} />}
+              detail={streakKnown ? 'Last 7 days' : <PendingBar width="8ch" />}
+            >
+              {streakKnown ? `${streakDays} ${streakDays === 1 ? 'day' : 'days'}` : <PendingBar width="5ch" />}
+            </Readout>
+            <Readout
+              label="Alignment"
+              track={ready && !restDay && (
+                <Meter ratio={completedCount / Math.max(totalCount, 1)} done={alignmentDone} label="Today’s alignment" />
+              )}
+              detail={!ready ? <PendingBar width="8ch" /> : restDay ? 'Streak protected' : alignmentDone ? (
+                <span className="text-emerald-500">Done today</span>
+              ) : (
+                'Liturgies done'
+              )}
+            >
+              {!ready ? <PendingBar width="3ch" /> : restDay ? 'Rest day' : `${completedCount}/${totalCount}`}
+            </Readout>
+          </dl>
+        </section>
+      )}
 
       {isGuest && <AuthModal isOpen={isAuthOpen} onClose={() => setIsAuthOpen(false)} initialMode="signup" />}
-    </section>
+    </>
   )
 }

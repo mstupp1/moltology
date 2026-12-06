@@ -59,20 +59,22 @@ describe('DashboardTodayStrip', () => {
     vi.mocked(authClient.useSession).mockReturnValue({ data: null, isPending: false } as any)
     render(<DashboardTodayStrip />)
 
-    expect(screen.getByRole('heading', { name: 'Welcome to the shallows' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Dashboard' })).toBeInTheDocument()
+    expect(screen.queryByTestId('dashboard-today')).not.toBeInTheDocument()
     fireEvent.click(screen.getByTestId('dashboard-next-step'))
     expect(screen.getByTestId('auth-modal')).toBeInTheDocument()
   })
 
-  it('greets a member by first name and opens the avatar menu tasks as the next step', async () => {
+  it('shows a member’s stage and opens the avatar menu tasks as the next step', async () => {
     vi.mocked(authClient.useSession).mockReturnValue({
       data: { user: { id: 'u1', name: 'Myles Example' } },
       isPending: false,
     } as any)
 
     render(<DashboardTodayStrip />)
-    expect(screen.getByRole('heading', { name: 'Welcome back, Myles' })).toBeInTheDocument()
-    expect(screen.getByText('Stage 1')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Dashboard' })).toBeInTheDocument()
+    expect(screen.getByText('Larval Initiate')).toBeInTheDocument()
+    expect(screen.getByText('Stage 1 of 4')).toBeInTheDocument()
     expect(screen.getByText('Streak')).toBeInTheDocument()
     expect(screen.getByText('0/8')).toBeInTheDocument()
 

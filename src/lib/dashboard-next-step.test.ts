@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { describeAlignmentToday, pickDashboardNextStep } from './dashboard-next-step'
+import { pickDashboardNextStep } from './dashboard-next-step'
 
 describe('pickDashboardNextStep', () => {
   it('asks guests to join before anything else', () => {
@@ -27,14 +27,5 @@ describe('pickDashboardNextStep', () => {
 
   it('falls back to a fresh consultation', () => {
     expect(pickDashboardNextStep({ isGuest: false, completedCount: 8, totalCount: 8, lastThread: null }).kind).toBe('oracle')
-  })
-})
-
-describe('describeAlignmentToday', () => {
-  it('reads the real count', () => {
-    expect(describeAlignmentToday(0, 8)).toBe('8 liturgies waiting today.')
-    expect(describeAlignmentToday(7, 8)).toBe('1 liturgy left today.')
-    expect(describeAlignmentToday(3, 8)).toBe('5 liturgies left today.')
-    expect(describeAlignmentToday(8, 8)).toBe('All liturgies done today. The shell holds.')
   })
 })

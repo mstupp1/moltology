@@ -1,4 +1,4 @@
-/** Current stage portraits, shared by the dashboard and Moltology science. */
+/** Stage portraits for the Moltology science explorer. */
 export const STAGE_ART: Record<number, string> = {
   1: 'images/dashboard/stages/larval-v1.png',
   2: 'images/dashboard/stages/soft-shed-v1.png',
