@@ -13,7 +13,7 @@ description: >-
 
 Before starting, read and follow [content worktree hygiene](../../../docs/content-worktree-hygiene.md). Commit all intentional run-owned changes and sync content/ledger updates back to `main` (auto-merge PR when touching only `content/**`, normal PR for review if adding code or reusable sets in `src/`). Preserve and report unrelated work.
 
-The **3D Format Lab** tests new 3D character video formats cheaply (`~$0.005`/episode via `npm run anim:create`) in one dedicated Friday evening slot (**Fri 18:30 EST**, produced Thu 14:00 EST) to find high-comment, high-share winners that can graduate into permanent weekly slots.
+The **3D Format Lab** tests new 3D character video formats cheaply (`~$0.005`/episode via `npm run anim:create`, or `~$0.28` when adding a 4s `gemini-omni-1.2-flash` `brollVideo`/`monitorVideo` cutaway) in one dedicated Friday evening slot (**Fri 18:30 EST**, produced Thu 14:00 EST) to find high-comment, high-share winners that can graduate into permanent weekly slots. Use [molt-pod-forum](../molt-pod-forum/SKILL.md) when testing **Molt Pod Forum** episodes (`forumCard`, `brollVideo`, `monitorVideo`) in the Friday Lab slot.
 
 Read before writing:
 

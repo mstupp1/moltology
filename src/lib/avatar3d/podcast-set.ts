@@ -32,6 +32,8 @@ export interface DressMember {
   /** Where the member stands on the floor. */
   x: number
   z: number
+  /** Optional explicit stage mark (`stool`, `podium-1`, `host`, etc.) for multi-zone sets. */
+  mark?: string
 }
 
 const DARK = '#1b1d21'

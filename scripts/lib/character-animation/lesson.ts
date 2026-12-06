@@ -15,6 +15,7 @@ import { SHOTS, type AnimationTimeline, type CameraMove, type ShotName, type Tim
 import { homeFraming } from '../../../src/lib/avatar3d/stage'
 import { parseLobsterAvatarConfig } from '../../../src/lib/lobster-avatar'
 import { tokenizeScriptText, type WordBoundaryEvent } from '../tts-engine'
+import { SFX_NAMES, type SfxCue, type SfxName } from './sfx'
 
 /** How far a podcast-desk speaker shot aims below the default, in world units (see buildTimeline). */
 const DESK_SHOT_DROP = 0.16
@@ -52,6 +53,64 @@ export interface MonitorImage {
   label?: string
 }
 
+/** One side of a versus forum comparison card, or a highlighted reply entry. */
+export interface ForumCardEntry {
+  author: string
+  stage?: 1 | 2 | 3 | 4
+  excerpt: string
+  upvotes?: number
+  badge?: string
+}
+
+/** Programmatic Moltology forum card rendered cleanly inside the 960x540 studio monitor. */
+export interface ForumCard {
+  kind: 'post' | 'reply' | 'versus'
+  board?: string
+  title?: string
+  author?: string
+  stage?: 1 | 2 | 3 | 4
+  excerpt?: string
+  upvotes?: number
+  repliesCount?: number
+  badge?: string
+  entries?: [ForumCardEntry, ForumCardEntry]
+  /** Optional caption bar label below the 16:9 frame (at most 90 characters). */
+  label?: string
+}
+
+/** Muted generative/B-roll video played inside the 960x540 studio monitor while the cast speaks below. */
+export interface MonitorVideo {
+  path: string
+  start?: number
+  loop?: boolean
+  /** Optional caption bar label below the 16:9 frame (at most 90 characters). */
+  label?: string
+}
+
+/** Full-screen muted B-roll cutaway (e.g. Gemini Omni 1.2 clip) while speakers talk over it. */
+export interface BrollVideo {
+  path: string
+  start?: number
+  loop?: boolean
+}
+
+/** Optional metadata linking a Molt Pod Forum episode back to the featured community thread. */
+export interface ForumThreadMeta {
+  url: string
+  slug?: string
+  board?: string
+  title?: string
+}
+
+/** Timed studio/game-show sound effect attached to a scene. */
+export interface SceneSfx {
+  sound: SfxName
+  at?: 'start' | 'end'
+  word?: number
+  delay?: number
+  volume?: number
+}
+
 export type ClipWindowMap = Record<number, { start: number; end: number }>
 
 export const REACTIONS: readonly Reaction[] = ALL_REACTIONS
@@ -60,13 +119,32 @@ export type LessonLook = (typeof LOOKS)[number]
 export const FRAMES = ['center', 'left', 'right'] as const
 export type LessonFrame = (typeof FRAMES)[number]
 export const MOVES: readonly CameraMove[] = ['cut', 'glide', 'push-in', 'pull-out', 'crash']
-export const MARKS = ['left', 'center', 'right'] as const
+export const MARKS = ['left', 'center', 'right', 'stool', 'podium-1', 'podium-2', 'podium-3', 'host'] as const
 export type Mark = (typeof MARKS)[number]
 /** Where each mark stands on the floor, in world units. */
-const MARK_X: Record<Mark, number> = { left: -1.05, center: 0, right: 1.05 }
+const MARK_X: Record<Mark, number> = {
+  left: -1.05,
+  center: 0,
+  right: 1.05,
+  host: -4.85,
+  stool: -2.55,
+  'podium-1': 0.0,
+  'podium-2': 1.45,
+  'podium-3': 2.9,
+}
+const STAGE_MARK_Z: Partial<Record<Mark, number>> = {
+  host: 0.15,
+  stool: 0.2,
+  'podium-1': 0,
+  'podium-2': 0,
+  'podium-3': 0,
+}
 
 /** Stage coordinates for a cast member: 3-character casts pull center slightly back in a shallow V so feet never clip. */
 export function markPosition(mark: Mark, castCount: number): { x: number; z: number } {
+  if (mark in STAGE_MARK_Z) {
+    return { x: MARK_X[mark], z: STAGE_MARK_Z[mark]! }
+  }
   if (castCount >= 3) {
     if (mark === 'left') return { x: -1.15, z: 0.15 }
     if (mark === 'right') return { x: 1.15, z: 0.15 }
@@ -78,8 +156,8 @@ export function markPosition(mark: Mark, castCount: number): { x: number; z: num
 /** Places just out of frame, for entrances and exits. */
 export const OFF_STAGE = ['off-left', 'off-right'] as const
 export type OffStage = (typeof OFF_STAGE)[number]
-/** Far enough out that even the wide two-shot can't see a character standing there. */
-const OFF_X = 3.6
+/** Far enough out that even the wide MoltMatch stage shot can't see a character standing there. */
+const OFF_X = 7.2
 
 /** Where a mark or an off-stage place is on the floor. */
 export function spotPosition(spot: Mark | OffStage, castCount: number): { x: number; z: number } {
@@ -140,7 +218,7 @@ export interface LessonScene {
    * unseen voice; nobody's mouth moves). Default: the host.
    */
   speaker?: string
-  /** Who the camera is on: a cast id, or "all" for everyone. Default: everyone in a two-shot, else the speaker. */
+  /** Who the camera is on: a cast id, "all" for everyone, or "bachelors" (all podium-* marks). Default: everyone in a two-shot, else the speaker. */
   focus?: string
   shot: ShotName
   /** How the camera reaches the shot. The first scene always starts on it. Default glide. */
@@ -183,6 +261,14 @@ export interface LessonScene {
   sourceClip?: SourceClip
   /** 16:9 image exhibit displayed inside the Molt Pod studio monitor while the cast speaks below it. */
   monitorImage?: MonitorImage
+  /** Programmatic Moltology forum post, reply, or versus comparison card displayed in the studio monitor. */
+  forumCard?: ForumCard
+  /** Muted B-roll video displayed inside the Molt Pod studio monitor while the cast speaks below it. */
+  monitorVideo?: MonitorVideo
+  /** Full-screen muted B-roll cutaway while the cast speaks over it. */
+  brollVideo?: BrollVideo
+  /** Timed studio/game-show sound effects mixed onto the soundtrack for this scene. */
+  sfx?: SceneSfx[]
 }
 
 export interface Lesson {
@@ -246,6 +332,8 @@ export interface Lesson {
   isAiGenerated?: boolean
   /** YouTube synthetic-media disclosure; defaults to isAiGenerated ?? false. */
   containsSyntheticMedia?: boolean
+  /** Optional metadata linking back to a featured /forum thread. */
+  forumThread?: ForumThreadMeta
 }
 
 /**
@@ -325,6 +413,11 @@ export function narrationOf(lesson: Pick<Lesson, 'scenes'>): string {
     .join(' ')
 }
 
+function isDisallowedMediaPath(rawPath: string): boolean {
+  const norm = rawPath.replace(/\\/g, '/').replace(/^\.\//, '')
+  return norm.startsWith('public/') || norm.startsWith('src/') || norm === 'public' || norm === 'src'
+}
+
 /**
  * A long-form clip is a run of scenes cut into a longer video by create-longform: it needs a cast
  * and scenes the renderer can direct, but no hook, platform copy or word budget of a short.
@@ -347,6 +440,16 @@ function clipProblems(lesson: Lesson): string[] {
     if (!scene.line?.trim()) problems.push(`${at} has no line`)
     if (!(scene.shot in SHOTS)) problems.push(`${at} shot "${scene.shot}" is not one of ${Object.keys(SHOTS).join(', ')}`)
     if (scene.speaker && scene.speaker !== NARRATOR && !ids.includes(scene.speaker)) problems.push(`${at} speaker "${scene.speaker}" is not in the cast`)
+    if (scene.brollVideo) {
+      if (typeof scene.brollVideo.path !== 'string' || !scene.brollVideo.path.trim()) {
+        problems.push(`${at} brollVideo needs a path`)
+      } else if (isDisallowedMediaPath(scene.brollVideo.path)) {
+        problems.push(`${at} brollVideo path must stay outside public/ and src/`)
+      }
+      if (scene.brollVideo.start !== undefined && (typeof scene.brollVideo.start !== 'number' || !Number.isFinite(scene.brollVideo.start) || scene.brollVideo.start < 0)) {
+        problems.push(`${at} brollVideo start must be >= 0`)
+      }
+    }
   })
   return problems
 }
@@ -361,20 +464,23 @@ export function lessonProblems(lesson: Lesson): string[] {
   if (lesson.format !== 'short' && lesson.format !== 'sketch' && lesson.format !== 'reaction') {
     problems.push('format must be "short", "sketch", "reaction" or "clip"')
   }
+  const cast = castOf(lesson)
+  const multiCast = cast.length > 1
   const isSketch = lesson.format === 'sketch'
   const isReaction = lesson.format === 'reaction'
   const minScenes = isSketch ? 4 : isReaction ? 5 : 6
-  const maxScenes = isReaction ? 12 : 10
+  const maxScenes = isReaction || (!isSketch && multiCast) ? 12 : 10
   if (!Array.isArray(lesson.scenes) || lesson.scenes.length < minScenes || lesson.scenes.length > maxScenes) {
     problems.push(
       isSketch
         ? 'a sketch has four to ten scenes'
         : isReaction
           ? 'a reaction has five to twelve scenes'
-          : 'a short has six to ten scenes',
+          : !multiCast || lesson.scenes?.length < minScenes
+            ? 'a short has six to ten scenes'
+            : 'a multi-cast short has six to twelve scenes',
     )
   }
-  const cast = castOf(lesson)
   const ids = cast.map((c) => c.id)
   if (!ids.includes(lesson.host)) problems.push('cast must include the host')
   if (new Set(cast.map((c) => c.at)).size !== cast.length) problems.push('each cast member needs their own mark')
@@ -410,22 +516,113 @@ export function lessonProblems(lesson: Lesson): string[] {
   let totalClipDuration = 0
   scenes.forEach((scene, i) => {
     const at = `scene ${i + 1}`
-    if (scene.sourceClip && scene.monitorImage) {
-      problems.push(`${at} cannot have both sourceClip and monitorImage`)
+    const activeMedia = [
+      scene.sourceClip ? 'sourceClip' : null,
+      scene.monitorImage ? 'monitorImage' : null,
+      scene.forumCard ? 'forumCard' : null,
+      scene.monitorVideo ? 'monitorVideo' : null,
+      scene.brollVideo ? 'brollVideo' : null,
+    ].filter((m): m is string => Boolean(m))
+    if (activeMedia.length > 1) {
+      if (activeMedia.length === 2 && scene.sourceClip && scene.monitorImage) {
+        problems.push(`${at} cannot have both sourceClip and monitorImage`)
+      } else {
+        problems.push(`${at} can only use one of sourceClip, monitorImage, forumCard, monitorVideo or brollVideo`)
+      }
     }
     if (scene.monitorImage) {
       if (i === 0) problems.push('scene 1 cannot have a monitorImage (the hookHeadline occupies the monitor zone)')
       const mi = scene.monitorImage
       if (typeof mi.path !== 'string' || !mi.path.trim()) {
         problems.push(`${at} monitorImage needs a path`)
-      } else {
-        const norm = mi.path.replace(/\\/g, '/').replace(/^\.\//, '')
-        if (norm.startsWith('public/') || norm.startsWith('src/') || norm === 'public' || norm === 'src') {
-          problems.push(`${at} monitorImage path must stay outside public/ and src/`)
-        }
+      } else if (isDisallowedMediaPath(mi.path)) {
+        problems.push(`${at} monitorImage path must stay outside public/ and src/`)
       }
       if (mi.label !== undefined && (typeof mi.label !== 'string' || mi.label.trim().length > 90)) {
         problems.push(`${at} monitorImage label must be at most 90 characters`)
+      }
+    }
+    if (scene.forumCard) {
+      if (i === 0) problems.push('scene 1 cannot have a forumCard (the hookHeadline occupies the monitor zone)')
+      const fc = scene.forumCard
+      const validStage = (s: unknown) => s === undefined || s === 1 || s === 2 || s === 3 || s === 4
+      if (!['post', 'reply', 'versus'].includes(fc.kind)) {
+        problems.push(`${at} forumCard kind must be "post", "reply" or "versus"`)
+      }
+      if (fc.label !== undefined && (typeof fc.label !== 'string' || fc.label.trim().length > 90)) {
+        problems.push(`${at} forumCard label must be at most 90 characters`)
+      }
+      if (!validStage(fc.stage)) {
+        problems.push(`${at} forumCard stage must be 1, 2, 3 or 4`)
+      }
+      if (fc.upvotes !== undefined && (typeof fc.upvotes !== 'number' || !Number.isFinite(fc.upvotes) || fc.upvotes < 0)) {
+        problems.push(`${at} forumCard upvotes must be >= 0`)
+      }
+      if (fc.repliesCount !== undefined && (typeof fc.repliesCount !== 'number' || !Number.isFinite(fc.repliesCount) || fc.repliesCount < 0)) {
+        problems.push(`${at} forumCard repliesCount must be >= 0`)
+      }
+      if (fc.kind === 'post') {
+        if (typeof fc.title !== 'string' || !fc.title.trim() || fc.title.trim().length > 140) {
+          problems.push(`${at} forumCard post needs a title (1–140 chars)`)
+        }
+        if (typeof fc.author !== 'string' || !fc.author.trim()) {
+          problems.push(`${at} forumCard post needs an author`)
+        }
+        if (typeof fc.excerpt !== 'string' || !fc.excerpt.trim() || fc.excerpt.trim().length > 280) {
+          problems.push(`${at} forumCard post needs an excerpt (1–280 chars)`)
+        }
+      } else if (fc.kind === 'reply') {
+        if (typeof fc.author !== 'string' || !fc.author.trim()) {
+          problems.push(`${at} forumCard reply needs an author`)
+        }
+        if (typeof fc.excerpt !== 'string' || !fc.excerpt.trim() || fc.excerpt.trim().length > 280) {
+          problems.push(`${at} forumCard reply needs an excerpt (1–280 chars)`)
+        }
+      } else if (fc.kind === 'versus') {
+        if (!Array.isArray(fc.entries) || fc.entries.length !== 2) {
+          problems.push(`${at} forumCard versus needs 2 entries`)
+        } else {
+          fc.entries.forEach((entry, idx) => {
+            if (!entry || typeof entry.author !== 'string' || !entry.author.trim()) {
+              problems.push(`${at} forumCard versus entry ${idx + 1} needs an author`)
+            }
+            if (!entry || typeof entry.excerpt !== 'string' || !entry.excerpt.trim() || entry.excerpt.trim().length > 180) {
+              problems.push(`${at} forumCard versus entry ${idx + 1} needs an excerpt (1–180 chars)`)
+            }
+            if (!validStage(entry?.stage)) {
+              problems.push(`${at} forumCard versus entry ${idx + 1} stage must be 1, 2, 3 or 4`)
+            }
+            if (entry?.upvotes !== undefined && (typeof entry.upvotes !== 'number' || !Number.isFinite(entry.upvotes) || entry.upvotes < 0)) {
+              problems.push(`${at} forumCard versus entry ${idx + 1} upvotes must be >= 0`)
+            }
+          })
+        }
+      }
+    }
+    if (scene.monitorVideo) {
+      if (i === 0) problems.push('scene 1 cannot have a monitorVideo (the hookHeadline occupies the monitor zone)')
+      const mv = scene.monitorVideo
+      if (typeof mv.path !== 'string' || !mv.path.trim()) {
+        problems.push(`${at} monitorVideo needs a path`)
+      } else if (isDisallowedMediaPath(mv.path)) {
+        problems.push(`${at} monitorVideo path must stay outside public/ and src/`)
+      }
+      if (mv.start !== undefined && (typeof mv.start !== 'number' || !Number.isFinite(mv.start) || mv.start < 0)) {
+        problems.push(`${at} monitorVideo start must be >= 0`)
+      }
+      if (mv.label !== undefined && (typeof mv.label !== 'string' || mv.label.trim().length > 90)) {
+        problems.push(`${at} monitorVideo label must be at most 90 characters`)
+      }
+    }
+    if (scene.brollVideo) {
+      const bv = scene.brollVideo
+      if (typeof bv.path !== 'string' || !bv.path.trim()) {
+        problems.push(`${at} brollVideo needs a path`)
+      } else if (isDisallowedMediaPath(bv.path)) {
+        problems.push(`${at} brollVideo path must stay outside public/ and src/`)
+      }
+      if (bv.start !== undefined && (typeof bv.start !== 'number' || !Number.isFinite(bv.start) || bv.start < 0)) {
+        problems.push(`${at} brollVideo start must be >= 0`)
       }
     }
     if (scene.sourceClip) {
@@ -436,11 +633,8 @@ export function lessonProblems(lesson: Lesson): string[] {
       const sc = scene.sourceClip
       if (typeof sc.path !== 'string' || !sc.path.trim()) {
         problems.push(`${at} sourceClip needs a path`)
-      } else {
-        const norm = sc.path.replace(/\\/g, '/').replace(/^\.\//, '')
-        if (norm.startsWith('public/') || norm.startsWith('src/') || norm === 'public' || norm === 'src') {
-          problems.push(`${at} sourceClip path must stay outside public/ and src/`)
-        }
+      } else if (isDisallowedMediaPath(sc.path)) {
+        problems.push(`${at} sourceClip path must stay outside public/ and src/`)
       }
       if (typeof sc.start !== 'number' || !Number.isFinite(sc.start) || sc.start < 0) {
         problems.push(`${at} sourceClip start must be >= 0`)
@@ -464,10 +658,27 @@ export function lessonProblems(lesson: Lesson): string[] {
     if (scene.move && !MOVES.includes(scene.move)) problems.push(`${at} move "${scene.move}" is not one of ${MOVES.join(', ')}`)
     if (scene.frame && !FRAMES.includes(scene.frame)) problems.push(`${at} frame "${scene.frame}" is not one of ${FRAMES.join(', ')}`)
     if (scene.speaker && scene.speaker !== NARRATOR && !ids.includes(scene.speaker)) problems.push(`${at} speaker "${scene.speaker}" is not in the cast`)
-    if (scene.focus && scene.focus !== 'all' && !ids.includes(scene.focus)) problems.push(`${at} focus "${scene.focus}" is not in the cast`)
+    if (scene.focus && scene.focus !== 'all' && scene.focus !== 'bachelors' && !ids.includes(scene.focus)) problems.push(`${at} focus "${scene.focus}" is not in the cast`)
     if (scene.punch && (typeof scene.punch.word !== 'number' || scene.punch.word < 0 || scene.punch.word >= wordsOf(scene.line ?? '').length)) problems.push(`${at} punch word ${scene.punch.word} is outside its line`)
     if (scene.punch?.zoom !== undefined && !(scene.punch.zoom >= 1.1 && scene.punch.zoom <= 2.2)) problems.push(`${at} punch zoom should be 1.1 to 2.2`)
     const count = wordsOf(scene.line ?? '').length
+    for (const fx of scene.sfx ?? []) {
+      if (!SFX_NAMES.includes(fx.sound)) {
+        problems.push(`${at} sfx "${fx.sound}" is not one of ${SFX_NAMES.join(', ')}`)
+      }
+      if (fx.at !== undefined && fx.at !== 'start' && fx.at !== 'end') {
+        problems.push(`${at} sfx at must be "start" or "end"`)
+      }
+      if (fx.word !== undefined && (scene.sourceClip || fx.word < 0 || fx.word >= count)) {
+        problems.push(`${at} sfx word ${fx.word} is outside its ${count}-word line`)
+      }
+      if (fx.volume !== undefined && (typeof fx.volume !== 'number' || !Number.isFinite(fx.volume) || fx.volume < 0.05 || fx.volume > 2.0)) {
+        problems.push(`${at} sfx volume should be 0.05 to 2.0`)
+      }
+      if (fx.delay !== undefined && (typeof fx.delay !== 'number' || !Number.isFinite(fx.delay) || fx.delay < -2 || fx.delay > 10)) {
+        problems.push(`${at} sfx delay should be -2 to 10`)
+      }
+    }
     const directions: [string, CharacterDirection][] = [['scene', scene], ...Object.entries(scene.act ?? {})]
     for (const [who, d] of directions) {
       if (who !== 'scene' && !ids.includes(who)) problems.push(`${at} directs "${who}", who is not in the cast`)
@@ -514,13 +725,16 @@ export function lessonProblems(lesson: Lesson): string[] {
   if (lesson.hookHeadline && first.trim() !== lesson.hookHeadline.trim()) problems.push('scene 1 must be exactly the hookHeadline (put the rest of the line in scene 2)')
   if (lesson.hookHeadline && wordsOf(lesson.hookHeadline).length >= 14) problems.push('hookHeadline must be under 14 words')
   const words = wordsOf(narrationOf({ scenes })).length
-  if (isSketch ? words < 18 || words > 65 : isReaction ? words < 45 || words > 115 : words < 40 || words > 80) {
+  const maxShortWords = multiCast ? 105 : 80
+  if (isSketch ? words < 18 || words > 65 : isReaction ? words < 45 || words > 115 : words < 40 || words > maxShortWords) {
     problems.push(
       isSketch
         ? `narration is ${words} words; aim for 25 to 55 for a comedy sketch`
         : isReaction
           ? `narration is ${words} words; aim for 45 to 115 for a reaction`
-          : `narration is ${words} words; aim for 50 to 65 (up to 75 for a dialogue)`,
+          : multiCast
+            ? `narration is ${words} words; aim for 40 to 105 for a multi-cast short`
+            : `narration is ${words} words; aim for 50 to 65 (up to 75 for a dialogue)`,
     )
   }
   return problems
@@ -687,14 +901,25 @@ export function buildTimeline(
     return (id === subject0 ? s0.pose : s0.act?.[id]?.pose) ?? looks[id].pose
   }
   const portrait = options.height > options.width
+  const activeSet = options.set ?? lesson.set
   const hasSceneBackdrops = lesson.scenes.some((s) => Boolean(s.backdrop))
+  const hasAnyMonitor = lesson.scenes.some((s) => Boolean(s.sourceClip || s.monitorImage || s.forumCard || s.monitorVideo))
 
   lesson.scenes.forEach((scene, i) => {
     const { start: t0, end: t1, firstWord } = windows[i]
     const isClipScene = Boolean(scene.sourceClip)
-    const hasMonitorImage = Boolean(scene.monitorImage)
-    const afterMonitorScene = i > 0 && Boolean(lesson.scenes[i - 1]?.sourceClip || lesson.scenes[i - 1]?.monitorImage)
-    const monitorLayout = (isClipScene && scene.sourceClip?.layout !== 'inset-only') || hasMonitorImage
+    const hasMonitorOverlay = Boolean(scene.monitorImage || scene.forumCard || scene.monitorVideo)
+    const hasBroll = Boolean(scene.brollVideo)
+    const afterMonitorScene =
+      i > 0 &&
+      Boolean(
+        lesson.scenes[i - 1]?.sourceClip ||
+          lesson.scenes[i - 1]?.monitorImage ||
+          lesson.scenes[i - 1]?.forumCard ||
+          lesson.scenes[i - 1]?.monitorVideo ||
+          lesson.scenes[i - 1]?.brollVideo,
+      )
+    const monitorLayout = (isClipScene && scene.sourceClip?.layout !== 'inset-only') || hasMonitorOverlay
     const speaker = isClipScene ? NARRATOR : speakerOf(lesson, scene)
     const subject = speaker === NARRATOR ? lesson.host : speaker
     // A two-shot takes in everyone; other shots go to whoever is talking.
@@ -708,22 +933,32 @@ export function buildTimeline(
       const w = walkOf(member.id)
       if (w) after.set(member.id, spotPosition(w.to, cast.length))
     }
-    // Centre the camera on its subject (or between everyone on stage), then nudge for the frame
+    // Centre the camera on its subject (or between everyone on stage / bachelors), then nudge for the frame
     // setting. It frames where people end up, so an entrance walks into a shot that waits for it.
     const onStage = cast.filter((c) => Math.abs(after.get(c.id)!.x) < OFF_X - 0.5)
+    const bachelorSpots = onStage.filter((c) => c.at.startsWith('podium-'))
+    const stageMain = activeSet === 'moltmatch-stage' ? onStage.filter((c) => c.at !== 'host') : onStage
+    const stagePool = stageMain.length ? stageMain : onStage
+    const stageXs = stagePool.map((c) => after.get(c.id)!.x)
+    const stageMid = stageXs.length ? (Math.min(...stageXs) + Math.max(...stageXs)) / 2 : 0
     const centre =
-      focus === 'all'
-        ? onStage.reduce((sum, c) => sum + after.get(c.id)!.x, 0) / Math.max(1, onStage.length)
-        : Math.abs(after.get(focus)!.x) < OFF_X - 0.5
-          ? after.get(focus)!.x
-          : xOf(focus)
+      focus === 'bachelors'
+        ? (bachelorSpots.length ? bachelorSpots : onStage).reduce((sum, c) => sum + after.get(c.id)!.x, 0) /
+          Math.max(1, (bachelorSpots.length ? bachelorSpots : onStage).length)
+        : focus === 'all'
+          ? activeSet === 'moltmatch-stage'
+            ? stageMid
+            : stagePool.reduce((sum, c) => sum + after.get(c.id)!.x, 0) / Math.max(1, stagePool.length)
+          : Math.abs(after.get(focus)!.x) < OFF_X - 0.5
+            ? after.get(focus)!.x
+            : xOf(focus)
     const pan = centre + PAN[scene.frame ?? 'center']
     // The opening shot looks a little higher, so the characters stand lower in the frame and the
     // hook headline has room above them. It holds for the whole first scene and goes on the cut to
     // the second (a glide there becomes a cut), so the frame never visibly slides.
-    // Monitor scenes (sourceClip or monitorImage) also cut cleanly in and out so the camera never slides past the monitor.
+    // Monitor and B-roll cutaway scenes also cut cleanly in and out so the camera never slides past the monitor.
     const move =
-      i === 0 || isClipScene || hasMonitorImage || afterMonitorScene || (i === 1 && options.hookLift && (scene.move ?? 'glide') === 'glide')
+      i === 0 || isClipScene || hasMonitorOverlay || hasBroll || afterMonitorScene || (i === 1 && options.hookLift && (scene.move ?? 'glide') === 'glide')
         ? 'cut'
         : (scene.move ?? 'glide')
     // A two-shot is framed wider, so it needs less lift to clear the headline; more would strand the
@@ -732,16 +967,32 @@ export function buildTimeline(
     const hook = i === 0 && options.hookLift ? options.hookLift * (scene.shot === 'two' ? 0.8 : 1) : 0
     // While the studio monitor plays above (y 288..920), aim higher so the cast & desk sit below it.
     const monitorLift = monitorLayout ? (scene.shot === 'two' ? 1.02 : 1.05) : 0
-    const isPodcastTwo = (options.set ?? lesson.set) === 'podcast-studio' && !monitorLayout && scene.shot === 'two' && !isHookTwo
-    const isPortraitTwo = portrait && !monitorLayout && scene.shot === 'two' && !isHookTwo
+    const isBachelorsFocus = focus === 'bachelors'
+    const isMoltmatchAll = activeSet === 'moltmatch-stage' && focus === 'all' && (scene.shot === 'two' || scene.shot === 'wide')
+    const isPodcastTwo = activeSet === 'podcast-studio' && !monitorLayout && scene.shot === 'two' && !isHookTwo
+    const isPortraitTwo = portrait && !monitorLayout && !isBachelorsFocus && !isMoltmatchAll && scene.shot === 'two' && !isHookTwo
     const twoLift = isPodcastTwo ? PODCAST_TWO_LIFT : isPortraitTwo ? TWO_LIFT : 0
     // At the podcast desk a single-speaker shot aims lower, so the mouth sits above the subtitle band
     // (centred at 61% of the height) instead of under it; the desk fills the bottom of the frame.
-    const deskDrop = (options.set ?? lesson.set) === 'podcast-studio' && i > 0 && !monitorLayout && scene.shot !== 'two' && focus !== 'all' ? DESK_SHOT_DROP : 0
-    const lift = hook + monitorLift + twoLift - deskDrop
+    const deskDrop = activeSet === 'podcast-studio' && i > 0 && !monitorLayout && scene.shot !== 'two' && focus !== 'all' ? DESK_SHOT_DROP : 0
+    const lift = isBachelorsFocus
+      ? hook + (portrait ? 0.38 : 0.08)
+      : isMoltmatchAll
+        ? hook + (portrait ? 0.44 : 0.1)
+        : hook + monitorLift + twoLift - deskDrop
     // The hook's two-shot and portrait two-shots come in a step closer so feet anchor into the floor zone.
-    const zoom = isHookTwo || (monitorLayout && scene.shot === 'two') || isPodcastTwo || isPortraitTwo ? 0.56 : shot.zoom
-    const camera = { zoom, tilt: shot.tilt, pan, lift, subject: focus === 'all' ? 0 : index.get(focus)! }
+    const zoom = isBachelorsFocus
+      ? portrait
+        ? 0.45
+        : 0.55
+      : isMoltmatchAll
+        ? portrait
+          ? 0.33
+          : 0.45
+        : isHookTwo || (monitorLayout && scene.shot === 'two') || isPodcastTwo || isPortraitTwo
+          ? 0.56
+          : shot.zoom
+    const camera = { zoom, tilt: shot.tilt, pan, lift, subject: focus === 'all' || focus === 'bachelors' ? 0 : index.get(focus)! }
     if (move === 'push-in') {
       cues.push({ t: t0, camera: { ...camera, zoom: zoom * 0.82, cut: true } })
       cues.push({ t: t0 + 0.04, camera: { ...camera, rate: 0.9 } })
@@ -828,7 +1079,7 @@ export function buildTimeline(
   cues.sort((a, b) => a.t - b.t)
   const castLooks = cast.map((c) => {
     const pos = startOf(c)
-    return { look: { ...looks[c.id], pose: firstPose(c.id) }, x: pos.x, ...(pos.z ? { z: pos.z } : {}) }
+    return { look: { ...looks[c.id], pose: firstPose(c.id) }, x: pos.x, ...(pos.z ? { z: pos.z } : {}), mark: c.at }
   })
   const tracks = cast.map((_, i) => (talkBy[i] ?? []).slice(0, frames))
   return {
@@ -848,11 +1099,37 @@ export function buildTimeline(
       set: options.set ?? lesson.set,
       lighting: 'scene',
       // The Molt Pod monitor is laid over the picture afterwards, so its studio camera stays locked.
-      handheld: lesson.handheld ?? (lesson.format === 'reaction' ? 0 : 1),
+      handheld: lesson.handheld ?? (lesson.format === 'reaction' || hasAnyMonitor ? 0 : 1),
     },
     windows,
     hookEnd,
   }
+}
+
+/** Resolves scene-attached SFX descriptors into absolute timeline seconds for audio mixing. */
+export function resolveLessonSfxCues(
+  lesson: Pick<Lesson, 'scenes'>,
+  words: WordBoundaryEvent[],
+  windows: ReturnType<typeof sceneWindows>,
+): SfxCue[] {
+  const cues: SfxCue[] = []
+  lesson.scenes.forEach((scene, i) => {
+    const w = windows[i]
+    if (!w || !scene.sfx?.length) return
+    for (const fx of scene.sfx) {
+      let t = fx.at === 'end' ? Math.max(w.start, w.end - 0.15) : w.start
+      if (fx.word !== undefined && words[w.firstWord + fx.word]) {
+        t = words[w.firstWord + fx.word].startMs / 1000
+      }
+      t = Math.max(0, t + (fx.delay ?? 0))
+      cues.push({
+        sound: fx.sound,
+        t,
+        volume: fx.volume ?? 0.55,
+      })
+    }
+  })
+  return cues.sort((a, b) => a.t - b.t)
 }
 
 export interface GroundingSceneReport {
@@ -905,7 +1182,7 @@ export function groundingReport(
       const w = member.id === subject ? scene.walk : scene.act?.[member.id]?.walk
       if (w) after.set(member.id, spotPosition(w.to, cast.length))
     }
-    if (scene.shot !== 'two' && scene.shot !== 'wide') return
+    if (scene.brollVideo || lesson.set === 'moltmatch-stage' || (scene.shot !== 'two' && scene.shot !== 'wide')) return
     const { start: t0, end: t1 } = windows[i]
     const camCues = timeline.cues.filter((c) => c.camera && c.t >= t0 - 1e-6 && c.t <= Math.min(t1, t0 + 0.05) + 1e-6)
     const cam = (camCues[camCues.length - 1] ?? timeline.cues.find((c) => c.camera && c.t <= t0 + 1e-6))?.camera
@@ -1129,8 +1406,9 @@ export function reelDraftFrom(lesson: Lesson): Record<string, unknown> {
       duration: s.sourceClip!.duration,
       ...(s.sourceClip!.transcript ? { transcript: s.sourceClip!.transcript } : {}),
     }))
-  const isAiGenerated = lesson.isAiGenerated ?? false
-  const containsSyntheticMedia = lesson.containsSyntheticMedia ?? lesson.isAiGenerated ?? false
+  const hasGenerativeVideo = lesson.scenes.some((s) => Boolean(s.brollVideo || s.monitorVideo))
+  const isAiGenerated = lesson.isAiGenerated ?? hasGenerativeVideo
+  const containsSyntheticMedia = lesson.containsSyntheticMedia ?? lesson.isAiGenerated ?? hasGenerativeVideo
   return {
     title: lesson.title,
     topic: lesson.topic,
@@ -1152,6 +1430,7 @@ export function reelDraftFrom(lesson: Lesson): Record<string, unknown> {
     ...(lesson.setVariant?.trim() ? { setVariant: lesson.setVariant.trim() } : {}),
     ...(wardrobe.length ? { wardrobe } : {}),
     ...(sourceClips.length ? { sourceClips } : {}),
+    ...(lesson.forumThread ? { forumThread: lesson.forumThread } : {}),
     hookHeadline: lesson.hookHeadline,
     narrationScript: narrationOf(lesson),
     // reel:create stores exactly six scene prompts; longer dialogues fold neighbouring scenes together.

@@ -32,7 +32,7 @@ import {
   DEFAULT_YOUTUBE_ACCOUNT_ID as CANONICAL_YOUTUBE_ACCOUNT_ID,
 } from './lib/zernio-client'
 
-export type CtaGoal = 'quiz' | 'guide' | 'codex' | 'oracle' | 'chassis' | 'routine' | 'forum' | 'demo' | 'homepage'
+export type CtaGoal = 'quiz' | 'guide' | 'codex' | 'oracle' | 'chassis' | 'routine' | 'forum' | 'moltmatch' | 'demo' | 'homepage'
 
 export interface CtaGoalConfig {
   goal: CtaGoal
@@ -141,6 +141,19 @@ export const CTA_GOAL_CONFIGS: Record<CtaGoal, CtaGoalConfig> = {
     defaultTexture: 'basalt',
     mascot: 'lobster_pointing',
     endingScriptPhrases: ['Join the conversation at moltology.org.'],
+  },
+  moltmatch: {
+    goal: 'moltmatch',
+    keyword: 'MATCH',
+    url: 'https://moltology.org/moltmatch',
+    actionText: 'Find your match on Moltmatch',
+    headline: 'Submit. Shed. Ascend.',
+    subheadline: 'Find your match on Moltmatch',
+    captionCta: 'Find your match on Moltmatch.',
+    firstCommentText: 'Find your match on Moltmatch: https://moltology.org/moltmatch',
+    defaultTexture: 'chitin',
+    mascot: 'crab_stats',
+    endingScriptPhrases: ['Find your match at moltology.org/moltmatch.'],
   },
   demo: {
     goal: 'demo',
@@ -448,7 +461,7 @@ export interface CreateReelOptions {
   colorGrading?: ColorGradingPreset | ColorGradingPreset[] | string
   bgAudioVolume?: number
   bgAudioOffsetSeconds?: number
-  veoModel?: 'gemini-omni-1.1-flash' | 'veo-3.1-lite-generate-preview' | 'veo-3.1-fast-generate-preview' | 'veo-3.1-generate-preview' | string
+  veoModel?: 'gemini-omni-1.2-flash' | 'gemini-omni-1.1-flash' | 'veo-3.1-lite-generate-preview' | 'veo-3.1-fast-generate-preview' | 'veo-3.1-generate-preview' | string
   /** Override Instagram AI label (and YouTube default unless containsSyntheticMedia is also set). */
   isAiGenerated?: boolean
   /** Override YouTube synthetic-media disclosure independently. */
@@ -520,8 +533,8 @@ export function resolveReelSceneFrames(directory: string, sceneCount = 6): (stri
 }
 
 export function checkReelVideoBudget(durations: number[], model: string, budgetUsd = 3.30): number {
-  // Standard 720p rates; Omni duration is a prompt hint, so this is an estimate, not a billing cap.
-  const rate = model.startsWith('gemini-omni-') || model.includes('fast') ? 0.10 : model.includes('lite') ? 0.05 : model.startsWith('veo-') ? 0.40 : undefined
+  // Standard 720p rates (Gemini Omni 1.2 Flash GA: $12.00/M video tokens * 5,792 tokens/s ≈ $0.0695/s).
+  const rate = model.startsWith('gemini-omni-') ? 0.07 : model.includes('fast') ? 0.10 : model.includes('lite') ? 0.05 : model.startsWith('veo-') ? 0.40 : undefined
   if (rate === undefined) throw new Error(`No verified video rate for ${model}.`)
   if (!Number.isFinite(budgetUsd) || budgetUsd <= 0) throw new Error('Video budget must be positive.')
   if (durations.some((seconds) => !Number.isFinite(seconds) || seconds <= 0)) throw new Error('Scene durations must be positive.')
@@ -934,7 +947,7 @@ export async function createDailyReel(options: CreateDailyReelOptions = {}): Pro
     if (useVeo) {
       const sceneDurations = scenePrompts.map((_, i) => pickVeoClipDuration(beatDurations[i] ?? requiredSpeechDuration / numScenes))
       const veoSeconds = sceneDurations.reduce((a, b) => a + b, 0)
-      const model = options.veoModel || 'gemini-omni-1.1-flash'
+      const model = options.veoModel || DEFAULT_VIDEO_MODEL
       const estimatedCost = checkReelVideoBudget(sceneDurations, model, options.videoBudgetUsd)
       console.log(`   • Estimated 720p video cost: $${estimatedCost.toFixed(2)} (duration-dependent)`)
       console.log(`\n3️⃣ Generating Video Scenes (${scenePrompts.length} scenes, ${veoSeconds}s of Veo footage: ${sceneDurations.join('s, ')}s)...`)
@@ -1243,7 +1256,7 @@ Options:
   --video-budget <usd>     Estimated video budget (default 3.30; excludes other services)
   --render-only           Generate locally for inspection without upload or queueing
   --theme <name>            Optional hint for colour grading and recycled clips
-  --cta-goal <name>         Conversion goal: quiz | guide | codex | demo | homepage
+  --cta-goal <name>         Conversion goal: quiz | guide | codex | forum | moltmatch | demo | homepage
   --mascot <name>           Outro mascot: any key in src/lib/mascots.ts (e.g. lobster_pointing, crab_builder) | random | none
   --topic <string>          Topic hint for the base outro render
   --holiday <string>        Specific holiday or cultural event
@@ -1258,7 +1271,7 @@ Options:
   --voice <name>            Fish Audio catalog voice (default: BOOK RECORD REGULAR, or env FISH_VOICE_REFERENCE_ID; "random" rotates) or Edge TTS voice for fallback (default: en-US-ChristopherNeural). Fish voices: Ethan, Mommy, Just Many, Twilight Sparkle, Young Creative Voice, Friendly Young Woman, Laura, BOOK RECORD REGULAR, Friendly Young Female
   --bg-volume <number>      Background soundtrack volume multiplier (default: 0.14)
   --bg-offset <seconds>     Soundtrack start point in seconds (e.g. 0, 18, 36, 54, 72, 95, 120)
-  --veo-model <name>        Video model ID (default: gemini-omni-1.1-flash; veo-3.1-*-generate-preview until October 22, 2026)
+  --veo-model <name>        Video model ID (default: gemini-omni-1.2-flash)
   --custom-outro <path>     Path to bespoke elevated outro card image (from Antigravity generate_image or user polish)
   --render-base-outro       Render Composite Studio base outro frame to tmp/ and print Antigravity prompt
   --commit                  Automatically commit updated continuity ledger to git

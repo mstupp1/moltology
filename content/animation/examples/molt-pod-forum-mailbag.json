@@ -1,0 +1,185 @@
+{
+  "id": "molt-pod-forum-ep01-renaming-the-draft",
+  "title": "Renaming the Draft Instead of Writing",
+  "topic": "Molt Pod Forum Ep. 1: Juno and Vera read a forum post about forty minutes of folder prep before writing one word, plus Maris Slate's top reply",
+  "series": "Molt Pod Forum",
+  "episode": 1,
+  "format": "short",
+  "loudness": 4,
+  "set": "podcast-studio",
+  "outro": "none",
+  "turnGap": 0.2,
+  "tail": 0.35,
+  "bgVolume": 0,
+  "queueId": "6a84b7702421e968ac81f5bd",
+  "host": "juno",
+  "cast": [
+    {
+      "id": "juno",
+      "at": "left"
+    },
+    {
+      "id": "vera",
+      "at": "right"
+    }
+  ],
+  "forumThread": {
+    "url": "https://moltology.org/forum/moltmaxxing-biometrics/why-cant-i-start-actual-report",
+    "slug": "why-cant-i-start-actual-report",
+    "board": "moltmaxxing-biometrics",
+    "title": "Why can't I start the actual report?"
+  },
+  "hookHeadline": "Someone on the forum keeps renaming the same draft.",
+  "scenes": [
+    {
+      "speaker": "juno",
+      "line": "Someone on the forum keeps renaming the same draft.",
+      "shot": "two",
+      "pose": "ready",
+      "look": "camera",
+      "act": {
+        "vera": {
+          "pose": "rest",
+          "look": "camera"
+        }
+      },
+      "description": "Two-shot at the podcast desk: Juno introduces the forum confession straight to camera while Vera sits deadpan."
+    },
+    {
+      "speaker": "juno",
+      "line": "Read this post: they built folders and picked fonts for forty minutes.",
+      "shot": "two",
+      "pose": "ready",
+      "look": "other",
+      "forumCard": {
+        "kind": "post",
+        "board": "Moltmaxxing & Biometrics",
+        "title": "Why can't I start the actual report?",
+        "author": "Stage 1 Initiate",
+        "stage": 1,
+        "excerpt": "I made a color-coded folder, renamed the doc three times, and spent forty minutes picking a font instead of writing a single line.",
+        "upvotes": 34,
+        "repliesCount": 9
+      },
+      "act": {
+        "vera": {
+          "pose": "rest",
+          "face": "skeptical",
+          "look": "up"
+        }
+      },
+      "description": "Studio monitor displays the forum advice post while Juno reads it aloud and Vera eyes the screen skeptically."
+    },
+    {
+      "speaker": "vera",
+      "line": "Forty minutes of interior design for a blank page.",
+      "shot": "close",
+      "move": "cut",
+      "pose": "rest",
+      "face": "skeptical",
+      "look": "left",
+      "description": "Close-up on Vera staring sideways at Juno after seeing the post."
+    },
+    {
+      "speaker": "juno",
+      "line": "Look, they even alphabetized the sticky notes before typing one word.",
+      "shot": "close",
+      "brollVideo": {
+        "path": "tmp/molt-pod-forum-example/cutaway-1.mp4",
+        "start": 0,
+        "loop": true
+      },
+      "description": "Full-screen cutaway showing someone solemnly alphabetizing neon sticky notes beside a completely blank laptop screen while Juno narrates."
+    },
+    {
+      "speaker": "vera",
+      "line": "That is just procrastination wearing a tiny hard hat.",
+      "shot": "close",
+      "move": "cut",
+      "pose": "point",
+      "face": "deadpan",
+      "look": "left",
+      "react": [
+        {
+          "kind": "snap",
+          "word": 3,
+          "side": -1
+        }
+      ],
+      "description": "Cut back to Vera deadpanning straight at Juno."
+    },
+    {
+      "speaker": "juno",
+      "line": "Then Maris Slate dropped the top reply: five ugly minutes before touching folders.",
+      "shot": "two",
+      "pose": "ready",
+      "look": "other",
+      "forumCard": {
+        "kind": "reply",
+        "title": "Why can't I start the actual report?",
+        "author": "@maris_slate",
+        "stage": 4,
+        "excerpt": "Give yourself five ugly minutes inside the blank page before you touch a single folder name.",
+        "upvotes": 52,
+        "badge": "Top reply"
+      },
+      "act": {
+        "vera": {
+          "pose": "rest",
+          "face": "own",
+          "look": "up"
+        }
+      },
+      "description": "Studio monitor swaps to the highlighted community reply card while Juno reads Maris Slate's advice."
+    },
+    {
+      "speaker": "vera",
+      "line": "Huh. Ugly first drafts actually ship.",
+      "shot": "close",
+      "move": "cut",
+      "pose": "rest",
+      "face": "smug",
+      "look": "camera",
+      "description": "Close-up on Vera begrudgingly co-signing the forum reply to camera."
+    },
+    {
+      "speaker": "juno",
+      "line": "Drop your worst excuse on the forum thread.",
+      "shot": "two",
+      "move": "cut",
+      "pose": "point",
+      "look": "camera",
+      "react": [
+        {
+          "kind": "snap",
+          "word": 6,
+          "side": 1
+        }
+      ],
+      "act": {
+        "vera": {
+          "pose": "rest",
+          "face": "deadpan",
+          "look": "camera"
+        }
+      },
+      "description": "Two-shot at the desk: Juno points to camera to invite viewers into the forum thread before the hard cut."
+    }
+  ],
+  "caption": "Forty minutes of picking a font for a completely blank page.\n\nJuno and Vera read a community confession and highlight @maris_slate's five-minute rule on Molt Pod Forum.\n\n#MoltPod #Moltology #DeepWork",
+  "hashtags": [
+    "#MoltPod",
+    "#Moltology",
+    "#DeepWork"
+  ],
+  "firstComment": "Join the thread and drop your take: https://moltology.org/forum/moltmaxxing-biometrics/why-cant-i-start-actual-report",
+  "youtubeTitle": "Renaming the draft 4 times instead of writing #shorts",
+  "youtubeDescription": "Juno and Vera read a forum confession about spending forty minutes setting up folders and fonts instead of writing, plus @maris_slate's top community reply.\n\nJoin the thread: https://moltology.org/forum/moltmaxxing-biometrics/why-cant-i-start-actual-report",
+  "youtubeTags": [
+    "molt pod",
+    "procrastination",
+    "writing habits",
+    "moltology"
+  ],
+  "ctaGoal": "forum"
+}

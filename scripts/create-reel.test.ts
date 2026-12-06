@@ -19,8 +19,8 @@ import { getImageMimeType } from './generate-video'
 
 describe('Reviewed reel production inputs', () => {
   it('allows a longer Omni plan inside the budget and stops an expensive plan', () => {
-    expect(checkReelVideoBudget([4, 6, 4, 6, 4, 6], 'gemini-omni-1.1-flash')).toBe(3)
-    expect(() => checkReelVideoBudget([6, 6, 6, 6, 6, 6], 'gemini-omni-1.1-flash')).toThrow('exceeds')
+    expect(checkReelVideoBudget([4, 6, 4, 6, 4, 6], 'gemini-omni-1.2-flash')).toBe(2.1)
+    expect(() => checkReelVideoBudget([8, 8, 8, 8, 8, 8], 'gemini-omni-1.2-flash')).toThrow('exceeds')
     expect(() => checkReelVideoBudget([4, 4, 4, 4, 4, 4], 'unknown-model')).toThrow('verified video rate')
   })
 
@@ -48,6 +48,8 @@ describe('Reviewed reel production inputs', () => {
         youtubeDescription: 'Try https://moltology.org/moltmax#start or visit https://moltology.org/forum.',
       })
       expect(CTA_GOAL_CONFIGS.quiz.url).toBe('https://moltology.org/moltmax')
+      expect(CTA_GOAL_CONFIGS.moltmatch.url).toBe('https://moltology.org/moltmatch')
+      expect(CTA_GOAL_CONFIGS.moltmatch.firstCommentText).toContain('https://moltology.org/moltmatch')
       expect(CTA_GOAL_CONFIGS.quiz.firstCommentText).toContain(CTA_GOAL_CONFIGS.quiz.url)
       expect(JSON.parse(fs.readFileSync(file, 'utf8'))).toEqual(legacyDraft)
       fs.writeFileSync(file, JSON.stringify({ ...draft, scenePrompts: [] }))

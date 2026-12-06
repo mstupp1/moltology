@@ -13,11 +13,12 @@ import 'dotenv/config'
 import fs from 'node:fs'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
-import { buildTimeline, castLook, castOf, groundingReport, lessonProblems, reelDraftFrom, softenClippingGestures, type Lesson } from './lib/character-animation/lesson'
+import { buildTimeline, castLook, castOf, groundingReport, lessonProblems, reelDraftFrom, resolveLessonSfxCues, softenClippingGestures, type Lesson } from './lib/character-animation/lesson'
 import { rehearse, type FrameClip } from '../src/lib/avatar3d/rehearse'
 import { voiceLesson } from './lib/character-animation/voices'
+import { mixSfxIntoAudio } from './lib/character-animation/sfx'
 import { renderFrames } from './lib/character-animation/render'
-import { defaultBackdrop, headlineOverlays, normaliseBackdrop, OUT_H, OUT_W, renderHeadlineCards, renderMonitorCard, renderMonitorImageCard, renderOutroText, renderSceneClip, renderSourceClipScene, setFrameSize } from './lib/character-animation/compose'
+import { defaultBackdrop, headlineOverlays, normaliseBackdrop, OUT_H, OUT_W, renderBrollPlaceholderCard, renderBrollSceneClip, renderForumMonitorCard, renderHeadlineCards, renderMonitorCard, renderMonitorImageCard, renderMonitorVideoScene, renderOutroText, renderSceneClip, renderSourceClipScene, renderStillSceneClip, setFrameSize } from './lib/character-animation/compose'
 import { tokenizeScriptText } from './lib/tts-engine'
 import { fileDataUrl, sampleBackdropLight, setArtFiles, textureUrls } from './lib/character-animation/set-art'
 import { SHOTS } from '../src/lib/avatar3d/scripted'
@@ -240,6 +241,19 @@ async function main() {
     console.log(`📐 Grounding: ${summary}${grounding.warnings.length ? ` (${grounding.warnings.length} warning${grounding.warnings.length === 1 ? '' : 's'})` : ' (clean)'}`)
     for (const w of grounding.warnings) console.log(`⚠️  Grounding: ${w}`)
   }
+  const cutawayDurations = lesson.scenes.flatMap((scene, i) => {
+    const w = windows[i]
+    if (!w || (!scene.brollVideo && !scene.monitorVideo)) return []
+    const kind = scene.brollVideo ? 'brollVideo' : 'monitorVideo'
+    return [`scene ${i + 1} (${kind}): ${(w.end - w.start).toFixed(1)}s`]
+  })
+  if (cutawayDurations.length) {
+    console.log(`🎬 Cutaway scenes: ${cutawayDurations.join(', ')}`)
+  }
+  const sfxCues = resolveLessonSfxCues(lesson, words, windows)
+  if (sfxCues.length) {
+    console.log(`🔊 SFX: ${sfxCues.length} cue${sfxCues.length === 1 ? '' : 's'} (${sfxCues.map((c) => `${c.sound}@${c.t.toFixed(1)}s`).join(', ')})`)
+  }
   if (args.check) {
     fs.writeFileSync(path.join(outDir, 'timeline.json'), JSON.stringify({ ...timeline, talk: undefined, talkBy: undefined }, null, 2))
     return
@@ -337,6 +351,10 @@ async function main() {
   const cards = lesson.hookHeadline ? renderHeadlineCards(lesson.hookHeadline, path.join(outDir, 'headline')) : []
   const clips: string[] = []
   const durations: number[] = []
+  const resolveMediaPath = (rawPath: string) => {
+    const fromCwd = path.resolve(process.cwd(), rawPath)
+    return fs.existsSync(fromCwd) ? fromCwd : rel(rawPath)
+  }
   for (let i = 0; i < lesson.scenes.length; i++) {
     const w = windows[i]
     const first = Math.round(w.start * FPS)
@@ -350,8 +368,7 @@ async function main() {
     ]
     if (scene.sourceClip) {
       const monPng = renderMonitorCard(scene.sourceClip.attribution, path.join(outDir, `monitor-${i + 1}.png`))
-      const clipFile = path.resolve(process.cwd(), scene.sourceClip.path)
-      const resolvedClip = fs.existsSync(clipFile) ? clipFile : rel(scene.sourceClip.path)
+      const resolvedClip = resolveMediaPath(scene.sourceClip.path)
       if (fs.existsSync(resolvedClip)) {
         clips.push(
           await renderSourceClipScene({
@@ -384,11 +401,79 @@ async function main() {
       } else {
         throw new Error(`Source clip not found: ${resolvedClip}`)
       }
+    } else if (scene.brollVideo) {
+      const resolvedBroll = resolveMediaPath(scene.brollVideo.path)
+      const sceneOut = path.join(outDir, `scene-${i + 1}.mp4`)
+      if (fs.existsSync(resolvedBroll)) {
+        clips.push(
+          await renderBrollSceneClip({
+            sourceVideo: resolvedBroll,
+            clipStart: scene.brollVideo.start,
+            loop: scene.brollVideo.loop,
+            fps: FPS,
+            count: last - first,
+            outPath: sceneOut,
+            overlays: baseOverlays,
+          })
+        )
+      } else if (args.silent) {
+        const placeholder = renderBrollPlaceholderCard(
+          i + 1,
+          (last - first) / FPS,
+          scene.description,
+          path.join(outDir, `broll-placeholder-${i + 1}.png`),
+        )
+        clips.push(
+          await renderStillSceneClip({
+            stillPath: placeholder,
+            fps: FPS,
+            count: last - first,
+            outPath: sceneOut,
+            overlays: baseOverlays,
+          })
+        )
+      } else {
+        throw new Error(`B-roll video not found: ${resolvedBroll}`)
+      }
+    } else if (scene.monitorVideo) {
+      const monPng = renderMonitorCard(scene.monitorVideo.label ?? '', path.join(outDir, `monitor-vid-${i + 1}.png`), false)
+      const resolvedVid = resolveMediaPath(scene.monitorVideo.path)
+      const sceneOut = path.join(outDir, `scene-${i + 1}.mp4`)
+      if (fs.existsSync(resolvedVid)) {
+        clips.push(
+          await renderMonitorVideoScene({
+            framesDir,
+            fps: FPS,
+            start: first,
+            count: last - first,
+            backdrop,
+            outPath: sceneOut,
+            sourceVideo: resolvedVid,
+            clipStart: scene.monitorVideo.start,
+            loop: scene.monitorVideo.loop,
+            monitorCard: monPng,
+            overlays: baseOverlays,
+          })
+        )
+      } else if (args.silent) {
+        clips.push(
+          await renderSceneClip({
+            framesDir,
+            fps: FPS,
+            start: first,
+            count: last - first,
+            backdrop,
+            outPath: sceneOut,
+            overlays: [{ png: monPng, from: 0, to: (last - first) / FPS + 1 }, ...baseOverlays],
+          })
+        )
+      } else {
+        throw new Error(`Monitor video not found: ${resolvedVid}`)
+      }
     } else {
       let monitorOverlay: { png: string; from: number; to: number }[] = []
       if (scene.monitorImage) {
-        const imgFile = path.resolve(process.cwd(), scene.monitorImage.path)
-        const resolvedImg = fs.existsSync(imgFile) ? imgFile : rel(scene.monitorImage.path)
+        const resolvedImg = resolveMediaPath(scene.monitorImage.path)
         const monOut = path.join(outDir, `monitor-img-${i + 1}.png`)
         if (fs.existsSync(resolvedImg)) {
           await renderMonitorImageCard(resolvedImg, scene.monitorImage.label, monOut)
@@ -397,6 +482,10 @@ async function main() {
         } else {
           throw new Error(`Monitor image not found: ${resolvedImg}`)
         }
+        monitorOverlay = [{ png: monOut, from: 0, to: (last - first) / FPS + 1 }]
+      } else if (scene.forumCard) {
+        const monOut = path.join(outDir, `monitor-forum-${i + 1}.png`)
+        renderForumMonitorCard(scene.forumCard, monOut)
         monitorOverlay = [{ png: monOut, from: 0, to: (last - first) / FPS + 1 }]
       }
       clips.push(
@@ -414,16 +503,21 @@ async function main() {
     durations.push((last - first) / FPS)
   }
 
+  const mixedAudio =
+    !args.silent && sfxCues.length
+      ? await mixSfxIntoAudio(audio, sfxCues, path.join(outDir, 'voice-with-sfx.mp3'))
+      : audio
+
   // A long-form clip stops here: the scenes joined with the voice, and where each scene sits,
   // for create-longform to place in the episode. Captions, music and the outro are its job.
   if (isClip) {
     const list = path.join(outDir, 'scenes.txt')
     fs.writeFileSync(list, clips.map((c) => `file '${c}'`).join('\n'))
     const clipPath = path.join(outDir, 'clip.mp4')
-    execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', list, '-i', audio, '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', clipPath])
+    execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', list, '-i', mixedAudio, '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-shortest', clipPath])
     const sceneStarts: number[] = []
     durations.reduce((t, d) => (sceneStarts.push(t), t + d), 0)
-    fs.writeFileSync(path.join(outDir, 'clip.json'), JSON.stringify({ clip: clipPath, audio, fps: FPS, scenes: sceneStarts.map((start, i) => ({ start, seconds: durations[i] })), words }, null, 2))
+    fs.writeFileSync(path.join(outDir, 'clip.json'), JSON.stringify({ clip: clipPath, audio: mixedAudio, fps: FPS, scenes: sceneStarts.map((start, i) => ({ start, seconds: durations[i] })), words }, null, 2))
     console.log(`✅ Clip: ${path.relative(process.cwd(), clipPath)} (${durations.reduce((a, b) => a + b, 0).toFixed(1)}s, ${clips.length} scenes)`)
     return
   }
@@ -434,7 +528,7 @@ async function main() {
   const result = await compositeReel({
     videoClips: clips,
     clipDurations: durations,
-    voiceoverPath: audio,
+    voiceoverPath: mixedAudio,
     words: words.slice(hookCount),
     outputPath: final,
     colorGrading: 'none',
@@ -447,9 +541,11 @@ async function main() {
   const firstBody = words[hookCount]?.startMs ?? 0
   const clipMoments: Record<string, number> = {}
   const monitorMoments: Record<string, number> = {}
+  const brollMoments: Record<string, number> = {}
   const sceneMoments: Record<string, number> = {}
   let clipIndex = 0
   let monitorIndex = 0
+  let brollIndex = 0
   lesson.scenes.forEach((scene, i) => {
     const w = windows[i]
     if (!w) return
@@ -461,10 +557,14 @@ async function main() {
       clipIndex++
       const t = (w.start + w.end) / 2
       if (t < result.durationSeconds - 0.04) clipMoments[`clip-${clipIndex}`] = t
-    } else if (scene.monitorImage) {
+    } else if (scene.monitorImage || scene.forumCard || scene.monitorVideo) {
       monitorIndex++
       const t = (w.start + w.end) / 2
       if (t < result.durationSeconds - 0.04) monitorMoments[`monitor-${monitorIndex}`] = t
+    } else if (scene.brollVideo) {
+      brollIndex++
+      const t = (w.start + w.end) / 2
+      if (t < result.durationSeconds - 0.04) brollMoments[`broll-${brollIndex}`] = t
     }
   })
   const firstBodySec = firstBody / 1000 + 0.2
@@ -479,6 +579,7 @@ async function main() {
       ...sceneMoments,
       ...clipMoments,
       ...monitorMoments,
+      ...brollMoments,
       later: result.durationSeconds * 0.6,
       outro: noOutro ? Math.max(0, result.durationSeconds - 0.12) : result.durationSeconds - 1,
     },

@@ -658,4 +658,221 @@ describe('animated lessons', () => {
       'containsSyntheticMedia must be a boolean',
     )
   })
+
+  it('validates Molt Pod Forum lessons (forumCard, monitorVideo, brollVideo), multi-cast limits, grounding, and AI disclosures', () => {
+    const forumExample: Lesson = JSON.parse(
+      fs.readFileSync(path.resolve('content/animation/examples/molt-pod-forum-mailbag.json'), 'utf8'),
+    )
+    expect(lessonProblems(forumExample)).toEqual([])
+
+    // Pure forumCard (post + reply + versus) keeps AI disclosures false and locks handheld to 0
+    const pureForum: Lesson = {
+      ...forumExample,
+      scenes: forumExample.scenes.map((s, i) =>
+        i === 3
+          ? {
+              ...s,
+              brollVideo: undefined,
+              forumCard: {
+                kind: 'versus',
+                board: 'Moltmaxxing & Biometrics',
+                title: 'Strict 5 AM vs sleep-first',
+                entries: [
+                  { author: '@otto_basalt', stage: 4, excerpt: 'Fixed wake window wins.', upvotes: 22, badge: 'Reply A' },
+                  { author: '@moss_tern', stage: 4, excerpt: 'Sleep debt wrecks focus.', upvotes: 29, badge: 'Reply B' },
+                ],
+              },
+            }
+          : s,
+      ),
+    }
+    expect(lessonProblems(pureForum)).toEqual([])
+    const pureDraft = reelDraftFrom(pureForum)
+    expect(pureDraft.isAiGenerated).toBe(false)
+    expect(pureDraft.containsSyntheticMedia).toBe(false)
+    expect(pureDraft.forumThread).toEqual(forumExample.forumThread)
+
+    // brollVideo and monitorVideo auto-default AI disclosures to true, while still allowing explicit overrides
+    const brollDraft = reelDraftFrom(forumExample)
+    expect(brollDraft.isAiGenerated).toBe(true)
+    expect(brollDraft.containsSyntheticMedia).toBe(true)
+
+    const withMonitorVideo: Lesson = {
+      ...pureForum,
+      scenes: pureForum.scenes.map((s, i) =>
+        i === 3 ? { ...s, forumCard: undefined, monitorVideo: { path: 'tmp/cutaway.mp4', loop: true, label: 'Illustrative clip' } } : s,
+      ),
+    }
+    expect(lessonProblems(withMonitorVideo)).toEqual([])
+    expect(reelDraftFrom(withMonitorVideo).isAiGenerated).toBe(true)
+    expect(reelDraftFrom({ ...withMonitorVideo, isAiGenerated: false }).isAiGenerated).toBe(false)
+
+    // Rejects invalid forumCard, disallowed paths, scene-1 monitors, and mutual exclusion collisions
+    const badCardScene1 = {
+      ...pureForum,
+      scenes: pureForum.scenes.map((s, i) =>
+        i === 0 ? { ...s, forumCard: { kind: 'reply' as const, author: '@a', excerpt: 'hi' } } : s,
+      ),
+    }
+    expect(lessonProblems(badCardScene1)).toContain('scene 1 cannot have a forumCard (the hookHeadline occupies the monitor zone)')
+
+    const badMonitorVidScene1 = {
+      ...pureForum,
+      scenes: pureForum.scenes.map((s, i) =>
+        i === 0 ? { ...s, monitorVideo: { path: 'tmp/v.mp4' } } : s,
+      ),
+    }
+    expect(lessonProblems(badMonitorVidScene1)).toContain('scene 1 cannot have a monitorVideo (the hookHeadline occupies the monitor zone)')
+
+    // brollVideo IS allowed on scene 1
+    const brollScene1 = {
+      ...pureForum,
+      scenes: pureForum.scenes.map((s, i) =>
+        i === 0 ? { ...s, brollVideo: { path: 'tmp/hook.mp4' } } : s,
+      ),
+    }
+    expect(lessonProblems(brollScene1)).toEqual([])
+
+    const collision = {
+      ...pureForum,
+      scenes: pureForum.scenes.map((s, i) =>
+        i === 1 ? { ...s, brollVideo: { path: 'tmp/x.mp4' } } : s,
+      ),
+    }
+    expect(lessonProblems(collision)).toContain('scene 2 can only use one of sourceClip, monitorImage, forumCard, monitorVideo or brollVideo')
+
+    const badVersus = {
+      ...pureForum,
+      scenes: pureForum.scenes.map((s, i) =>
+        i === 3
+          ? {
+              ...s,
+              forumCard: {
+                kind: 'versus' as const,
+                entries: [{ author: '', stage: 9 as never, excerpt: 'x'.repeat(181), upvotes: -1 }] as never,
+              },
+            }
+          : s,
+      ),
+    }
+    const versusErrors = lessonProblems(badVersus)
+    expect(versusErrors).toContain('scene 4 forumCard versus needs 2 entries')
+
+    const badPaths = {
+      ...forumExample,
+      scenes: forumExample.scenes.map((s, i) =>
+        i === 3
+          ? { ...s, brollVideo: { path: 'public/cutaway.mp4', start: -1 } }
+          : i === 2
+            ? { ...s, monitorVideo: { path: './src/clip.mp4', start: -2, label: 'x'.repeat(91) } }
+            : s,
+      ),
+    }
+    const pathErrors = lessonProblems(badPaths)
+    expect(pathErrors).toContain('scene 4 brollVideo path must stay outside public/ and src/')
+    expect(pathErrors).toContain('scene 4 brollVideo start must be >= 0')
+    expect(pathErrors).toContain('scene 3 monitorVideo path must stay outside public/ and src/')
+    expect(pathErrors).toContain('scene 3 monitorVideo label must be at most 90 characters')
+
+    // Multi-cast short allows up to 12 scenes and up to 105 words; solo short stays at 10 / 80
+    const twelveSceneMulti: Lesson = {
+      ...pureForum,
+      scenes: [
+        ...pureForum.scenes,
+        { speaker: 'vera', line: 'Keep going with one concrete action.', shot: 'close', description: 'Extra 9.' },
+        { speaker: 'juno', line: 'Check the forum thread tonight.', shot: 'close', description: 'Extra 10.' },
+        { speaker: 'vera', line: 'Skip the folder colors.', shot: 'close', description: 'Extra 11.' },
+        { speaker: 'juno', line: 'Write two rough sentences right now.', shot: 'two', description: 'Extra 12.' },
+      ],
+    }
+    expect(lessonProblems(twelveSceneMulti)).toEqual([])
+    const soloOverTen: Lesson = {
+      ...example,
+      scenes: [
+        ...example.scenes,
+        ...example.scenes.slice(1).map((s, idx) => ({ ...s, line: `Line ${idx + 7}.` })),
+      ],
+    }
+    expect(lessonProblems(soloOverTen)).toContain('a short has six to ten scenes')
+
+    // buildTimeline cuts cleanly around forumCard/brollVideo, locks handheld to 0, and grounding skips brollVideo
+    const words = estimateWords(narrationOf(forumExample))
+    const looks = Object.fromEntries(castOf(forumExample).map((c) => [c.id, castLook(c.id)]))
+    const brollTwoShot: Lesson = {
+      ...forumExample,
+      scenes: forumExample.scenes.map((s, i) => (i === 3 ? { ...s, shot: 'two' as const } : s)),
+    }
+    const { timeline, windows } = buildTimeline(brollTwoShot, looks, words, [[], []], {
+      width: 540,
+      height: 960,
+      fps: 30,
+      hookLift: 0.9,
+    })
+    expect(timeline.handheld).toBe(0)
+    const camForum = timeline.cues.find((c) => c.t === windows[1].start && c.camera)!.camera!
+    expect(camForum.cut).toBe(true)
+    expect(camForum.lift).toBeGreaterThan(0.9)
+    expect(camForum.zoom).toBe(0.56)
+    const camBroll = timeline.cues.find((c) => c.t === windows[3].start && c.camera)!.camera!
+    expect(camBroll.cut).toBe(true)
+    const camAfterBroll = timeline.cues.find((c) => c.t === windows[4].start && c.camera)!.camera!
+    expect(camAfterBroll.cut).toBe(true)
+
+    const report = groundingReport(brollTwoShot, looks, timeline, windows)
+    expect(report.scenes.some((s) => s.scene === 4)).toBe(false)
+    expect(report.warnings).toEqual([])
+  })
+
+  it('validates MoltMatch 5-cast staging, podium/bachelor camera focus, and scene.sfx errors', () => {
+    const moltmatchExample: Lesson = JSON.parse(
+      fs.readFileSync(path.resolve('content/animation/examples/moltmatch-ep01-2am-buzzing-phone.json'), 'utf8'),
+    )
+    expect(lessonProblems(moltmatchExample)).toEqual([])
+    expect(castOf(moltmatchExample)).toHaveLength(5)
+
+    // Rejects unknown sfx sound, invalid at/word/volume, and invalid focus
+    const badSfx: Lesson = {
+      ...moltmatchExample,
+      scenes: moltmatchExample.scenes.map((s, i) =>
+        i === 0
+          ? {
+              ...s,
+              focus: 'stranger',
+              sfx: [{ sound: 'airhorn' as never, at: 'middle' as never, word: 99, volume: 5, delay: 99 }],
+            }
+          : s,
+      ),
+    }
+    const errs = lessonProblems(badSfx)
+    expect(errs.some((e) => e.includes('focus "stranger"'))).toBe(true)
+    expect(errs.some((e) => e.includes('sfx "airhorn"'))).toBe(true)
+    expect(errs.some((e) => e.includes('sfx at must be'))).toBe(true)
+    expect(errs.some((e) => e.includes('sfx word 99'))).toBe(true)
+    expect(errs.some((e) => e.includes('sfx volume should be'))).toBe(true)
+    expect(errs.some((e) => e.includes('sfx delay should be'))).toBe(true)
+
+    const words = estimateWords(narrationOf(moltmatchExample))
+    const looks = Object.fromEntries(castOf(moltmatchExample).map((c) => [c.id, castLook(c.id)]))
+    const { timeline, windows } = buildTimeline(moltmatchExample, looks, words, [[], [], [], [], []], {
+      width: 540,
+      height: 960,
+      fps: 30,
+      hookLift: 0.9,
+    })
+    expect(timeline.set).toBe('moltmatch-stage')
+    expect(timeline.cast?.map((c) => c.mark)).toEqual(['host', 'stool', 'podium-1', 'podium-2', 'podium-3'])
+
+    // focus: "bachelors" centers on podium-1..3 (x = 1.45) with zoomed-out framing
+    const bachCam = timeline.cues.find((c) => c.t === windows[3].start && c.camera)!.camera!
+    expect(bachCam.pan).toBeCloseTo(1.45, 2)
+    expect(bachCam.zoom).toBeLessThan(0.5)
+
+    // Wide reveal centers at geometric midpoint of stool..podium-3 (-2.55..2.9 -> +0.175)
+    const wideCam = timeline.cues.find((c) => c.t === windows[5].start && c.camera)!.camera!
+    expect(wideCam.pan).toBeCloseTo((-2.55 + 2.9) / 2, 2)
+    expect(wideCam.zoom).toBeLessThan(0.35)
+
+    // Grounding report skips moltmatch-stage wide/two shots cleanly
+    expect(groundingReport(moltmatchExample, looks, timeline, windows).warnings).toEqual([])
+  })
 })

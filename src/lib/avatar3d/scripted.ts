@@ -100,7 +100,7 @@ export interface AnimationTimeline {
    * Several characters: replaces `look` (the first member is the stage's own character) and
    * `talk` (one speech track per member, in the same order).
    */
-  cast?: { look: Avatar3DLook; x: number; z?: number; yaw?: number }[]
+  cast?: { look: Avatar3DLook; x: number; z?: number; yaw?: number; mark?: string }[]
   talkBy?: number[][]
   /**
    * Cartoon mouth shapes per frame for each member, in cast order: one letter a frame from
@@ -167,11 +167,11 @@ export function timelinePlayer(stage: TimelineStage, timeline: AnimationTimeline
       : null
   if (set) stage.setProps(set.root)
   if (set?.dress) {
-    const placed = timeline.cast?.length ? timeline.cast : [{ x: 0, z: 0 }]
+    const placed: readonly { x: number; z?: number; mark?: string }[] = timeline.cast?.length ? timeline.cast : [{ x: 0, z: 0 }]
     set.dress(
       placed
-        .map((m, i) => ({ character: stage.member(i), x: m.x, z: m.z ?? 0 }))
-        .filter((m): m is { character: NonNullable<typeof m.character>; x: number; z: number } => Boolean(m.character))
+        .map((m, i) => ({ character: stage.member(i), x: m.x, z: m.z ?? 0, mark: m.mark }))
+        .filter((m): m is { character: NonNullable<typeof m.character>; x: number; z: number; mark: string | undefined } => Boolean(m.character))
     )
   }
   const apply = (cue: TimelineCue) => {
