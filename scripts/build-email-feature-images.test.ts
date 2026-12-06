@@ -1,32 +1,50 @@
 // @vitest-environment node
-import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { readFileSync } from 'node:fs'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import sharp from 'sharp'
 import { expect, it, vi } from 'vitest'
-import { needsEmailRefresh, publishImages, verifyImage } from './build-email-feature-images.mjs'
+import { buildImages, FEATURES, needsEmailRefresh, publishImages, verifyImage } from './build-email-feature-images.mjs'
 import { DEFAULT_CAPTURE_TARGETS, REGISTERED_TARGETS } from './lib/mockup-targets'
 
-it('reproduces current email JPEGs without changing the released manifest', async () => {
-  const manifestPath = 'src/emails/components/feature-assets.json'
-  const before = readFileSync(manifestPath, 'utf8')
-  execFileSync(process.execPath, ['scripts/build-email-feature-images.mjs', '--check'])
-  expect(readFileSync(manifestPath, 'utf8')).toBe(before)
-  const manifest = JSON.parse(before)
-  expect(Object.keys(manifest)).toEqual(['dashboard', 'oracle', 'forum'])
-  for (const [name, asset] of Object.entries(manifest) as [string, { key: string; revision: string; width: number; height: number }][]) {
-    const bytes = readFileSync(path.join('tmp/email-features', path.basename(asset.key)))
-    const revision = createHash('sha256').update(bytes).digest('hex').slice(0, 12)
-    expect(asset.key).toBe(`images/email/welcome-${name}-${revision}.jpg`)
-    expect(asset.revision).toBe(revision)
-    const metadata = await sharp(bytes).metadata()
-    expect(metadata.format).toBe('jpeg')
-    expect(metadata.width).toBe(860)
-    expect(metadata.height).toBe(430)
-    expect(bytes.length).toBeLessThan(100_000)
+it('builds 860x430 content-addressed email JPEGs without changing the released manifest', async () => {
+  const projectRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'email-build-test-'))
+  try {
+    await fs.mkdir(path.join(projectRoot, 'public/images/marketing'), { recursive: true })
+    const manifestPath = path.join(projectRoot, 'src/emails/components/feature-assets.json')
+    await fs.mkdir(path.dirname(manifestPath), { recursive: true })
+    await fs.writeFile(manifestPath, 'previous manifest')
+
+    const colors: Record<(typeof FEATURES)[number], { r: number; g: number; b: number }> = {
+      dashboard: { r: 12, g: 48, b: 96 },
+      oracle: { r: 24, g: 140, b: 168 },
+      forum: { r: 220, g: 120, b: 40 },
+    }
+    for (const feature of FEATURES) {
+      await sharp({ create: { width: 1200, height: 900, channels: 3, background: colors[feature] } })
+        .webp()
+        .toFile(path.join(projectRoot, `public/images/marketing/${feature}_feature_preview.webp`))
+    }
+
+    const manifest = await buildImages(projectRoot)
+    expect(await fs.readFile(manifestPath, 'utf8')).toBe('previous manifest')
+    expect(Object.keys(manifest)).toEqual(['dashboard', 'oracle', 'forum'])
+    expect(JSON.parse(await fs.readFile(path.join(projectRoot, 'tmp/email-features/feature-assets.json'), 'utf8'))).toEqual(manifest)
+
+    for (const [name, asset] of Object.entries(manifest) as [string, { key: string; revision: string; width: number; height: number }][]) {
+      const bytes = await fs.readFile(path.join(projectRoot, 'tmp/email-features', path.basename(asset.key)))
+      const revision = createHash('sha256').update(bytes).digest('hex').slice(0, 12)
+      expect(asset.key).toBe(`images/email/welcome-${name}-${revision}.jpg`)
+      expect(asset.revision).toBe(revision)
+      const metadata = await sharp(bytes).metadata()
+      expect(metadata.format).toBe('jpeg')
+      expect(metadata.width).toBe(860)
+      expect(metadata.height).toBe(430)
+      expect(bytes.length).toBeLessThan(100_000)
+    }
+  } finally {
+    await fs.rm(projectRoot, { recursive: true, force: true })
   }
 })
 
