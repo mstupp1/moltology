@@ -13,6 +13,7 @@ import {
   checkReelVideoBudget,
   resolveReelSceneFrames,
   loadReviewedReelScript,
+  resolveReelDisclosures,
 } from './create-reel'
 import { getImageMimeType } from './generate-video'
 
@@ -51,9 +52,39 @@ describe('Reviewed reel production inputs', () => {
       expect(JSON.parse(fs.readFileSync(file, 'utf8'))).toEqual(legacyDraft)
       fs.writeFileSync(file, JSON.stringify({ ...draft, scenePrompts: [] }))
       expect(() => loadReviewedReelScript(file)).toThrow('six scene prompts')
+      fs.writeFileSync(file, JSON.stringify({ ...draft, isAiGenerated: 'true' }))
+      expect(() => loadReviewedReelScript(file)).toThrow('isAiGenerated')
+      fs.writeFileSync(file, JSON.stringify({ ...draft, containsSyntheticMedia: 1 }))
+      expect(() => loadReviewedReelScript(file)).toThrow('containsSyntheticMedia')
     } finally {
       fs.rmSync(directory, { recursive: true, force: true })
     }
+  })
+
+  it('resolves AI disclosure defaults and overrides per platform without tying to customVideo', () => {
+    expect(resolveReelDisclosures({}, {})).toEqual({ isAiGenerated: true, containsSyntheticMedia: true })
+
+    for (const format of ['animated-lesson', 'animated-sketch', 'molt-pod-reaction']) {
+      expect(resolveReelDisclosures({}, { format })).toEqual({ isAiGenerated: false, containsSyntheticMedia: false })
+    }
+
+    expect(
+      resolveReelDisclosures({}, { format: 'animated-sketch', isAiGenerated: true, containsSyntheticMedia: false }),
+    ).toEqual({ isAiGenerated: true, containsSyntheticMedia: false })
+
+    expect(
+      resolveReelDisclosures(
+        { isAiGenerated: true, containsSyntheticMedia: false },
+        { format: 'animated-lesson', isAiGenerated: false, containsSyntheticMedia: true },
+      ),
+    ).toEqual({ isAiGenerated: true, containsSyntheticMedia: false })
+
+    expect(
+      resolveReelDisclosures(
+        { containsSyntheticMedia: false },
+        { isAiGenerated: true, containsSyntheticMedia: true },
+      ),
+    ).toEqual({ isAiGenerated: true, containsSyntheticMedia: false })
   })
 })
 

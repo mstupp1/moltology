@@ -147,6 +147,6 @@ Now and then (at most one episode in five) the joke is the cast stuck inside an 
    ```
 
 5. **Verify & sync Git:**
-   - Confirm via Zernio `GET /posts/<postId>` that `status` is `scheduled`, `queueId` is `6b00c2052c18af30956c81c9`, Instagram `isAiGenerated: true`, YouTube `containsSyntheticMedia: true`, and both native `firstComment` entries match.
+   - Confirm via Zernio `GET /posts/<postId>` that `status` is `scheduled`, `queueId` is `6b00c2052c18af30956c81c9`, Instagram `isAiGenerated: false`, YouTube `containsSyntheticMedia: false` (default for deterministic 3D renders; opt in via lesson JSON or `--ai-label` / `--youtube-synthetic-media` only if an episode uses photorealistic AI visuals), and both native `firstComment` entries match.
    - Record the episode in `content/social/reels-strategy.md` if testing a comedic/production variable.
    - Sync committed `content/**` updates back to `main` via `gh pr create` + `gh pr merge --auto --squash --delete-branch` per `docs/content-worktree-hygiene.md` (leave open for review if code/sets changed).

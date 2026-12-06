@@ -146,7 +146,7 @@ npm run reel:create -- --content-json tmp/anim-<id>/draft.json \
   --queue-id 6a84b7702421e968ac81f5bd --commit
 ```
 
-Use the next queue slot; never `--publish-now` without an explicit request. Report the pitches, the final script and word count, the checks, the schedule and the voice cost.
+Use the next queue slot; never `--publish-now` without an explicit request. Deterministic `anim:create` drafts default to Instagram `isAiGenerated: false` and YouTube `containsSyntheticMedia: false` (stylized 3D animation; set those fields in the lesson JSON or pass `--ai-label` / `--youtube-synthetic-media` only if an episode includes photorealistic AI visuals). Report the pitches, the final script and word count, the checks, the schedule and the voice cost.
 
 ## Academy
 

@@ -40,6 +40,6 @@ Which move is hardest for you right now: shed, harden, grip or go deep? The free
 
 - Category: Education. Language: English. Captions: upload `captions.srt` (English).
 - Audience: not made for kids.
-- Altered or synthetic content: the narration and character voices are AI-generated.
+- Altered or synthetic content: No (stylized 3D animation, painted illustrations, motion graphics, and non-imitative TTS voices do not trigger YouTube's realistic altered or synthetic content disclosure).
 - Tags: moltmaxxing, meltmaxxing, moltology, attention residue, how to focus, deep work, habits, daily routine.
 - End screen: the last 20 seconds hold on the moltology.org card.
