@@ -13,6 +13,7 @@ import {
   type SilentSyncMinutes,
 } from './silentSynchronizationTimer'
 import type { AlignmentPractice } from '@/lib/alignment-actions'
+import type { LobsterAvatarConfig } from '@/lib/lobster-avatar'
 
 const PRACTICE_COPY: Record<AlignmentPractice, {
   eyebrow: string
@@ -51,6 +52,8 @@ export interface SilentSynchronizationDialogProps {
   open: boolean
   onClose: () => void
   onComplete: () => void
+  avatarConfig?: LobsterAvatarConfig | null
+  avatarPending?: boolean
   avatarUrl?: string | null
   avatarName?: string
   /** Which daily practice this timer is for. */
@@ -73,6 +76,8 @@ export function SilentSynchronizationDialog({
   open,
   onClose,
   onComplete,
+  avatarConfig,
+  avatarPending = false,
   avatarUrl,
   avatarName = 'Your profile',
   practice = 'silent',
@@ -222,7 +227,16 @@ export function SilentSynchronizationDialog({
               </div>
               <div aria-hidden="true" className={`h-px min-w-6 flex-1 bg-gradient-to-r from-cyan-glow/20 via-cyan-glow to-cyan-glow/20 ${running && !reducedMotion ? 'silent-sync-flow' : ''}`} />
               <div className={`relative grid size-20 shrink-0 place-items-center overflow-hidden rounded-full border border-cyan-glow/40 bg-surface-2 sm:size-24 ${running ? 'silent-sync-pulse shadow-md shadow-cyan-glow/20' : ''}`}>
-                <UserAvatar src={avatarUrl} name={avatarName} alt={avatarName} size="xl" borderless className="!h-full !w-full" />
+                <UserAvatar
+                  config={avatarConfig}
+                  src={avatarConfig ? undefined : avatarUrl}
+                  pending={avatarPending}
+                  name={avatarName}
+                  alt={avatarName}
+                  size="xl"
+                  borderless
+                  className="!h-full !w-full"
+                />
                 <span className="sr-only">{avatarName}</span>
               </div>
             </div>

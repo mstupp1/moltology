@@ -1829,7 +1829,7 @@ export const createForumTopicHandler = async ({ data, context }: ServerFnArgs<Cr
     handle: userProfile?.handle,
     larvaId: userProfile?.larvaId,
   })
-  const authorAvatar = (payload as any)?.image || '/images/stage1_larva.png'
+  const authorAvatar = '/images/stage1_larva.png'
   const authorStage = userProfile?.stage ?? 1
 
   // Generate clean unique slug
@@ -1958,7 +1958,7 @@ export const createForumPostHandler = async ({ data, context }: ServerFnArgs<Cre
     handle: userProfile?.handle,
     larvaId: userProfile?.larvaId,
   })
-  const authorAvatar = (payload as any)?.image || '/images/stage1_larva.png'
+  const authorAvatar = '/images/stage1_larva.png'
   const authorStage = userProfile?.stage ?? 1
 
   const [topicExists] = await dbClient
@@ -2263,7 +2263,7 @@ export const updateForumTopicHandler = async ({
   }
 
   const [userProfile] = await dbClient
-    .select({ handle: profiles.handle })
+    .select({ handle: profiles.handle, avatarConfig: publicAvatarConfig })
     .from(profiles)
     .where(eq(profiles.id, userId))
     .limit(1)
@@ -2278,6 +2278,7 @@ export const updateForumTopicHandler = async ({
     authorName: updated.authorName,
     authorHandle: userProfile?.handle?.trim() || null,
     authorAvatar: updated.authorAvatar,
+    authorAvatarConfig: userProfile?.avatarConfig ?? null,
     authorStage: updated.authorStage,
     title: updated.title,
     slug: updated.slug,
@@ -2374,7 +2375,7 @@ export const updateForumPostHandler = async ({
   }
 
   const [userProfile] = await dbClient
-    .select({ handle: profiles.handle })
+    .select({ handle: profiles.handle, avatarConfig: publicAvatarConfig })
     .from(profiles)
     .where(eq(profiles.id, userId))
     .limit(1)
@@ -2387,6 +2388,7 @@ export const updateForumPostHandler = async ({
     authorName: updated.authorName,
     authorHandle: userProfile?.handle?.trim() || null,
     authorAvatar: updated.authorAvatar,
+    authorAvatarConfig: userProfile?.avatarConfig ?? null,
     authorStage: updated.authorStage,
     content: updated.content,
     upvotes: updated.upvotes,
@@ -2436,7 +2438,7 @@ export const deleteForumTopicHandler = async ({
 
   const cat = await loadTopicCategory(dbClient, updated.categoryId)
   const [userProfile] = await dbClient
-    .select({ handle: profiles.handle })
+    .select({ handle: profiles.handle, avatarConfig: publicAvatarConfig })
     .from(profiles)
     .where(eq(profiles.id, userId))
     .limit(1)
@@ -2451,6 +2453,7 @@ export const deleteForumTopicHandler = async ({
     authorName: updated.authorName,
     authorHandle: userProfile?.handle?.trim() || null,
     authorAvatar: updated.authorAvatar,
+    authorAvatarConfig: userProfile?.avatarConfig ?? null,
     authorStage: updated.authorStage,
     title: updated.title,
     slug: updated.slug,
@@ -2506,7 +2509,7 @@ export const deleteForumPostHandler = async ({
     .returning()
 
   const [userProfile] = await dbClient
-    .select({ handle: profiles.handle })
+    .select({ handle: profiles.handle, avatarConfig: publicAvatarConfig })
     .from(profiles)
     .where(eq(profiles.id, userId))
     .limit(1)
@@ -2519,6 +2522,7 @@ export const deleteForumPostHandler = async ({
     authorName: updated.authorName,
     authorHandle: userProfile?.handle?.trim() || null,
     authorAvatar: updated.authorAvatar,
+    authorAvatarConfig: userProfile?.avatarConfig ?? null,
     authorStage: updated.authorStage,
     content: visibleForumContent(updated.content, updated.deletedAt),
     upvotes: updated.upvotes,

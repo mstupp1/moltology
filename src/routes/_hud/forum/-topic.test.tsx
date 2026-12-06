@@ -22,6 +22,7 @@ vi.mock('@tanstack/react-router', () => ({
     useParams: () => mockUseParams(),
   }),
   useNavigate: () => vi.fn(),
+  useRouter: () => ({ navigate: vi.fn(), preloadRoute: vi.fn(), invalidate: vi.fn() }),
   useLocation: () => ({ pathname: '/forum/general-discussion/some-topic' }),
   Link: ({ children, to, params, ...props }: any) => (
     <a href={params?.profileId ? `/member/${params.profileId}` : to} {...props}>
@@ -32,6 +33,7 @@ vi.mock('@tanstack/react-router', () => ({
 }))
 
 vi.mock('@/lib/server/api', () => ({
+  getUserProfileFn: vi.fn().mockResolvedValue(null),
   getForumTopicDetailFn: vi.fn().mockResolvedValue(null),
   createForumPostFn: vi.fn(),
   updateForumTopicFn: vi.fn(),

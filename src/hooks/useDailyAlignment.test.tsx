@@ -604,3 +604,66 @@ describe('AlignmentProvider reuseRecentSync (public header)', () => {
     app.unmount()
   })
 })
+
+describe('AlignmentProvider silent sync avatar', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    localStorage.clear()
+    vi.mocked(getAuthJWTToken).mockResolvedValue('mock-jwt-token')
+    mockAuthClient.useSession.mockReturnValue({
+      data: {
+        user: {
+          id: 'sync-google-user',
+          name: 'Google OAuth User',
+          image: 'https://lh3.googleusercontent.com/a/oauth-sync.jpg',
+        },
+      },
+      isPending: false,
+    })
+  })
+
+  it('passes saved avatarConfig to SilentSynchronizationDialog and never falls back to session.user.image', async () => {
+    vi.spyOn(serverApi, 'getDailyAlignmentFn').mockResolvedValue({
+      date: localDateString(),
+      tasks: mergeCompletions([]),
+      completedKeys: [],
+      completedCount: 0,
+      totalCount: 8,
+      isAllCompleted: false,
+      history: [],
+      streakDays: 0,
+    })
+
+    const profileSpy = vi.spyOn(serverApi, 'getUserProfileFn').mockResolvedValue({
+      id: 'sync-google-user',
+      handle: 'sync_crab',
+      larvaId: null,
+      avatarConfig: { style: 'critters', seed: 'sync-crab-seed', race: 'crab' },
+    } as any)
+
+    const { result } = renderHook(() => useDailyAlignment(), { wrapper })
+    await waitFor(() => expect(result.current.isLoading).toBe(false))
+
+    act(() => result.current.openSilentSynchronization())
+
+    const dialog = await screen.findByRole('dialog', { name: 'Silent synchronization' })
+    await waitFor(() => {
+      expect(profileSpy).toHaveBeenCalled()
+      expect(dialog.querySelector('[data-renderer="3d"]')).not.toBeNull()
+    })
+    expect(dialog.querySelector('img[src*="googleusercontent"]')).toBeNull()
+
+    // Even if profile fetch fails, never fall back to session.user.image.
+    fireEvent.click(screen.getByRole('button', { name: 'Close dialog' }))
+    const { getQueryClient } = await import('@/lib/query/client')
+    getQueryClient().clear()
+    profileSpy.mockRejectedValueOnce(new Error('network error'))
+
+    act(() => result.current.openSilentSynchronization())
+    const dialogAfterError = await screen.findByRole('dialog', { name: 'Silent synchronization' })
+    await waitFor(() => {
+      expect(screen.queryByTestId('user-avatar-pending')).toBeNull()
+    })
+    expect(dialogAfterError.querySelector('img[src*="googleusercontent"]')).toBeNull()
+  })
+})

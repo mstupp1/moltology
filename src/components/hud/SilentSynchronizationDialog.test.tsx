@@ -65,4 +65,29 @@ describe('SilentSynchronizationDialog completion', () => {
     view.rerender(<SilentSynchronizationDialog open={false} onClose={onClose} onComplete={onComplete} />)
     expect(onComplete).toHaveBeenCalledOnce()
   })
+
+  it('renders 3D character when avatarConfig is passed and pending pulse when avatarPending is true', () => {
+    const { container, rerender } = render(
+      <SilentSynchronizationDialog
+        open
+        onClose={onClose}
+        onComplete={onComplete}
+        avatarConfig={{ style: 'critters', seed: 'sync-lobster', race: 'lobster' }}
+        avatarName="claw_lord"
+      />,
+    )
+    expect(container.querySelector('[data-renderer="3d"]')).not.toBeNull()
+    expect(screen.queryByTestId('user-avatar-pending')).toBeNull()
+
+    rerender(
+      <SilentSynchronizationDialog
+        open
+        onClose={onClose}
+        onComplete={onComplete}
+        avatarPending
+        avatarName="claw_lord"
+      />,
+    )
+    expect(screen.getByTestId('user-avatar-pending')).toBeInTheDocument()
+  })
 })

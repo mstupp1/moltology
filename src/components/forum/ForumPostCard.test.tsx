@@ -36,6 +36,7 @@ vi.mock('@/lib/auth-client', () => ({
 }))
 
 vi.mock('@/lib/server/api', () => ({
+  getUserProfileFn: vi.fn().mockResolvedValue(null),
   updateForumPostFn: vi.fn(),
   deleteForumPostFn: vi.fn(),
   createForumPostFn: vi.fn(),

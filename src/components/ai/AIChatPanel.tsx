@@ -63,6 +63,7 @@ import { useAuthSession } from '../../hooks/useAuthSession'
 import { BenthicCTAButton } from '../hud/BenthicCTAButton'
 import { resolveMemberPublicName } from '../../lib/member-handle'
 import { getAuthJWTToken } from '../../lib/jwt'
+import { parseLobsterAvatarConfig } from '@/lib/lobster-avatar'
 import { oracleAuthData } from '../../lib/ai/oracle-auth-client'
 import { useOracleUsage } from '@/hooks/useOracleUsage'
 import { isAdmin } from '@/lib/permissions'
@@ -265,6 +266,8 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({
   const { profile: memberProfile } = useAccountProfile(userId)
   const memberHandle = memberProfile?.handle ?? null
   const memberLarvaId = memberProfile?.larvaId ?? null
+  const memberAvatar = memberProfile === undefined ? undefined : parseLobsterAvatarConfig(memberProfile?.avatarConfig)
+  const memberAvatarPending = Boolean(userId) && memberProfile === undefined
   const [draft, setDraft] = useState('')
   // A daily task can hand the chat box a starter line; sending it checks the task off.
   const draftTaskKeyRef = useRef<string | null>(null)
@@ -1234,7 +1237,8 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({
                                     })
                                   : undefined
                               }
-                              user={msg.role === 'user' ? user : undefined}
+                              user={msg.role === 'user' && user ? { ...user, avatarConfig: memberAvatar } : undefined}
+                              avatarPending={msg.role === 'user' ? memberAvatarPending : undefined}
                               actions={actions}
                               actionsAlwaysVisible={Boolean(msg.failedError)}
                             >

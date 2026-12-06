@@ -43,6 +43,43 @@ describe('Message Component Avatar Rendering', () => {
     expect(screen.getByText('pincer_prime')).toBeInTheDocument()
   })
 
+  it('prefers saved avatarConfig over Google OAuth image and renders pending placeholder when avatarPending is true', () => {
+    const { container, rerender } = render(
+      <Message
+        from="user"
+        user={{
+          name: 'Google User',
+          image: 'https://lh3.googleusercontent.com/a/oauth.jpg',
+          avatarConfig: { style: 'critters', seed: 'member-shell', race: 'crab' },
+        }}
+        senderLabel="claw_lord"
+      >
+        <div>Saved character check</div>
+      </Message>
+    )
+
+    expect(container.querySelector('img[src*="googleusercontent"]')).toBeNull()
+    expect(container.querySelector('[data-renderer="3d"]')).not.toBeNull()
+
+    rerender(
+      <Message
+        from="user"
+        user={{
+          name: 'Google User',
+          image: 'https://lh3.googleusercontent.com/a/oauth.jpg',
+          avatarConfig: undefined,
+        }}
+        avatarPending
+        senderLabel="claw_lord"
+      >
+        <div>Pending character check</div>
+      </Message>
+    )
+
+    expect(screen.getByTestId('user-avatar-pending')).toBeInTheDocument()
+    expect(container.querySelector('img[src*="googleusercontent"]')).toBeNull()
+  })
+
   it('renders letter fallback for user message when no profile image is set', () => {
     render(
       <Message from="user" senderLabel="INITIATE">

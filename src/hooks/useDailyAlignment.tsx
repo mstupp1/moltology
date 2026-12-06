@@ -32,7 +32,7 @@ import {
   toggleDailyAlignmentTaskFn,
 } from '@/lib/server/api'
 import { getQueryClient } from '@/lib/query/client'
-import { accountProfileQuery } from '@/hooks/useAccountProfile'
+import { accountProfileQuery, type AccountProfile } from '@/hooks/useAccountProfile'
 import { useHudPersist } from '@/hooks/useHudPersist'
 import { gemStreakBonus } from '@/lib/gems'
 import { getAssetUrl } from '@/lib/assets'
@@ -47,8 +47,7 @@ import {
   type AlignmentActionDetail,
   type AlignmentPractice,
 } from '@/lib/alignment-actions'
-import { parseLobsterAvatarConfig } from '@/lib/lobster-avatar'
-import { requestPortrait3D } from '@/lib/avatar3d-portrait-queue'
+import { parseLobsterAvatarConfig, type LobsterAvatarConfig } from '@/lib/lobster-avatar'
 import { resolveMemberPublicName } from '@/lib/member-handle'
 import { clearGuestAlignment, guestAlignmentFor, saveGuestAlignment } from '@/lib/guest-progress'
 import { isPracticeDay, normalizeSchedule, practiceDayChecker, type PracticeSchedule } from '@/lib/practice-days'
@@ -184,40 +183,47 @@ export function AlignmentProvider({ children, reuseRecentSync = false }: Alignme
   const [dialogPractice, setDialogPractice] = useState<AlignmentPractice>('silent')
   const [silentDialogDate, setSilentDialogDate] = useState<string | null>(null)
   const silentDialogUserRef = useRef<string | null>(null)
-  const [silentAvatarUrl, setSilentAvatarUrl] = useState<string | null>(null)
+  const [silentAvatarConfig, setSilentAvatarConfig] = useState<LobsterAvatarConfig | null | undefined>(undefined)
   const [silentAvatarName, setSilentAvatarName] = useState<string | undefined>()
 
-  const sessionImage = session.user?.image ?? session.user?.avatar ?? session.user?.picture ?? null
   const loadSilentAvatar = useCallback(async () => {
     if (!userId) {
-      setSilentAvatarUrl(null)
+      setSilentAvatarConfig(null)
       setSilentAvatarName(undefined)
       return
     }
     const activeUserId = userId
+    const query = accountProfileQuery(activeUserId)
+    const cached = getQueryClient().getQueryData<AccountProfile | null>(query.queryKey)
+    if (cached !== undefined) {
+      setSilentAvatarConfig(parseLobsterAvatarConfig(cached?.avatarConfig))
+      setSilentAvatarName(resolveMemberPublicName({ userId: activeUserId, handle: cached?.handle, larvaId: cached?.larvaId }))
+    } else {
+      setSilentAvatarConfig(undefined)
+    }
     try {
       // Shared profile cache: usually already loaded by the top pill, so no extra request.
-      const profile = await getQueryClient().fetchQuery(accountProfileQuery(activeUserId))
+      const profile = await getQueryClient().fetchQuery(query)
       if (userIdRef.current !== activeUserId) return
-      const config = parseLobsterAvatarConfig(profile?.avatarConfig)
-      setSilentAvatarUrl((config ? await requestPortrait3D(config, 128) : null) ?? sessionImage)
+      setSilentAvatarConfig(parseLobsterAvatarConfig(profile?.avatarConfig))
       setSilentAvatarName(resolveMemberPublicName({ userId: activeUserId, handle: profile?.handle, larvaId: profile?.larvaId }))
     } catch {
       if (userIdRef.current !== activeUserId) return
-      setSilentAvatarUrl(sessionImage)
-      setSilentAvatarName(undefined)
+      setSilentAvatarConfig(null)
+      setSilentAvatarName(resolveMemberPublicName({ userId: activeUserId }))
     }
-  }, [userId, sessionImage])
+  }, [userId])
 
   /* Profile data is fetched only when the member opens this practice. */
   const profileAvatarRef = useRef(loadSilentAvatar)
   profileAvatarRef.current = loadSilentAvatar
   useEffect(() => {
     if (!userId) {
-      setSilentAvatarUrl(null)
+      setSilentAvatarConfig(null)
       setSilentAvatarName(undefined)
       return
     }
+    setSilentAvatarConfig(undefined)
     const onAvatarChanged = () => { void profileAvatarRef.current() }
     window.addEventListener('profile-avatar-changed', onAvatarChanged)
     return () => window.removeEventListener('profile-avatar-changed', onAvatarChanged)
@@ -821,7 +827,8 @@ export function AlignmentProvider({ children, reuseRecentSync = false }: Alignme
         open={silentDialogOpen}
         onClose={() => setSilentDialogOpen(false)}
         onComplete={completeSilentSynchronization}
-        avatarUrl={silentAvatarUrl}
+        avatarConfig={silentAvatarConfig}
+        avatarPending={Boolean(userId) && silentAvatarConfig === undefined}
         avatarName={silentAvatarName}
         practice={dialogPractice}
       />

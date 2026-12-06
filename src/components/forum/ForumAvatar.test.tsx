@@ -114,6 +114,20 @@ describe('ForumAvatar', () => {
     expect(container).toHaveClass('w-11')
     expect(container).toHaveClass('h-11')
   })
+
+  it('holds a soft pulse and suppresses custom photos and 3D stills while pending', () => {
+    render(
+      <ForumAvatar
+        src="https://lh3.googleusercontent.com/a/oauth-photo.jpg"
+        authorName="PendingMember"
+        pending
+      />,
+    )
+    expect(screen.getByTestId('forum-avatar-pending')).toBeInTheDocument()
+    expect(screen.queryByTestId('forum-avatar-custom-image')).toBeNull()
+    expect(screen.queryByTestId('character-still-loading')).toBeNull()
+    expect(requestStill3D).not.toHaveBeenCalled()
+  })
 })
 
 it('preserves species and equipped items when a character overrides an account photo', () => {
