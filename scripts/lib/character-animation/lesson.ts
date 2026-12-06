@@ -242,6 +242,10 @@ export interface Lesson {
   bgVolume?: number
   /** Optional Zernio queue ID override saved into draft.json. */
   queueId?: string
+  /** Instagram AI label; defaults to false for deterministic 3D renders. Set true if photorealistic AI visuals are used. */
+  isAiGenerated?: boolean
+  /** YouTube synthetic-media disclosure; defaults to isAiGenerated ?? false. */
+  containsSyntheticMedia?: boolean
 }
 
 /**
@@ -393,6 +397,12 @@ export function lessonProblems(lesson: Lesson): string[] {
     !['evergreen', 'season-only', 'restrained', 'strong'].includes(lesson.seasonalTreatment)
   ) {
     problems.push('seasonalTreatment must be evergreen, season-only, restrained or strong')
+  }
+  if (lesson.isAiGenerated !== undefined && typeof lesson.isAiGenerated !== 'boolean') {
+    problems.push('isAiGenerated must be a boolean')
+  }
+  if (lesson.containsSyntheticMedia !== undefined && typeof lesson.containsSyntheticMedia !== 'boolean') {
+    problems.push('containsSyntheticMedia must be a boolean')
   }
   if (!Array.isArray(lesson.hashtags) || lesson.hashtags.length > 3) problems.push('at most three hashtags')
   const scenes = Array.isArray(lesson.scenes) ? lesson.scenes : []
@@ -1119,6 +1129,8 @@ export function reelDraftFrom(lesson: Lesson): Record<string, unknown> {
       duration: s.sourceClip!.duration,
       ...(s.sourceClip!.transcript ? { transcript: s.sourceClip!.transcript } : {}),
     }))
+  const isAiGenerated = lesson.isAiGenerated ?? false
+  const containsSyntheticMedia = lesson.containsSyntheticMedia ?? lesson.isAiGenerated ?? false
   return {
     title: lesson.title,
     topic: lesson.topic,
@@ -1130,6 +1142,8 @@ export function reelDraftFrom(lesson: Lesson): Record<string, unknown> {
         : lesson.format === 'reaction'
           ? 'molt-pod-reaction'
           : 'animated-lesson',
+    isAiGenerated,
+    containsSyntheticMedia,
     cast: castOf(lesson).map((c) => c.id),
     ...(lesson.loudness !== undefined ? { loudness: lesson.loudness } : {}),
     ...(lesson.queueId ? { queueId: lesson.queueId } : {}),

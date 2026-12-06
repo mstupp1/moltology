@@ -101,7 +101,7 @@ Always check `npm run social:continuity` and pick the **next format in rotation*
      --queue-id 6b10f0a6904f9044c99cc13c --commit
    ```
 4. **Verify Zernio & sync Git:**
-   - Confirm via `GET /posts/<postId>` that `status` is `scheduled`, `queueId` is `6b10f0a6904f9044c99cc13c`, Instagram `isAiGenerated: true`, YouTube `containsSyntheticMedia: true`, and native `firstComment` entries match.
+   - Confirm via `GET /posts/<postId>` that `status` is `scheduled`, `queueId` is `6b10f0a6904f9044c99cc13c`, Instagram `isAiGenerated: false`, YouTube `containsSyntheticMedia: false` (default for deterministic 3D renders; opt in via lesson JSON or `--ai-label` / `--youtube-synthetic-media` if a `Costumed Ad Parody` plate or exhibit uses photorealistic AI visuals), and native `firstComment` entries match.
    - Sync committed `content/**` updates back to `main` via PR per `docs/content-worktree-hygiene.md`.
 
 ---

@@ -508,6 +508,8 @@ export interface QueueDualReelAndShortOptions {
   instagramAccountId?: string
   youtubeAccountId?: string
   isAiGenerated?: boolean
+  /** YouTube synthetic-media disclosure; falls back to isAiGenerated (default true when both omitted). */
+  containsSyntheticMedia?: boolean
   dryRun?: boolean
   publishNow?: boolean
   /**
@@ -545,6 +547,8 @@ export async function queueDualReelAndShort(
   const igAccountId = options.instagramAccountId || DEFAULT_INSTAGRAM_ACCOUNT_ID
   const ytAccountId = options.youtubeAccountId || DEFAULT_YOUTUBE_ACCOUNT_ID
   const platformTarget = options.platform || 'all'
+  const instagramAiLabel = options.isAiGenerated ?? true
+  const youtubeSyntheticMedia = options.containsSyntheticMedia ?? options.isAiGenerated ?? true
 
   console.log(`\n📡 [Zernio API] Staging Unified Reel/Short (${platformTarget}) to Queue (${queueId})...`)
 
@@ -555,10 +559,12 @@ export async function queueDualReelAndShort(
     console.log(`      • Video URL: ${options.videoUrl}`)
     if (platformTarget === 'all' || platformTarget === 'instagram') {
       console.log(`      • Instagram Account: ${igAccountId}`)
+      console.log(`      • Instagram AI label: ${instagramAiLabel}`)
     }
     if (platformTarget === 'all' || platformTarget === 'youtube') {
       console.log(`      • YouTube Account: ${ytAccountId}`)
       console.log(`      • YouTube Title: ${options.youtubeTitle}`)
+      console.log(`      • YouTube synthetic media: ${youtubeSyntheticMedia}`)
     }
     console.log(`      • First comment: ${options.firstComment ? 'Yes' : 'No'}`)
     const dryRunId = `dry-run-reel-short-${Date.now()}`
@@ -588,7 +594,7 @@ export async function queueDualReelAndShort(
       platformSpecificData: {
         contentType: 'reel',
         shareToFeed: true,
-        isAiGenerated: options.isAiGenerated ?? true,
+        isAiGenerated: instagramAiLabel,
         ...(options.firstComment ? { firstComment: options.firstComment } : {}),
       },
     })
@@ -602,7 +608,7 @@ export async function queueDualReelAndShort(
       platformSpecificData: {
         title: options.youtubeTitle,
         visibility: 'public',
-        containsSyntheticMedia: options.isAiGenerated ?? true,
+        containsSyntheticMedia: youtubeSyntheticMedia,
         ...(options.youtubeTags && options.youtubeTags.length > 0 ? { tags: options.youtubeTags } : {}),
         ...(options.firstComment ? { firstComment: options.firstComment } : {}),
       },

@@ -355,6 +355,48 @@ describe('zernio-client', () => {
     expect(postPayload.platforms[0].platformSpecificData.firstComment).toBe('More crustacean logic: https://moltology.org')
     expect(postPayload.platforms[1].platformSpecificData.firstComment).toBe('More crustacean logic: https://moltology.org')
   })
+
+  it('supports false and independent per-platform AI disclosure flags on dual reels', async () => {
+    const mockPost = { _id: 'dual_flags', status: 'scheduled' }
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue({ ok: true, text: async () => JSON.stringify({ post: mockPost }) } as any)
+
+    await queueDualReelAndShort({
+      videoUrl: 'https://media.zernio.com/reel.mp4',
+      instagramCaption: 'IG',
+      youtubeTitle: 'YT',
+      youtubeDescription: 'Desc',
+      isAiGenerated: false,
+    })
+    let payload = JSON.parse(fetchSpy.mock.calls[0][1]?.body as string)
+    expect(payload.platforms[0].platformSpecificData.isAiGenerated).toBe(false)
+    expect(payload.platforms[1].platformSpecificData.containsSyntheticMedia).toBe(false)
+
+    await queueDualReelAndShort({
+      videoUrl: 'https://media.zernio.com/reel.mp4',
+      instagramCaption: 'IG',
+      youtubeTitle: 'YT',
+      youtubeDescription: 'Desc',
+      isAiGenerated: true,
+      containsSyntheticMedia: false,
+    })
+    payload = JSON.parse(fetchSpy.mock.calls[1][1]?.body as string)
+    expect(payload.platforms[0].platformSpecificData.isAiGenerated).toBe(true)
+    expect(payload.platforms[1].platformSpecificData.containsSyntheticMedia).toBe(false)
+
+    await queueDualReelAndShort({
+      videoUrl: 'https://media.zernio.com/reel.mp4',
+      instagramCaption: 'IG',
+      youtubeTitle: 'YT',
+      youtubeDescription: 'Desc',
+      isAiGenerated: false,
+      containsSyntheticMedia: true,
+    })
+    payload = JSON.parse(fetchSpy.mock.calls[2][1]?.body as string)
+    expect(payload.platforms[0].platformSpecificData.isAiGenerated).toBe(false)
+    expect(payload.platforms[1].platformSpecificData.containsSyntheticMedia).toBe(true)
+  })
 })
 
 describe('assertFixedTimeWindow', () => {

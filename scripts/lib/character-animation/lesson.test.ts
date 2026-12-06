@@ -639,4 +639,23 @@ describe('animated lessons', () => {
     expect(draft.seasonalTreatment).toBe('restrained')
     expect(draft.wardrobe).toEqual(['santa-hat', 'snow-pom-beanie', 'snowflake-sweater', 'wire-reading-glasses'])
   })
+
+  it('defaults deterministic 3D draft disclosure flags to false and supports overrides', () => {
+    const defaultDraft = reelDraftFrom(dialogue)
+    expect(defaultDraft.isAiGenerated).toBe(false)
+    expect(defaultDraft.containsSyntheticMedia).toBe(false)
+
+    const igOnly = reelDraftFrom({ ...dialogue, isAiGenerated: true, containsSyntheticMedia: false })
+    expect(igOnly.isAiGenerated).toBe(true)
+    expect(igOnly.containsSyntheticMedia).toBe(false)
+
+    const bothTrue = reelDraftFrom({ ...dialogue, isAiGenerated: true })
+    expect(bothTrue.isAiGenerated).toBe(true)
+    expect(bothTrue.containsSyntheticMedia).toBe(true)
+
+    expect(lessonProblems({ ...dialogue, isAiGenerated: 'yes' as never })).toContain('isAiGenerated must be a boolean')
+    expect(lessonProblems({ ...dialogue, containsSyntheticMedia: 1 as never })).toContain(
+      'containsSyntheticMedia must be a boolean',
+    )
+  })
 })

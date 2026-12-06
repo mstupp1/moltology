@@ -40,6 +40,6 @@ Where does your day leak first: the tabs, the pings, or the four things started?
 
 - Category: Education. Language: English. Captions: upload `captions.srt` (English).
 - Audience: not made for kids.
-- Altered or synthetic content: the characters are clearly animated, but the narration and character voices are AI-generated. Disclose per YouTube's current guidance on synthetic voices.
+- Altered or synthetic content: No (stylized 3D animation, painted illustrations, motion graphics, and non-imitative TTS voices do not trigger YouTube's realistic altered or synthetic content disclosure).
 - Tags: moltology, carcinization, why do animals evolve into crabs, molting, how to get unstuck, focus, habits, daily routine.
 - End screen: the last 20 seconds hold on the moltology.org card for a subscribe button and one video.

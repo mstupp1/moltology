@@ -107,6 +107,6 @@ npm run anim:clip -- transcript <youtube-url> --from 0 --to 300
      --queue-id 6b0a417a494a7f556edd91b9 --commit
    ```
 5. **Verify Zernio & sync Git:**
-   - Confirm `GET /posts/<postId>` returns `status: "scheduled"`, `queueId: "6b0a417a494a7f556edd91b9"`, Instagram `isAiGenerated: true`, YouTube `containsSyntheticMedia: true`, and both native `firstComment` entries match.
+   - Confirm `GET /posts/<postId>` returns `status: "scheduled"`, `queueId: "6b0a417a494a7f556edd91b9"`, Instagram `isAiGenerated: false`, YouTube `containsSyntheticMedia: false` (default for deterministic 3D renders; override via lesson JSON or `--ai-label` / `--youtube-synthetic-media` only if an episode uses photorealistic AI visuals), and both native `firstComment` entries match.
    - Check YouTube Studio once uploaded/scheduled if any Content ID warning flags appear before it goes public.
    - Sync committed `content/**` updates back to `main` per `docs/content-worktree-hygiene.md`.

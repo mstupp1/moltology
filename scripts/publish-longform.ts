@@ -6,6 +6,7 @@
  *
  *   npm run longform:publish -- --episode content/academy/videos/what-is-moltology/episode.json --dry-run
  *   npm run longform:publish -- --episode <file>                      # private upload
+ *   npm run longform:publish -- --episode <file> --synthetic-media    # disclose realistic synthetic media
  *
  * Captions and the pinned comment are not in Zernio's API: add captions.srt and pin the comment
  * in YouTube Studio. Making the video public is a choice for the person, in Studio.
@@ -38,12 +39,23 @@ export function readPackage(markdown: string): Package {
   return { title, description, tags }
 }
 
+/** Deterministic Academy videos default containsSyntheticMedia to false; pass --synthetic-media to opt in. */
+export function resolveLongformSyntheticMedia(argv: string[]): boolean {
+  let synthetic = false
+  for (const arg of argv) {
+    if (arg === '--synthetic-media') synthetic = true
+    else if (arg === '--no-synthetic-media') synthetic = false
+  }
+  return synthetic
+}
+
 async function main() {
   const argv = process.argv.slice(2)
   const episodePath = path.resolve(argv[argv.indexOf('--episode') + 1] ?? '')
   if (!argv.includes('--episode') || !fs.existsSync(episodePath)) throw new Error('Pass --episode <episode.json>')
   const dryRun = argv.includes('--dry-run')
   const visibility = argv.includes('--unlisted') ? 'unlisted' : 'private'
+  const containsSyntheticMedia = resolveLongformSyntheticMedia(argv)
   const ep = JSON.parse(fs.readFileSync(episodePath, 'utf8')) as { id: string; title: string }
   const pkg = readPackage(fs.readFileSync(path.join(path.dirname(episodePath), 'youtube.md'), 'utf8'))
   const out = path.resolve('tmp', 'longform', ep.id)
@@ -53,13 +65,15 @@ async function main() {
   for (const f of [video, thumbnail, captions]) if (!fs.existsSync(f)) throw new Error(`Missing ${path.relative(process.cwd(), f)}: render it with npm run longform:create`)
 
   console.log(`📺 ${pkg.title}`)
-  console.log(`   ${visibility}, Education, not made for kids, synthetic media disclosed, ${pkg.tags.length} tags`)
+  console.log(
+    `   ${visibility}, Education, not made for kids, ${containsSyntheticMedia ? 'synthetic media disclosed' : 'synthetic media not disclosed'}, ${pkg.tags.length} tags`,
+  )
   if (dryRun) {
     console.log(`\n${pkg.description}\n\nDry run: nothing archived or uploaded.`)
     return
   }
   const { archive, result } = await publishArchivedSocial(
-    { kind: 'video', files: [video, thumbnail, captions], metadata: { episode: ep.id, ...pkg, visibility } },
+    { kind: 'video', files: [video, thumbnail, captions], metadata: { episode: ep.id, ...pkg, visibility, containsSyntheticMedia } },
     async ([videoFile, thumbFile]) => {
       const thumbUrl = await uploadZernioMedia({ type: 'image', url: 'https://local.social.invalid/thumbnail.jpg' }, thumbFile)
       const post = await createZernioPost(
@@ -73,7 +87,7 @@ async function main() {
               platform: 'youtube',
               accountId: DEFAULT_YOUTUBE_ACCOUNT_ID,
               customContent: pkg.description,
-              platformSpecificData: { title: pkg.title, visibility, categoryId: '27', madeForKids: false, containsSyntheticMedia: true },
+              platformSpecificData: { title: pkg.title, visibility, categoryId: '27', madeForKids: false, containsSyntheticMedia },
             },
           ],
           publishNow: true,
