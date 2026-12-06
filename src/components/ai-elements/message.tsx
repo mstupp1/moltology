@@ -3,12 +3,14 @@ import { Check, Copy, RotateCcw } from 'lucide-react'
 import { MarkdownRenderer } from '../ui/MarkdownRenderer'
 import { BrandAwareImage, BrandIcon } from '../ui/BrandMark'
 import { UserAvatar } from '../UserAvatar'
+import type { LobsterAvatarConfig } from '@/lib/lobster-avatar'
 
 export interface MessageProps extends React.HTMLAttributes<HTMLDivElement> {
   from: 'user' | 'assistant' | 'system'
   timestamp?: string
   senderLabel?: string
   user?: {
+    avatarConfig?: LobsterAvatarConfig | null
     name?: string | null
     email?: string | null
     image?: string | null
@@ -17,6 +19,7 @@ export interface MessageProps extends React.HTMLAttributes<HTMLDivElement> {
   } | null
   avatar?: React.ReactNode | string
   avatarSrc?: string | null
+  avatarPending?: boolean
   /** Hover row under the message (copy, retry). Always visible on touch screens. */
   actions?: React.ReactNode
   actionsAlwaysVisible?: boolean
@@ -30,6 +33,7 @@ export const Message: React.FC<MessageProps> = ({
   user,
   avatar,
   avatarSrc,
+  avatarPending = false,
   actions,
   actionsAlwaysVisible = false,
   children,
@@ -57,6 +61,7 @@ export const Message: React.FC<MessageProps> = ({
         <UserAvatar
           user={user}
           src={avatarSrc}
+          pending={avatarPending}
           fallbackLetter={senderLabel ? senderLabel[0] : (user?.name ? user.name[0] : 'I')}
           size="xxs"
           className="shrink-0"

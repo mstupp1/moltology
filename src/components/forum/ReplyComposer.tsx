@@ -3,9 +3,12 @@ import { forumVisibleLength } from '@/lib/forum-markdown'
 import { AlertTriangle, Send } from 'lucide-react'
 import { useForumAuth } from '@/components/forum/ForumShell'
 import { useAuthSession } from '@/hooks/useAuthSession'
+import { useAccountProfile } from '@/hooks/useAccountProfile'
 import { createForumPostFn, ForumPostEntry } from '@/lib/server/api'
 import { getAuthJWTToken } from '@/lib/jwt'
 import { FORUM_BODY_MAX_CHARS, validateForumContent } from '@/lib/community-rules'
+import { parseLobsterAvatarConfig } from '@/lib/lobster-avatar'
+import { resolveMemberPublicName } from '@/lib/member-handle'
 import { useHudPersist } from '@/hooks/useHudPersist'
 import { HudGhostSkeleton } from '@/components/ui/HudGhostLoader'
 import { ForumEditor, type ForumEditorHandle } from '@/components/forum/ForumEditor'
@@ -48,6 +51,17 @@ export const ReplyComposer = forwardRef<
 ) {
   const { isAuthenticated, isPending, userId, openAuth } = useForumAuth()
   const { user } = useAuthSession()
+  const effectiveUserId = user ? (userId ?? user.id ?? null) : null
+  const { profile } = useAccountProfile(effectiveUserId)
+  const avatarConfig = profile === undefined ? undefined : parseLobsterAvatarConfig(profile?.avatarConfig)
+  const characterPending = Boolean(effectiveUserId) && profile === undefined
+  const authorName = user
+    ? resolveMemberPublicName({
+        userId: effectiveUserId,
+        handle: profile?.handle ?? null,
+        larvaId: profile?.larvaId ?? null,
+      })
+    : undefined
   const persist = useHudPersist()
   const formRef = useRef<HTMLFormElement>(null)
   const editorRef = useRef<ForumEditorHandle>(null)
@@ -149,9 +163,11 @@ export const ReplyComposer = forwardRef<
 
   const me = user ? (
     <ForumAvatar
-      src={user.image || user.avatar || user.picture}
-      authorName={user.name || undefined}
-      userId={userId}
+      avatarConfig={avatarConfig}
+      pending={characterPending}
+      authorName={authorName}
+      authorHandle={profile?.handle ?? null}
+      userId={effectiveUserId}
       size="sm"
       loading="eager"
     />

@@ -16,11 +16,13 @@ vi.mock('@tanstack/react-router', () => ({
   useLoaderData: () => mockUseLoaderData(),
   useNavigate: () => mockNavigate,
   useLocation: () => ({ pathname: '/news/ai-learning-ascension-manifesto' }),
+  useRouter: () => ({ navigate: vi.fn(), preloadRoute: vi.fn(), invalidate: vi.fn() }),
   Link: ({ children, to, ...props }: any) => <a href={to} {...props}>{children}</a>,
 }))
 
 // Mock API functions
 vi.mock('@/lib/server/api', () => ({
+  getUserProfileFn: vi.fn().mockResolvedValue(null),
   getBlogPostBySlugFn: vi.fn(),
   incrementBlogPostViewsFn: vi.fn().mockResolvedValue({ success: true }),
   getBlogCommentsFn: vi.fn().mockResolvedValue([]),
