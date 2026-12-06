@@ -3036,6 +3036,63 @@
         "graduationStrategy": "SS_PERFORMANCE"
       },
       "createdAt": "2026-12-05T14:10:45.110Z"
+    },
+    {
+      "id": "reel-1796585106517",
+      "topic": "Molt Pod Reacts Ep. 3: Juno and Vera react to Snazzy Labs recommending the $199 Tuneshine album-art display in his 2026 holiday gift guide",
+      "hookHeadline": "Humans pay $200 for album art screens.",
+      "holidayOrEvent": "Christmas (restrained)",
+      "relatedBlogSlug": null,
+      "characterArc": "juno, vera (animated 3D cast)",
+      "narrationScript": "Humans pay $200 for album art screens. Two hundred bucks to copy a picture already on your phone. Wait. Hear his verdict after trying it. He proved it's useless and kept it anyway. Half my shelf is shiny rocks. Let people buy pointless joy. Rocks are free. Two hundred bucks for a Spotify coaster is a crime.",
+      "series": "Molt Pod Reacts",
+      "episode": 3,
+      "format": "molt-pod-reaction",
+      "cast": [
+        "juno",
+        "vera"
+      ],
+      "loudness": 4,
+      "seasonalTreatment": "restrained",
+      "setVariant": "christmas",
+      "wardrobe": [
+        "dark-sunglasses",
+        "holly-scarf",
+        "santa-hat",
+        "snow-pom-beanie",
+        "snowflake-sweater",
+        "wire-reading-glasses"
+      ],
+      "archivePath": "Social Archive/2026/12/reel-9e7460808a96d5ba52712500",
+      "zernioMediaUrls": [
+        "https://media.zernio.com/temp/1796585107781_458ae9746ff35a4f_01.mp4"
+      ],
+      "thumbnailUrl": null,
+      "s3ThumbKey": null,
+      "durationSeconds": 33.866667,
+      "status": "queued",
+      "scheduledFor": "2026-12-07T23:30:00.000Z",
+      "queueId": "6b0a417a494a7f556edd91b9",
+      "zernioInstagramPostId": "6b15b6958c7518741879b466",
+      "zernioYouTubePostId": "6b15b6958c7518741879b466",
+      "zernioPostId": "6b15b6958c7518741879b466",
+      "zernioCommentId": null,
+      "isAiGenerated": false,
+      "containsSyntheticMedia": false,
+      "firstComment": "More crustacean logic: https://moltology.org",
+      "caption": "A $200 desk screen whose only job is showing the album cover already on your phone.\n\nJuno says let people buy pointless joy. Vera calls it a $200 Spotify coaster. Whose side are you on?\n\n#MoltPod #TechGifts #Moltology",
+      "hashtags": [
+        "#MoltPod",
+        "#TechGifts",
+        "#Moltology"
+      ],
+      "ctaGoal": "homepage",
+      "commentTriggerKeyword": "INITIATE",
+      "commentTriggerUrl": "https://moltology.org",
+      "trialParams": {
+        "graduationStrategy": "SS_PERFORMANCE"
+      },
+      "createdAt": "2026-12-06T19:25:12.845Z"
     }
   ]
 }
