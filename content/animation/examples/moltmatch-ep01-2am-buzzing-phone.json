@@ -1,0 +1,227 @@
+{
+  "id": "moltmatch-ep01-2am-buzzing-phone",
+  "title": "2 AM Buzzing Phone Test",
+  "topic": "MoltMatch Ep. 1: Vera questions three podium bachelors about what to do when your phone will not stop buzzing at 2 AM",
+  "series": "MoltMatch",
+  "episode": 1,
+  "format": "short",
+  "loudness": 4,
+  "set": "moltmatch-stage",
+  "outro": "none",
+  "turnGap": 0.16,
+  "tail": 0.45,
+  "bgVolume": 0,
+  "host": "juno",
+  "cast": [
+    {
+      "id": "juno",
+      "at": "host"
+    },
+    {
+      "id": "vera",
+      "at": "stool"
+    },
+    {
+      "id": "otto",
+      "at": "podium-1"
+    },
+    {
+      "id": "sol",
+      "at": "podium-2"
+    },
+    {
+      "id": "bo",
+      "at": "podium-3"
+    }
+  ],
+  "hookHeadline": "Bachelors: it is 2 AM and my phone will not stop buzzing.",
+  "scenes": [
+    {
+      "speaker": "vera",
+      "focus": "vera",
+      "line": "Bachelors: it is 2 AM and my phone will not stop buzzing.",
+      "shot": "medium",
+      "pose": "ready",
+      "look": "camera",
+      "sfx": [
+        {
+          "sound": "applause-short",
+          "at": "start",
+          "volume": 0.5
+        }
+      ],
+      "act": {
+        "juno": {
+          "pose": "rest",
+          "look": "camera"
+        }
+      },
+      "description": "Vera opens from the velvet cocktail stool straight to camera as studio applause fades."
+    },
+    {
+      "speaker": "otto",
+      "line": "Bachelor one: phone stays in the kitchen. Zero drama.",
+      "shot": "medium",
+      "move": "cut",
+      "pose": "ready",
+      "look": "camera",
+      "sfx": [
+        {
+          "sound": "ding",
+          "at": "end",
+          "volume": 0.55
+        }
+      ],
+      "description": "Medium shot on Otto behind podium 1 giving his calm baseline answer before the studio ding."
+    },
+    {
+      "speaker": "sol",
+      "line": "Bachelor two: I run a biometric sleep audit and track my recovery torque.",
+      "shot": "medium",
+      "move": "cut",
+      "pose": "flex",
+      "look": "camera",
+      "sfx": [
+        {
+          "sound": "audience-laugh",
+          "at": "end",
+          "volume": 0.55
+        }
+      ],
+      "description": "Medium shot on Sol behind podium 2 flexing while over-engineering bedtime, followed by studio laughter."
+    },
+    {
+      "speaker": "bo",
+      "focus": "bachelors",
+      "line": "Bachelor three: I reply to everyone at two AM, then delete the app by three.",
+      "shot": "two",
+      "move": "cut",
+      "pose": "cheer",
+      "look": "camera",
+      "sfx": [
+        {
+          "sound": "audience-ooh",
+          "word": 9,
+          "volume": 0.65
+        }
+      ],
+      "act": {
+        "otto": {
+          "pose": "rest",
+          "face": "shocked",
+          "react": [
+            {
+              "kind": "doubletake",
+              "word": 10,
+              "side": 1
+            }
+          ]
+        },
+        "sol": {
+          "pose": "rest",
+          "face": "worried",
+          "react": [
+            {
+              "kind": "recoil",
+              "word": 10,
+              "side": 1
+            }
+          ]
+        }
+      },
+      "description": "Three-podium shot showing all three bachelors as Bo drops the spicy confession while Otto and Sol react."
+    },
+    {
+      "speaker": "vera",
+      "line": "Number three scares me. Put me down for number one.",
+      "shot": "close",
+      "move": "cut",
+      "pose": "rest",
+      "face": "skeptical",
+      "look": "camera",
+      "sfx": [
+        {
+          "sound": "match-chime",
+          "at": "end",
+          "volume": 0.7
+        }
+      ],
+      "description": "Close-up on Vera on the stool picking Bachelor 1 as the MoltMatch chime hits."
+    },
+    {
+      "speaker": "juno",
+      "focus": "all",
+      "line": "She picked peace over chaos!",
+      "shot": "wide",
+      "move": "cut",
+      "pose": "point",
+      "look": "camera",
+      "sfx": [
+        {
+          "sound": "applause-short",
+          "at": "start",
+          "volume": 0.6
+        }
+      ],
+      "act": {
+        "vera": {
+          "pose": "cheer",
+          "look": "camera"
+        },
+        "otto": {
+          "pose": "victory",
+          "look": "camera"
+        },
+        "sol": {
+          "pose": "rest",
+          "face": "sad",
+          "look": "camera"
+        },
+        "bo": {
+          "pose": "shrug",
+          "look": "camera"
+        }
+      },
+      "description": "Wide stage reveal showing Vera on the stool, the gold-framed divider wall, all three numbered podiums, and the overhead MOLTMATCH marquee."
+    },
+    {
+      "speaker": "juno",
+      "line": "Find your match at moltology.org/moltmatch.",
+      "shot": "close",
+      "move": "cut",
+      "pose": "point",
+      "look": "camera",
+      "react": [
+        {
+          "kind": "snap",
+          "word": 3,
+          "side": 1
+        }
+      ],
+      "sfx": [
+        {
+          "sound": "game-show-sting",
+          "at": "start",
+          "volume": 0.45
+        }
+      ],
+      "description": "Close-up on Host Juno at the stage mic delivering the quick sign-off before the hard cut."
+    }
+  ],
+  "caption": "2 AM phone test on MoltMatch: Bachelor 1, 2, or 3?\n\nVera puts Otto, Sol, and Bo behind the divider wall for one bedtime question.\n\n#MoltMatch #Moltology #DatingShow",
+  "hashtags": [
+    "#MoltMatch",
+    "#Moltology",
+    "#DatingShow"
+  ],
+  "firstComment": "Find your match on Moltmatch: https://moltology.org/moltmatch",
+  "youtubeTitle": "When your phone buzzes at 2 AM — MoltMatch Ep. 1 #shorts",
+  "youtubeDescription": "Vera questions three mystery crustaceans behind the MoltMatch divider wall about 2 AM notifications.\n\nFind your match on Moltmatch: https://moltology.org/moltmatch",
+  "youtubeTags": [
+    "moltmatch",
+    "dating game show",
+    "3d animation",
+    "moltology"
+  ],
+  "ctaGoal": "moltmatch"
+}

@@ -53,9 +53,9 @@ A written description alone is not visual continuity, and the retired 2D cutouts
 
 ## Production and cost checks
 
-At the October 8 verified rate, Omni 720p output is approximately $0.10 per second. Requested 30 seconds estimates to $3.00. Verify current official prices before paid production. Default --video-budget 3.30 reserves $0.20 of the ceiling for other external services. The CLI checks the plan before generating clips.
+At the `gemini-omni-1.2-flash` GA rate ($12.00/M video output tokens × 5,792 tokens/s), Omni 720p output is approximately $0.07 per second. Requested 30 seconds estimates to $2.10. Verify current official prices before paid production. Default --video-budget 3.30 reserves headroom for other external services. The CLI checks the plan before generating clips.
 
-Omni duration is a prompt hint, not a fixed output length. Check actual output lengths and usage after each request. Reduce later requests or stop with saved assets if longer output threatens the budget. Do not repeat successful generations after polling/download failures. Estimates are not exact billing guarantees. Recycle clips only deliberately, never as a silent failure fallback.
+Omni 1.2 passes `response_format.duration` ("3s"–"15s") alongside the prompt hint, though measured durations can still vary slightly by a few tenths of a second. Check actual output lengths and usage after each request. Reduce later requests or stop with saved assets if longer output threatens the budget. Do not repeat successful generations after polling/download failures. Estimates are not exact billing guarantees. Recycle clips only deliberately, never as a silent failure fallback.
 
 ```bash
 npm run reel:create -- --content-json tmp/reel-next/draft.json \

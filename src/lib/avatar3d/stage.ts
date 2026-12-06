@@ -322,10 +322,10 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   const primaryFeet = makeFootShadows()
   const solePos = new Vector3()
   const updateFootShadows = (char: Character3D | null, seatY: number, bodyBlob: Mesh, footMeshes: [Mesh, Mesh]) => {
-    if (!char || !shadowsEnabled || seatY < -0.05) {
+    if (!char || !shadowsEnabled || Math.abs(seatY) > 0.05) {
       footMeshes[0].visible = false
       footMeshes[1].visible = false
-      bodyBlob.visible = Boolean(char) && seatY >= -0.05
+      bodyBlob.visible = Boolean(char) && Math.abs(seatY) <= 0.05
       return
     }
     bodyBlob.visible = true
@@ -834,7 +834,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       wake()
     },
     setCamera(next) {
-      if (next.zoom !== undefined) zoom = clamp(next.zoom, 0.45, 3)
+      if (next.zoom !== undefined) zoom = clamp(next.zoom, 0.25, 3)
       if (next.tilt !== undefined) tilt = clamp(next.tilt, TILT_MIN, TILT_MAX)
       if (next.pan !== undefined) pan = next.pan
       if (next.lift !== undefined) lift = next.lift

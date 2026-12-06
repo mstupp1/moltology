@@ -9,6 +9,7 @@ import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { createCanvas, loadImage, type SKRSContext2D } from '@napi-rs/canvas'
 import type { WordBoundaryEvent } from '../tts-engine'
+import type { ForumCard, ForumCardEntry } from './lesson'
 
 const execFileAsync = promisify(execFile)
 export let OUT_W = 1080
@@ -42,6 +43,7 @@ const BACKDROP_TONES: Record<string, { sky: [string, string, string]; shaft: str
   'reef-breakroom': { sky: ['#17363e', '#0e2329', '#061115'], shaft: '185,235,230', pool: '130,190,185' },
   'surface-window': { sky: ['#12465c', '#0b2c3d', '#04121c'], shaft: '215,245,255', pool: '130,205,220' },
   'abyssal-court': { sky: ['#2e221a', '#1b1410', '#090705'], shaft: '255,205,145', pool: '205,155,100' },
+  'moltmatch-stage': { sky: ['#161530', '#0c1026', '#050712'], shaft: '255,175,130', pool: '240,145,115' },
 }
 
 /** Acoustic foam panels and a glowing sign shape on the back wall, for the podcast studio. */
@@ -104,6 +106,43 @@ function window_(ctx: SKRSContext2D) {
   ctx.fillRect(330, 660, 420, 18)
 }
 
+/** Velvet curtains, warm stage marquee arches and bokeh bulbs for the MoltMatch game-show stage. */
+function moltmatchWall(ctx: SKRSContext2D) {
+  // Left and right stage velvet drapes
+  for (const [x0, w] of [[0, 170], [OUT_W - 170, 170]] as const) {
+    const drape = ctx.createLinearGradient(x0, 0, x0 + w, 0)
+    drape.addColorStop(0, 'rgba(92,16,38,0.55)')
+    drape.addColorStop(0.5, 'rgba(130,24,52,0.42)')
+    drape.addColorStop(1, 'rgba(60,10,28,0.62)')
+    ctx.fillStyle = drape
+    ctx.fillRect(x0, 0, w, OUT_H * 0.68)
+  }
+  // Warm golden marquee arch glow in upper stage
+  const arch = ctx.createRadialGradient(OUT_W / 2, OUT_H * 0.32, 40, OUT_W / 2, OUT_H * 0.32, OUT_W * 0.56)
+  arch.addColorStop(0, 'rgba(255,180,95,0.18)')
+  arch.addColorStop(0.65, 'rgba(255,90,110,0.08)')
+  arch.addColorStop(1, 'rgba(10,14,32,0)')
+  ctx.fillStyle = arch
+  ctx.fillRect(0, 0, OUT_W, OUT_H * 0.72)
+
+  ctx.strokeStyle = 'rgba(245,185,58,0.28)'
+  ctx.lineWidth = 4
+  ctx.beginPath()
+  ctx.arc(OUT_W / 2, OUT_H * 0.44, OUT_W * 0.42, Math.PI, 0)
+  ctx.stroke()
+
+  // Soft stage bokeh bulbs along the arch
+  for (let i = 0; i <= 12; i++) {
+    const ang = Math.PI + (i / 12) * Math.PI
+    const bx = OUT_W / 2 + Math.cos(ang) * OUT_W * 0.42
+    const by = OUT_H * 0.44 + Math.sin(ang) * OUT_W * 0.42
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(255,214,120,0.45)' : 'rgba(255,112,132,0.38)'
+    ctx.beginPath()
+    ctx.arc(bx, by, 7, 0, Math.PI * 2)
+    ctx.fill()
+  }
+}
+
 export async function defaultBackdrop(outPath: string, set?: string): Promise<string> {
   const tone = BACKDROP_TONES[set ?? 'open-water'] ?? BACKDROP_TONES['open-water']
   const canvas = createCanvas(OUT_W, OUT_H)
@@ -117,6 +156,7 @@ export async function defaultBackdrop(outPath: string, set?: string): Promise<st
   if (set === 'codex-study') shelves(ctx)
   if (set === 'reef-office') window_(ctx)
   if (set === 'podcast-studio') studioWall(ctx)
+  if (set === 'moltmatch-stage') moltmatchWall(ctx)
   // Light falling from above, in three soft shafts.
   for (const [x, w, a] of [[300, 260, 0.07], [620, 180, 0.05], [820, 220, 0.04]] as const) {
     const g = ctx.createLinearGradient(0, 0, 0, OUT_H * 0.85)
@@ -326,6 +366,541 @@ export async function renderMonitorImageCard(imagePath: string, label: string | 
   return outPath
 }
 
+function truncateInline(ctx: SKRSContext2D, text: string, maxWidth: number): string {
+  const clean = text.replace(/\s+/g, ' ').trim()
+  if (!clean || ctx.measureText(clean).width <= maxWidth) return clean
+  let out = clean
+  while (out.length > 1 && ctx.measureText(`${out}…`).width > maxWidth) {
+    out = out.slice(0, -1)
+  }
+  return `${out.trimEnd()}…`
+}
+
+/**
+ * Wraps text into lines within `maxWidth` and at most `maxLines`, breaking overly long tokens
+ * safely and appending `…` if truncated so text never bleeds outside the viewport.
+ */
+export function wrapClamped(ctx: SKRSContext2D, text: string, maxWidth: number, maxLines: number): string[] {
+  if (maxLines <= 0) return []
+  const paragraphs = text
+    .trim()
+    .split(/\n+/)
+    .map((p) => p.replace(/\s+/g, ' ').trim())
+    .filter(Boolean)
+  const allLines: string[] = []
+  let truncated = false
+
+  for (const para of paragraphs) {
+    const words = para.split(' ').filter(Boolean)
+    let current = ''
+    for (const word of words) {
+      const candidate = current ? `${current} ${word}` : word
+      if (ctx.measureText(candidate).width <= maxWidth) {
+        current = candidate
+        continue
+      }
+      if (current) {
+        allLines.push(current)
+        current = ''
+      }
+      if (ctx.measureText(word).width <= maxWidth) {
+        current = word
+      } else {
+        // Hard-break a single long token (URL, handle, unbroken string) across lines.
+        let chunk = ''
+        for (const ch of word) {
+          if (ctx.measureText(chunk + ch).width > maxWidth && chunk) {
+            allLines.push(chunk)
+            chunk = ch
+          } else {
+            chunk += ch
+          }
+        }
+        current = chunk
+      }
+    }
+    if (current) allLines.push(current)
+  }
+
+  if (allLines.length === 0) return []
+  if (allLines.length <= maxLines) return allLines
+
+  truncated = true
+  const clipped = allLines.slice(0, maxLines)
+  if (truncated) {
+    let last = clipped[maxLines - 1].trimEnd()
+    while (last.length > 0 && ctx.measureText(`${last}…`).width > maxWidth) {
+      last = last.slice(0, -1).trimEnd()
+    }
+    clipped[maxLines - 1] = last ? `${last}…` : '…'
+  }
+  return clipped
+}
+
+function drawPill(
+  ctx: SKRSContext2D,
+  text: string,
+  x: number,
+  y: number,
+  options: { font: string; fill: string; border: string; textColor: string; padX?: number; height?: number; maxWidth?: number },
+): number {
+  const padX = options.padX ?? 16
+  const height = options.height ?? 36
+  ctx.font = options.font
+  const label = options.maxWidth ? truncateInline(ctx, text, Math.max(40, options.maxWidth - padX * 2)) : text.trim()
+  const width = Math.ceil(ctx.measureText(label).width) + padX * 2
+
+  ctx.save()
+  ctx.fillStyle = options.fill
+  ctx.strokeStyle = options.border
+  ctx.lineWidth = 1.5
+  ctx.beginPath()
+  ctx.roundRect(x, y, width, height, height / 2)
+  ctx.fill()
+  ctx.stroke()
+
+  ctx.fillStyle = options.textColor
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'middle'
+  ctx.fillText(label, x + padX, y + height / 2 + 1)
+  ctx.restore()
+  return width
+}
+
+function fitFontAndWrap(
+  ctx: SKRSContext2D,
+  text: string,
+  maxWidth: number,
+  maxHeight: number,
+  sizes: number[],
+  weight: number,
+  lineHeightRatio: number,
+  maxLinesCap: number,
+): { size: number; lineHeight: number; lines: string[] } {
+  for (const size of sizes) {
+    ctx.font = `${weight} ${size}px ${FONT}`
+    const lineHeight = Math.round(size * lineHeightRatio)
+    const maxLines = Math.min(maxLinesCap, Math.max(1, Math.floor(maxHeight / lineHeight)))
+    const unconstrained = wrapClamped(ctx, text, maxWidth, 99)
+    if (unconstrained.length <= maxLines && unconstrained.length * lineHeight <= maxHeight) {
+      return { size, lineHeight, lines: unconstrained }
+    }
+  }
+  const fallbackSize = sizes[sizes.length - 1]
+  ctx.font = `${weight} ${fallbackSize}px ${FONT}`
+  const lineHeight = Math.round(fallbackSize * lineHeightRatio)
+  const maxLines = Math.min(maxLinesCap, Math.max(1, Math.floor(maxHeight / lineHeight)))
+  return { size: fallbackSize, lineHeight, lines: wrapClamped(ctx, text, maxWidth, maxLines) }
+}
+
+/**
+ * Renders a crisp phone-readable Moltology forum post, highlighted reply, or versus debate card
+ * inside the 960x540 studio monitor chassis at (60, 304).
+ */
+export function renderForumMonitorCard(card: ForumCard, outPath: string): string {
+  const canvas = createCanvas(OUT_W, OUT_H)
+  const ctx = canvas.getContext('2d')
+  const vx = 60
+  const vy = 304
+  const vw = 960
+  const vh = 540
+
+  const defaultLabel =
+    card.kind === 'post'
+      ? `moltology.org/forum${card.board ? ` · ${card.board}` : ''}`
+      : card.kind === 'reply'
+        ? 'moltology.org/forum · Highlighted reply'
+        : 'moltology.org/forum · Community debate'
+  const footerLabel = (card.label?.trim() || defaultLabel).slice(0, 90)
+
+  drawMonitorChassis(ctx, footerLabel, () => {
+    ctx.save()
+    ctx.textAlign = 'left'
+    ctx.fillStyle = '#08111f'
+    ctx.fillRect(vx, vy, vw, vh)
+
+    const pad = 24
+    const cx = vx + pad
+    const cy = vy + 22
+    const cw = vw - pad * 2
+    const ch = vh - 44
+
+    if (card.kind === 'versus') {
+      const entries = (card.entries ?? []) as ForumCardEntry[]
+      let topY = cy
+      if (card.title?.trim() || card.board?.trim()) {
+        const header = card.title?.trim() || card.board!.trim()
+        ctx.font = `700 26px ${FONT}`
+        ctx.fillStyle = '#f8fafc'
+        ctx.textBaseline = 'top'
+        ctx.fillText(truncateInline(ctx, header, cw), cx, topY)
+        topY += 40
+      }
+
+      const gap = 22
+      const pw = Math.floor((cw - gap) / 2)
+      const ph = cy + ch - topY
+
+      entries.slice(0, 2).forEach((entry, idx) => {
+        const px = cx + idx * (pw + gap)
+        const py = topY
+        const accent = idx === 0 ? '#00c3ff' : '#f59e0b'
+        const badgeFill = idx === 0 ? 'rgba(0,195,255,0.14)' : 'rgba(245,158,11,0.16)'
+        const badgeBorder = idx === 0 ? 'rgba(0,195,255,0.48)' : 'rgba(245,158,11,0.52)'
+        const badgeColor = idx === 0 ? '#7dd3fc' : '#fbbf24'
+
+        ctx.save()
+        ctx.fillStyle = '#0e1a2e'
+        ctx.beginPath()
+        ctx.roundRect(px, py, pw, ph, 16)
+        ctx.fill()
+        ctx.clip()
+        ctx.fillStyle = accent
+        ctx.fillRect(px, py, pw, 5)
+        ctx.restore()
+
+        ctx.strokeStyle = '#1e334f'
+        ctx.lineWidth = 1.5
+        ctx.beginPath()
+        ctx.roundRect(px, py, pw, ph, 16)
+        ctx.stroke()
+
+        const innerX = px + 22
+        const innerW = pw - 44
+        const pillY = py + 22
+        const badgeText = (entry.badge?.trim() || (idx === 0 ? 'REPLY A' : 'REPLY B')).toUpperCase()
+        drawPill(ctx, badgeText, innerX, pillY, {
+          font: `700 18px ${FONT}`,
+          fill: badgeFill,
+          border: badgeBorder,
+          textColor: badgeColor,
+          padX: 14,
+          height: 32,
+          maxWidth: innerW - 110,
+        })
+
+        if (entry.upvotes !== undefined) {
+          const upLabel = `▲ ${entry.upvotes}`
+          ctx.font = `700 18px ${FONT}`
+          const upW = Math.ceil(ctx.measureText(upLabel).width) + 28
+          drawPill(ctx, upLabel, px + pw - 22 - upW, pillY, {
+            font: `700 18px ${FONT}`,
+            fill: 'rgba(15,23,42,0.9)',
+            border: badgeBorder,
+            textColor: badgeColor,
+            padX: 14,
+            height: 32,
+          })
+        }
+
+        const authorY = pillY + 46
+        let stageW = 0
+        if (entry.stage) {
+          const stageLabel = `S${entry.stage}`
+          ctx.font = `600 18px ${FONT}`
+          stageW = Math.ceil(ctx.measureText(stageLabel).width) + 24
+          drawPill(ctx, stageLabel, px + pw - 22 - stageW, authorY - 3, {
+            font: `600 18px ${FONT}`,
+            fill: 'rgba(30,51,79,0.75)',
+            border: 'rgba(148,163,184,0.35)',
+            textColor: '#cbd5e1',
+            padX: 12,
+            height: 28,
+          })
+        }
+        ctx.font = `600 22px ${FONT}`
+        ctx.fillStyle = '#f8fafc'
+        ctx.textBaseline = 'top'
+        ctx.fillText(truncateInline(ctx, entry.author, innerW - (stageW ? stageW + 10 : 0)), innerX, authorY)
+
+        const divY = authorY + 34
+        ctx.strokeStyle = '#1e334f'
+        ctx.lineWidth = 1
+        ctx.beginPath()
+        ctx.moveTo(innerX, divY)
+        ctx.lineTo(innerX + innerW, divY)
+        ctx.stroke()
+
+        const bodyY = divY + 18
+        const bodyH = py + ph - 20 - bodyY
+        const fit = fitFontAndWrap(ctx, entry.excerpt, innerW, bodyH, [28, 25, 22, 20], 500, 1.36, 8)
+        ctx.font = `500 ${fit.size}px ${FONT}`
+        ctx.fillStyle = '#e2e8f0'
+        ctx.textBaseline = 'top'
+        fit.lines.forEach((line, row) => {
+          ctx.fillText(line, innerX, bodyY + row * fit.lineHeight)
+        })
+      })
+
+      ctx.restore()
+      return
+    }
+
+    // Single full-width card (`post` or `reply`)
+    const isReply = card.kind === 'reply'
+    ctx.save()
+    ctx.fillStyle = '#0e1a2e'
+    ctx.beginPath()
+    ctx.roundRect(cx, cy, cw, ch, 18)
+    ctx.fill()
+    ctx.clip()
+    if (isReply) {
+      ctx.fillStyle = '#f59e0b'
+      ctx.fillRect(cx, cy, 8, ch)
+    } else {
+      ctx.fillStyle = '#00c3ff'
+      ctx.fillRect(cx, cy, cw, 5)
+    }
+    ctx.restore()
+
+    ctx.strokeStyle = '#1e334f'
+    ctx.lineWidth = 1.5
+    ctx.beginPath()
+    ctx.roundRect(cx, cy, cw, ch, 18)
+    ctx.stroke()
+
+    const innerX = cx + (isReply ? 34 : 30)
+    const innerW = cw - (isReply ? 64 : 60)
+    const topY = cy + 26
+
+    if (isReply) {
+      const badgeText = (card.badge?.trim() || 'TOP REPLY').toUpperCase()
+      drawPill(ctx, badgeText, innerX, topY, {
+        font: `700 20px ${FONT}`,
+        fill: 'rgba(245,158,11,0.16)',
+        border: 'rgba(245,158,11,0.55)',
+        textColor: '#fbbf24',
+        padX: 16,
+        height: 36,
+        maxWidth: 420,
+      })
+      if (card.upvotes !== undefined) {
+        const upLabel = `▲ ${card.upvotes}`
+        ctx.font = `700 20px ${FONT}`
+        const upW = Math.ceil(ctx.measureText(upLabel).width) + 32
+        drawPill(ctx, upLabel, cx + cw - 30 - upW, topY, {
+          font: `700 20px ${FONT}`,
+          fill: 'rgba(245,158,11,0.16)',
+          border: 'rgba(245,158,11,0.55)',
+          textColor: '#fbbf24',
+          padX: 16,
+          height: 36,
+        })
+      }
+
+      let cursorY = topY + 52
+      if (card.title?.trim()) {
+        ctx.font = `500 22px ${FONT}`
+        ctx.fillStyle = '#94a3b8'
+        ctx.textBaseline = 'top'
+        ctx.fillText(truncateInline(ctx, `Re: ${card.title}`, innerW), innerX, cursorY)
+        cursorY += 34
+      }
+
+      let authorX = innerX
+      const authorLabel = card.author?.trim() || 'Member'
+      ctx.font = `700 26px ${FONT}`
+      ctx.fillStyle = '#f8fafc'
+      ctx.textBaseline = 'middle'
+      const stageReserve = card.stage ? 130 : 0
+      const shownAuthor = truncateInline(ctx, authorLabel, innerW - stageReserve)
+      ctx.fillText(shownAuthor, authorX, cursorY + 17)
+      authorX += Math.ceil(ctx.measureText(shownAuthor).width) + 14
+      if (card.stage) {
+        drawPill(ctx, `Stage ${card.stage}`, authorX, cursorY + 1, {
+          font: `600 18px ${FONT}`,
+          fill: 'rgba(30,51,79,0.75)',
+          border: 'rgba(148,163,184,0.35)',
+          textColor: '#cbd5e1',
+          padX: 14,
+          height: 30,
+        })
+      }
+
+      const divY = cursorY + 46
+      ctx.strokeStyle = '#1e334f'
+      ctx.lineWidth = 1
+      ctx.beginPath()
+      ctx.moveTo(innerX, divY)
+      ctx.lineTo(innerX + innerW, divY)
+      ctx.stroke()
+
+      const bodyY = divY + 22
+      const bodyH = cy + ch - 26 - bodyY
+      const fit = fitFontAndWrap(ctx, card.excerpt ?? '', innerW, bodyH, [42, 38, 34, 30, 26], 600, 1.32, 6)
+      ctx.font = `600 ${fit.size}px ${FONT}`
+      ctx.fillStyle = '#f8fafc'
+      ctx.textBaseline = 'top'
+      fit.lines.forEach((line, row) => {
+        ctx.fillText(line, innerX, bodyY + row * fit.lineHeight)
+      })
+    } else {
+      // `post` layout
+      const boardLabel = card.board?.trim() || 'Forum'
+      drawPill(ctx, boardLabel, innerX, topY, {
+        font: `600 20px ${FONT}`,
+        fill: '#0c2a3e',
+        border: 'rgba(0,195,255,0.45)',
+        textColor: '#7dd3fc',
+        padX: 16,
+        height: 36,
+        maxWidth: 460,
+      })
+
+      let rightEdge = cx + cw - 30
+      if (card.repliesCount !== undefined) {
+        const repLabel = `${card.repliesCount} ${card.repliesCount === 1 ? 'reply' : 'replies'}`
+        ctx.font = `600 20px ${FONT}`
+        const repW = Math.ceil(ctx.measureText(repLabel).width) + 32
+        rightEdge -= repW
+        drawPill(ctx, repLabel, rightEdge, topY, {
+          font: `600 20px ${FONT}`,
+          fill: 'rgba(30,51,79,0.75)',
+          border: 'rgba(148,163,184,0.35)',
+          textColor: '#cbd5e1',
+          padX: 16,
+          height: 36,
+        })
+        rightEdge -= 12
+      }
+      if (card.upvotes !== undefined) {
+        const upLabel = `▲ ${card.upvotes}`
+        ctx.font = `700 20px ${FONT}`
+        const upW = Math.ceil(ctx.measureText(upLabel).width) + 32
+        rightEdge -= upW
+        drawPill(ctx, upLabel, rightEdge, topY, {
+          font: `700 20px ${FONT}`,
+          fill: 'rgba(0,195,255,0.14)',
+          border: 'rgba(0,195,255,0.45)',
+          textColor: '#7dd3fc',
+          padX: 16,
+          height: 36,
+        })
+      }
+
+      const authorY = topY + 52
+      let authorX = innerX
+      const authorLabel = card.author?.trim() || 'Member'
+      ctx.font = `600 24px ${FONT}`
+      ctx.fillStyle = '#e2e8f0'
+      ctx.textBaseline = 'middle'
+      const reserve = (card.stage ? 130 : 0) + (card.badge ? 160 : 0)
+      const shownAuthor = truncateInline(ctx, authorLabel, innerW - reserve)
+      ctx.fillText(shownAuthor, authorX, authorY + 16)
+      authorX += Math.ceil(ctx.measureText(shownAuthor).width) + 14
+      if (card.stage) {
+        const sw = drawPill(ctx, `Stage ${card.stage}`, authorX, authorY + 1, {
+          font: `600 18px ${FONT}`,
+          fill: 'rgba(30,51,79,0.75)',
+          border: 'rgba(148,163,184,0.35)',
+          textColor: '#cbd5e1',
+          padX: 14,
+          height: 30,
+        })
+        authorX += sw + 10
+      }
+      if (card.badge?.trim()) {
+        drawPill(ctx, card.badge.trim(), authorX, authorY + 1, {
+          font: `700 18px ${FONT}`,
+          fill: 'rgba(245,158,11,0.16)',
+          border: 'rgba(245,158,11,0.52)',
+          textColor: '#fbbf24',
+          padX: 14,
+          height: 30,
+          maxWidth: Math.max(80, innerX + innerW - authorX),
+        })
+      }
+
+      const titleY = authorY + 48
+      const titleFit = fitFontAndWrap(ctx, card.title ?? '', innerW, 96, [36, 33, 30], 700, 1.22, 2)
+      ctx.font = `700 ${titleFit.size}px ${FONT}`
+      ctx.fillStyle = '#f8fafc'
+      ctx.textBaseline = 'top'
+      titleFit.lines.forEach((line, row) => {
+        ctx.fillText(line, innerX, titleY + row * titleFit.lineHeight)
+      })
+
+      const divY = titleY + titleFit.lines.length * titleFit.lineHeight + 16
+      ctx.strokeStyle = '#1e334f'
+      ctx.lineWidth = 1
+      ctx.beginPath()
+      ctx.moveTo(innerX, divY)
+      ctx.lineTo(innerX + innerW, divY)
+      ctx.stroke()
+
+      const bodyY = divY + 20
+      const bodyH = cy + ch - 24 - bodyY
+      const bodyFit = fitFontAndWrap(ctx, card.excerpt ?? '', innerW, bodyH, [28, 26, 24, 22], 500, 1.35, 5)
+      ctx.font = `500 ${bodyFit.size}px ${FONT}`
+      ctx.fillStyle = '#cbd5e1'
+      ctx.textBaseline = 'top'
+      bodyFit.lines.forEach((line, row) => {
+        ctx.fillText(line, innerX, bodyY + row * bodyFit.lineHeight)
+      })
+    }
+
+    ctx.restore()
+  })
+
+  fs.mkdirSync(path.dirname(outPath), { recursive: true })
+  fs.writeFileSync(outPath, canvas.toBuffer('image/png'))
+  return outPath
+}
+
+function appendTimedOverlays(
+  inputs: string[],
+  chain: string[],
+  overlays: { png: string; from: number; to: number }[],
+  firstOverlayInputIndex: number,
+  fps: number,
+) {
+  overlays.forEach((ov, i) => {
+    inputs.push('-loop', '1', '-framerate', String(fps), '-i', ov.png)
+    chain.push(`[v${i}][${firstOverlayInputIndex + i}:v]overlay=0:0:enable='between(t,${ov.from.toFixed(3)},${ov.to.toFixed(3)})'[v${i + 1}]`)
+  })
+}
+
+async function encodeSceneVideo(
+  inputs: string[],
+  chain: string[],
+  finalLabel: string,
+  fps: number,
+  count: number,
+  outPath: string,
+): Promise<string> {
+  fs.mkdirSync(path.dirname(outPath), { recursive: true })
+  await ffmpeg([
+    '-y',
+    ...inputs,
+    '-filter_complex',
+    chain.join(';'),
+    '-map',
+    `[${finalLabel}]`,
+    '-frames:v',
+    String(count),
+    '-r',
+    String(fps),
+    '-c:v',
+    'libx264',
+    '-preset',
+    'medium',
+    '-crf',
+    '18',
+    '-pix_fmt',
+    'yuv420p',
+    outPath,
+  ])
+  return outPath
+}
+
+function buildVideoClipInput(sourceVideo: string, start: number, sceneSeconds: number, loop: boolean, minDuration?: number): string[] {
+  if (loop) {
+    return ['-stream_loop', '-1', ...(start > 0 ? ['-ss', start.toFixed(3)] : []), '-i', sourceVideo]
+  }
+  const readDur = Math.max(minDuration ?? 0, sceneSeconds + 0.5)
+  return ['-ss', start.toFixed(3), '-t', readDur.toFixed(3), '-i', sourceVideo]
+}
+
 export interface SceneClipOptions {
   framesDir: string
   fps: number
@@ -342,34 +917,45 @@ export interface SceneClipOptions {
 export async function renderSceneClip(o: SceneClipOptions): Promise<string> {
   const inputs = ['-loop', '1', '-framerate', String(o.fps), '-i', o.backdrop, '-framerate', String(o.fps), '-start_number', String(o.start), '-i', path.join(o.framesDir, '%05d.png')]
   const overlays = o.overlays ?? []
-  for (const ov of overlays) inputs.push('-loop', '1', '-framerate', String(o.fps), '-i', ov.png)
   const fit = `scale=${OUT_W}:${OUT_H}:force_original_aspect_ratio=increase,crop=${OUT_W}:${OUT_H}`
   const chain = [`[0:v]${fit},setsar=1[bg]`, `[1:v]scale=${OUT_W}:${OUT_H}:flags=lanczos,format=rgba[ch]`, `[bg][ch]overlay=0:0:format=auto[v0]`]
-  overlays.forEach((ov, i) => {
-    chain.push(`[v${i}][${i + 2}:v]overlay=0:0:enable='between(t,${ov.from.toFixed(3)},${ov.to.toFixed(3)})'[v${i + 1}]`)
-  })
-  await ffmpeg([
-    '-y',
-    ...inputs,
-    '-filter_complex',
-    chain.join(';'),
-    '-map',
-    `[v${overlays.length}]`,
-    '-frames:v',
-    String(o.count),
-    '-r',
-    String(o.fps),
-    '-c:v',
-    'libx264',
-    '-preset',
-    'medium',
-    '-crf',
-    '18',
-    '-pix_fmt',
-    'yuv420p',
-    o.outPath,
-  ])
-  return o.outPath
+  appendTimedOverlays(inputs, chain, overlays, 2, o.fps)
+  return encodeSceneVideo(inputs, chain, `v${overlays.length}`, o.fps, o.count, o.outPath)
+}
+
+interface SharedMonitorVideoOptions extends SceneClipOptions {
+  sourceVideo: string
+  clipStart: number
+  clipDuration?: number
+  loop?: boolean
+  monitorCard: string
+  insetOnly?: boolean
+  padSeconds: number
+}
+
+async function renderStudioMonitorClip(o: SharedMonitorVideoOptions): Promise<string> {
+  const sceneDur = o.count / o.fps
+  const inputs = [
+    '-loop', '1', '-framerate', String(o.fps), '-i', o.backdrop,
+    '-framerate', String(o.fps), '-start_number', String(o.start), '-i', path.join(o.framesDir, '%05d.png'),
+    '-loop', '1', '-framerate', String(o.fps), '-i', o.monitorCard,
+    ...buildVideoClipInput(o.sourceVideo, o.clipStart, sceneDur, Boolean(o.loop), o.clipDuration),
+  ]
+  const overlays = o.overlays ?? []
+  const fit = `scale=${OUT_W}:${OUT_H}:force_original_aspect_ratio=increase,crop=${OUT_W}:${OUT_H}`
+  const fadeOutStart = Math.max(0, sceneDur - 0.18)
+  const chain: string[] = o.insetOnly
+    ? [`[0:v]${fit},setsar=1[stage]`]
+    : [`[0:v]${fit},setsar=1[bg]`, `[1:v]scale=${OUT_W}:${OUT_H}:flags=lanczos,format=rgba[ch]`, `[bg][ch]overlay=0:0:format=auto[stage]`]
+  const padFilter = o.loop ? '' : `,tpad=stop_mode=clone:stop_duration=${o.padSeconds}`
+  chain.push(
+    `[2:v]scale=${OUT_W}:${OUT_H}:flags=lanczos,format=rgba[mon]`,
+    `[3:v]setpts=PTS-STARTPTS,fps=${o.fps},scale=960:540:force_original_aspect_ratio=increase,crop=960:540,setsar=1${padFilter},format=rgba[clip]`,
+    `[mon][clip]overlay=60:304:format=auto:eof_action=repeat,fade=t=in:st=0:d=0.14:alpha=1,fade=t=out:st=${fadeOutStart.toFixed(3)}:d=0.18:alpha=1[monlayer]`,
+    `[stage][monlayer]overlay=0:0:format=auto[v0]`,
+  )
+  appendTimedOverlays(inputs, chain, overlays, 4, o.fps)
+  return encodeSceneVideo(inputs, chain, `v${overlays.length}`, o.fps, o.count, o.outPath)
 }
 
 export interface SourceClipSceneOptions extends SceneClipOptions {
@@ -385,51 +971,136 @@ export interface SourceClipSceneOptions extends SceneClipOptions {
  * overlaid with the studio monitor frame and the third-party clip scaled to 960x540 at (60, 304).
  */
 export async function renderSourceClipScene(o: SourceClipSceneOptions): Promise<string> {
-  const inputs = [
-    '-loop', '1', '-framerate', String(o.fps), '-i', o.backdrop,
-    '-framerate', String(o.fps), '-start_number', String(o.start), '-i', path.join(o.framesDir, '%05d.png'),
-    '-loop', '1', '-framerate', String(o.fps), '-i', o.monitorCard,
-    '-ss', o.clipStart.toFixed(3), '-t', Math.max(o.clipDuration, o.count / o.fps + 0.5).toFixed(3), '-i', o.sourceVideo,
-  ]
-  const overlays = o.overlays ?? []
-  for (const ov of overlays) inputs.push('-loop', '1', '-framerate', String(o.fps), '-i', ov.png)
-  const fit = `scale=${OUT_W}:${OUT_H}:force_original_aspect_ratio=increase,crop=${OUT_W}:${OUT_H}`
-  const sceneDur = o.count / o.fps
-  const fadeOutStart = Math.max(0, sceneDur - 0.18)
-  const chain: string[] = o.insetOnly
-    ? [`[0:v]${fit},setsar=1[stage]`]
-    : [`[0:v]${fit},setsar=1[bg]`, `[1:v]scale=${OUT_W}:${OUT_H}:flags=lanczos,format=rgba[ch]`, `[bg][ch]overlay=0:0:format=auto[stage]`]
-  chain.push(
-    `[2:v]scale=${OUT_W}:${OUT_H}:flags=lanczos,format=rgba[mon]`,
-    `[3:v]setpts=PTS-STARTPTS,fps=${o.fps},scale=960:540:force_original_aspect_ratio=increase,crop=960:540,setsar=1,tpad=stop_mode=clone:stop_duration=2,format=rgba[clip]`,
-    `[mon][clip]overlay=60:304:format=auto:eof_action=repeat,fade=t=in:st=0:d=0.14:alpha=1,fade=t=out:st=${fadeOutStart.toFixed(3)}:d=0.18:alpha=1[monlayer]`,
-    `[stage][monlayer]overlay=0:0:format=auto[v0]`,
-  )
-  overlays.forEach((ov, i) => {
-    chain.push(`[v${i}][${i + 4}:v]overlay=0:0:enable='between(t,${ov.from.toFixed(3)},${ov.to.toFixed(3)})'[v${i + 1}]`)
+  return renderStudioMonitorClip({ ...o, padSeconds: 2 })
+}
+
+export interface MonitorVideoSceneOptions extends SceneClipOptions {
+  sourceVideo: string
+  clipStart?: number
+  loop?: boolean
+  monitorCard: string
+  insetOnly?: boolean
+}
+
+/**
+ * A muted video clip (e.g. Gemini Omni B-roll) played inside the 960x540 Molt Pod studio monitor
+ * at (60, 304) while the cast continues speaking and reacting below it.
+ */
+export async function renderMonitorVideoScene(o: MonitorVideoSceneOptions): Promise<string> {
+  return renderStudioMonitorClip({
+    ...o,
+    clipStart: o.clipStart ?? 0,
+    padSeconds: 10,
   })
-  await ffmpeg([
-    '-y',
-    ...inputs,
-    '-filter_complex',
-    chain.join(';'),
-    '-map',
-    `[v${overlays.length}]`,
-    '-frames:v',
-    String(o.count),
-    '-r',
-    String(o.fps),
-    '-c:v',
-    'libx264',
-    '-preset',
-    'medium',
-    '-crf',
-    '18',
-    '-pix_fmt',
-    'yuv420p',
-    o.outPath,
-  ])
-  return o.outPath
+}
+
+export interface BrollSceneOptions {
+  sourceVideo: string
+  clipStart?: number
+  loop?: boolean
+  fps: number
+  count: number
+  outPath: string
+  overlays?: { png: string; from: number; to: number }[]
+}
+
+/**
+ * Full-screen muted B-roll cutaway scaled and cropped to frame size while speakers talk over it.
+ */
+export async function renderBrollSceneClip(o: BrollSceneOptions): Promise<string> {
+  const sceneDur = o.count / o.fps
+  const inputs = buildVideoClipInput(o.sourceVideo, o.clipStart ?? 0, sceneDur, Boolean(o.loop))
+  const overlays = o.overlays ?? []
+  const padFilter = o.loop ? '' : ',tpad=stop_mode=clone:stop_duration=10'
+  const chain = [
+    `[0:v]setpts=PTS-STARTPTS,fps=${o.fps},scale=${OUT_W}:${OUT_H}:force_original_aspect_ratio=increase,crop=${OUT_W}:${OUT_H},setsar=1${padFilter},format=rgba[v0]`,
+  ]
+  appendTimedOverlays(inputs, chain, overlays, 1, o.fps)
+  return encodeSceneVideo(inputs, chain, `v${overlays.length}`, o.fps, o.count, o.outPath)
+}
+
+/**
+ * Draws a silent-render placeholder card for a B-roll cutaway scene before spending on video gen.
+ */
+export function renderBrollPlaceholderCard(sceneNum: number, seconds: number, description: string, outPath: string): string {
+  const canvas = createCanvas(OUT_W, OUT_H)
+  const ctx = canvas.getContext('2d')
+
+  const bg = ctx.createLinearGradient(0, 0, 0, OUT_H)
+  bg.addColorStop(0, '#091526')
+  bg.addColorStop(0.5, '#07101d')
+  bg.addColorStop(1, '#040912')
+  ctx.fillStyle = bg
+  ctx.fillRect(0, 0, OUT_W, OUT_H)
+
+  const pad = Math.round(OUT_W * 0.08)
+  const cardX = pad
+  const cardY = Math.round(OUT_H * 0.28)
+  const cardW = OUT_W - pad * 2
+  const cardH = Math.round(OUT_H * 0.44)
+
+  ctx.fillStyle = '#0e1a2e'
+  ctx.strokeStyle = 'rgba(245,158,11,0.72)'
+  ctx.lineWidth = 3
+  ctx.beginPath()
+  ctx.roundRect(cardX, cardY, cardW, cardH, 24)
+  ctx.fill()
+  ctx.stroke()
+
+  const innerX = cardX + 40
+  const innerW = cardW - 80
+  drawPill(ctx, `B-ROLL CUTAWAY · SCENE ${sceneNum}`, innerX, cardY + 42, {
+    font: `700 24px ${FONT}`,
+    fill: 'rgba(245,158,11,0.16)',
+    border: 'rgba(245,158,11,0.55)',
+    textColor: '#fbbf24',
+    padX: 18,
+    height: 44,
+    maxWidth: innerW - 160,
+  })
+
+  const durLabel = `${seconds.toFixed(1)}s`
+  ctx.font = `700 24px ${FONT}`
+  const durW = Math.ceil(ctx.measureText(durLabel).width) + 36
+  drawPill(ctx, durLabel, cardX + cardW - 40 - durW, cardY + 42, {
+    font: `700 24px ${FONT}`,
+    fill: 'rgba(0,195,255,0.14)',
+    border: 'rgba(0,195,255,0.45)',
+    textColor: '#7dd3fc',
+    padX: 18,
+    height: 44,
+  })
+
+  const bodyY = cardY + 124
+  const bodyH = cardY + cardH - 42 - bodyY
+  const fit = fitFontAndWrap(ctx, description || 'Generative cutaway clip', innerW, bodyH, [38, 34, 30, 26], 600, 1.35, 7)
+  ctx.font = `600 ${fit.size}px ${FONT}`
+  ctx.fillStyle = '#e2e8f0'
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'top'
+  fit.lines.forEach((line, row) => {
+    ctx.fillText(line, innerX, bodyY + row * fit.lineHeight)
+  })
+
+  fs.mkdirSync(path.dirname(outPath), { recursive: true })
+  fs.writeFileSync(outPath, canvas.toBuffer('image/png'))
+  return outPath
+}
+
+/** Encodes a static PNG still into an MP4 scene clip with optional timed overlays (for silent B-roll previews). */
+export async function renderStillSceneClip(o: {
+  stillPath: string
+  fps: number
+  count: number
+  outPath: string
+  overlays?: { png: string; from: number; to: number }[]
+}): Promise<string> {
+  const inputs = ['-loop', '1', '-framerate', String(o.fps), '-i', o.stillPath]
+  const overlays = o.overlays ?? []
+  const fit = `scale=${OUT_W}:${OUT_H}:force_original_aspect_ratio=increase,crop=${OUT_W}:${OUT_H}`
+  const chain = [`[0:v]${fit},setsar=1,format=rgba[v0]`]
+  appendTimedOverlays(inputs, chain, overlays, 1, o.fps)
+  return encodeSceneVideo(inputs, chain, `v${overlays.length}`, o.fps, o.count, o.outPath)
 }
 
 /** Silent audio of a given length, standing in for the voice in silent test renders. */

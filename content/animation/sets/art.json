@@ -47,6 +47,10 @@
     "abyssal-court": {
       "plate": "A dramatic miniature underwater courtroom carved from dark aged wood and basalt stone along a flat back wall parallel to the camera: an elevated carved wooden judge's bench centered in the upper background with a warm brass banker's lamp glow, tall arched deep-sea windows on either side letting in soft teal water shafts, deep burgundy velvet drapery, calm warm amber and deep teal balance. No furniture or railings in the foreground. The bottom 40% is an open, empty polished dark oak floor.",
       "floor": "Dark polished oak parquet floorboards, satin finish, planks cleanly fitted, subtle warm reflections."
+    },
+    "moltmatch-stage": {
+      "plate": "A retro-luxe underwater TV dating game-show studio set seen straight-on along a flat back wall parallel to the camera: deep midnight-navy acoustic wall panels framed by rich crimson velvet side curtains, warm golden art-deco marquee arch trim with soft glowing amber stage bulbs high in the background, subtle coral and cyan overhead stage spotlights cutting through clear deep-sea water, calm uncluttered mid-wall behind the stage. No stools, no podiums, no divider walls, no characters, and zero text anywhere in the painting. The bottom 40% is an open, empty glossy midnight-slate stage floor.",
+      "floor": "Dark glossy midnight-slate TV studio floor tiles with thin brushed-brass inlay lines and subtle satin stage reflections."
     }
   },
   "variants": {

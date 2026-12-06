@@ -6,10 +6,10 @@ import { uploadLocalFileToS3 } from '../src/lib/ingest/s3-upload'
 import { DEFAULT_BUCKET } from '../src/lib/s3-client'
 
 /**
- * Gemini Omni replaces the Veo 3.1 preview models, which the Gemini API retires on October 22, 2026.
- * Veo model IDs still route to the legacy predictLongRunning endpoint until then.
+ * Gemini Omni 1.2 Flash is the current GA video generation model; Omni 1.1 Flash
+ * transitioned to 1.2 on December 3, 2026 (Veo 3.1 preview models retired October 22, 2026).
  */
-export const DEFAULT_VIDEO_MODEL = 'gemini-omni-1.1-flash'
+export const DEFAULT_VIDEO_MODEL = 'gemini-omni-1.2-flash'
 
 export type OmniResolution = '360p' | '720p' | '1080p' | '4k'
 
@@ -19,9 +19,9 @@ export interface GenerateVideoOptions {
   referenceImagePath?: string
   /** What the model should avoid (e.g. on-screen text). Omni takes it as prompt text; Veo drops it if the API rejects the field. */
   negativePrompt?: string
-  model?: 'gemini-omni-1.1-flash' | 'veo-3.1-lite-generate-preview' | 'veo-3.1-fast-generate-preview' | 'veo-3.1-generate-preview' | string
+  model?: 'gemini-omni-1.2-flash' | 'gemini-omni-1.1-flash' | 'veo-3.1-lite-generate-preview' | 'veo-3.1-fast-generate-preview' | 'veo-3.1-generate-preview' | string
   aspectRatio?: '9:16' | '16:9' | '1:1'
-  /** Veo takes this as a parameter. Omni has no duration field, so it is asked for in the prompt and the clip length may differ. */
+  /** Omni 1.2 sets response_format.duration ("3s"–"15s"); Veo takes durationSeconds as a parameter. */
   durationSeconds?: number
   /** Omni only (default 720p). 1080p and 4k are upscaled and cost more per second. */
   resolution?: OmniResolution
@@ -71,6 +71,7 @@ export function buildOmniRequest(options: {
   prompt: string
   aspectRatio: string
   resolution?: OmniResolution
+  durationSeconds?: number
   image?: { data: string; mimeType: string }
 }): Record<string, unknown> {
   const input = options.image
@@ -79,6 +80,10 @@ export function buildOmniRequest(options: {
         { type: 'text', text: options.prompt },
       ]
     : options.prompt
+  const duration =
+    typeof options.durationSeconds === 'number' && Number.isFinite(options.durationSeconds)
+      ? `${Math.min(15, Math.max(3, Math.round(options.durationSeconds)))}s`
+      : undefined
   return {
     model: options.model,
     input,
@@ -87,6 +92,7 @@ export function buildOmniRequest(options: {
       type: 'video',
       aspect_ratio: options.aspectRatio === '16:9' ? '16:9' : '9:16',
       resolution: options.resolution || '720p',
+      ...(duration ? { duration } : {}),
     },
     background: true,
     store: true,
@@ -130,6 +136,7 @@ async function generateWithOmni(
     prompt: buildOmniPrompt(options.prompt, durationSeconds, options.negativePrompt),
     aspectRatio,
     resolution: options.resolution,
+    durationSeconds,
     image,
   })
   const headers = { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey }
@@ -142,12 +149,19 @@ async function generateWithOmni(
         headers,
         body: JSON.stringify(body),
       })
-      // A 400 on submit is free: if the model will not run in the background, wait for it inline instead.
-      if (submitResponse.status === 400 && body.background) {
+      // A 400 on submit is free: strip optional fields (background or duration) if rejected by an older/custom endpoint.
+      if (submitResponse.status === 400) {
         const errText = await submitResponse.text()
-        if (/background/i.test(errText)) {
+        const responseFormat = body.response_format as Record<string, unknown> | undefined
+        if (body.background && /background/i.test(errText)) {
           console.warn(`\n⚠️ Background generation was rejected; resubmitting as a single blocking request.`)
           delete body.background
+          attempt--
+          continue
+        }
+        if (responseFormat?.duration && /duration/i.test(errText)) {
+          console.warn(`\n⚠️ response_format.duration was rejected; resubmitting without explicit duration field.`)
+          delete responseFormat.duration
           attempt--
           continue
         }
@@ -390,6 +404,7 @@ async function saveGeneratedVideo(
     fs.mkdirSync(localDir, { recursive: true })
   }
   const localPath = options.outputFilePath || path.join(localDir, localFileName)
+  fs.mkdirSync(path.dirname(localPath), { recursive: true })
   fs.writeFileSync(localPath, buffer)
   console.log(`💾 Saved local copy to: ${localPath} (${(buffer.length / (1024 * 1024)).toFixed(2)} MB)`)
 
@@ -433,10 +448,9 @@ Usage:
   npx tsx scripts/generate-video.ts "<prompt>" [options]
 
 Options:
-  --model <name>      Model ID (default: gemini-omni-1.1-flash)
-                      The veo-3.1-*-generate-preview models also work until they retire on October 22, 2026
+  --model <name>      Model ID (default: gemini-omni-1.2-flash)
   --aspect <ratio>    Aspect ratio (default: 9:16). Options: 9:16 | 16:9 (1:1 is Veo only)
-  --duration <sec>    Duration in seconds (default: 6). Omni treats it as a prompt hint (about 3 to 10s)
+  --duration <sec>    Duration in seconds (default: 6). Omni 1.2 sends response_format.duration ("3s"–"15s")
   --resolution <res>  Omni resolution (default: 720p). Options: 360p | 720p | 1080p | 4k
   --key <s3Key>       Custom S3 destination key
   --out <path>        Custom local output path
