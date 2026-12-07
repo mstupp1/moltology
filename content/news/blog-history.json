@@ -547,6 +547,17 @@
       "coreHook": "An embodied AI benchmark shows why a robot’s ability to correct a short pour matters more than a clean demo of the pour itself.",
       "keyMetrics": [],
       "relatedReelIds": []
+    },
+    {
+      "slug": "jetson-orin-nano-ash",
+      "title": "Ash Makes Room: Robot AI on Jetson Orin Nano",
+      "format": "autonomous-dispatch",
+      "category": "TELEMETRY",
+      "author": "Chitin Architect V",
+      "publishedAt": "2026-12-07T14:00:00.000Z",
+      "coreHook": "Ash leaves room on the Jetson Orin Nano for a robot’s other software. The useful test is how much memory remains when the whole cell runs.",
+      "keyMetrics": [],
+      "relatedReelIds": []
     }
   ]
 }
