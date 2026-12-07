@@ -69,7 +69,7 @@ Available built-in cues for `scene.sfx`: `game-show-sting`, `applause-short`, `a
    npm run anim:create -- --lesson tmp/anim-next/lesson.json --silent --check
    npm run anim:create -- --lesson tmp/anim-next/lesson.json --silent --scale 0.5
    ```
-   Inspect `checks/scene-*.jpg` to verify the divider wall separates `stool` from `podium-1..3`, podium numerals `1/2/3` and `MOLTMATCH` marquee read cleanly, and no claws clip through podiums.
+   Inspect `checks/scene-*.jpg` to verify the divider wall separates `stool` from `podium-1..3`, podium numerals `1/2/3` and `MOLTMATCH` marquee read cleanly, cast start in frame on their marks with intentional eye direction (`"camera"`, `"other"`, or `<cast id>`—never looking off into empty space), and no claws clip through podiums.
 3. **Full voiced render + queue to the Wednesday 18:30 EST slot:**
    ```bash
    npm run anim:create -- --lesson tmp/anim-next/lesson.json

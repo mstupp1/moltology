@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { buildTimeline, castLook, castOf, estimateWords, groundingReport, lessonProblems, narrationOf, reelDraftFrom, sceneWindows, talkFromWords, type Lesson } from './lesson'
+import { buildTimeline, castLook, castOf, estimateWords, groundingReport, lessonProblems, narrationOf, offStageX, reelDraftFrom, sceneWindows, talkFromWords, type Lesson } from './lesson'
 import { segmentsOf } from './voices'
 import { talkFromSamples } from './talk'
 
@@ -97,7 +97,15 @@ describe('animated lessons', () => {
         { id: example.host, at: 'left' as const, from: 'off-left' as const },
         { id: 'kit', at: 'right' as const },
       ],
-      scenes: example.scenes.map((s, i) => (i === 0 ? { ...s, walk: { to: 'left' as const } } : i === 3 ? { ...s, walk: { to: 'off-right' as const, word: 1 } } : s)),
+      scenes: example.scenes.map((s, i) =>
+        i === 0
+          ? { ...s, speaker: 'kit', act: { [example.host]: { walk: { to: 'left' as const } } } }
+          : i === 3
+            ? { ...s, walk: { to: 'off-right' as const, word: 1 } }
+            : i >= 4
+              ? { ...s, speaker: 'kit' }
+              : s,
+      ),
     }
     expect(lessonProblems(lesson)).toEqual([])
     const words = estimateWords(narrationOf(lesson))
@@ -112,7 +120,10 @@ describe('animated lessons', () => {
     expect(walks[1].walk!.arc).toBeLessThan(0)
     // Walks face forward unless asked to scuttle sideways.
     expect(walks[0].walk!.sideways).toBeUndefined()
-    const crabWalk = { ...lesson, scenes: lesson.scenes.map((s, i) => (i === 0 ? { ...s, walk: { to: 'left' as const, style: 'sideways' as const } } : s)) }
+    const crabWalk = {
+      ...lesson,
+      scenes: lesson.scenes.map((s, i) => (i === 0 ? { ...s, act: { [example.host]: { walk: { to: 'left' as const, style: 'sideways' as const } } } } : s)),
+    }
     expect(buildTimeline(crabWalk, looks, words, [[], []], { width: 540, height: 960, fps: 30 }).timeline.cues.find((c) => c.walk)!.walk!.sideways).toBe(true)
     expect(walks[1].t).toBeCloseTo(words[windows[3].firstWord + 1].startMs / 1000, 5)
     const stuck = { ...lesson, scenes: example.scenes }
@@ -874,5 +885,162 @@ describe('animated lessons', () => {
 
     // Grounding report skips moltmatch-stage wide/two shots cleanly
     expect(groundingReport(moltmatchExample, looks, timeline, windows).warnings).toEqual([])
+  })
+
+  it('rejects speaking while off stage or walking on, self-look, and looking into empty space in multi-cast dialogues', () => {
+    const walkInSpeaking: Lesson = {
+      ...dialogue,
+      cast: [
+        { id: 'kit', at: 'left', from: 'off-left' },
+        { id: 'juno', at: 'right' },
+      ],
+      scenes: dialogue.scenes.map((s, i) => (i === 0 ? { ...s, walk: { to: 'left' } } : s)),
+    }
+    expect(lessonProblems(walkInSpeaking).some((p) => p.includes('kit cannot speak while off stage or walking on from off stage'))).toBe(true)
+
+    const talkAfterExit: Lesson = {
+      ...dialogue,
+      scenes: dialogue.scenes.map((s, i) =>
+        i === 1
+          ? { ...s, speaker: 'kit', walk: { to: 'off-right', word: 1 } }
+          : i === 3
+            ? { ...s, speaker: 'kit' }
+            : i === 4
+              ? { ...s, speaker: 'juno', act: { kit: { walk: { to: 'left' } } } }
+              : s,
+      ),
+    }
+    expect(lessonProblems(talkAfterExit).some((p) => p.includes('scene 4: kit cannot speak while off stage'))).toBe(true)
+
+    const selfLook: Lesson = {
+      ...sketch,
+      scenes: sketch.scenes.map((s, i) => (i === 1 ? { ...s, look: 'vera' } : s)),
+    }
+    expect(lessonProblems(selfLook)).toContain('scene 2: vera cannot look at themselves')
+
+    const emptyLeftLook: Lesson = {
+      ...sketch,
+      scenes: sketch.scenes.map((s, i) => (i === 2 ? { ...s, speaker: 'sol', look: 'left' } : s)),
+    }
+    expect(lessonProblems(emptyLeftLook).some((p) => p.includes('sol has look "left" but nobody stands to their viewer-left'))).toBe(true)
+
+    const emptyRightLook: Lesson = {
+      ...sketch,
+      scenes: sketch.scenes.map((s, i) => (i === 1 ? { ...s, speaker: 'vera', look: 'right' } : s)),
+    }
+    expect(lessonProblems(emptyRightLook).some((p) => p.includes('vera has look "right" but nobody stands to their viewer-right'))).toBe(true)
+
+    const badClip: Lesson = {
+      id: 'clip-guard-test',
+      title: 'Clip Guard',
+      topic: 'Clip guard',
+      series: 'Academy',
+      episode: 1,
+      format: 'clip',
+      aspect: '16:9',
+      host: 'juno',
+      cast: [
+        { id: 'kit', at: 'left', from: 'off-left' },
+        { id: 'juno', at: 'right' },
+      ],
+      hookHeadline: 'Clip',
+      scenes: [
+        { speaker: 'kit', line: 'Walking in while talking.', shot: 'two', walk: { to: 'left' }, look: 'left', description: 'Bad clip opening.' },
+      ],
+      caption: 'c',
+      hashtags: [],
+      firstComment: 'f',
+      youtubeTitle: 'y',
+      youtubeDescription: 'd',
+    }
+    const clipErrs = lessonProblems(badClip)
+    expect(clipErrs.some((p) => p.includes('kit cannot speak while off stage'))).toBe(true)
+    expect(clipErrs.some((p) => p.includes('nobody stands to their viewer-left'))).toBe(true)
+  })
+
+  it('fixes left/right gaze orientation, supports <cast id> look targets, picks sensible 3-cast partners, snaps gaze on cuts, auto-orients reactions, and scopes offStageX', () => {
+    expect(offStageX('open-water', '9:16')).toBe(3.6)
+    expect(offStageX('moltmatch-stage', '9:16')).toBe(7.2)
+    expect(offStageX('open-water', '16:9')).toBe(7.2)
+
+    const directed: Lesson = {
+      ...sketch,
+      hookHeadline: 'I looked left toward Moss.',
+      scenes: [
+        {
+          speaker: 'sol',
+          line: 'I looked left toward Moss.',
+          shot: 'two',
+          look: 'moss',
+          react: [{ kind: 'doubletake', word: 1 }],
+          act: {
+            moss: { pose: 'rest', look: 'left' },
+            vera: { pose: 'rest', look: 'sol' },
+          },
+          description: 'Sol looks right at Moss while Vera looks left at Sol.',
+        },
+        {
+          speaker: 'moss',
+          line: 'And I answer Sol back.',
+          shot: 'close',
+          move: 'cut',
+          react: [{ kind: 'recoil', word: 2 }],
+          description: 'Moss omits look and automatically turns toward previous speaker Sol on the left.',
+        },
+        {
+          speaker: 'vera',
+          line: 'I look left across.',
+          shot: 'close',
+          move: 'cut',
+          look: 'left',
+          description: 'Vera looks viewer-left.',
+        },
+        {
+          speaker: 'sol',
+          line: 'I look right across.',
+          shot: 'close',
+          move: 'cut',
+          look: 'right',
+          description: 'Sol looks viewer-right.',
+        },
+      ],
+    }
+    expect(lessonProblems(directed)).toEqual([])
+    const words = estimateWords(narrationOf(directed))
+    const looks = Object.fromEntries(castOf(directed).map((c) => [c.id, castLook(c.id)]))
+    const { timeline, windows } = buildTimeline(directed, looks, words, [[], [], []], { width: 540, height: 960, fps: 30 })
+
+    // Cast order in sketch is ['vera' (0, right +1.15), 'sol' (1, left -1.15), 'moss' (2, center 0)]
+    const cueAt = (sceneIdx: number, who: number) => timeline.cues.filter((c) => Math.abs(c.t - windows[sceneIdx].start) < 1e-6 && c.who === who)
+
+    // Scene 0: Sol (1) looks at Moss (center) -> +x, snap: true; Vera (0) looks at Sol (left) -> -x
+    const sol0Look = cueAt(0, 1).find((c) => c.look !== undefined)!
+    expect(sol0Look.look!.x).toBeGreaterThan(0)
+    expect(sol0Look.snap).toBe(true)
+    const vera0Look = cueAt(0, 0).find((c) => c.look !== undefined)!
+    expect(vera0Look.look!.x).toBeLessThan(0)
+    expect(cueAt(0, 0).find((c) => c.yaw !== undefined)!.yaw).toBeLessThan(0)
+    // Sol's doubletake without side points toward Moss (+1, viewer-right)
+    const solDoubletake = timeline.cues.find((c) => c.who === 1 && c.react?.kind === 'doubletake')!
+    expect(solDoubletake.react!.side).toBe(1)
+
+    // Scene 1: Moss (2) omitted look -> defaults to previous speaker Sol (left, -x) instead of cast[0] Vera (right, +x)
+    const moss1Look = cueAt(1, 2).find((c) => c.look !== undefined)!
+    expect(moss1Look.look!.x).toBeLessThan(0)
+    expect(moss1Look.snap).toBe(true)
+    expect(cueAt(1, 2).find((c) => c.yaw !== undefined)!.yaw).toBeLessThan(0)
+    // Moss's recoil without side orients toward Sol (-1, viewer-left)
+    const mossRecoil = timeline.cues.find((c) => c.who === 2 && c.react?.kind === 'recoil')!
+    expect(mossRecoil.react!.side).toBe(-1)
+
+    // Scene 2: Vera look: 'left' -> viewer-left (-x, negative yaw)
+    const vera2Look = cueAt(2, 0).find((c) => c.look !== undefined)!
+    expect(vera2Look.look!.x).toBeLessThan(0)
+    expect(cueAt(2, 0).find((c) => c.yaw !== undefined)!.yaw).toBeLessThan(0)
+
+    // Scene 3: Sol look: 'right' -> viewer-right (+x, positive yaw)
+    const sol3Look = cueAt(3, 1).find((c) => c.look !== undefined)!
+    expect(sol3Look.look!.x).toBeGreaterThan(0)
+    expect(cueAt(3, 1).find((c) => c.yaw !== undefined)!.yaw).toBeGreaterThan(0)
   })
 })

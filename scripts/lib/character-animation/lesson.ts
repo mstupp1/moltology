@@ -156,13 +156,17 @@ export function markPosition(mark: Mark, castCount: number): { x: number; z: num
 /** Places just out of frame, for entrances and exits. */
 export const OFF_STAGE = ['off-left', 'off-right'] as const
 export type OffStage = (typeof OFF_STAGE)[number]
-/** Far enough out that even the wide MoltMatch stage shot can't see a character standing there. */
-const OFF_X = 7.2
+
+/** Far enough out that even the wide shot of the active set can't see a character standing there. */
+export function offStageX(set?: SetName, aspect?: Lesson['aspect']): number {
+  return set === 'moltmatch-stage' || aspect === '16:9' ? 7.2 : 3.6
+}
 
 /** Where a mark or an off-stage place is on the floor. */
-export function spotPosition(spot: Mark | OffStage, castCount: number): { x: number; z: number } {
-  if (spot === 'off-left') return { x: -OFF_X, z: 0 }
-  if (spot === 'off-right') return { x: OFF_X, z: 0 }
+export function spotPosition(spot: Mark | OffStage, castCount: number, set?: SetName, aspect?: Lesson['aspect']): { x: number; z: number } {
+  const offX = offStageX(set, aspect)
+  if (spot === 'off-left') return { x: -offX, z: 0 }
+  if (spot === 'off-right') return { x: offX, z: 0 }
   return markPosition(spot, castCount)
 }
 
@@ -205,8 +209,8 @@ export interface CharacterDirection {
   gesture?: { kind: Gesture; word?: number; side?: 1 | -1 }[]
   /** Automatic acting for this character in this scene (default: the lesson's). */
   acting?: Acting
-  look?: LessonLook | 'other'
-  /** Turn in degrees (positive turns to the viewer's left). */
+  look?: LessonLook | 'other' | (string & {})
+  /** Turn in degrees (positive turns to the viewer's right, negative to the viewer's left). */
   turn?: number
 }
 
@@ -239,9 +243,9 @@ export interface LessonScene {
   gesture?: { kind: Gesture; word?: number; side?: 1 | -1 }[]
   /** Automatic acting for the scene's subject (default: the lesson's). */
   acting?: Acting
-  /** Where the eyes go. Default camera alone; in a dialogue the speaker looks at the other ("other"). */
-  look?: LessonLook | 'other'
-  /** Turn of the whole character in degrees (positive turns to the viewer's left). */
+  /** Where the eyes go. Default camera alone; in a dialogue the speaker looks at the other ("other") or a cast id. */
+  look?: LessonLook | 'other' | (string & {})
+  /** Turn of the whole character in degrees (positive turns to the viewer's right, negative to the viewer's left). */
   turn?: number
   /** Slow turntable across the scene, in degrees per second. */
   spin?: number
@@ -418,6 +422,70 @@ function isDisallowedMediaPath(rawPath: string): boolean {
   return norm.startsWith('public/') || norm.startsWith('src/') || norm === 'public' || norm === 'src'
 }
 
+function createStageTracker(lesson: Pick<Lesson, 'host' | 'cast' | 'set' | 'aspect'>) {
+  const cast = castOf(lesson)
+  const ids = cast.map((c) => c.id)
+  const offX = offStageX(lesson.set, lesson.aspect)
+  let herePos = new Map(cast.map((c) => [c.id, spotPosition(c.from ?? c.at, cast.length, lesson.set, lesson.aspect)]))
+  let afterPos = herePos
+  const offStage = new Map(cast.map((c) => [c.id, Boolean(c.from)]))
+
+  const advanceWalks = (scene: LessonScene, subject: string) => {
+    herePos = afterPos
+    afterPos = new Map(herePos)
+    const walkOf = (id: string) => (id === subject ? scene.walk : scene.act?.[id]?.walk)
+    for (const member of cast) {
+      const w = walkOf(member.id)
+      if (!w) continue
+      if ([...MARKS, ...OFF_STAGE].includes(w.to)) {
+        afterPos.set(member.id, spotPosition(w.to, cast.length, lesson.set, lesson.aspect))
+      }
+      if (OFF_STAGE.includes(w.to as OffStage)) offStage.set(member.id, true)
+      else if (MARKS.includes(w.to as Mark)) offStage.set(member.id, false)
+    }
+  }
+
+  const validateLook = (problems: string[], at: string, ownerId: string, lookVal: string | undefined, scene: LessonScene, speaker: string) => {
+    if (lookVal === undefined) return
+    if (!ids.includes(ownerId)) return
+    if (lookVal === ownerId) {
+      problems.push(`${at}: ${ownerId} cannot look at themselves`)
+      return
+    }
+    if (!LOOKS.includes(lookVal as LessonLook) && lookVal !== 'other' && !ids.includes(lookVal)) {
+      problems.push(`${at} look "${lookVal}" is not one of ${LOOKS.join(', ')}, other, or a cast id (${ids.join(', ')})`)
+      return
+    }
+    if (
+      cast.length >= 2 &&
+      !scene.sourceClip &&
+      speaker !== NARRATOR &&
+      !scene.overlay &&
+      !scene.brollVideo &&
+      (lookVal === 'left' || lookVal === 'right') &&
+      !offStage.get(ownerId)
+    ) {
+      const ownerX = afterPos.get(ownerId)?.x ?? 0
+      const hasTargetOnSide = cast.some((c) => {
+        if (c.id === ownerId) return false
+        const ax = afterPos.get(c.id)?.x ?? 0
+        const hx = herePos.get(c.id)?.x ?? 0
+        const visible = Math.abs(ax) < offX - 0.5 || ax !== hx
+        if (!visible) return false
+        return lookVal === 'left' ? ax < ownerX - 0.1 || hx < ownerX - 0.1 : ax > ownerX + 0.1 || hx > ownerX + 0.1
+      })
+      if (!hasTargetOnSide) {
+        const otherId = cast.find((c) => c.id !== ownerId)?.id ?? 'other'
+        problems.push(
+          `${at}: ${ownerId} has look "${lookVal}" but nobody stands to their viewer-${lookVal} — use a cast id (e.g. "${otherId}"), "other", or "camera"`,
+        )
+      }
+    }
+  }
+
+  return { cast, ids, offStage, advanceWalks, validateLook }
+}
+
 /**
  * A long-form clip is a run of scenes cut into a longer video by create-longform: it needs a cast
  * and scenes the renderer can direct, but no hook, platform copy or word budget of a short.
@@ -426,7 +494,8 @@ function clipProblems(lesson: Lesson): string[] {
   const problems: string[] = []
   if (!lesson.id?.trim() || !lesson.host?.trim()) problems.push('a clip needs an id and a host')
   if (!Array.isArray(lesson.scenes) || lesson.scenes.length < 1 || lesson.scenes.length > 16) problems.push('a clip has one to sixteen scenes')
-  const ids = castOf(lesson).map((c) => c.id)
+  const tracker = createStageTracker(lesson)
+  const { ids, offStage } = tracker
   if (!ids.includes(lesson.host)) problems.push('cast must include the host')
   if (lesson.set && !SET_NAMES.includes(lesson.set)) problems.push(`set "${lesson.set}" is not one of ${SET_NAMES.join(', ')}`)
   if (lesson.setVariant !== undefined && !/^[a-z0-9-]+$/.test(lesson.setVariant)) {
@@ -440,6 +509,19 @@ function clipProblems(lesson: Lesson): string[] {
     if (!scene.line?.trim()) problems.push(`${at} has no line`)
     if (!(scene.shot in SHOTS)) problems.push(`${at} shot "${scene.shot}" is not one of ${Object.keys(SHOTS).join(', ')}`)
     if (scene.speaker && scene.speaker !== NARRATOR && !ids.includes(scene.speaker)) problems.push(`${at} speaker "${scene.speaker}" is not in the cast`)
+    const speaker = speakerOf(lesson, scene)
+    const subject = speaker === NARRATOR ? lesson.host : speaker
+    if (speaker !== NARRATOR && offStage.get(speaker)) {
+      problems.push(
+        `${at}: ${speaker} cannot speak while off stage or walking on from off stage — start them on their mark (remove "from") or have them enter silently before speaking`,
+      )
+    }
+    tracker.advanceWalks(scene, subject)
+    const directions: [string, CharacterDirection][] = [['scene', scene], ...Object.entries(scene.act ?? {})]
+    for (const [who, d] of directions) {
+      if (who !== 'scene' && !ids.includes(who)) problems.push(`${at} directs "${who}", who is not in the cast`)
+      tracker.validateLook(problems, at, who === 'scene' ? subject : who, d.look, scene, speaker)
+    }
     if (scene.brollVideo) {
       if (typeof scene.brollVideo.path !== 'string' || !scene.brollVideo.path.trim()) {
         problems.push(`${at} brollVideo needs a path`)
@@ -512,6 +594,7 @@ export function lessonProblems(lesson: Lesson): string[] {
   }
   if (!Array.isArray(lesson.hashtags) || lesson.hashtags.length > 3) problems.push('at most three hashtags')
   const scenes = Array.isArray(lesson.scenes) ? lesson.scenes : []
+  const tracker = createStageTracker(lesson)
   let clipCount = 0
   let totalClipDuration = 0
   scenes.forEach((scene, i) => {
@@ -679,10 +762,18 @@ export function lessonProblems(lesson: Lesson): string[] {
         problems.push(`${at} sfx delay should be -2 to 10`)
       }
     }
+    const sceneSpeaker = scene.sourceClip ? NARRATOR : speakerOf(lesson, scene)
+    const sceneSubject = sceneSpeaker === NARRATOR ? lesson.host : sceneSpeaker
+    if (!scene.sourceClip && sceneSpeaker !== NARRATOR && tracker.offStage.get(sceneSpeaker)) {
+      problems.push(
+        `${at}: ${sceneSpeaker} cannot speak while off stage or walking on from off stage — start them on their mark (remove "from") or have them enter silently before speaking`,
+      )
+    }
+    tracker.advanceWalks(scene, sceneSubject)
     const directions: [string, CharacterDirection][] = [['scene', scene], ...Object.entries(scene.act ?? {})]
     for (const [who, d] of directions) {
       if (who !== 'scene' && !ids.includes(who)) problems.push(`${at} directs "${who}", who is not in the cast`)
-      if (d.look && d.look !== 'other' && !LOOKS.includes(d.look)) problems.push(`${at} look "${d.look}" is not one of ${LOOKS.join(', ')}, other`)
+      tracker.validateLook(problems, at, who === 'scene' ? sceneSubject : who, d.look, scene, sceneSpeaker)
       if (d.pose && !AVATAR_POSES.includes(d.pose)) problems.push(`${at} pose "${d.pose}" is not one of ${AVATAR_POSES.join(', ')}`)
       // The think pose holds a claw at the chin, right over the mouth: fine for a listener, but it
       // hides the lip sync on a character who is talking.
@@ -834,12 +925,30 @@ const PAN = { center: 0, left: 0.22, right: -0.22 } as const
 const LOOK_AT: Record<LessonLook, { x: number; y: number } | null> = {
   camera: { x: 0, y: 0 },
   wander: null,
-  left: { x: 1.4, y: 0 },
-  right: { x: -1.4, y: 0 },
+  left: { x: -1.4, y: 0 },
+  right: { x: 1.4, y: 0 },
   down: { x: 0, y: -1.2 },
   up: { x: 0, y: 1.2 },
 }
 const deg = (d: number) => (d * Math.PI) / 180
+
+function pickSpeakerPartner(
+  cast: readonly CastSpot[],
+  sceneSpeakers: readonly string[],
+  sceneIndex: number,
+  subject: string,
+  isOnStage: (id: string) => boolean,
+): string | null {
+  for (let k = sceneIndex - 1; k >= 0; k--) {
+    const sp = sceneSpeakers[k]
+    if (sp !== NARRATOR && sp !== subject && isOnStage(sp)) return sp
+  }
+  for (let k = sceneIndex + 1; k < sceneSpeakers.length; k++) {
+    const sp = sceneSpeakers[k]
+    if (sp !== NARRATOR && sp !== subject && isOnStage(sp)) return sp
+  }
+  return cast.find((c) => c.id !== subject && isOnStage(c.id))?.id ?? cast.find((c) => c.id !== subject)?.id ?? null
+}
 
 export interface TimelineOptions {
   width: number
@@ -870,14 +979,18 @@ export function buildTimeline(
   },
 ): { timeline: AnimationTimeline; windows: ReturnType<typeof sceneWindows>; hookEnd: number } {
   const fps = options.fps
+  const portrait = options.height > options.width
+  const activeSet = options.set ?? lesson.set
+  const offX = offStageX(activeSet, lesson.aspect)
   const cast = castOf(lesson)
   const index = new Map(cast.map((c, i) => [c.id, i]))
   const homeX = (id: string) => markPosition(cast[index.get(id)!].at, cast.length).x
   // Where everyone stands as the current scene starts (walks move them) and where they end it.
-  const startOf = (c: CastSpot) => spotPosition(c.from ?? c.at, cast.length)
+  const startOf = (c: CastSpot) => spotPosition(c.from ?? c.at, cast.length, activeSet, lesson.aspect)
   let here = new Map(cast.map((c) => [c.id, startOf(c)]))
   let after = here
   const xOf = (id: string) => here.get(id)!.x
+  const posForGaze = (id: string) => (Math.abs(after.get(id)!.x) < offX - 0.5 ? after.get(id)! : here.get(id)!)
   const lastWord = words.length ? words[words.length - 1].endMs / 1000 : 0
   const lastClipEnd = options.clipWindows ? Math.max(0, ...Object.values(options.clipWindows).map((w) => w.end)) : 0
   const longest = Math.max(0, ...talkBy.map((t) => t.length))
@@ -890,9 +1003,8 @@ export function buildTimeline(
   const solo = cast.length === 1
   const others = (id: string) => cast.filter((c) => c.id !== id)
   /** The eyes of `from` turned toward `to`, as a pointer offset (viewer's right is +x). */
-  const toward = (from: string, to: string) => ({ x: Math.sign(xOf(to) - xOf(from)) * 1.5, y: 0 })
-  const lookFor = (who: string, look: CharacterDirection['look'], partner: string | null) =>
-    look === 'other' ? (partner ? toward(who, partner) : LOOK_AT.camera) : LOOK_AT[(look ?? 'camera') as LessonLook]
+  const toward = (from: string, to: string) => ({ x: Math.sign(posForGaze(to).x - posForGaze(from).x) * 1.5, y: 0 })
+  const sceneSpeakers = lesson.scenes.map((s) => (s.sourceClip ? NARRATOR : speakerOf(lesson, s)))
 
   // Everyone opens on their first pose with no blend in.
   const firstPose = (id: string) => {
@@ -900,8 +1012,6 @@ export function buildTimeline(
     const subject0 = speakerOf(lesson, s0) === NARRATOR ? lesson.host : speakerOf(lesson, s0)
     return (id === subject0 ? s0.pose : s0.act?.[id]?.pose) ?? looks[id].pose
   }
-  const portrait = options.height > options.width
-  const activeSet = options.set ?? lesson.set
   const hasSceneBackdrops = lesson.scenes.some((s) => Boolean(s.backdrop))
   const hasAnyMonitor = lesson.scenes.some((s) => Boolean(s.sourceClip || s.monitorImage || s.forumCard || s.monitorVideo))
 
@@ -931,11 +1041,11 @@ export function buildTimeline(
     const walkOf = (id: string) => (id === subject ? scene.walk : scene.act?.[id]?.walk)
     for (const member of cast) {
       const w = walkOf(member.id)
-      if (w) after.set(member.id, spotPosition(w.to, cast.length))
+      if (w) after.set(member.id, spotPosition(w.to, cast.length, activeSet, lesson.aspect))
     }
     // Centre the camera on its subject (or between everyone on stage / bachelors), then nudge for the frame
     // setting. It frames where people end up, so an entrance walks into a shot that waits for it.
-    const onStage = cast.filter((c) => Math.abs(after.get(c.id)!.x) < OFF_X - 0.5)
+    const onStage = cast.filter((c) => Math.abs(after.get(c.id)!.x) < offX - 0.5)
     const bachelorSpots = onStage.filter((c) => c.at.startsWith('podium-'))
     const stageMain = activeSet === 'moltmatch-stage' ? onStage.filter((c) => c.at !== 'host') : onStage
     const stagePool = stageMain.length ? stageMain : onStage
@@ -949,7 +1059,7 @@ export function buildTimeline(
           ? activeSet === 'moltmatch-stage'
             ? stageMid
             : stagePool.reduce((sum, c) => sum + after.get(c.id)!.x, 0) / Math.max(1, stagePool.length)
-          : Math.abs(after.get(focus)!.x) < OFF_X - 0.5
+          : Math.abs(after.get(focus)!.x) < offX - 0.5
             ? after.get(focus)!.x
             : xOf(focus)
     const pan = centre + PAN[scene.frame ?? 'center']
@@ -1016,10 +1126,16 @@ export function buildTimeline(
       cues.push({ t: at + 0.12, shake: 0.9 })
     }
 
+    const isOnStageNow = (id: string) => Math.abs(after.get(id)!.x) < offX - 0.5
     for (const member of cast) {
       const who = index.get(member.id)!
       const own: CharacterDirection = member.id === subject ? scene : (scene.act?.[member.id] ?? {})
-      const partner = member.id === subject ? (others(subject)[0]?.id ?? null) : speaker !== NARRATOR ? speaker : subject
+      const partner =
+        member.id === subject
+          ? pickSpeakerPartner(cast, sceneSpeakers, i, subject, isOnStageNow)
+          : speaker !== NARRATOR
+            ? speaker
+            : subject
       // While watching a source clip, cast members default to looking up at the studio monitor.
       const defaultLook: CharacterDirection['look'] = isClipScene
         ? 'up'
@@ -1031,8 +1147,21 @@ export function buildTimeline(
               ? 'other'
               : 'camera'
       const look = own.look ?? defaultLook
-      // Listeners (and anyone told to look at the other) turn a little toward who they look at.
-      const facing = look === 'other' && partner ? Math.sign(xOf(partner) - xOf(member.id)) * 18 : 0
+      const lookTargetId = index.has(look) ? look : look === 'other' ? partner : null
+      const lookCue =
+        look === 'other' || index.has(look)
+          ? lookTargetId
+            ? toward(member.id, lookTargetId)
+            : LOOK_AT.camera
+          : LOOK_AT[look as LessonLook]
+      // Listeners (and anyone told to look at a partner or left/right) turn a little toward where they look.
+      const facing = lookTargetId
+        ? Math.sign(posForGaze(lookTargetId).x - posForGaze(member.id).x) * 18
+        : look === 'left'
+          ? -18
+          : look === 'right'
+            ? 18
+            : 0
       // On a cut the new shot opens already in its pose: a blend there only shows as a limb sweeping
       // across the frame (and through whoever stands beside it).
       if (own.pose && i > 0) cues.push({ t: t0, who, pose: own.pose, ...(move === 'cut' ? { snap: true } : {}) })
@@ -1041,7 +1170,7 @@ export function buildTimeline(
         // On a cut the new shot opens already wearing its face.
         cues.push({ t: Math.max(t0, Math.min(at, t1)), who, face: f.face, ...(f.word === undefined && move === 'cut' ? { snap: true } : {}) })
       }
-      cues.push({ t: t0, who, look: lookFor(member.id, look, partner) })
+      cues.push({ t: t0, who, look: lookCue, ...(i === 0 || move === 'cut' ? { snap: true } : {}) })
       const walk = walkOf(member.id)
       if (walk) {
         const from = here.get(member.id)!
@@ -1063,7 +1192,12 @@ export function buildTimeline(
       if (!isClipScene) {
         for (const r of own.react ?? []) {
           const at = r.word === undefined ? t0 : words[firstWord + r.word].startMs / 1000
-          cues.push({ t: Math.min(at, t1), who, react: { kind: r.kind, side: r.side } })
+          let side = r.side
+          if (side === undefined && (r.kind === 'doubletake' || r.kind === 'recoil')) {
+            if (lookCue && Math.abs(lookCue.x) > 0.1) side = lookCue.x > 0 ? 1 : -1
+            else if (partner) side = posForGaze(partner).x < posForGaze(member.id).x ? -1 : 1
+          }
+          cues.push({ t: Math.min(at, t1), who, react: { kind: r.kind, side } })
         }
         for (const g of own.gesture ?? []) {
           // A gesture starts a moment before its word so the hit lands on it.
@@ -1168,7 +1302,8 @@ export function groundingReport(
   const plateTop = PLATE.centreY + plateH / 2
   const speakerOfScene = (s: LessonScene) => (s.sourceClip ? NARRATOR : speakerOf(lesson, s))
 
-  let here = new Map(cast.map((c) => [c.id, spotPosition(c.from ?? c.at, cast.length)]))
+  const offX = offStageX(lesson.set, lesson.aspect)
+  let here = new Map(cast.map((c) => [c.id, spotPosition(c.from ?? c.at, cast.length, lesson.set, lesson.aspect)]))
   let after = here
   const scenes: GroundingSceneReport[] = []
   const warnings: string[] = []
@@ -1180,7 +1315,7 @@ export function groundingReport(
     after = new Map(here)
     for (const member of cast) {
       const w = member.id === subject ? scene.walk : scene.act?.[member.id]?.walk
-      if (w) after.set(member.id, spotPosition(w.to, cast.length))
+      if (w) after.set(member.id, spotPosition(w.to, cast.length, lesson.set, lesson.aspect))
     }
     if (scene.brollVideo || lesson.set === 'moltmatch-stage' || (scene.shot !== 'two' && scene.shot !== 'wide')) return
     const { start: t0, end: t1 } = windows[i]
@@ -1203,7 +1338,7 @@ export function groundingReport(
     camera.updateMatrixWorld(true)
     camera.updateProjectionMatrix()
 
-    const onStage = cast.filter((c) => Math.abs(after.get(c.id)!.x) < OFF_X - 0.5)
+    const onStage = cast.filter((c) => Math.abs(after.get(c.id)!.x) < offX - 0.5)
     const marks = onStage.length ? onStage.map((c) => after.get(c.id)!) : [{ x: 0, z: 0 }]
     let minFootYFrac = 1
     let minPlateYFrac = 1
@@ -1267,6 +1402,8 @@ export function actingCues(
   xOf: (id: string) => number,
 ): TimelineCue[] {
   const cast = castOf(lesson)
+  const ids = cast.map((c) => c.id)
+  const sceneSpeakers = lesson.scenes.map((s) => (s.sourceClip ? NARRATOR : speakerOf(lesson, s)))
   const out: TimelineCue[] = []
   const busy = (who: number, t: number, before: number, after: number) =>
     written.some((c) => (c.who ?? 0) === who && (c.react || c.gesture || (c.pose && c.t > 0.01)) && t > c.t - before && t < c.t + after)
@@ -1292,7 +1429,14 @@ export function actingCues(
       if (acting === 'none' || own.gesture?.length) return
       const calm = acting === 'calm'
       const scale = (calm ? 0.6 : 1) * (close ? 0.75 : 1)
-      const partner = cast.find((c) => c.id !== member.id)
+      const explicitId = own.look && ids.includes(own.look) ? own.look : null
+      const defaultPartnerId =
+        member.id === subject
+          ? pickSpeakerPartner(cast, sceneSpeakers, i, subject, () => true)
+          : speaker !== NARRATOR
+            ? speaker
+            : subject
+      const partner = cast.find((c) => c.id === (explicitId ?? defaultPartnerId)) ?? cast.find((c) => c.id !== member.id)
       // The side facing the other character (1 is the character's own left, the viewer's right).
       const near: 1 | -1 = partner ? (xOf(partner.id) > xOf(member.id) ? 1 : -1) : 1
       const gap = calm ? 2.2 : 0.95
@@ -1318,7 +1462,7 @@ export function actingCues(
             return
           }
           if ((plain === 'you' || plain === 'your' || plain === "you're") && !close && free(t) && jitter(i * 59 + k * 3 + who) < 0.45) {
-            const looksAtPartner = partner && (own.look ?? 'other') === 'other'
+            const looksAtPartner = partner && ((own.look ?? 'other') === 'other' || Boolean(explicitId))
             add(who, t, looksAtPartner ? 'point' : 'jab', looksAtPartner ? near : beats % 2 ? -1 : 1, scale * 0.85)
             beats++
             return

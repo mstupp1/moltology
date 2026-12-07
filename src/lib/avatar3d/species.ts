@@ -57,7 +57,7 @@ const BROW_SIZE = { soft: [1, 1], thick: [1.5, 1.55], thin: [0.55, 0.62], none: 
  * Looking straight ahead on the references is a relaxed side glance: both eyes a little toward
  * the character's left, slightly turned in, with the upper lid resting on the iris.
  */
-const GAZE_REST = { glance: 12, converge: 14, drop: 1 }
+export const GAZE_REST = { glance: 12, converge: 14, drop: 1 }
 
 const CLAW_STYLES: Record<AvatarClaws, ClawStyle> = {
   classic: { bulk: 1.18, reach: 0.86, depth: 0.66 },
@@ -118,6 +118,8 @@ export interface FaceRig {
   mouthBend: { x: number; up: number; down: number }
   /** Cheek spots for the blush: where each sits (xyz) and its radius (w), in rest space. */
   cheeks: [number, number, number, number][]
+  /** Default yaw built into the resting eye orientation, in degrees. */
+  restEyeYaw: number
 }
 
 interface FaceLayout {
@@ -251,7 +253,7 @@ function addFace(rig: Rig, look: Avatar3DLook, f: FaceLayout): FaceRig {
   }
 
   const mouthBend = addMouth(rig, look.mouth, f, eyeClearance(eyes))
-  return { lidOpen, mouthBend, cheeks }
+  return { lidOpen, mouthBend, cheeks, restEyeYaw: yaw + GAZE_REST.glance }
 }
 
 /** Where an eye sits, for keeping the mouth clear of it. */

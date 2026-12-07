@@ -187,7 +187,7 @@ export function timelinePlayer(stage: TimelineStage, timeline: AnimationTimeline
       if (!walks[who] || walks[who]!.sideways) stage.setMemberYaw(who, cue.yaw)
     }
     if (cue.spin !== undefined) stage.setSpin(cue.spin)
-    if (cue.look !== undefined) character?.lookAt(cue.look)
+    if (cue.look !== undefined) character?.lookAt(cue.look, cue.snap)
     if (cue.shake) stage.setCameraLife({ shake: cue.shake })
     if (cue.plate !== undefined) set?.setPlate(cue.plate === 'default' ? null : cue.plate)
     if (cue.walk) {
