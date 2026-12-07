@@ -3093,6 +3093,69 @@
         "graduationStrategy": "SS_PERFORMANCE"
       },
       "createdAt": "2026-12-06T19:25:12.845Z"
+    },
+    {
+      "id": "reel-1796671123374",
+      "topic": "Crab Logic Ep. 4: Kit reports humans dragging a dead tree indoors and wrapping it in electricity; Bo asks if they worship it and Moss delivers the verdict",
+      "hookHeadline": "Humans dragged a dead tree into their house.",
+      "holidayOrEvent": "Christmas (restrained)",
+      "relatedBlogSlug": null,
+      "characterArc": "moss, kit, bo (animated 3D cast)",
+      "narrationScript": "Humans dragged a dead tree into their house. For shelter? No. They gave it water so it dies slower. Then they wrapped the wet tree in electricity. Wait. Do they worship it? Until January second. Then they dump it on the curb. And they call us cold-blooded.",
+      "series": "Crab Logic",
+      "episode": 4,
+      "format": "animated-sketch",
+      "cast": [
+        "moss",
+        "kit",
+        "bo"
+      ],
+      "stopper": "Kit rushing into a festive underwater observation room beneath a glowing living-room pine tree while snowman-costumed Bo and bespectacled Moss stare on.",
+      "callback": "Continues Crab Logic's surface-human field observations after Ep. 2 (the cold box) and Ep. 3 (throwing away a skeleton).",
+      "loudness": 4,
+      "seasonalTreatment": "restrained",
+      "wardrobe": [
+        "brass-reading-glasses",
+        "cable-knit-sweater",
+        "holly-scarf",
+        "navy-pom-beanie",
+        "red-mittens",
+        "snow-pom-beanie",
+        "snowflake-sweater",
+        "snowman-suit",
+        "snowman-top-hat",
+        "wire-reading-glasses"
+      ],
+      "archivePath": "Social Archive/2026/12/reel-b3f8c4a0594aacc98a17358b",
+      "zernioMediaUrls": [
+        "https://media.zernio.com/temp/1796671124743_44f3aefb0c9d3062_01.mp4"
+      ],
+      "thumbnailUrl": null,
+      "s3ThumbKey": null,
+      "durationSeconds": 17.466667,
+      "status": "queued",
+      "scheduledFor": "2026-12-08T23:30:00.000Z",
+      "queueId": "6b00c2052c18af30956c81c9",
+      "zernioInstagramPostId": "6b170698a0ff3c61f411ce4d",
+      "zernioYouTubePostId": "6b170698a0ff3c61f411ce4d",
+      "zernioPostId": "6b170698a0ff3c61f411ce4d",
+      "zernioCommentId": null,
+      "isAiGenerated": false,
+      "containsSyntheticMedia": false,
+      "firstComment": "More crustacean logic: https://moltology.org",
+      "caption": "Watering a dead pine tree so it dies slower, then wrapping it in electricity.\n\nAnd surface humans call crabs weird.\n\n#CrabLogic #ChristmasHumor #Moltology",
+      "hashtags": [
+        "#CrabLogic",
+        "#ChristmasHumor",
+        "#Moltology"
+      ],
+      "ctaGoal": "homepage",
+      "commentTriggerKeyword": "INITIATE",
+      "commentTriggerUrl": "https://moltology.org",
+      "trialParams": {
+        "graduationStrategy": "SS_PERFORMANCE"
+      },
+      "createdAt": "2026-12-07T19:18:51.040Z"
     }
   ]
 }
