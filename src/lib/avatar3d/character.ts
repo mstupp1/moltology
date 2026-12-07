@@ -113,7 +113,7 @@ export interface Character3D {
    * Where the pointer is, measured from the middle of the picture in half-widths (x to the
    * viewer's right, y up), for the eyes to follow. Null lets them wander again.
    */
-  lookAt: (at: { x: number; y: number } | null) => void
+  lookAt: (at: { x: number; y: number } | null, immediate?: boolean) => void
   /**
    * Play a short reaction over the current pose. `side` is 1 for the character's left claw (and,
    * for a double take or a recoil, the side the thing it reacts to is on).
@@ -672,6 +672,8 @@ export function buildCharacter(look: Avatar3DLook): Character3D {
   let blinkStart = -10
   // Where the eyes are turned now (degrees), and the pointer they are following, if any.
   const eyesNow = { yaw: 0, pitch: 0 }
+  let restBiasNow = 0
+  let snapGaze = false
   let pointer: { x: number; y: number } | null = null
   let reaction: { kind: Reaction; start: number | null; side: 1 | -1 } | null = null
   /** Seconds until loose parts get a flick (a pose change lands), or -1 for none. */
@@ -1085,11 +1087,18 @@ export function buildCharacter(look: Avatar3DLook): Character3D {
       // A stare locks the eyes on the camera, whatever they were following; a twirl keeps gaze cheerful and centered.
       const staring = reaction?.kind === 'stare'
       const target = staring ? CAMERA : reaction?.kind === 'twirl' ? null : pointer
+      const directed = Boolean(target && (avoiding || staring))
       if (target) {
-        const turned = Math.atan2(Math.sin(rig.root.rotation.y), Math.cos(rig.root.rotation.y))
+        let totalYaw = rig.root.rotation.y
+        if (directed) {
+          along.set(0, 0, 1).applyQuaternion(inRootQ(chest, boneQ))
+          totalYaw += Math.atan2(along.x, along.z)
+        }
+        const turned = Math.atan2(Math.sin(totalYaw), Math.cos(totalYaw))
+        const followStrength = directed ? 1 : m.follow
         const facing = staring ? 1 : Math.max(0, 1 - Math.abs(turned) / 1.9)
-        wantYaw = (target.x * 30 - (turned * 180) / Math.PI) * (staring ? 1 : m.follow) * facing
-        wantPitch = -target.y * 18 * (staring ? 1 : m.follow) * facing
+        wantYaw = (target.x * 30 - (turned * 180) / Math.PI) * followStrength * facing
+        wantPitch = -target.y * 18 * followStrength * facing
       } else {
         const n = Math.floor(time / m.glanceEvery)
         if (time - n * m.glanceEvery < m.glanceHold) {
@@ -1101,20 +1110,35 @@ export function buildCharacter(look: Avatar3DLook): Character3D {
       }
       wantYaw = Math.min(26, Math.max(-26, wantYaw))
       wantPitch = Math.min(16, Math.max(-16, wantPitch))
-      // A big jump in where it looks comes with a blink, as real eyes do.
-      if (Math.abs(wantYaw - gazeWas.yaw) > 14 || Math.abs(wantPitch - gazeWas.pitch) > 10) {
-        if (time - blinkStart > 0.6) blinkStart = time
-      }
-      gazeWas.yaw = wantYaw
-      gazeWas.pitch = wantPitch
+      const wantRestBias = directed ? -face.restEyeYaw : 0
       // The eyes dart there in a couple of frames; the head turns after them and the eyes ease back
       // in their sockets as it arrives, so the look stays on its target the whole way.
       const dart = 1 - Math.exp(-dt * 38)
       const follow = 1 - Math.exp(-dt * 5.5)
-      eyesNow.yaw += (wantYaw - eyesNow.yaw) * dart
-      eyesNow.pitch += (wantPitch - eyesNow.pitch) * dart
-      headNow.yaw += (eyesNow.yaw - headNow.yaw) * follow
-      headNow.pitch += (eyesNow.pitch - headNow.pitch) * follow
+      if (snapGaze) {
+        eyesNow.yaw = wantYaw
+        eyesNow.pitch = wantPitch
+        headNow.yaw = wantYaw
+        headNow.pitch = wantPitch
+        gazeWas.yaw = wantYaw
+        gazeWas.pitch = wantPitch
+        restBiasNow = wantRestBias
+        yawWas = rig.root.rotation.y
+        snapGaze = false
+      } else {
+        // A big jump in where it looks comes with a blink, as real eyes do.
+        if (Math.abs(wantYaw - gazeWas.yaw) > 14 || Math.abs(wantPitch - gazeWas.pitch) > 10) {
+          if (time - blinkStart > 0.6) blinkStart = time
+        }
+        gazeWas.yaw = wantYaw
+        gazeWas.pitch = wantPitch
+        eyesNow.yaw += (wantYaw - eyesNow.yaw) * dart
+        eyesNow.pitch += (wantPitch - eyesNow.pitch) * dart
+        headNow.yaw += (eyesNow.yaw - headNow.yaw) * follow
+        headNow.pitch += (eyesNow.pitch - headNow.pitch) * follow
+        restBiasNow += (wantRestBias - restBiasNow) * dart
+      }
+      if (directed) eyeYaw = 0
       eyeYaw += eyesNow.yaw + 0.3 * (eyesNow.yaw - headNow.yaw)
       eyePitch += eyesNow.pitch + 0.25 * (eyesNow.pitch - headNow.pitch)
       // The head goes a little of the way with the eyes.
@@ -1910,6 +1934,9 @@ export function buildCharacter(look: Avatar3DLook): Character3D {
         toe + Math.min((peel + stride / legLength) * 3, 0.35) * (walk.w > 0.2 ? 0 : 1) + strideToe[leg.tag],
       )
     }
+    if (idle && restBiasNow) {
+      eyeYaw = Math.min(30, Math.max(-30, eyeYaw)) + restBiasNow
+    }
     if (eyeYaw || eyePitch) {
       for (const tag of ['L', 'R'] as const) {
         overlay(`eye${tag}`, Yaxis, (eyeYaw * Math.PI) / 180)
@@ -1974,8 +2001,9 @@ export function buildCharacter(look: Avatar3DLook): Character3D {
     setTemperament(temperament) {
       mood = MOODS[temperament ?? 'calm']
     },
-    lookAt(at) {
+    lookAt(at, immediate = false) {
       pointer = at
+      if (immediate) snapGaze = true
     },
     setSwim(on) {
       swim.on = on

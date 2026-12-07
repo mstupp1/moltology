@@ -111,7 +111,7 @@ Check **privacy, voice, and clarity**:
 
 4. **Inspect stills, audio & boredom check:**
    - Inspect every file in `tmp/anim-<id>/checks/*.jpg` (`frame-zero`, `mid-hook`, `first-body-phrase`, every `scene-*.jpg`, `monitor-*.jpg`, `broll-*.jpg`, `outro`).
-   - Verify `forumCard` text is sharp and unclipped at 390px phone scale, subtitles clear faces and cards, and `brollVideo` transitions cut cleanly without jarring audio gaps.
+   - Verify `forumCard` text is sharp and unclipped at 390px phone scale, subtitles clear faces and cards, eye direction across `checks/scene-*.jpg` cleanly targets the active speaker (`<cast id>` / `"other"`), monitor (`"up"`), or `"camera"` (never wandering into empty space), and `brollVideo` transitions cut cleanly without jarring audio gaps.
    - Check audio levels (`ffmpeg -i tmp/anim-<id>/final.mp4 -af volumedetect -f null -`) and duration (`ffprobe`, target 20–36s).
 
 5. **Dry-run & queue:**

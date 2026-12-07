@@ -533,6 +533,50 @@ describe('avatar3d', () => {
     }
   })
 
+  it('centers camera gaze and keeps left/right gaze symmetric without initial blink in scripted mode', () => {
+    const eyeYawAvg = (character: Built) => {
+      character.root.updateMatrixWorld(true)
+      const yawOf = (bone: string) => {
+        const d = new Vector3(0, 0, 1).applyQuaternion(character.rig.bone(bone).getWorldQuaternion(new Quaternion()))
+        return (Math.atan2(d.x, d.z) * 180) / Math.PI
+      }
+      return (yawOf('eyeL') + yawOf('eyeR')) / 2
+    }
+    for (const race of AVATAR_RACES) {
+      for (const temperament of AVATAR_TEMPERAMENTS) {
+        const character = buildCharacter({ ...baselineLook(race), temperament })
+        // Preserves reference side-glance when idle = false (static stills)
+        character.update(0, 0, false)
+        expect(eyeYawAvg(character), `${race} ${temperament} static`).toBeGreaterThan(8)
+
+        character.avoidContacts(true)
+        for (const pose of ['rest', 'point'] as const) {
+          character.setPose(pose, true)
+          character.lookAt({ x: 0, y: 0 }, true)
+          for (let i = 1; i <= 40; i++) character.update(0.05, i * 0.05, true)
+          expect(Math.abs(eyeYawAvg(character)), `${race} ${temperament} ${pose} camera`).toBeLessThan(3)
+        }
+        character.setPose('rest', true)
+        character.lookAt({ x: -1.4, y: 0 }, true)
+        const lidOpenRest = character.rig.bone('lidUpL').quaternion.clone()
+        character.update(1 / 30, 0.01, true)
+        // Immediate lookAt on a cut must not trigger a blink
+        expect(character.rig.bone('lidUpL').quaternion.angleTo(lidOpenRest), `${race} ${temperament} no snap blink`).toBeLessThan(0.05)
+        for (let i = 2; i <= 40; i++) character.update(0.05, i * 0.05, true)
+        const leftYaw = eyeYawAvg(character)
+
+        character.lookAt({ x: 1.4, y: 0 }, true)
+        for (let i = 41; i <= 80; i++) character.update(0.05, i * 0.05, true)
+        const rightYaw = eyeYawAvg(character)
+
+        expect(leftYaw, `${race} ${temperament} left`).toBeLessThan(-15)
+        expect(rightYaw, `${race} ${temperament} right`).toBeGreaterThan(15)
+        expect(Math.abs(Math.abs(leftYaw) - Math.abs(rightYaw)), `${race} ${temperament} symmetry`).toBeLessThan(3)
+        character.dispose()
+      }
+    }
+  })
+
   it('tells a repaint from a rebuild', () => {
     const base = baselineLook('lobster')
     expect(lookChange(base, { ...base, pose: 'think', temperament: 'goofy' })).toBe('motion')
