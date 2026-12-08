@@ -53,15 +53,8 @@ export const SUPPORT_TICKET_COPY = {
 
 export const SUPPORT_PAGE_COPY = {
   pageTitle: 'Support',
-  tabChangelog: 'Changelog',
-  tabContact: 'Contact',
-  changelogLive: 'Live',
-  changelogEmpty: 'No matching releases',
-  changelogEmptyHint: (query: string) => `Nothing matches "${query}".`,
-  changelogReset: 'Reset filters',
-  changelogExpand: 'View release notes',
-  changelogCollapse: 'Hide release notes',
-  changelogPermalink: 'Permalink',
+  contactTitle: 'Contact support',
+  changelogLink: 'View changelog',
 } as const
 
 export const SUPPORT_TICKET_CATEGORY_LABELS: Record<SupportTicketCategoryId, string> = {

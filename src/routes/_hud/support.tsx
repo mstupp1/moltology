@@ -10,7 +10,7 @@ function SupportPortalRoute() {
   const loaderData = Route.useLoaderData()
   return (
     <Suspense fallback={<HudWorkspaceGhost />}>
-      <LazySupportPortalView loaderData={loaderData} />
+      <LazySupportPortalView changelogs={loaderData.changelogs} />
     </Suspense>
   )
 }

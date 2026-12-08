@@ -47,8 +47,8 @@ export interface MemberProfilePageProps {
   canonicalizePath?: boolean
   /** The profile opens the page (no header band above it), so its hero becomes the band. */
   opensPage?: boolean
-  /** Sits right under a header band (your own Overview tab), so its hero joins that band. */
-  joinsBand?: boolean
+  /** The signed-in Profile layout already shows the portrait and member name. */
+  identityInHeader?: boolean
 }
 
 type MemberLoadout = {
@@ -62,7 +62,7 @@ export const MemberProfilePage: React.FC<MemberProfilePageProps> = ({
   profileId,
   canonicalizePath = false,
   opensPage = false,
-  joinsBand = false,
+  identityInHeader = false,
 }) => {
   const navigate = useNavigate()
   const session = useAuthSession()
@@ -147,7 +147,11 @@ export const MemberProfilePage: React.FC<MemberProfilePageProps> = ({
     return (
       <div className="space-y-2 sm:space-y-4 lg:space-y-5 font-sans relative">
         <div className="rounded-card p-5 border border-crimson-aggro/40 bg-surface-crimson hud-sheen text-crimson-text">
-          <h1 className="font-grotesk text-sm font-semibold">Profile unavailable</h1>
+          {identityInHeader ? (
+            <h2 className="font-grotesk text-sm font-semibold">Profile unavailable</h2>
+          ) : (
+            <h1 className="font-grotesk text-sm font-semibold">Profile unavailable</h1>
+          )}
           <p className="text-xs mt-2 text-ink-muted">{error || 'Member not found.'}</p>
           <Link to="/profile" search={{ tab: 'friends' }} className="inline-block mt-4 text-xs text-cyan-glow underline rounded-control focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow">
             Back to friends
@@ -169,10 +173,10 @@ export const MemberProfilePage: React.FC<MemberProfilePageProps> = ({
   return (
     <div className={cn('space-y-2 sm:space-y-4 lg:space-y-5 font-sans relative', opensPage && 'hud-page-hero-top')}>
       <section
-        aria-labelledby="member-name"
+        aria-labelledby={identityInHeader ? undefined : 'member-name'}
+        aria-label={identityInHeader ? 'Profile overview' : undefined}
         className={cn(
-          (opensPage || joinsBand) && 'hud-band-hero',
-          joinsBand && 'hud-band-hero-joined',
+          opensPage && 'hud-band-hero',
           'relative overflow-hidden rounded-card border border-line-subtle bg-surface-1 shadow-sheen-inset',
         )}
       >
@@ -182,22 +186,24 @@ export const MemberProfilePage: React.FC<MemberProfilePageProps> = ({
           className="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_90%_at_0%_0%,rgba(0,195,255,0.14),transparent_55%)]"
         />
         <div className="relative p-4 sm:p-5 lg:p-6 space-y-5">
-          <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4 sm:gap-6 text-center sm:text-left">
-            <button
-              ref={portraitRef}
-              type="button"
-              onClick={() => setShowCharacter(true)}
-              aria-label={`View ${profile.displayName}'s full character`}
-              aria-haspopup="dialog"
-              className="shrink-0 rounded-card bg-abyss/80 p-1.5 ring-1 ring-cyan-glow/30 shadow-[0_0_32px_rgba(0,195,255,0.12)] cursor-zoom-in focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-glow"
-            >
-              <LobsterAvatarPortrait
-                config={effectiveAvatarConfig}
-                className="w-28 h-28 sm:w-36 sm:h-36"
-                size={256}
-                interactive
-              />
-            </button>
+          <div className={cn('flex flex-col gap-4 sm:flex-row sm:items-start sm:gap-6 sm:text-left', !identityInHeader && 'items-center text-center')}>
+            {!identityInHeader && (
+              <button
+                ref={portraitRef}
+                type="button"
+                onClick={() => setShowCharacter(true)}
+                aria-label={`View ${profile.displayName}'s full character`}
+                aria-haspopup="dialog"
+                className="shrink-0 rounded-card bg-abyss/80 p-1.5 ring-1 ring-cyan-glow/30 shadow-[0_0_32px_rgba(0,195,255,0.12)] cursor-zoom-in focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-glow"
+              >
+                <LobsterAvatarPortrait
+                  config={effectiveAvatarConfig}
+                  className="w-28 h-28 sm:w-36 sm:h-36"
+                  size={256}
+                  interactive
+                />
+              </button>
+            )}
             {session.isGuest && (
               <AuthModal isOpen={authOpen} onClose={() => setAuthOpen(false)} initialMode="signup" />
             )}
@@ -210,16 +216,18 @@ export const MemberProfilePage: React.FC<MemberProfilePageProps> = ({
             <div className="min-w-0 flex-1 w-full space-y-3">
               <div>
                 <div className="min-w-0 space-y-1.5">
-                  <h1
-                    id="member-name"
-                    className="font-grotesk text-2xl sm:text-3xl font-semibold text-ink tracking-tight break-words"
-                  >
-                    {profile.displayName}
-                  </h1>
-                  {profile.handle && profile.displayName !== profile.larvaId && (
+                  {!identityInHeader && (
+                    <h1
+                      id="member-name"
+                      className="font-grotesk text-2xl sm:text-3xl font-semibold text-ink tracking-tight break-words"
+                    >
+                      {profile.displayName}
+                    </h1>
+                  )}
+                  {!identityInHeader && profile.handle && profile.displayName !== profile.larvaId && (
                     <p className="text-xs text-ink-muted font-mono">{profile.larvaId}</p>
                   )}
-                  <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 pt-0.5">
+                  <div className={cn('flex flex-wrap items-center gap-2 pt-0.5', !identityInHeader && 'justify-center sm:justify-start')}>
                     <span className="px-2 py-0.5 text-2xs font-semibold border border-cyan-glow/40 text-cyan-glow bg-cyan-soft rounded-chip">
                       Stage {profile.stage} · {profile.stageLabel}
                     </span>

@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { AcademyCertificateIndex } from '@/components/academy/AcademyCertificateViews'
-import { AcademyFrame } from '@/components/academy/AcademyChrome'
+import { AcademyCrumbs, AcademyFrame } from '@/components/academy/AcademyChrome'
 import { HudSectionGhost } from '@/components/hud/HudGhostSkeletons'
 import { EMPTY_ACADEMY_HOME } from '@/lib/academy'
 import { seo } from '@/lib/seo'
@@ -36,6 +36,10 @@ function AcademyCertificatesRoute() {
   const { home } = Route.useLoaderData()
   return (
     <AcademyFrame>
+      <header className="hud-title-band hud-title-band-compact hud-band-with-pill-space flex items-center border-b border-line-subtle bg-surface-2">
+        <h1 className="sr-only">Certificates</h1>
+        <AcademyCrumbs items={[{ label: 'Certificates' }]} />
+      </header>
       <AcademyCertificateIndex data={home} />
     </AcademyFrame>
   )

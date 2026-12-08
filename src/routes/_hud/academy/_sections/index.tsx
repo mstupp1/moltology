@@ -1,5 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { AcademyHome } from '@/components/academy/AcademyHome'
+import { AcademyCatalogHero } from '@/components/academy/AcademyCatalogHero'
 import { AcademyFrame } from '@/components/academy/AcademyChrome'
 import { HudSectionGhost } from '@/components/hud/HudGhostSkeletons'
 import { EMPTY_ACADEMY_HOME } from '@/lib/academy'
@@ -36,6 +37,7 @@ function AcademyHomeRoute() {
   const { home } = Route.useLoaderData()
   return (
     <AcademyFrame>
+      <AcademyCatalogHero hasCourses={home.courses.length > 0} />
       <AcademyHome data={home} />
     </AcademyFrame>
   )

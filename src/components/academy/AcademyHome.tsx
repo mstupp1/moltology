@@ -197,12 +197,20 @@ const COMING_SOON_STEPS = [
   },
 ]
 
+function ViewCertificatesLink() {
+  return (
+    <Link to="/academy/certificates" className={cn(ACADEMY_TEXT_ACTION, 'font-medium text-ink-muted hover:text-ink')}>
+      View certificates
+      <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+    </Link>
+  )
+}
+
 /** The whole home page when nothing is published yet: what the Academy is, and what is coming. */
 function AcademyComingSoon() {
   return (
-    // Runs edge to edge under the page band, flush with the panel's sides (hud-band-hero).
     <section
-      className={cn(ACADEMY_CARD, 'hud-band-hero hud-band-hero-joined overflow-hidden')}
+      className={cn(ACADEMY_CARD, 'overflow-hidden')}
       aria-labelledby="academy-coming-soon"
     >
       <div className="p-4 sm:p-5 lg:p-6 border-b border-line-subtle">
@@ -240,10 +248,13 @@ function AcademyComingSoon() {
       </ol>
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line-subtle bg-abyss/30 px-4 sm:px-5 py-3">
         <p className="text-xs text-ink-muted">Until then, read the Codex.</p>
-        <Link to="/codex" className={ACADEMY_TEXT_ACTION}>
-          Read the Codex
-          <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-        </Link>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+          <ViewCertificatesLink />
+          <Link to="/codex" className={ACADEMY_TEXT_ACTION}>
+            Read the Codex
+            <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+          </Link>
+        </div>
       </div>
     </section>
   )
@@ -263,7 +274,6 @@ export function AcademyHome({ data }: { data: AcademyHomePayload }) {
 
   return (
     <div className="space-y-2 sm:space-y-4 lg:space-y-5">
-      {/* The Academy band (title, tabs) is drawn by the academy/_sections layout route. */}
       {nothingPublished ? (
         <AcademyComingSoon />
       ) : (
@@ -295,11 +305,14 @@ export function AcademyHome({ data }: { data: AcademyHomePayload }) {
               id="courses-heading"
               title="Courses"
               action={
-                filtering ? (
-                  <span className="text-xs text-ink-muted">
-                    {filtered.length} of {data.courses.length}
-                  </span>
-                ) : null
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                  {filtering ? (
+                    <span className="text-xs text-ink-muted">
+                      {filtered.length} of {data.courses.length}
+                    </span>
+                  ) : null}
+                  <ViewCertificatesLink />
+                </div>
               }
             />
             {showFilters ? (

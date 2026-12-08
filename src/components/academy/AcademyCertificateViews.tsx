@@ -29,13 +29,11 @@ export function AcademyCertificateIndex({ data }: { data: AcademyHomePayload }) 
   const guest = useAcademyGuestEnroll()
   if (data.certificates.length === 0) {
     return (
-      // The Academy band (title, tabs) is drawn by the academy/_sections layout route.
       <AcademyEmpty>{guest.isGuest ? ACADEMY_COPY.emptyCertificatesGuest : ACADEMY_COPY.emptyCertificates}</AcademyEmpty>
     )
   }
   return (
     <div className="space-y-2 sm:space-y-4 lg:space-y-5">
-      {/* The Academy band (title, tabs) is drawn by the academy/_sections layout route. */}
       <section className="space-y-3" aria-labelledby="earned-heading">
         <AcademySectionHeading id="earned-heading" title="Earned" />
         {guest.isGuest ? (
