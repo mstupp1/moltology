@@ -267,6 +267,23 @@ input[type="range"].dial-range:focus-visible {
   padding-top: 0.75rem;
   padding-bottom: 0.875rem;
 }
+.hud-title-band.hud-title-band-compact {
+  padding-block: 0.5rem;
+}
+/* Tabs in the lead row fill its height so their indicator meets the band divider. */
+.hud-title-band.hud-title-band-inline-tabs {
+  padding-block: 0;
+}
+.hud-title-band-inline-tabs > nav,
+.hud-title-band-inline-tabs > nav > div {
+  display: flex;
+}
+.hud-title-band-inline-tabs > nav {
+  max-width: 100%;
+}
+.hud-title-band-inline-tabs > nav a {
+  height: 100%;
+}
 .hud-title-band-top {
   padding-top: 0.625rem;
 }
@@ -287,6 +304,9 @@ input[type="range"].dial-range:focus-visible {
   .hud-title-band {
     padding-top: var(--hud-band-pad);
     padding-bottom: var(--hud-band-pad);
+  }
+  .hud-title-band-compact {
+    min-height: calc(var(--hud-band-h) - 0.75rem);
   }
   /* A band with more content under its title row uses standard bottom padding. */
   .hud-title-band.has-more {
@@ -311,8 +331,11 @@ input[type="range"].dial-range:focus-visible {
   [data-pill-clear='none'] .hud-pill-clear {
     display: none;
   }
+  [data-hud-page-panel]:not([data-hud-main-only]) .hud-band-with-pill-space {
+    padding-right: calc(var(--hud-band-inset, 1rem) + var(--hud-pill-clear, 220px));
+  }
 }
-/* A page that opens with its own hero instead of a band (Dashboard, another member's profile):
+/* A page that opens with its own hero instead of a band (such as another member's profile):
    the hero is the page's band, starting at the panel's top edge and running to its sides (on
    phones, to the screen edges like every band), instead of a card floating below the top. */
 .hud-page-hero-top {
@@ -715,6 +738,11 @@ input[type="range"].dial-range:focus-visible {
   --character-pin-top: -0.625rem;
   /* The layout's section gap (space-y-2 sm:space-y-4), cancelled so band and stage join. */
   --character-gap: 0.5rem;
+}
+@media (min-width: 768px) {
+  .hud-title-band.character-workspace-band {
+    min-height: var(--hud-band-h);
+  }
 }
 @media (min-width: 640px) {
   .character-area {

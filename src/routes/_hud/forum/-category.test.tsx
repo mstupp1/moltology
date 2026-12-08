@@ -25,6 +25,7 @@ vi.mock('@tanstack/react-router', () => ({
     useParams: () => mockUseParams(),
   }),
   useNavigate: () => mockNavigate,
+  useRouter: () => ({ navigate: mockNavigate }),
   useLocation: () => ({ pathname: '/forum/general-discussion' }),
   Link: ({ children, to, ...props }: any) => <a href={to} {...props}>{children}</a>,
   redirect: (args: unknown) => mockRedirect(args),
@@ -32,6 +33,7 @@ vi.mock('@tanstack/react-router', () => ({
 
 vi.mock('@/lib/server/api', () => ({
   getForumCategoryBySlugFn: vi.fn().mockResolvedValue(null),
+  getForumCategoriesFn: vi.fn().mockResolvedValue([]),
   getForumTopicsFn: vi.fn().mockResolvedValue([]),
   createForumTopicFn: vi.fn(),
   toggleForumTopicVoteFn: vi.fn(),

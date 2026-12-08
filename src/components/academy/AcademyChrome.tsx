@@ -1,4 +1,3 @@
-import { BandSectionNav, type BandSection } from '@/components/hud/BandSectionNav'
 import React from 'react'
 import { Link } from '@tanstack/react-router'
 import { ChevronRight, GraduationCap } from 'lucide-react'
@@ -50,17 +49,6 @@ export function useAcademyGuestEnroll() {
     promptSignUp: () => setOpen(true),
     modal: isGuest ? <AuthModal isOpen={open} onClose={() => setOpen(false)} initialMode="signup" /> : null,
   }
-}
-
-/** Catalog / Certificates switch. The current page is a lit tile. */
-const ACADEMY_SECTIONS = [
-  { id: 'catalog', label: 'Catalog', to: '/academy' },
-  { id: 'certificates', label: 'Certificates', to: '/academy/certificates' },
-] as const satisfies readonly BandSection[]
-
-/** Catalog / Certificates: the section tabs in the Academy header band (pass as `sections`). */
-export function AcademyNav({ current }: { current: 'catalog' | 'certificates' | null }) {
-  return <BandSectionNav label="Academy" sections={ACADEMY_SECTIONS} current={current} />
 }
 
 /** Academy › Course › Lesson trail above detail pages. */

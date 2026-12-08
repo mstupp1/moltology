@@ -6,7 +6,8 @@ import { HudButton } from '@/components/ui/HudButton'
 import { ForumTopicRow } from '@/components/forum/ForumTopicRow'
 import { ForumBoardNav, ForumSortTabs, type ForumSortKey } from '@/components/forum/ForumBoardNav'
 import { HudTitlePanel } from '@/components/hud/HudTitlePanel'
-import { ForumBandCrumbs } from '@/components/forum/ForumBandCrumbs'
+import { ForumBandCrumbs, ForumBreadcrumbs } from '@/components/forum/ForumBandCrumbs'
+import { ForumPageBar } from '@/components/forum/ForumPageBar'
 import { ForumBoardGhost } from '@/components/forum/ForumGhosts'
 import { HudGhostSkeleton } from '@/components/ui/HudGhostLoader'
 import { InlineTopicComposer, InlineTopicComposerHandle } from '@/components/forum/InlineTopicComposer'
@@ -246,29 +247,27 @@ function ForumBoardPage() {
   return (
     <ForumShell>
       <div className="space-y-2 sm:space-y-4 lg:space-y-5 font-sans relative pb-8">
-        <div>
-          <ForumBandCrumbs board={category} current />
-          <HudTitlePanel
-            treatment="band"
-            joined
-            title={category.name}
-            description={category.description}
-            actions={
-              canStartTopic ? (
-                <HudButton type="button" variant="primary" size="sm" onClick={startPost} icon={<Plus className="w-4 h-4" />}>
-                  <span>New post</span>
-                </HudButton>
-              ) : undefined
-            }
-          >
-            <div className="flex flex-wrap items-center gap-3 text-2xs text-ink-muted tabular-nums">
-              <span>{formatForumTopicCount(category.topicCount)}</span>
-              {typeof category.unreadCount === 'number' && category.unreadCount > 0 ? (
-                <ForumUnreadMark label={formatForumUnreadCount(category.unreadCount)} />
-              ) : null}
+        <ForumPageBar
+          title={category.name}
+          actions={canStartTopic ? (
+            <HudButton type="button" variant="primary" size="sm" onClick={startPost} icon={<Plus className="w-4 h-4" />}>
+              <span>New post</span>
+            </HudButton>
+          ) : null}
+          details={
+            <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+              {category.description ? <p className="max-w-2xl text-xs leading-relaxed text-ink-muted">{category.description}</p> : null}
+              <div className="flex items-center gap-3 text-2xs tabular-nums text-ink-muted">
+                <span>{formatForumTopicCount(category.topicCount)}</span>
+                {typeof category.unreadCount === 'number' && category.unreadCount > 0 ? (
+                  <ForumUnreadMark label={formatForumUnreadCount(category.unreadCount)} />
+                ) : null}
+              </div>
             </div>
-          </HudTitlePanel>
-        </div>
+          }
+        >
+          <ForumBreadcrumbs board={category} current />
+        </ForumPageBar>
 
         <ForumBoardNav boards={boards} variant="strip" className="lg:hidden" current={category.slug} />
 

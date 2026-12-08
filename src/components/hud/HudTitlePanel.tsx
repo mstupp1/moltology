@@ -21,6 +21,8 @@ export interface HudTitlePanelProps extends Omit<React.HTMLAttributes<HTMLDivEle
   hideDescriptionOnPhone?: boolean
   /** Band only: render the title as a plain paragraph when the page's content carries the h1. */
   titleAs?: 'h1' | 'p'
+  /** Band only: override the heading typography. */
+  titleClassName?: string
   /** Full-width navigation or filters, below the heading and actions. */
   toolbar?: React.ReactNode
   accent?: 'cyan' | 'teal' | 'crimson' | 'green'
@@ -45,6 +47,7 @@ export function HudTitlePanel({
   actionsBelowOnPhone = false,
   hideDescriptionOnPhone = false,
   titleAs = 'h1',
+  titleClassName,
   toolbar,
   accent = 'cyan',
   children,
@@ -87,6 +90,7 @@ export function HudTitlePanel({
           actionsBelowOnPhone={actionsBelowOnPhone}
           clearPill={!joined}
           titleAs={titleAs}
+          titleClassName={titleClassName}
         />
         {sections ? null : extras}
       </div>

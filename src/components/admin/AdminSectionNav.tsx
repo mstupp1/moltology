@@ -14,7 +14,17 @@ const SECTIONS = [
   { id: 'logic', label: 'Logic Atlas', to: '/admin', search: { tab: 'logic' } },
 ] as const satisfies readonly BandSection<AdminSection>[]
 
-/** The admin header band's section tabs (pass as `sections`), all tabs of /admin. */
-export function AdminSectionNav({ current }: { current: AdminSection }) {
-  return <BandSectionNav label="Admin sections" sections={SECTIONS} current={current} />
+/** The admin header band's section tabs, all tabs of /admin. */
+export function AdminSectionNav({ current, pendingFlags }: { current: AdminSection; pendingFlags?: number }) {
+  const sections = SECTIONS.map((section): BandSection<AdminSection> =>
+    section.id === 'watch'
+      ? {
+        ...section,
+        badge: pendingFlags,
+        badgeLabel: pendingFlags === 1 ? 'pending flag' : 'pending flags',
+        badgeTone: 'amber',
+      }
+      : section,
+  )
+  return <BandSectionNav label="Admin sections" sections={sections} current={current} />
 }

@@ -29,6 +29,7 @@ vi.mock('@/lib/auth-client', () => ({
 }))
 
 vi.mock('@/lib/server/api', () => ({
+  getUserProfileFn: vi.fn().mockResolvedValue({ handle: 'CommanderCraw', larvaId: 'LARVA-000041', avatarConfig: null }),
   getPublicProfileFn: vi.fn().mockReturnValue(new Promise(() => {})),
   getMemberLoadoutFn: vi.fn().mockReturnValue(new Promise(() => {})),
   listConnectionsFn: vi.fn().mockResolvedValue({ incoming: [{ userId: 'a' }], friends: [], sent: [] }),
@@ -122,6 +123,7 @@ describe('/profile own-dossier route', () => {
       '/profile?tab=moltmatch',
     ])
     expect(links[2]).toHaveAttribute('aria-current', 'page')
+    expect(await screen.findByRole('heading', { name: 'CommanderCraw', level: 1 })).toBeInTheDocument()
     expect(await screen.findByText('connections friends friends')).toBeInTheDocument()
     // The Requests link counts waiting requests once they load.
     expect(await screen.findByText('1')).toBeInTheDocument()

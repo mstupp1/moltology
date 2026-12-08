@@ -12,7 +12,7 @@ function sectionFor(pathname: string): CharacterSection {
 
 /**
  * One Character page for /character, /character/shop and /character/progress: the header band
- * (title, wallet, XP, stage, tabs) is drawn once here, and switching tabs swaps only the outlet.
+ * (tabs, wallet, XP, stage) is drawn once here, and switching tabs swaps only the outlet.
  * On phones Customize pins the band with its character stage, so the band is sticky there.
  */
 function CharacterLayout() {

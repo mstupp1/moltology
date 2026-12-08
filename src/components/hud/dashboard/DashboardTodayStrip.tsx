@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { AuthModal } from '@/components/AuthModal'
-import { HudTitlePanel } from '@/components/hud/HudTitlePanel'
+import { DashboardProgressHeader, DashboardProgressReadout } from '@/components/hud/dashboard/DashboardProgressHeader'
 import { HudButton } from '@/components/ui'
 import { PendingBar, REVEAL_CLASS } from '@/components/ui/PendingBar'
 import { useAuthSession } from '@/hooks/useAuthSession'
@@ -25,24 +25,6 @@ function Meter({ ratio, done = false, label }: { ratio: number; done?: boolean; 
       aria-valuenow={pct}
     >
       <div className={cn('h-full', done ? 'bg-emerald-500' : 'bg-cyan-glow')} style={{ width: `${pct}%` }} />
-    </div>
-  )
-}
-
-function Readout({ label, children, track, detail }: {
-  label: string
-  children: React.ReactNode
-  track?: React.ReactNode
-  detail?: React.ReactNode
-}) {
-  return (
-    <div className="row-span-4 grid min-w-0 grid-rows-subgrid px-2 first:pl-0 last:pr-0 sm:px-4">
-      <dt className="text-xs text-ink-muted">{label}</dt>
-      <dd className="row-span-3 grid grid-rows-subgrid">
-        <div className="break-words font-grotesk text-base font-semibold leading-tight tabular-nums text-ink sm:text-lg">{children}</div>
-        <div>{track}</div>
-        <div className="text-2xs text-ink-muted">{detail}</div>
-      </dd>
     </div>
   )
 }
@@ -107,6 +89,7 @@ export function DashboardTodayStrip() {
     <HudButton
       variant="primary"
       size="sm"
+      className="w-full"
       onClick={runStep}
       title={step.kind === 'resume-oracle' ? step.threadTitle : undefined}
       data-testid="dashboard-next-step"
@@ -114,17 +97,15 @@ export function DashboardTodayStrip() {
       {step.label}
     </HudButton>
   ) : (
-    <PendingBar width="10rem" className="h-8 rounded-control" label="Loading your next step" />
+    <PendingBar width="100%" className="h-8 rounded-control" label="Loading your next step" />
   )
 
   return (
     <>
-      <HudTitlePanel title="Dashboard" treatment="band" actions={nextAction} />
-
-      {!isGuest && (
-        <section aria-label="Progress and daily alignment" data-testid="dashboard-today">
-          <dl className="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)] gap-y-1.5 divide-x divide-line-subtle rounded-card border border-line-subtle bg-surface-1 p-3 sm:grid-cols-3 sm:p-4">
-            <Readout
+      <DashboardProgressHeader action={nextAction}>
+        {!isGuest && (
+          <>
+            <DashboardProgressReadout
               label={stageKnown ? `Stage ${progression.stage} of ${STAGE_THRESHOLDS.length}` : 'Stage'}
               track={stageKnown && !progression.isMaxStage && (
                 <Meter ratio={progression.progressRatio} label="Progress to the next stage" />
@@ -134,15 +115,15 @@ export function DashboardTodayStrip() {
               )}
             >
               {stageKnown ? <span className={REVEAL_CLASS}>{stageName}</span> : <PendingBar width="8ch" label="Loading your stage" />}
-            </Readout>
-            <Readout
+            </DashboardProgressReadout>
+            <DashboardProgressReadout
               label="Streak"
               track={streakKnown && <WeekMarks days={streakHistory.slice(-7)} />}
               detail={streakKnown ? 'Last 7 days' : <PendingBar width="8ch" />}
             >
               {streakKnown ? `${streakDays} ${streakDays === 1 ? 'day' : 'days'}` : <PendingBar width="5ch" />}
-            </Readout>
-            <Readout
+            </DashboardProgressReadout>
+            <DashboardProgressReadout
               label="Alignment"
               track={ready && !restDay && (
                 <Meter ratio={completedCount / Math.max(totalCount, 1)} done={alignmentDone} label="Today’s alignment" />
@@ -154,10 +135,10 @@ export function DashboardTodayStrip() {
               )}
             >
               {!ready ? <PendingBar width="3ch" /> : restDay ? 'Rest day' : `${completedCount}/${totalCount}`}
-            </Readout>
-          </dl>
-        </section>
-      )}
+            </DashboardProgressReadout>
+          </>
+        )}
+      </DashboardProgressHeader>
 
       {isGuest && <AuthModal isOpen={isAuthOpen} onClose={() => setIsAuthOpen(false)} initialMode="signup" />}
     </>

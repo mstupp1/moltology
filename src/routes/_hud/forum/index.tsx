@@ -4,7 +4,7 @@ import { Plus, MessageSquare, ShieldCheck, Search, LayoutGrid, SearchX, Trophy }
 import { ForumShell } from '@/components/forum/ForumShell'
 import { CommunityPhoto } from '@/components/forum/CommunityPhoto'
 import { LeaderboardRailCard } from '@/components/leaderboard/LeaderboardRailCard'
-import { HudTitlePanel } from '@/components/hud/HudTitlePanel'
+import { ForumPageBar } from '@/components/forum/ForumPageBar'
 import { HudButton } from '@/components/ui/HudButton'
 import { ForumTopicRow } from '@/components/forum/ForumTopicRow'
 import { ForumBoardNav, ForumSortTabs, type ForumSortKey } from '@/components/forum/ForumBoardNav'
@@ -238,8 +238,7 @@ function ForumIndexPage() {
   return (
     <ForumShell>
       <div className="space-y-2 sm:space-y-4 lg:space-y-5 font-sans relative pb-8">
-        <HudTitlePanel
-          treatment="band"
+        <ForumPageBar
           title="Forum"
           actions={
             <>
@@ -257,7 +256,25 @@ function ForumIndexPage() {
               </HudButton>
             </>
           }
-        />
+        >
+          <label className="relative block max-w-60">
+            <span className="sr-only">Filter by board</span>
+            <LayoutGrid className="w-3.5 h-3.5 text-ink-muted absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
+            <select
+              aria-controls="forum-posts"
+              value={boardFilter}
+              onChange={(e) => setBoardFilter(e.target.value)}
+              className={`${FIELD} pl-8 pr-2.5 py-1.5`}
+            >
+              <option value="ALL" className="bg-surface-2 text-ink">All boards</option>
+              {categoriesState.map((cat) => (
+                <option key={cat.id} value={cat.slug} className="bg-surface-2 text-ink">
+                  {cat.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        </ForumPageBar>
 
         <CommunityPhoto />
 
@@ -298,7 +315,7 @@ function ForumIndexPage() {
               }}
             />
 
-            <section aria-labelledby="forum-posts-heading" className="min-w-0 space-y-2 sm:space-y-3">
+            <section id="forum-posts" aria-labelledby="forum-posts-heading" className="min-w-0 space-y-2 sm:space-y-3">
               <header className="space-y-3 rounded-card border border-line-subtle bg-surface-1 hud-sheen p-3 sm:p-4 lg:p-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <h2 id="forum-posts-heading" className="font-grotesk text-sm font-semibold text-ink flex items-center gap-2">
@@ -308,36 +325,16 @@ function ForumIndexPage() {
                   <ForumSortTabs value={sortBy} onChange={setSortBy} />
                 </div>
 
-                <div className="flex flex-col sm:flex-row gap-2">
-                  <div className="relative flex-1 min-w-0">
-                    <Search className="w-3.5 h-3.5 text-ink-muted absolute left-2.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
-                    <input
-                      type="search"
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      placeholder="Search posts"
-                      aria-label="Search posts"
-                      className={`${FIELD} pl-8 pr-2.5 py-1.5 placeholder:text-ink-muted`}
-                    />
-                  </div>
-                  <label className="relative sm:w-56 shrink-0">
-                    <span className="sr-only">Filter by board</span>
-                    <LayoutGrid className="w-3.5 h-3.5 text-ink-muted absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
-                    <select
-                      value={boardFilter}
-                      onChange={(e) => setBoardFilter(e.target.value)}
-                      className={`${FIELD} pl-8 pr-2.5 py-1.5`}
-                    >
-                      <option value="ALL" className="bg-surface-2 text-ink">
-                        All boards
-                      </option>
-                      {categoriesState.map((cat) => (
-                        <option key={cat.id} value={cat.slug} className="bg-surface-2 text-ink">
-                          {cat.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-ink-muted absolute left-2.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
+                  <input
+                    type="search"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Search posts"
+                    aria-label="Search posts"
+                    className={`${FIELD} pl-8 pr-2.5 py-1.5 placeholder:text-ink-muted`}
+                  />
                 </div>
               </header>
 

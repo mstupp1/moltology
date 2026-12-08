@@ -1,6 +1,7 @@
 import React from 'react'
-import { HudTitlePanel } from '@/components/hud/HudTitlePanel'
+import { DashboardProgressHeader, DashboardProgressReadout } from '@/components/hud/dashboard/DashboardProgressHeader'
 import { HudGhostSkeleton, HudGhostCard, HudGhostStatBox } from '@/components/ui/HudGhostLoader'
+import { PendingBar } from '@/components/ui/PendingBar'
 
 /** Card shell overrides so ghost primitives match the live card shape. */
 const GHOST_CARD = 'rounded-card border-line-subtle bg-surface-1 shadow-none'
@@ -96,20 +97,13 @@ export function HudSectionGhost() {
 export function DashboardGhost() {
   return (
     <div className="space-y-2 sm:space-y-4 lg:space-y-5 font-sans select-none animate-in fade-in duration-150" data-testid="dashboard-ghost">
-      <HudTitlePanel
-        title="Dashboard"
-        treatment="band"
-        actions={<HudGhostSkeleton variant="neutral" preset="button" width="10rem" height="2rem" />}
-      />
-      <div className="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)] divide-x divide-line-subtle rounded-card border border-line-subtle bg-surface-1 p-3 sm:grid-cols-3 sm:p-4">
-        {Array.from({ length: 3 }).map((_, i) => (
-          <div key={i} className="min-w-0 space-y-2 px-2 first:pl-0 last:pr-0 sm:px-4">
-            <HudGhostSkeleton variant="neutral" preset="text" width="50%" height={12} />
-            <HudGhostSkeleton variant="neutral" preset="heading" width="70%" height={20} />
-            <HudGhostSkeleton variant="neutral" preset="text" width="80%" height={10} />
-          </div>
+      <DashboardProgressHeader action={<PendingBar width="100%" className="h-8 rounded-control" label="Loading your next step" />}>
+        {['Stage', 'Streak', 'Alignment'].map((label) => (
+          <DashboardProgressReadout key={label} label={label} detail={<PendingBar width="8ch" />}>
+            <PendingBar width="6ch" />
+          </DashboardProgressReadout>
         ))}
-      </div>
+      </DashboardProgressHeader>
       <div className="grid grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3 gap-2 sm:gap-4 lg:gap-5">
         {Array.from({ length: 3 }).map((_, i) => (
           <HudGhostCard key={i} variant="neutral" lines={3} className={GHOST_CARD} />

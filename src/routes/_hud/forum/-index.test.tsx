@@ -17,6 +17,7 @@ vi.mock('@tanstack/react-router', () => ({
     useLoaderData: () => mockUseLoaderData(),
   }),
   useNavigate: () => mockNavigate,
+  useRouter: () => ({ navigate: mockNavigate }),
   useLocation: () => ({ pathname: '/forum' }),
   Link: ({ children, to, ...props }: any) => <a href={to} {...props}>{children}</a>,
 }))
@@ -24,6 +25,7 @@ vi.mock('@tanstack/react-router', () => ({
 vi.mock('@/lib/server/api', () => ({
   getForumCategoriesFn: vi.fn().mockResolvedValue([]),
   getForumTopicsFn: vi.fn().mockResolvedValue([]),
+  getCommunityPhotoFn: vi.fn().mockResolvedValue(null),
   createForumTopicFn: vi.fn(),
   toggleForumTopicVoteFn: vi.fn(),
   toggleForumPostVoteFn: vi.fn(),
@@ -62,15 +64,17 @@ describe('ForumIndexPage (/_hud/forum/)', () => {
 
     expect(screen.getByRole('heading', { level: 1, name: /^Forum$/i })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 2, name: /posts/i })).toBeInTheDocument()
-    const boardList = screen.getByTestId('forum-board-list')
-    expect(boardList).toHaveTextContent('Rules & Directives')
-    expect(boardList).toHaveTextContent('General Discussion')
+    const boardLists = screen.getAllByTestId('forum-board-list')
+    for (const boardList of boardLists) {
+      expect(boardList).toHaveTextContent('Rules & Directives')
+      expect(boardList).toHaveTextContent('General Discussion')
+      expect(boardList.textContent?.match(/1 post(?!s)/g)).toHaveLength(3)
+      expect(boardList.textContent?.match(/0 posts/g)).toHaveLength(3)
+    }
     expect(screen.getByRole('button', { name: /new post/i })).toBeInTheDocument()
     expect(screen.queryByTestId('inline-composer-guest')).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Rules' })).not.toBeInTheDocument()
     expect(screen.queryByTestId('forum-unread-mark')).not.toBeInTheDocument()
-    expect(boardList.textContent?.match(/1 post(?!s)/g)).toHaveLength(3)
-    expect(boardList.textContent?.match(/0 posts/g)).toHaveLength(3)
     expect(screen.getByTestId('forum-empty')).toHaveTextContent('No posts yet')
   })
 
