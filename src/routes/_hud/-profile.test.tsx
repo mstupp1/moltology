@@ -29,6 +29,7 @@ vi.mock('@/lib/auth-client', () => ({
 }))
 
 vi.mock('@/lib/server/api', () => ({
+  getUserProfileFn: vi.fn().mockResolvedValue({ handle: 'CommanderCraw', larvaId: 'LARVA-000041', avatarConfig: null }),
   getPublicProfileFn: vi.fn().mockReturnValue(new Promise(() => {})),
   getMemberLoadoutFn: vi.fn().mockReturnValue(new Promise(() => {})),
   listConnectionsFn: vi.fn().mockResolvedValue({ incoming: [{ userId: 'a' }], friends: [], sent: [] }),
@@ -41,6 +42,10 @@ vi.mock('@/components/hud/ActivityStreamPage', () => ({
 
 vi.mock('@/components/hud/connections/ConnectionsPage', () => ({
   ConnectionsPage: ({ view, tab }: { view: string; tab?: string }) => <div>{`connections ${view} ${tab}`}</div>,
+}))
+
+vi.mock('@/components/hud/moltmatch/MoltmatchPage', () => ({
+  MoltmatchPage: () => <div>moltmatch deck</div>,
 }))
 
 vi.mock('@/lib/jwt', () => ({
@@ -102,7 +107,7 @@ describe('/profile own-dossier route', () => {
     expect(await screen.findByText('Loading member profile.')).toBeInTheDocument()
   })
 
-  it('links the four profile sections and marks the open one', async () => {
+  it('links the profile sections and marks the open one', async () => {
     vi.mocked(authClient.useSession).mockReturnValue({ data: { user: { id: 'user-1' } } } as any)
     mockSearch = { tab: 'friends' }
     const Component = Route.options.component!
@@ -115,8 +120,10 @@ describe('/profile own-dossier route', () => {
       '/profile?tab=activity',
       '/profile?tab=friends',
       '/profile?tab=requests',
+      '/profile?tab=moltmatch',
     ])
     expect(links[2]).toHaveAttribute('aria-current', 'page')
+    expect(await screen.findByRole('heading', { name: 'CommanderCraw', level: 1 })).toBeInTheDocument()
     expect(await screen.findByText('connections friends friends')).toBeInTheDocument()
     // The Requests link counts waiting requests once they load.
     expect(await screen.findByText('1')).toBeInTheDocument()
@@ -126,6 +133,7 @@ describe('/profile own-dossier route', () => {
     ['activity', 'activity feed'],
     ['incoming', 'connections requests incoming'],
     ['sent', 'connections requests sent'],
+    ['moltmatch', 'moltmatch deck'],
   ])('opens the %s tab', async (tab, text) => {
     vi.mocked(authClient.useSession).mockReturnValue({ data: { user: { id: 'user-1' } } } as any)
     mockSearch = { tab }

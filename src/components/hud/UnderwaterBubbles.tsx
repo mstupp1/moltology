@@ -197,15 +197,21 @@ export function UnderwaterBubbles({
 
   useEffect(() => {
     pausedRef.current = paused
-    for (const node of nodesRef.current) {
-      if (paused) {
-        node.rise?.pause()
-        node.sway?.pause()
-      } else {
-        node.rise?.play()
-        node.sway?.play()
+    const syncPlayback = () => {
+      const shouldPause = pausedRef.current || (typeof document !== 'undefined' && document.hidden)
+      for (const node of nodesRef.current) {
+        if (shouldPause) {
+          node.rise?.pause()
+          node.sway?.pause()
+        } else {
+          node.rise?.play()
+          node.sway?.play()
+        }
       }
     }
+    syncPlayback()
+    document.addEventListener('visibilitychange', syncPlayback)
+    return () => document.removeEventListener('visibilitychange', syncPlayback)
   }, [paused])
 
   useEffect(() => {
@@ -258,7 +264,7 @@ export function UnderwaterBubbles({
           delay: -Math.random() * plan.swayMs,
         },
       )
-      if (pausedRef.current) {
+      if (pausedRef.current || document.hidden) {
         node.rise.pause()
         node.sway.pause()
       }

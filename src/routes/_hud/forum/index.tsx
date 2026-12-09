@@ -4,7 +4,7 @@ import { Plus, MessageSquare, ShieldCheck, Search, LayoutGrid, SearchX, Trophy }
 import { ForumShell } from '@/components/forum/ForumShell'
 import { CommunityPhoto } from '@/components/forum/CommunityPhoto'
 import { LeaderboardRailCard } from '@/components/leaderboard/LeaderboardRailCard'
-import { HudTitlePanel } from '@/components/hud/HudTitlePanel'
+import { ForumPageBar } from '@/components/forum/ForumPageBar'
 import { HudButton } from '@/components/ui/HudButton'
 import { ForumTopicRow } from '@/components/forum/ForumTopicRow'
 import { ForumBoardNav, ForumSortTabs, type ForumSortKey } from '@/components/forum/ForumBoardNav'
@@ -43,9 +43,9 @@ export const Route = createFileRoute('/_hud/forum/')({
     let hasMore = false
     try {
       const [cats, tops] = await Promise.all([
-        getForumCategoriesFn(),
+        getForumCategoriesFn({ data: { publicOnly: true } }),
         // One extra row tells us whether scrolling has another page to load.
-        getForumTopicsFn({ data: { sortBy: 'hot', limit: TOPIC_PAGE + 1 } }),
+        getForumTopicsFn({ data: { sortBy: 'hot', limit: TOPIC_PAGE + 1, publicOnly: true } }),
       ])
       if (cats && cats.length > 0) categories = cats
       if (tops && tops.length > 0) {
@@ -238,8 +238,7 @@ function ForumIndexPage() {
   return (
     <ForumShell>
       <div className="space-y-2 sm:space-y-4 lg:space-y-5 font-sans relative pb-8">
-        <HudTitlePanel
-          treatment="band"
+        <ForumPageBar
           title="Forum"
           actions={
             <>
@@ -257,7 +256,25 @@ function ForumIndexPage() {
               </HudButton>
             </>
           }
-        />
+        >
+          <label className="relative block max-w-60">
+            <span className="sr-only">Filter by board</span>
+            <LayoutGrid className="w-3.5 h-3.5 text-ink-muted absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
+            <select
+              aria-controls="forum-posts"
+              value={boardFilter}
+              onChange={(e) => setBoardFilter(e.target.value)}
+              className={`${FIELD} pl-8 pr-2.5 py-1.5`}
+            >
+              <option value="ALL" className="bg-surface-2 text-ink">All boards</option>
+              {categoriesState.map((cat) => (
+                <option key={cat.id} value={cat.slug} className="bg-surface-2 text-ink">
+                  {cat.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        </ForumPageBar>
 
         <CommunityPhoto />
 
@@ -273,8 +290,14 @@ function ForumIndexPage() {
           <span className="text-2xs font-normal text-ink-muted">Top members this week</span>
         </Link>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-2 sm:gap-4 lg:gap-5 items-start">
-          <div className="lg:col-span-8 space-y-2 sm:space-y-4 min-w-0">
+        {/* From 2xl the boards move to their own left column (three columns, like Reddit or
+            Discourse); below that they sit in the right rail under the leaderboard. */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 2xl:grid-cols-[300px_minmax(0,1fr)_360px] gap-2 sm:gap-4 lg:gap-5 items-start">
+          <aside className="hidden min-w-0 2xl:block 2xl:sticky 2xl:top-4">
+            <ForumBoardNav boards={categoriesState} variant="list" />
+          </aside>
+
+          <div className="lg:col-span-8 2xl:col-span-1 space-y-2 sm:space-y-4 min-w-0">
             <InlineTopicComposer
               ref={composerRef}
               showPrompt={false}
@@ -292,7 +315,7 @@ function ForumIndexPage() {
               }}
             />
 
-            <section aria-labelledby="forum-posts-heading" className="min-w-0 space-y-2 sm:space-y-3">
+            <section id="forum-posts" aria-labelledby="forum-posts-heading" className="min-w-0 space-y-2 sm:space-y-3">
               <header className="space-y-3 rounded-card border border-line-subtle bg-surface-1 hud-sheen p-3 sm:p-4 lg:p-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <h2 id="forum-posts-heading" className="font-grotesk text-sm font-semibold text-ink flex items-center gap-2">
@@ -302,36 +325,16 @@ function ForumIndexPage() {
                   <ForumSortTabs value={sortBy} onChange={setSortBy} />
                 </div>
 
-                <div className="flex flex-col sm:flex-row gap-2">
-                  <div className="relative flex-1 min-w-0">
-                    <Search className="w-3.5 h-3.5 text-ink-muted absolute left-2.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
-                    <input
-                      type="search"
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      placeholder="Search posts"
-                      aria-label="Search posts"
-                      className={`${FIELD} pl-8 pr-2.5 py-1.5 placeholder:text-ink-muted`}
-                    />
-                  </div>
-                  <label className="relative sm:w-56 shrink-0">
-                    <span className="sr-only">Filter by board</span>
-                    <LayoutGrid className="w-3.5 h-3.5 text-ink-muted absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
-                    <select
-                      value={boardFilter}
-                      onChange={(e) => setBoardFilter(e.target.value)}
-                      className={`${FIELD} pl-8 pr-2.5 py-1.5`}
-                    >
-                      <option value="ALL" className="bg-surface-2 text-ink">
-                        All boards
-                      </option>
-                      {categoriesState.map((cat) => (
-                        <option key={cat.id} value={cat.slug} className="bg-surface-2 text-ink">
-                          {cat.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-ink-muted absolute left-2.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
+                  <input
+                    type="search"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Search posts"
+                    aria-label="Search posts"
+                    className={`${FIELD} pl-8 pr-2.5 py-1.5 placeholder:text-ink-muted`}
+                  />
                 </div>
               </header>
 
@@ -377,9 +380,9 @@ function ForumIndexPage() {
             </section>
           </div>
 
-          <aside className="hidden min-w-0 lg:block lg:col-span-4 lg:sticky lg:top-4 space-y-2 sm:space-y-4">
+          <aside className="hidden min-w-0 lg:block lg:col-span-4 2xl:col-span-1 lg:sticky lg:top-4 space-y-2 sm:space-y-4">
             <LeaderboardRailCard />
-            <ForumBoardNav boards={categoriesState} variant="list" />
+            <ForumBoardNav boards={categoriesState} variant="list" className="2xl:hidden" />
           </aside>
         </div>
       </div>

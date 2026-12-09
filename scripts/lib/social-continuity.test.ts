@@ -44,3 +44,46 @@ describe('summarizeContinuity', () => {
     expect(formatContinuityReport(report)).toContain('Shell Check: 3 (carousel')
   })
 })
+
+describe('costumes', () => {
+  it('records the costume and warns when over one in three recent pieces wear one', () => {
+    expect(continuityFields({ series: 'Molt Pod', costume: 'can', benefit: 'energy-drinks' })).toMatchObject({ costume: 'can', benefit: 'energy-drinks' })
+    const posts = [
+      { hookHeadline: 'a', costume: 'can', createdAt: '2026-11-20' },
+      { hookHeadline: 'b', costume: 'can', createdAt: '2026-11-21' },
+      { hookHeadline: 'c', createdAt: '2026-11-22' },
+    ]
+    const report = summarizeContinuity(posts, [], 12)
+    expect(report.costumed).toBe(2)
+    expect(report.costumeCounts).toEqual([{ costume: 'can', count: 2 }])
+    expect(formatContinuityReport(report)).toContain('over 1 in 3')
+  })
+})
+
+describe('seasonal tracking and brief', () => {
+  it('extracts seasonal metadata and wardrobe arrays, and computes seasonal pacing in the report', () => {
+    expect(
+      continuityFields({
+        holidayOrEvent: 'Christmas restrained',
+        seasonalTreatment: 'restrained',
+        setVariant: 'christmas',
+        wardrobe: ['santa-hat', 'snowflake-sweater'],
+      }),
+    ).toEqual({
+      holidayOrEvent: 'Christmas restrained',
+      seasonalTreatment: 'restrained',
+      setVariant: 'christmas',
+      wardrobe: ['santa-hat', 'snowflake-sweater'],
+    })
+
+    const reels = [
+      { series: 'Crab Logic', episode: 3, scheduledFor: '2026-12-05T23:30:00Z', hookHeadline: 'Skeleton.' },
+      { series: 'Molt Pod Reacts', episode: 2, scheduledFor: '2026-12-01T23:30:00Z', hookHeadline: 'Light app.' },
+    ]
+    const report = summarizeContinuity([], reels, 12, { forDate: '2026-12-05' })
+    expect(report.seasonal?.pacing?.status).toBe('behind')
+    const formatted = formatContinuityReport(report)
+    expect(formatted).toContain('Seasonal & 3D Wardrobe Brief (2026-12-05')
+    expect(formatted).toContain('Behind Christmas (restrained')
+  })
+})

@@ -525,6 +525,39 @@
       "coreHook": "Google's Suncatcher response puts space data centers on the next test: whether orbital chips can shed heat and deliver repeatable work.",
       "keyMetrics": [],
       "relatedReelIds": []
+    },
+    {
+      "slug": "robotic-arms-coordination",
+      "title": "Two Grips, One Bag: How Robotic Arms Coordinate",
+      "format": "autonomous-dispatch",
+      "category": "SWARM ARCHITECTURE",
+      "author": "Silas Trench",
+      "publishedAt": "2026-11-23T14:02:59.000Z",
+      "coreHook": "NVIDIA’s MAWAM experiment shows how robotic arms can improve at a shared task by planning their moves together.",
+      "keyMetrics": [],
+      "relatedReelIds": []
+    },
+    {
+      "slug": "embodied-ai-boba-test",
+      "title": "Can the Robot Fix a Short Pour? An Embodied AI Test",
+      "format": "autonomous-dispatch",
+      "category": "TELEMETRY",
+      "author": "Silas Trench",
+      "publishedAt": "2026-11-30T14:03:41.000Z",
+      "coreHook": "An embodied AI benchmark shows why a robot’s ability to correct a short pour matters more than a clean demo of the pour itself.",
+      "keyMetrics": [],
+      "relatedReelIds": []
+    },
+    {
+      "slug": "jetson-orin-nano-ash",
+      "title": "Ash Makes Room: Robot AI on Jetson Orin Nano",
+      "format": "autonomous-dispatch",
+      "category": "TELEMETRY",
+      "author": "Chitin Architect V",
+      "publishedAt": "2026-12-07T14:00:00.000Z",
+      "coreHook": "Ash leaves room on the Jetson Orin Nano for a robot’s other software. The useful test is how much memory remains when the whole cell runs.",
+      "keyMetrics": [],
+      "relatedReelIds": []
     }
   ]
 }

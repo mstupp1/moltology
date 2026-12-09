@@ -1,0 +1,33 @@
+{
+  "createdAt": "2026-12-06",
+  "generator": "Built-in ImageGen",
+  "purpose": "Stage illustrations for the Moltology science explorer",
+  "composition": "Square natural-history illustrations with a centered specimen and space for live labels.",
+  "sharedPrompt": "Create a single square 1:1 natural-history illustration for one of four cards on Moltology's science page. This is an editorial field plate by a contemporary marine science illustrator. Combine faithful crustacean form and natural believable anatomy with luminous watercolor washes, delicate dry-brush pigment, fine graphite contours, and restrained grain. It should feel like a premium book cover detail: graphic silhouette, clear value structure, deliberately placed strokes. Use a deep, nearly black petrol teal painted ground, subtle underwater light diffusion around the animal, and hand-painted texture. The animal must be centered horizontally at 50% and centered slightly above the middle at 42% of the canvas. Fit the entire form and its limbs inside the middle 74% of the frame horizontally and between 21% and 64% vertically, because the site adds labels above and below. Keep both top and bottom quiet, dark, and featureless. Main silhouette and face should be legible at 230 px wide. Single species/specimen discovery, side-lit and quietly posed, visually striking without spectacle. Fine natural parts, no exaggerated pupils or character expression. No typography, scales, numbers, legend, geometry, border, interface, reference marks, inset panels, emblems, or watermark. No rendered 3D, studio backdrop, chibi, fantasy armor, photorealistic lens bokeh, sparkles, beam effects, or bright neon. Keep the entire specimen on the dark page with clear negative space.",
+  "assets": [
+    {
+      "stage": 1,
+      "key": "images/science/stages/larval-v1.png",
+      "localSource": "tmp/imagegen/science-stage-art/larval-v1.png",
+      "prompt": "Stage 1, Larval Initiate. One tiny early crab larva, a biologically plausible zoea, shown larger than life in graceful side profile suspended in water. Curved translucent abdomen and tail fan, delicate long dorsal spine, thin legs curled under the pale soft body, very small dark eyes and real microstructures. Pearlescent ivory and subdued rusty pink brushed edges at the head and abdomen, on a muted cool blue-green background. A lively comma-shaped silhouette."
+    },
+    {
+      "stage": 2,
+      "key": "images/science/stages/soft-shed-v1.png",
+      "localSource": "tmp/imagegen/science-stage-art/soft-shed-v1.png",
+      "prompt": "Stage 2, Soft-Shed. One juvenile crab in the final moment of a molt, in lateral three-quarter view. Its flexible ivory-blue soft body and small pincers have eased forward, while the tawny split exuvia sits immediately behind and slightly to the side as a ghostly open husk. Illustrate the clean separation at the seam with a few studied, precise strokes. Pale opal and soft slate cyan on a subdued blue-green background. Make the emerging animal the lightest and clearest element, with both new crab and old husk contained entirely within the central safe area."
+    },
+    {
+      "stage": 3,
+      "key": "images/science/stages/exoshell-v1.png",
+      "localSource": "tmp/imagegen/science-stage-art/exoshell-v1.png",
+      "prompt": "Stage 3, Exoshell Born. One mature deep-ocean rock crab, restrained side-front three-quarter view, legs firmly planted on the suggestion of a dark rock ledge. Clear overlapping armored joints and darker broad carapace, recognizable sturdy pincer silhouette, raised sculptural ridges apparent in raking light. Mineral slate, desaturated heather and charcoal with ash-gray edges. Keep the form low and strong and all of both claws inside the central safe area."
+    },
+    {
+      "stage": 4,
+      "key": "images/science/stages/ascendant-v1.png",
+      "localSource": "tmp/imagegen/science-stage-art/ascendant-v1.png",
+      "prompt": "Stage 4, Full Carcinization. One idealized adult deep-sea crab shown in a high, almost dorsal view, with balanced natural legs and claws gathered around a distinctly wide carapace. A compact, deliberate symmetrical composition emphasizes the whole evolved form. Precise shell markings in fine contour, weathered shell catching subdued jade and blue-green light with cream highlights. Strong graphic silhouette and serene stillness against the charcoal sea. All leg tips and claws should fit inside a dark margin on each side."
+    }
+  ]
+}

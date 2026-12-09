@@ -1,7 +1,9 @@
 import { generateRssFeedXml, generateSitemapXml, SITE_ORIGIN, type SitemapUrlEntry } from '@/lib/seo'
-import { getBlogPostsFn, getForumCategoriesFn, getForumTopicsFn } from '@/lib/server/api'
+import { getBlogPostsFn } from '@/lib/server/api'
+import { loadForumSitemapData } from '@/lib/server/db-services'
 import { INITIAL_BLOG_POSTS, type BlogPostData } from '@/lib/blog-data'
-import { getAcademyCourseFn, getAcademyHomeFn } from '@/lib/server/academy-api'
+import { getAcademySitemapData } from '@/lib/server/academy'
+import { benefitSitemapEntries } from '@/lib/benefits/summaries'
 
 export async function loadPublishedBlogPosts(): Promise<BlogPostData[]> {
   try {
@@ -15,6 +17,12 @@ export async function loadPublishedBlogPosts(): Promise<BlogPostData[]> {
   return INITIAL_BLOG_POSTS
 }
 
+function cdnCacheValue(cacheControl: string): string {
+  const match = cacheControl.match(/s-maxage=(\d+)/)
+  const sMaxAge = match ? match[1] : '3600'
+  return `public, s-maxage=${sMaxAge}, stale-while-revalidate=86400`
+}
+
 export function xmlDocumentResponse(
   body: string,
   contentType: string,
@@ -25,6 +33,7 @@ export function xmlDocumentResponse(
     headers: {
       'Content-Type': contentType,
       'Cache-Control': cacheControl,
+      'Vercel-CDN-Cache-Control': cdnCacheValue(cacheControl),
     },
   })
 }
@@ -39,6 +48,7 @@ export function markdownDocumentResponse(
     headers: {
       'Content-Type': 'text/markdown; charset=utf-8',
       'Cache-Control': cacheControl,
+      'Vercel-CDN-Cache-Control': cdnCacheValue(cacheControl),
     },
   })
 }
@@ -54,7 +64,6 @@ export async function rssXmlResponse(): Promise<Response> {
 
 /** Most recent topics listed in the sitemap; older ones are still reachable from their board. */
 export const SITEMAP_FORUM_TOPIC_MAX = 500
-const SITEMAP_FORUM_PAGE = 100
 
 function sitemapDay(value: string | null | undefined): string | undefined {
   if (!value) return undefined
@@ -69,24 +78,19 @@ function sitemapDay(value: string | null | undefined): string | undefined {
 export async function loadForumSitemapEntries(baseUrl = SITE_ORIGIN): Promise<SitemapUrlEntry[]> {
   const entries: SitemapUrlEntry[] = []
   try {
-    const boards = (await getForumCategoriesFn()) ?? []
-    for (const board of boards) {
+    const { categories, topics } = await loadForumSitemapData(SITEMAP_FORUM_TOPIC_MAX)
+    for (const board of categories) {
       if (!board.slug) continue
       entries.push({ loc: `${baseUrl}/forum/${encodeURIComponent(board.slug)}`, changefreq: 'daily', priority: 0.6 })
     }
-    for (let offset = 0; offset < SITEMAP_FORUM_TOPIC_MAX; offset += SITEMAP_FORUM_PAGE) {
-      const topics =
-        (await getForumTopicsFn({ data: { sortBy: 'latest', limit: SITEMAP_FORUM_PAGE, ...(offset ? { offset } : {}) } })) ?? []
-      for (const topic of topics) {
-        if (!topic.slug || !topic.categorySlug || topic.deletedAt) continue
-        entries.push({
-          loc: `${baseUrl}/forum/${encodeURIComponent(topic.categorySlug)}/${encodeURIComponent(topic.slug)}`,
-          lastmod: sitemapDay(topic.lastReplyAt || topic.updatedAt || topic.createdAt),
-          changefreq: 'weekly',
-          priority: 0.5,
-        })
-      }
-      if (topics.length < SITEMAP_FORUM_PAGE) break
+    for (const topic of topics) {
+      if (!topic.slug || !topic.categorySlug) continue
+      entries.push({
+        loc: `${baseUrl}/forum/${encodeURIComponent(topic.categorySlug)}/${encodeURIComponent(topic.slug)}`,
+        lastmod: sitemapDay(topic.lastReplyAt || topic.updatedAt || topic.createdAt),
+        changefreq: 'weekly',
+        priority: 0.5,
+      })
     }
   } catch (error) {
     console.warn('Error loading forum pages for the sitemap:', error)
@@ -102,25 +106,20 @@ export async function loadForumSitemapEntries(baseUrl = SITE_ORIGIN): Promise<Si
 export async function loadAcademySitemapEntries(baseUrl = SITE_ORIGIN): Promise<SitemapUrlEntry[]> {
   const entries: SitemapUrlEntry[] = []
   try {
-    const home = await getAcademyHomeFn()
-    for (const track of home?.tracks ?? []) {
-      if (!track.slug) continue
-      entries.push({ loc: `${baseUrl}/academy/tracks/${encodeURIComponent(track.slug)}`, changefreq: 'weekly', priority: 0.6 })
+    const data = await getAcademySitemapData()
+    for (const trackSlug of data.trackSlugs) {
+      if (!trackSlug) continue
+      entries.push({ loc: `${baseUrl}/academy/tracks/${encodeURIComponent(trackSlug)}`, changefreq: 'weekly', priority: 0.6 })
     }
-    const courseSlugs = (home?.courses ?? []).map((course) => course.slug).filter(Boolean)
-    const details = await Promise.all(
-      courseSlugs.map((slug) => getAcademyCourseFn({ data: { slug } }).catch(() => null)),
-    )
-    courseSlugs.forEach((slug, index) => {
-      const coursePath = `${baseUrl}/academy/courses/${encodeURIComponent(slug)}`
+    for (const course of data.courses) {
+      if (!course.slug) continue
+      const coursePath = `${baseUrl}/academy/courses/${encodeURIComponent(course.slug)}`
       entries.push({ loc: coursePath, changefreq: 'weekly', priority: 0.6 })
-      for (const module of details[index]?.modules ?? []) {
-        for (const lesson of module.lessons) {
-          if (!lesson.slug || !lesson.isPreview) continue
-          entries.push({ loc: `${coursePath}/lessons/${encodeURIComponent(lesson.slug)}`, changefreq: 'monthly', priority: 0.5 })
-        }
+      for (const lessonSlug of course.previewLessonSlugs) {
+        if (!lessonSlug) continue
+        entries.push({ loc: `${coursePath}/lessons/${encodeURIComponent(lessonSlug)}`, changefreq: 'monthly', priority: 0.5 })
       }
-    })
+    }
   } catch (error) {
     console.warn('Error loading Academy pages for the sitemap:', error)
   }
@@ -134,7 +133,7 @@ export async function sitemapXmlResponse(): Promise<Response> {
     loadAcademySitemapEntries(),
   ])
   return xmlDocumentResponse(
-    generateSitemapXml(posts, SITE_ORIGIN, [...forum, ...academy]),
+    generateSitemapXml(posts, SITE_ORIGIN, [...benefitSitemapEntries(), ...forum, ...academy]),
     'application/xml; charset=utf-8',
     'public, max-age=3600, s-maxage=86400',
   )

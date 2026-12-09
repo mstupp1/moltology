@@ -5,7 +5,7 @@ import { storeSettingsSchema, safeTrackingUrl, type StoreShipment } from '../sto
 import { formatMerchPrice, printfulOrderExternalId, isOrderablePrintfulId } from '../merch'
 import { FAILED_PROVIDER_STATUSES, PAID_PAYMENT_STATUSES, STUCK_FULFILLMENT_STATUSES, type ShopOrderFilter } from '../shop-orders'
 import { requireStaff } from './admin-oversight'
-import { hashStoreValue, readStoreSettings, storeStatusToken, storeStripe, type StoreArgs } from './store'
+import { hashStoreValue, invalidateStoreSettingsCache, readStoreSettings, storeStatusToken, storeStripe, type StoreArgs } from './store'
 import { sendTransactionalEmail } from './mail'
 
 const statusUrl = (id: string) => `${process.env.BETTER_AUTH_URL?.replace(/\/$/, '')}/store/status?order=${id}&key=${storeStatusToken(id)}`
@@ -109,7 +109,7 @@ export async function reconcileStoreOrder(id: string) {
 
 export async function syncStoreRefund(paymentIntentId: string) {
   let [order] = await getDb().select().from(merchOrders).where(eq(merchOrders.stripePaymentIntentId, paymentIntentId)).limit(1)
-  const intent = await storeStripe().paymentIntents.retrieve(paymentIntentId, { expand: ['latest_charge'] })
+  const intent = await (await storeStripe()).paymentIntents.retrieve(paymentIntentId, { expand: ['latest_charge'] })
   if (!order && intent.metadata?.orderType === 'merch' && intent.metadata?.orderId) {
     ;[order] = await getDb().select().from(merchOrders).where(eq(merchOrders.id, intent.metadata.orderId)).limit(1)
     if (order && !order.stripePaymentIntentId) await getDb().update(merchOrders).set({ stripePaymentIntentId: paymentIntentId }).where(and(eq(merchOrders.id, order.id), isNull(merchOrders.stripePaymentIntentId)))
@@ -155,7 +155,7 @@ export async function recoverStore() {
       processed++
       try {
         const { fulfillMerchCheckoutEvent } = await import('./merch')
-        const session = await storeStripe().checkout.sessions.retrieve(order.stripeCheckoutSessionId!)
+        const session = await (await storeStripe()).checkout.sessions.retrieve(order.stripeCheckoutSessionId!)
         await fulfillMerchCheckoutEvent({ type: 'checkout.session.completed', data: { object: session } }, true)
         if (order.stripePaymentIntentId) await syncStoreRefund(order.stripePaymentIntentId)
         await reconcileStoreOrder(order.id)
@@ -240,6 +240,7 @@ export async function mutateAdminStore(args: StoreArgs & { data: { token?: strin
     const settings = storeSettingsSchema.parse(value)
     if (settings.fulfillmentMode === 'automatic' && process.env.PRINTFUL_DRAFT !== 'false') throw new Error('Automatic production requires explicit deployment configuration first.')
     await db.batch([db.insert(storeSettings).values({ id: 'main', value: settings }).onConflictDoUpdate({ target: storeSettings.id, set: { value: settings, updatedAt: new Date() } }), audit])
+    invalidateStoreSettingsCache()
   } else if (action === 'availability') {
     if (!/^[a-f0-9-]{36}$/i.test(target) || typeof value !== 'boolean') throw new Error('Choose a product or variant and availability.')
     const [product] = await db.select().from(merchProducts).where(eq(merchProducts.id, target)).limit(1)

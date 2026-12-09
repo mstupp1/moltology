@@ -1,4 +1,4 @@
-import Stripe from 'stripe'
+import type Stripe from 'stripe'
 import { STRIPE_API_VERSION } from '../stripe-config'
 import { eq } from 'drizzle-orm'
 import { getDb } from '../../db'
@@ -43,7 +43,8 @@ class PremiumEventUnmatchedError extends Error {
   }
 }
 
-function createStripeClient(secretKey: string) {
+async function createStripeClient(secretKey: string) {
+  const { default: Stripe } = await import('stripe')
   return new Stripe(secretKey, {
     apiVersion: STRIPE_API_VERSION,
   })
@@ -89,12 +90,15 @@ function toPublicBillingError(error: unknown, fallback: string): Error {
 async function requirePremiumOperator(args: HandlerArgs) {
   const auth = await resolveWriteAuth({ data: args.data, context: args.context })
   if (!auth) throw new Error('Unauthenticated: Authentication required.')
-  await ensureUserProfile(auth.userId)
-  const [profile] = await auth.dbClient
-    .select()
-    .from(profiles)
-    .where(eq(profiles.id, auth.userId))
-    .limit(1)
+  const profile =
+    (await ensureUserProfile(auth.userId)) ??
+    (
+      await auth.dbClient
+        .select()
+        .from(profiles)
+        .where(eq(profiles.id, auth.userId))
+        .limit(1)
+    )[0]
   if (!profile) throw new Error('Could not load your membership. Try again.')
   if (!hasExperiment(profile.role, profile.experiments, 'premium')) {
     throw new Error('This page is not available.')
@@ -135,7 +139,7 @@ export async function getPremiumOfferHandler(args: HandlerArgs): Promise<Premium
   }
   try {
     const config = readStripePremiumConfig(process.env, { secret: true, price: true }, process.env.NODE_ENV)
-    const stripe = createStripeClient(config.secretKey)
+    const stripe = await createStripeClient(config.secretKey)
     const price = await stripe.prices.retrieve(config.priceId!)
     if (!premiumPriceMatchesProduct(price.product, config.productId)) {
       throw new Error(
@@ -168,7 +172,7 @@ export async function createPremiumCheckoutHandler(args: HandlerArgs): Promise<{
   try {
     const { auth, profile } = await requirePremiumOperator(args)
     const config = readStripePremiumConfig(process.env, { secret: true, price: true }, process.env.NODE_ENV)
-    const stripe = createStripeClient(config.secretKey)
+    const stripe = await createStripeClient(config.secretKey)
     const price = await stripe.prices.retrieve(config.priceId!)
     if (!premiumPriceMatchesProduct(price.product, config.productId)) {
       throw new Error(
@@ -238,7 +242,7 @@ export async function setPremiumAccessHandler(
         }
         throw error
       }
-      const stripe = createStripeClient(secretKey)
+      const stripe = await createStripeClient(secretKey)
       try {
         await stripe.subscriptions.cancel(row.stripeSubscriptionId)
       } catch (error) {
@@ -275,7 +279,7 @@ export async function createPremiumPortalHandler(args: HandlerArgs): Promise<{ u
       throw new Error('Subscribe to Oracle MAX before managing a membership.')
     }
     const config = readStripePremiumConfig(process.env, { secret: true }, process.env.NODE_ENV)
-    const stripe = createStripeClient(config.secretKey)
+    const stripe = await createStripeClient(config.secretKey)
     const origin = resolvePremiumReturnOrigin(process.env.BETTER_AUTH_URL)
     const session = await stripe.billingPortal.sessions.create(
       buildPremiumPortalParams({ customerId: profile.stripeCustomerId, origin }),
@@ -359,7 +363,7 @@ export async function applyPremiumStripeEvent(event: Stripe.Event, secretKey: st
 
   let eventCreated = new Date(effect.eventCreated * 1000)
   if (effect.subscriptionId) {
-    const stripe = createStripeClient(secretKey)
+    const stripe = await createStripeClient(secretKey)
     try {
       const subscription = await stripe.subscriptions.retrieve(effect.subscriptionId)
       effect = mergeRetrievedSubscription(effect, subscriptionSnapshot(subscription))

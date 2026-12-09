@@ -14,6 +14,290 @@ export interface ChangelogEntry {
 
 export const INITIAL_CHANGELOGS: ChangelogEntry[] = [
   {
+    "slug": "2026-12-07-task-first-page-headers",
+    "version": "2026.12.07",
+    "title": "Task-First Page Headers Across the App",
+    "category": "Design",
+    "tags": [
+      "Design",
+      "Improvement",
+      "UI/UX",
+      "Navigation",
+      "Mobile"
+    ],
+    "summary": "Restyled page headers across Dashboard, Academy, Arcade, Character, Forum, Profile, Settings, and Support so every page opens directly with its primary task.",
+    "content": "### Action-Led Headers on Core Pages\n- Reworked page headers across Dashboard, Character, Forum, Settings, and Support so each view leads with what you came to do: stage and streak progress on Dashboard, Customize, Shop, and Progress tabs on Character, board filters and posting controls on Forum, and quick contact and changelog links on Support.\n- Removed redundant page titles and extra clutter across desktop and mobile headers so controls and content start higher on the screen.\n\n### New Academy Classroom Hero and Featured Arcade Banner\n- Opened the Academy catalog with a full-width illustrated classroom header and a direct link to browse courses and certificates.\n- Opened the Arcade directly with its newest featured game banner, Play button, and your personal best score.\n\n### Portrait-First Profile Header\n- Placed your character portrait and display name right at the top of your Profile above the section tabs for a cleaner, more personal layout.",
+    "isPublished": true,
+    "releasedAt": "2026-12-07T23:59:00Z"
+  },
+  {
+    "slug": "2026-12-06-dashboard-progress-character-spins-and-avatars",
+    "version": "2026.12.06",
+    "title": "Stage-Led Dashboard, Interactive Character Spins, and Consistent Avatars",
+    "category": "Improvement",
+    "tags": [
+      "Improvement",
+      "Design",
+      "Feature",
+      "UI/UX",
+      "Fix"
+    ],
+    "summary": "Refocused the Dashboard around your stage and daily progress with refreshed stage art, added playful spin physics and visual effects to live 3D characters, and ensured saved characters show consistently everywhere.",
+    "content": "### Stage-Focused Dashboard and Refreshed Stage Art\n- Reworked the top of the Dashboard around your current stage, daily alignment progress, and next recommended step so you can pick up your routine at a glance.\n- Refreshed all four progression stage illustrations on the Science page with new natural-history marine artwork.\n\n### Interactive Character Spin Physics\n- Dragging your live 3D character now rotates it smoothly with planted legs and natural spin momentum.\n- Fast spins trigger sound effects and a joyful twirl burst of stars, sparkles, and whoosh ribbons before landing cleanly facing forward.\n\n### Consistent Saved Character Avatars\n- Fixed member avatars across Oracle chat, forum posts and replies, news comments, and daily synchronization so your saved 3D character appears everywhere instead of sign-in account photos.",
+    "isPublished": true,
+    "releasedAt": "2026-12-06T23:59:00Z"
+  },
+  {
+    "slug": "2026-12-05-moltmatch-discovery-and-face-gear-slot",
+    "version": "2026.12.05",
+    "title": "Moltmatch Member Discovery and Face Gear Slot",
+    "category": "Feature",
+    "tags": [
+      "Feature",
+      "Design",
+      "UI/UX",
+      "Navigation",
+      "Mobile"
+    ],
+    "summary": "Launched Moltmatch swipe discovery to meet fellow members and match on mutual friend requests, added a dedicated Face gear slot so hats layer with eyewear and headsets, and standardized Store product thumbnails.",
+    "content": "### Moltmatch Member Discovery\n- Opened **Moltmatch** from Profile, Connections, and command search so you can swipe through cards of fellow members showing their 3D character, stage, shell traits, and shared interests.\n- Filter the deck by **All depths**, **My stage**, **Lobsters**, or **Crabs**, undo a swipe if you change your mind, and celebrate instant matches whenever an incoming friend request is waiting.\n- Swiping right sends a friend request or completes a match, while swiping left quietly sets a 14-day cooldown without notifying the other member.\n\n### Dedicated Face Gear Slot\n- Added a separate **Face** equipment slot across Character customization and the Shop for glasses, visors, and headsets.\n- Members can now wear hats and eyewear or headsets at the same time instead of choosing one over the other.\n\n### Sharper Store Product Thumbnails\n- Standardized the backdrop behind merchandise thumbnails across the Store catalog, product detail pages, and Dashboard store panel for cleaner contrast on dark items.",
+    "isPublished": true,
+    "releasedAt": "2026-12-05T23:59:00Z"
+  },
+  {
+    "slug": "2026-12-03-redesigned-sign-in-page-mobile-first",
+    "version": "2026.12.03",
+    "title": "Redesigned Sign-In Page and Mobile-First Form",
+    "category": "Design",
+    "tags": [
+      "Design",
+      "Improvement",
+      "UI/UX",
+      "Mobile"
+    ],
+    "summary": "Restyled the sign-in and account creation page with clearer headlines, new seabed artwork, and a phone-first layout that puts the sign-in form right at the top.",
+    "content": "### Cleaner Sign-In and Account Overview\n- Removed cluttered background effects in favor of a crisp standard card, tailored headlines for signing in and creating an account, and a plain four-point overview of what a free account includes.\n- Simplified page copy and navigation links so getting back to the home page or starting a session feels effortless.\n\n### New Seabed Artwork and Phone-First Layout\n- Added the new shed-shell seabed scene as the desktop side panel and mobile banner.\n- Placed the sign-in form first on phones so you can enter your email or continue with Google immediately without scrolling.",
+    "isPublished": true,
+    "releasedAt": "2026-12-03T23:59:00Z"
+  },
+  {
+    "slug": "2026-12-02-passwordless-email-sign-in",
+    "version": "2026.12.02",
+    "title": "Passwordless Email Sign-In with 6-Digit Codes",
+    "category": "Security",
+    "tags": [
+      "Security",
+      "Feature",
+      "UI/UX"
+    ],
+    "summary": "Replaced passwords with passwordless email sign-in so you can enter your email to receive both a 6-digit code and a one-tap sign-in button in a single message.",
+    "content": "### One-Step Email Sign-In\n- Enter your email address to receive one message containing both a 6-digit verification code and a direct sign-in button, alongside Google sign-in.\n- Nothing signs you in automatically until you tap the button or enter the code, keeping account access simple and deliberate.\n\n### Faster New Accounts Without Passwords\n- Removed password fields and separate sign-in tabs from both the sign-in page and sign-in modal.\n- New members can create an account through the same email-code flow, verifying their inbox and starting right away.",
+    "isPublished": true,
+    "releasedAt": "2026-12-02T23:59:00Z"
+  },
+  {
+    "slug": "2026-12-01-reef-rush-member-pokes-and-wide-layouts",
+    "version": "2026.12.01",
+    "title": "Reef Rush Arcade Game, Member Pokes, and Wide Desktop Layouts",
+    "category": "Feature",
+    "tags": [
+      "Feature",
+      "Design",
+      "UI/UX",
+      "Mobile",
+      "Navigation"
+    ],
+    "summary": "Added Reef Rush as the fourth 3D Arcade game, introduced playful turn-based member pokes on profiles, and expanded desktop layouts across the Dashboard, Forum, and profiles.",
+    "content": "### Reef Rush in the Arcade\n- Added **Reef Rush**, a fast side-scrolling reef platformer starring your own 3D character and equipped gear.\n- Hold to jump higher, stomp snails, clear vents, pits, stairs, and urchins, and bonk geodes to collect pearls and fresh shells that grow you bigger until a hit sheds the extra shell.\n\n### Moltology-Style Member Pokes\n- Poke fellow members directly from their profiles with six actions: tap a claw, pinch, snap, wave an antenna, blow a bubble, or bump shells.\n- Pairs take turns poking back right from the notifications bell, each exchange logs privately to your activity, and the member's live 3D character flinches when poked.\n\n### Wider Desktop Layouts and Steady Oracle Starters\n- Added a right-hand rail on wide desktop Dashboards with Store and News side by side, moved Forum boards into a left column on wide screens, and displayed full 3D characters beside stats and gear on member profiles.\n- Kept the Oracle new-chat greeting and prompt box steady when switching between Suggested and More ideas.",
+    "isPublished": true,
+    "releasedAt": "2026-12-01T23:59:00Z"
+  },
+  {
+    "slug": "2026-11-30-full-width-desktop-pages-and-oracle-sidebar-search",
+    "version": "2026.11.30",
+    "title": "Full-Width Desktop Pages and Faster Oracle Chat Search",
+    "category": "Design",
+    "tags": [
+      "Design",
+      "Improvement",
+      "UI/UX",
+      "AI",
+      "Navigation"
+    ],
+    "summary": "Expanded desktop app pages edge-to-edge across the window, added an always-ready search and compose row to the Oracle sidebar, and refreshed the site share card with a crimson emblem.",
+    "content": "### Full-Width Desktop App Pages\n- Expanded desktop app pages to run flush to the sidebar and window edges without outer frames or width caps, giving dashboards, grids, and tools more breathing room on larger monitors.\n- Floated the search pill neatly in the top-right header row, while keeping forum discussion posts in a comfortable centered reading column and capping the forum group photo height.\n\n### Always-Ready Oracle Search and Readable Buttons\n- Replaced the collapsible search toggle and separate New Chat row in the Oracle chats sidebar with an always-ready search bar paired with a quick compose button.\n- Fixed text contrast on Oracle sign-up buttons so prompts stay crisp and easy to read.\n\n### Refreshed Site Share Card\n- Updated the site's link preview share card with the new crimson emblem design.",
+    "isPublished": true,
+    "releasedAt": "2026-11-30T23:59:00Z"
+  },
+  {
+    "slug": "2026-11-28-academy-roadmap-tracks-and-moltmaxxing-lesson",
+    "version": "2026.11.28",
+    "title": "Academy Roadmap, Learning Tracks, and Moltmaxxing Video Lesson",
+    "category": "Feature",
+    "tags": [
+      "Feature",
+      "Design",
+      "Guides",
+      "UI/UX",
+      "Mobile"
+    ],
+    "summary": "Redesigned the Molt Academy catalog and Certificates pages, added two structured learning tracks with seven upcoming course previews, and published the Moltmaxxing video lesson.",
+    "content": "### Academy Roadmap and Learning Tracks\n- Added two structured learning tracks, **Foundations** and **The four moves**, grouping courses into a clear path from first steps through core daily habits.\n- Added seven coming-soon courses (*Your first week*, *Reading the Codex*, *Moltmaxxing*, *Shed*, *Harden*, *Grip*, and *Go deep*) with preview cards and planned module outlines so you can see what is arriving next.\n\n### Cleaner Catalog, Certificates, and Moltmaxxing Lesson\n- Refreshed the Academy catalog and Certificates pages with simpler course cards, rounded filter pills, consistent phone headings, unified certificate wording, and no empty placeholder sections.\n- Added the **Moltmaxxing** video lecture to the **Start here** course, walking through the four moves of the practice and how to start with two daily habits.",
+    "isPublished": true,
+    "releasedAt": "2026-11-28T23:59:00Z"
+  },
+  {
+    "slug": "2026-11-27-start-here-academy-course-and-refreshed-benefit-guides",
+    "version": "2026.11.27",
+    "title": "Start Here Academy Course and Refreshed Benefit Guides",
+    "category": "Feature",
+    "tags": [
+      "Feature",
+      "Improvement",
+      "Guides",
+      "UI/UX",
+      "Performance"
+    ],
+    "summary": "Published the first Molt Academy introductory course with a free video lecture, and streamlined all 48 benefit guides and the Benefits gallery for faster, cleaner browsing.",
+    "content": "### Start Here Course in Molt Academy\n- Published **Start here**, a free introductory Molt Academy course featuring the narrated video lecture **What is Moltology** to explain the idea behind daily shedding and how to begin.\n- Visitors can watch the opening lecture right away without creating an account.\n\n### Streamlined Benefit Guides and Faster Themes\n- Tightened all 48 benefit guides across every visual theme and simplified the Benefits gallery cards so visitors can pick a starting topic and scan key takeaways faster.\n- Loaded each guide's visual theme upfront so pages open cleanly without layout shifts, and collapsed FAQ items by default for tidier reading.\n- Adjusted thick collar and stole gear trims so they stay clear of crab mouths on every head shape.",
+    "isPublished": true,
+    "releasedAt": "2026-11-27T23:59:00Z"
+  },
+  {
+    "slug": "2026-11-26-arcade-sound-controls-and-harvest-table-gear",
+    "version": "2026.11.26",
+    "title": "Arcade Sound, Pause Controls, and Harvest Table Gear",
+    "category": "Improvement",
+    "tags": [
+      "Improvement",
+      "Feature",
+      "Design",
+      "UI/UX",
+      "Mobile"
+    ],
+    "summary": "Upgraded all three Arcade games with sound effects, pause controls, personal-best markers, and sharper visuals, and released the Harvest Table Thanksgiving gear collection in the Shop.",
+    "content": "### Arcade Sound, Pause, and Best Markers\n- Added built-in sound effects with a quick mute toggle, a pause menu via the Pause button or keyboard shortcuts (`P` or `Esc`), and automatic pausing when you switch away from the window.\n- Added a gold personal-best marker inside each game, a New best badge when you pass your record, and crisper crash feedback with a brief flash and light vibration on supported phones.\n\n### Refined Controls and Game Visuals\n- Improved phone controls with hold-left ducking in Current Runner and level-calibrated tilt steering in Vent Hopper, while blocking accidental long-press menus during play.\n- Added glowing gaps, scoring rings, and drifting obstacles at higher scores in Riptide; kicked-up sand and speed streaks in Current Runner; and lit vent walls, squashing bounce pads, and cracking brittle coral in Vent Hopper.\n\n### Harvest Table Gear Collection and Fit Polish\n- Released the Harvest Table Thanksgiving collection in the Shop, featuring a pilgrim hat and doublet, buckle belt, full turkey suit and hat, and a forward-facing pumpkin pie prop.\n- Refined crab outfit necklines so garments sit cleanly below the mouth across every build.",
+    "isPublished": true,
+    "releasedAt": "2026-11-26T23:59:00Z"
+  },
+  {
+    "slug": "2026-11-24-moltology-arcade-launch",
+    "version": "2026.11.24",
+    "title": "Moltology Arcade: Riptide, Current Runner, and Vent Hopper",
+    "category": "Feature",
+    "tags": [
+      "Feature",
+      "Design",
+      "UI/UX",
+      "Navigation",
+      "Mobile"
+    ],
+    "summary": "Launched the Moltology Arcade with three full-screen 3D games starring your own character and equipped gear, complete with daily XP rewards, leaderboards, and weekly Chitin Gem prizes.",
+    "content": "### Three Games Starring Your 3D Character\n- Opened the Arcade in the sidebar, phone More menu, and command search so you can jump straight into full-screen games wearing your own character and equipped gear.\n- Added **Riptide**, a reef-swimming game where you tap, click, or press space to kick through gaps between rock, reef, and rusted pipe.\n- Added **Current Runner**, a seafloor sprint where you jump urchins and coral and duck under jellyfish as the current accelerates, and **Vent Hopper**, a bounce-up climb using phone tilt, touch controls, or arrow keys across drifting pads, brittle coral, clam springs, and urchins.\n\n### Daily XP, Leaderboards, and Weekly Chitin Gems\n- Members earn 5 XP per qualifying run for up to four rewarded runs per day, and every finished run posts to each game's weekly and all-time leaderboards.\n- Each game's weekly top 10 players earn Chitin Gems at the end of the week, while guests can try every game freely and track their local personal best.",
+    "isPublished": true,
+    "releasedAt": "2026-11-24T23:59:00Z"
+  },
+  {
+    "slug": "2026-11-23-gear-collections-bundles-and-character-options",
+    "version": "2026.11.23",
+    "title": "17 Gear Collections, Bundle Discounts, and New 3D Character Options",
+    "category": "Feature",
+    "tags": [
+      "Feature",
+      "Design",
+      "UI/UX",
+      "Tools"
+    ],
+    "summary": "Added 85 new 3D gear pieces across 17 live shop collections with buyable discounted bundles, plus 13 new shell colors, four finishes, patterned markings, and expanded eye and face options.",
+    "content": "### 17 Shop Collections and Discounted Bundles\n- Added 85 new 3D gear pieces across 17 live themed collections, introducing coats, hoodies, blazers, sweaters, scarves, capes, footwear, eyewear, hats, and held props in varied weaves and prints.\n- Added a collection filter in the Shop, a featured Collection of the Week spotlight, and one-click collection bundles at a 20% discount that only charge for pieces you do not already own.\n- Connected matching gear collections directly beneath each benefit guide so visitors can try on or wear the look.\n\n### Expanded 3D Character Customization\n- Added 13 new shell colors, an optional tip fade, and four new shell finishes: Matte, Velvet, Beetle sheen, and Crystal.\n- Introduced new patterned shell markings including Coral lace, Tide rings, Reef camo, Scales, Rosettes, Flames, Honeycomb, Barnacles, Ripples, Constellation, and Marble.\n- Expanded face customization with eye colors, mismatched eyes, new eye shapes, adjustable eyebrows, cheek blush, and an open-smile cheer.",
+    "isPublished": true,
+    "releasedAt": "2026-11-23T23:59:00Z"
+  },
+  {
+    "slug": "2026-11-22-benefit-guides-and-instant-oracle-starters",
+    "version": "2026.11.22",
+    "title": "Topic Benefit Guides and Instant Oracle Starters",
+    "category": "Feature",
+    "tags": [
+      "Feature",
+      "AI",
+      "Guides",
+      "UI/UX",
+      "Performance"
+    ],
+    "summary": "Launched a gallery of 48 benefit guides tailored to everyday goals from focus to resilience, plus instant replies for curated Oracle starter prompts.",
+    "content": "### 48 Benefit Guides and Gallery\n- Opened the new Benefits gallery with 48 dedicated pages exploring how daily shedding applies to focus, energy, routines, resilience, and creative work.\n- Styled each guide across ten distinct visual themes before smoothly revealing the core Moltology practice, quiz, and free sign-up path.\n\n### Instant Oracle Starter Replies\n- Curated starter prompts in the Oracle now deliver instant opening replies so new visitors and members can explore topics with zero wait.",
+    "isPublished": true,
+    "releasedAt": "2026-11-22T23:59:00Z"
+  },
+  {
+    "slug": "2026-11-21-glassy-3d-eyes-real-jumps-and-textured-gear",
+    "version": "2026.11.21",
+    "title": "Glassy 3D Eyes, Real Jumps, and Engraved Gear",
+    "category": "Design",
+    "tags": [
+      "Design",
+      "Improvement",
+      "UI/UX",
+      "Media"
+    ],
+    "summary": "Gave 3D characters glassy eyes, a soft sculpted finish, real jumps with stepping feet, and surface-textured gear with rarity engravings.",
+    "content": "### Glassy Eyes and Sculpted Finish\n- Refined character eyes with a clear glass coat, wider relaxed eyelids, and larger irises, paired with a smooth, studio-lit shell finish.\n- Locked shell surface textures firmly to each body part so details stay crisp without shimmering as characters breathe or turn.\n\n### Jumps, Stepping Feet, and Livelier Springs\n- Characters now crouch, push off, and land with bent knees when jumping, and lift their feet into realistic steps when changing poses or turning.\n- Added livelier spring motion to antennae, claws, tail fan plates, and hats.\n\n### Textured Gear and Fitted Visors\n- Added distinct surface materials to 3D gear alongside subtle tone-on-tone engravings on rare and higher-tier pieces.\n- Sized visors cleanly to each character's head shape so eyewear always sits neatly in front of the eyes.",
+    "isPublished": true,
+    "releasedAt": "2026-11-21T23:59:00Z"
+  },
+  {
+    "slug": "2026-11-20-sliding-section-tabs-and-shell-markings",
+    "version": "2026.11.20",
+    "title": "Sliding Section Tabs, Character Markings, and Sharper Forum Views",
+    "category": "Improvement",
+    "tags": [
+      "Improvement",
+      "UI/UX",
+      "Navigation",
+      "Design",
+      "Mobile"
+    ],
+    "summary": "Kept page headers steady while switching tabs across Character and Academy, added detailed shell textures and subtle movement to 3D characters, and sharpened the forum group photo.",
+    "content": "### Steady Headers and Sliding Tabs\n- Shared one persistent header across Character and Academy sections with a smooth sliding underline so switching tabs only swaps the content below.\n- Moved the Save and Discard buttons onto the top corner of the character stage whenever you have unsaved changes.\n\n### Detailed Shell Textures and Expressions\n- Added surface shell textures, subtle idle leg motion, and smoother curved mouths so 3D characters feel natural from every angle.\n- Balanced portrait framing across crabs and lobsters so every head shape stays front and center in profile and forum avatars.\n\n### Forum Group Photo and Mobile Polish\n- Upgraded the forum community group photo to a sharper, edge-to-edge banner and turned the mobile board list into a compact horizontal chip strip.\n- Refined copy clarity across the Codex, public site, and daily app prompts.",
+    "isPublished": true,
+    "releasedAt": "2026-11-20T23:59:00Z"
+  },
+  {
+    "slug": "2026-11-19-widescreen-layouts-and-fullscreen-oracle",
+    "version": "2026.11.19",
+    "title": "Widescreen Layouts, Fullscreen Oracle, and Baked Studio Lighting",
+    "category": "Improvement",
+    "tags": [
+      "Improvement",
+      "Design",
+      "Performance",
+      "UI/UX",
+      "AI"
+    ],
+    "summary": "Expanded app pages to fill wide laptop screens with adaptive grids, set the Oracle to open fullscreen by default on desktop, and baked studio lighting across 3D characters and public pages.",
+    "content": "### Widescreen Pages and Aligned Headers\n- Widened the main app panel on larger laptops so Shop and Academy grids fill the screen comfortably without awkward margins.\n- Aligned header bars, action buttons, and the search bar along one steady row, and extended Dashboard and profile heroes edge to edge on phones.\n\n### Fullscreen Oracle and Touch Scrolling\n- Set the Oracle to open fullscreen by default on desktop while still remembering whichever view mode you prefer next.\n- Switched touch devices to clean native overlay scrollbars so phone screens keep every pixel of horizontal space.\n\n### Baked 3D Lighting\n- Baked soft studio lighting and crease shading directly into 3D characters, the site emblem, and public ocean scenes for richer depth and smoother performance on mobile.",
+    "isPublished": true,
+    "releasedAt": "2026-11-19T23:59:00Z"
+  },
+  {
+    "slug": "2026-11-18-public-profiles-and-unified-design",
+    "version": "2026.11.18",
+    "title": "Public Profiles, Academy Previews, and a Unified Design",
+    "category": "Design",
+    "tags": [
+      "Design",
+      "Feature",
+      "UI/UX",
+      "Navigation",
+      "Mobile"
+    ],
+    "summary": "Opened member profiles and Academy course pages for anyone to browse, introduced a cleaner visual system across the app, and launched a public Oracle MAX plan comparison.",
+    "content": "### Open Profiles and Academy Previews\n- Visitors without an account can now view member profiles, see equipped gear, and start building their own character from any profile page.\n- Every Academy course and lesson page is open to browse, with one free preview lesson per course and a quick sign-up prompt to save progress or take quizzes.\n\n### Unified Visual System\n- Updated typography, spacing, and buttons across every page with clean sentence-case labels, rounded filter pills, and consistent top header bands.\n- Kept forum topic footers on a single clean row on phones, made daily task checkoffs smoother, and ensured notification alerts always appear above open menus and readers.\n\n### Public Oracle MAX Comparison and Lighter Water\n- Redesigned the Oracle MAX page as a side-by-side plan comparison and opened it to everyone as Coming soon.\n- Replaced heavy background bubble animations with lighter glass bubbles that pause behind full-screen views and respect reduced-motion preferences.",
+    "isPublished": true,
+    "releasedAt": "2026-11-18T23:59:00Z"
+  },
+  {
     "slug": "2026-11-16-weekly-leaderboard-and-connected-oracle",
     "version": "2026.11.16",
     "title": "Weekly Community Leaderboard and a Connected Oracle",

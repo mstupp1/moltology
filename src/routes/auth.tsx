@@ -17,11 +17,11 @@ function AuthRoute() {
 
 export const Route = createFileRoute('/auth')({
   validateSearch: (search: Record<string, unknown>) => authSearchSchema.parse(search),
-  head: () => ({
+  head: ({ match }) => ({
     meta: [
       { charSet: 'UTF-8' },
       { name: 'viewport', content: 'width=device-width, initial-scale=1.0, viewport-fit=cover' },
-      ...privatePageSeo({ title: 'Initiate Authentication' }),
+      ...privatePageSeo({ title: match?.search?.mode === 'signup' ? 'Create account' : 'Sign in' }),
     ],
   }),
   headers: () => xRobotsNoindexHeaders(),

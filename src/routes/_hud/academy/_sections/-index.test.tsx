@@ -13,8 +13,8 @@ vi.mock('@tanstack/react-router', () => ({
     options: config,
     useLoaderData: () => mockUseLoaderData(),
   }),
-  useLocation: ({ select }: any) => select({ pathname: '/academy/certificates' }),
-  Outlet: () => <div data-testid="academy-outlet" />,
+  useLocation: ({ select }: any) => select({ pathname: '/academy' }),
+  useRouter: () => undefined,
   Link: ({ children, to, params, ...props }: any) => (
     <a href={typeof params?.slug === 'string' ? `${to}/${params.slug}` : to} {...props}>
       {children}
@@ -35,7 +35,7 @@ vi.mock('@/lib/server/academy-api', () => ({
 
 import { authClient } from '@/lib/auth-client'
 import { Route } from './index'
-import { Route as SectionsRoute } from '../_sections'
+import { Route as CertificatesRoute } from './certificates/index'
 
 function homeFixture(): AcademyHomePayload {
   return assembleAcademyHome({
@@ -113,12 +113,12 @@ function homeFixture(): AcademyHomePayload {
 }
 
 describe('Molt Academy home', () => {
-  it('draws one Academy band for Catalog and Certificates and swaps only the content', () => {
-    const Layout = SectionsRoute.options.component!
-    render(<Layout />)
-    expect(screen.getByRole('heading', { level: 1, name: /^Academy$/ })).toBeInTheDocument()
-    expect(screen.getByTestId('band-section-certificates')).toHaveAttribute('aria-current', 'page')
-    expect(screen.getByTestId('academy-outlet')).toBeInTheDocument()
+  it('uses the Academy breadcrumb at the top of the certificates page', () => {
+    const Certificates = CertificatesRoute.options.component!
+    render(<Certificates />)
+    expect(screen.getByRole('heading', { level: 1, name: 'Certificates' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Academy' })).toHaveAttribute('href', '/academy')
+    expect(screen.getByText('Certificates', { selector: '[aria-current="page"]' })).toBeInTheDocument()
   })
 
   beforeEach(() => {
@@ -131,11 +131,13 @@ describe('Molt Academy home', () => {
     vi.mocked(authClient.useSession).mockReturnValue({ data: null, isPending: false } as any)
     const Page = Route.options.component!
     render(<Page />)
+    expect(screen.getByRole('heading', { level: 1, name: 'Academy' })).toBeInTheDocument()
     expect(screen.queryByText('MOLT ACADEMY LOCKED')).not.toBeInTheDocument()
     expect(screen.getByText('Introduction to Ecdysis')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'View certificates' })).toHaveAttribute('href', '/academy/certificates')
   })
 
-  it('lets a member explore tracks, filter courses, and open certifications', () => {
+  it('lets a member explore tracks, filter courses, and skip the certificates preview', () => {
     vi.mocked(authClient.useSession).mockReturnValue({
       data: { user: { id: 'user-1', name: 'Commander Craw' } },
       isPending: false,
@@ -159,7 +161,8 @@ describe('Molt Academy home', () => {
     })
     expect(screen.getByText('The Chitinous Mind')).toBeInTheDocument()
     expect(screen.queryByText('Biomechanical Armor')).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Open certification record/i })).toHaveAttribute('href', '/academy/certificates')
+    // Certificates live on their own tab, not repeated at the bottom of the catalog.
+    expect(screen.queryByRole('heading', { name: 'Certificates' })).not.toBeInTheDocument()
   })
 
   it('shows one coming-soon panel instead of empty sections when nothing is published', () => {

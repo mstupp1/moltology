@@ -94,9 +94,9 @@ describe('support ticket intake helpers', () => {
     )
     expect(SUPPORT_TICKET_COPY.guestTitle).toBe('Contact support')
     expect(SUPPORT_PAGE_COPY.pageTitle).toBe('Support')
-    expect(SUPPORT_PAGE_COPY.tabChangelog).toBe('Changelog')
+    expect(SUPPORT_PAGE_COPY.changelogLink).toBe('View changelog')
     expect(SUPPORT_PAGE_COPY).not.toHaveProperty('tabFaq')
-    expect(SUPPORT_PAGE_COPY.tabContact).toBe('Contact')
+    expect(SUPPORT_PAGE_COPY.contactTitle).toBe('Contact support')
   })
 
   it('treats a filled honeypot as triggered and a blank one as clean', () => {

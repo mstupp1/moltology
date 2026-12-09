@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react'
 import { Link } from '@tanstack/react-router'
 import { AlertTriangle, Send } from 'lucide-react'
 import { useAuthSession } from '@/hooks/useAuthSession'
+import { useAccountProfile } from '@/hooks/useAccountProfile'
 import { useToast } from '@/components/ui/ToastProvider'
 import { getAuthJWTToken } from '@/lib/jwt'
 import {
@@ -19,7 +20,8 @@ import { ForumAvatar } from '@/components/forum/ForumAvatar'
 import { StageBadge } from '@/components/forum/ForumBits'
 import { relativeTime } from '@/lib/forum-utils'
 import { formatDayTime } from '@/lib/dates'
-import { resolveMemberPublicParam } from '@/lib/member-handle'
+import { parseLobsterAvatarConfig } from '@/lib/lobster-avatar'
+import { resolveMemberPublicName, resolveMemberPublicParam } from '@/lib/member-handle'
 import { PAGE_SIZES, mergeById, takePage } from '@/lib/pagination'
 
 const MAX_CHAR_LIMIT = 1000
@@ -102,6 +104,16 @@ function CommentRow({ comment }: { comment: BlogCommentEntry }) {
 export const BlogCommentsSection: React.FC<BlogCommentsSectionProps> = ({ postId }) => {
   const session = useAuthSession()
   const user = session.user
+  const { profile } = useAccountProfile(user?.id)
+  const avatarConfig = profile === undefined ? undefined : parseLobsterAvatarConfig(profile?.avatarConfig)
+  const characterPending = Boolean(user?.id) && profile === undefined
+  const authorName = user
+    ? resolveMemberPublicName({
+        userId: user.id,
+        handle: profile?.handle ?? null,
+        larvaId: profile?.larvaId ?? null,
+      })
+    : undefined
 
   const [comments, setComments] = useState<BlogCommentEntry[]>([])
   const [loadingComments, setLoadingComments] = useState(true)
@@ -226,8 +238,10 @@ export const BlogCommentsSection: React.FC<BlogCommentsSectionProps> = ({ postId
 
   const me = user ? (
     <ForumAvatar
-      src={user.image || (user as any).avatar || (user as any).picture}
-      authorName={user.name || undefined}
+      avatarConfig={avatarConfig}
+      pending={characterPending}
+      authorName={authorName}
+      authorHandle={profile?.handle ?? null}
       userId={user.id}
       size="sm"
       loading="eager"

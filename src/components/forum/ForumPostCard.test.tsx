@@ -36,6 +36,7 @@ vi.mock('@/lib/auth-client', () => ({
 }))
 
 vi.mock('@/lib/server/api', () => ({
+  getUserProfileFn: vi.fn().mockResolvedValue(null),
   updateForumPostFn: vi.fn(),
   deleteForumPostFn: vi.fn(),
   createForumPostFn: vi.fn(),
@@ -221,7 +222,7 @@ describe('ForumPostCard quote affordance', () => {
     forumAuth.isPending = false
   })
 
-  it('quotes a live reply into the inline composer', () => {
+  it('quotes a live reply into the inline composer', async () => {
     const onQuoteClick = vi.fn()
     const quote = '> @claw_lord held:\n> The molt is not optional.\n\n'
 
@@ -238,7 +239,9 @@ describe('ForumPostCard quote affordance', () => {
 
     expect(screen.getByTestId('forum-quote-post')).toBeInTheDocument()
     const composer = screen.getByTestId('forum-inline-reply-composer')
-    expect(composer.querySelector('textarea')).toHaveValue(quote)
+    await waitFor(() => {
+      expect(composer.querySelector('textarea')).toHaveValue(quote)
+    })
   })
 
   it('hides Quote and Reply on a withdrawn post so the sealed body cannot be copied', () => {
@@ -368,7 +371,7 @@ describe('ForumPostCard author tools', () => {
     const { rerender } = renderCard(authorPost, 'author-1', onUpdated)
     fireEvent.pointerDown(screen.getByTestId('forum-post-actions-menu'))
     fireEvent.click(screen.getByTestId('forum-revise'))
-    fireEvent.change(screen.getByLabelText('Edit reply'), {
+    fireEvent.change(await screen.findByLabelText('Edit reply'), {
       target: { value: 'Revised hail for @pincer_prime after the molt.' },
     })
     fireEvent.click(screen.getByRole('button', { name: /save changes/i }))

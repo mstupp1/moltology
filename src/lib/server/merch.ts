@@ -1,4 +1,4 @@
-import Stripe from 'stripe'
+import type Stripe from 'stripe'
 import { MERCH_PRODUCT_GALLERIES } from '../merch-gallery'
 import { STRIPE_API_VERSION } from '../stripe-config'
 import { and, asc, eq, inArray, isNull, or } from 'drizzle-orm'
@@ -112,8 +112,40 @@ export async function getMerchProductBySlugHandler(args: HandlerArgs): Promise<M
   try {
     const slug = args.data?.slug?.trim()
     if (!slug) return null
-    const catalog = await getMerchCatalogHandler(args)
-    return catalog.find(product => product.slug === slug) ?? null
+    await requireStoreAccess(args)
+    const db = getDb()
+    const [product] = await db
+      .select()
+      .from(merchProducts)
+      .where(eq(merchProducts.slug, slug))
+      .limit(1)
+    if (!product) return null
+
+    const [variants, overrides] = await Promise.all([
+      db
+        .select()
+        .from(merchVariants)
+        .where(eq(merchVariants.productId, product.id))
+        .orderBy(asc(merchVariants.title)),
+      db.select().from(storeOverrides),
+    ])
+    const enabled = new Map(overrides.map((row) => [row.id, row.enabled]))
+    if (!(enabled.get(product.id) ?? product.isPublished)) return null
+
+    return {
+      id: product.id,
+      title: product.title,
+      slug: product.slug,
+      description: product.description,
+      category: product.category,
+      featuredImageUrl: product.featuredImageUrl,
+      galleryImageUrls: MERCH_PRODUCT_GALLERIES[product.slug] ?? product.galleryImageUrls ?? [],
+      basePriceCents: product.basePriceCents,
+      sortOrder: product.sortOrder,
+      variants: variants
+        .filter((variant) => enabled.get(variant.id) ?? variant.isAvailable)
+        .map(toVariantView),
+    }
   } catch (error) {
     throw toPublicMerchError(error, 'Could not load that piece. Try again.')
   }
@@ -211,6 +243,7 @@ export async function retryMerchOrder(orderId: string): Promise<void> {
   }
   const key = process.env.STRIPE_SECRET_KEY
   if (!key) throw new Error('STRIPE_SECRET_KEY is missing.')
+  const { default: Stripe } = await import('stripe')
   const stripe = new Stripe(key, { apiVersion: STRIPE_API_VERSION, timeout: 10_000, maxNetworkRetries: 0 })
   const session = await stripe.checkout.sessions.retrieve(order.stripeCheckoutSessionId)
   if (session.metadata?.orderId !== order.id || session.metadata?.orderType !== 'merch' || session.payment_status !== 'paid') {

@@ -17,3 +17,14 @@ export function MerchImage({
   if (!src) return <div className={`bg-surface-2 ${className ?? ''}`} aria-hidden="true" />
   return <BrandAwareImage src={getAssetUrl(src)} alt={alt} className={className} loading={loading} decoding="async" />
 }
+
+/** Standard slate backdrop for all merchandise thumbnails, regardless of product color. */
+export function MerchThumbnailFrame({
+  children,
+  className,
+}: {
+  children: React.ReactNode
+  className?: string
+}) {
+  return <div className={`overflow-hidden bg-surface-product ${className ?? ''}`}>{children}</div>
+}

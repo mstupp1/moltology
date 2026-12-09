@@ -8,176 +8,18 @@
  * Items come from the 2D catalog (`EQUIPMENT_VISUALS`): category picks the builder, motif and
  * construction level pick the details, and the three colours become the three materials.
  */
-import { BoxGeometry, BufferAttribute, BufferGeometry, CatmullRomCurve3, Color, ConeGeometry, CylinderGeometry, Mesh, MeshPhysicalMaterial, Quaternion, SphereGeometry, TorusGeometry, Vector3, type Material } from 'three'
-import { workedSurface } from './materials'
-import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { getEquipmentVisual, tone, type EquipmentVisual } from '../avatar/equipment'
+import { BoxGeometry, BufferGeometry, CatmullRomCurve3, ConeGeometry, CylinderGeometry, Quaternion, SphereGeometry, TorusGeometry, Vector3 } from 'three'
+import { getEquipmentVisual } from '../avatar/equipment'
 import type { EquippedAppearance } from '../character-appearance'
 import { parseVariantKey } from '../gear-variants'
-import { equipAccessory, type GearItem } from './gear'
-import type { Loft } from './loft'
-import { alongY, placed, spike, taperedTube } from './parts'
+import { GEAR_PIECE_BY_KEY } from '../gear/catalog'
+import type { GearShape } from '../gear/types'
+import { equipAccessory, equipHat, type GearItem } from './gear'
+import { Kit, SIDES, above, below, bevel, fromFront, onBody, seam, smooth, stud, tube, v, within, type Tone } from './gear-kit'
+import { cape, garment, scarf, shoes, stole } from './gear-cloth'
+import { heldProp } from './gear-props'
+import { alongY, placed, spike } from './parts'
 import { lookQuaternion, type Rig, type Wearable } from './rig'
-
-type Tone = 'plate' | 'trim' | 'accent' | 'cloth' | 'dark'
-type Amount = (local: Vector3, rest: Vector3, normal: Vector3) => number
-
-const v = (x: number, y: number, z: number) => new Vector3(x, y, z)
-const SIDES = [
-  { s: 1, tag: 'L' },
-  { s: -1, tag: 'R' },
-] as const
-
-/** Rounded plate edge: 1 well inside, 0 on the edge, negative outside so the rim tucks into the body. */
-const bevel = (t: number) => (t <= 0 ? Math.max(t, -1) : t >= 1 ? 1 : 1 - (1 - t) * (1 - t))
-/** 1 between lo and hi, tucking under at both limits over `soft`. */
-const within = (x: number, lo: number, hi: number, soft: number) => bevel(Math.min(x - lo, hi - x) / soft)
-const above = (x: number, lo: number, soft: number) => bevel((x - lo) / soft)
-const below = (x: number, hi: number, soft: number) => bevel((hi - x) / soft)
-const smooth = (a: number, b: number, x: number) => {
-  const t = Math.min(Math.max((x - a) / (b - a), 0), 1)
-  return t * t * (3 - 2 * t)
-}
-
-/** Keep only what gear materials need, so any two parts can merge. */
-function strip(geo: BufferGeometry): BufferGeometry {
-  for (const name of Object.keys(geo.attributes)) if (name !== 'position' && name !== 'normal') geo.deleteAttribute(name)
-  return geo.index ? geo : mergeVertices(geo)
-}
-
-/** Collects one item's parts by bone and material, then turns them into meshes. */
-class Kit {
-  private readonly parts = new Map<string, { bone: string; tone: Tone; geos: BufferGeometry[] }>()
-
-  constructor(
-    readonly rig: Rig,
-    readonly visual: EquipmentVisual,
-  ) {}
-
-  /** Geometry in the bone's local space. */
-  add(bone: string, tone: Tone, geo: BufferGeometry): void {
-    const id = `${bone}|${tone}`
-    const entry = this.parts.get(id) ?? { bone, tone, geos: [] }
-    entry.geos.push(strip(geo))
-    this.parts.set(id, entry)
-  }
-
-  /** Geometry in character space. */
-  addWorld(bone: string, tone: Tone, geo: BufferGeometry): void {
-    this.add(bone, tone, this.rig.localize(bone, geo))
-  }
-
-  /**
-   * A plate over a bone's own surface. `amount` is how far each point lifts off the body; where
-   * it drops to zero or below the plate ends, with its edge sunk into the body.
-   */
-  puff(bone: string, tone: Tone, amount: Amount, slot: 'shell' | 'belly' = 'shell'): void {
-    const mesh = this.rig.mesh(bone, slot)
-    const index = mesh?.geometry.getIndex()
-    const rest = mesh?.geometry.getAttribute('restPos')
-    if (!mesh || !index || !rest) return
-    const pos = mesh.geometry.getAttribute('position')
-    const nor = mesh.geometry.getAttribute('normal')
-    const lift = new Float32Array(pos.count)
-    const moved = new Float32Array(pos.count * 3)
-    const p = new Vector3()
-    const n = new Vector3()
-    const w = new Vector3()
-    for (let i = 0; i < pos.count; i++) {
-      p.fromBufferAttribute(pos, i)
-      n.fromBufferAttribute(nor, i)
-      w.fromBufferAttribute(rest, i)
-      lift[i] = amount(p, w, n)
-      p.addScaledVector(n, lift[i]).toArray(moved, i * 3)
-    }
-    const remap = new Int32Array(pos.count).fill(-1)
-    const verts: number[] = []
-    const tris: number[] = []
-    for (let t = 0; t < index.count; t += 3) {
-      const abc = [index.getX(t), index.getX(t + 1), index.getX(t + 2)]
-      if (abc.every((i) => lift[i] <= 0)) continue
-      for (const i of abc) {
-        if (remap[i] < 0) {
-          remap[i] = verts.length / 3
-          verts.push(moved[i * 3], moved[i * 3 + 1], moved[i * 3 + 2])
-        }
-        tris.push(remap[i])
-      }
-    }
-    if (!tris.length) return
-    const geo = new BufferGeometry()
-    geo.setAttribute('position', new BufferAttribute(new Float32Array(verts), 3))
-    geo.setIndex(tris)
-    const welded = mergeVertices(geo, 1e-4)
-    welded.computeVertexNormals()
-    this.add(bone, tone, welded)
-  }
-
-  finish(): GearItem {
-    const v = this.visual
-    const materials: Record<Tone, Material> = {
-      plate: workedSurface(new MeshPhysicalMaterial({ color: new Color(v.material), metalness: 0.6, roughness: 0.4, clearcoat: 0.45, clearcoatRoughness: 0.3 }), 'metal'),
-      trim: new MeshPhysicalMaterial({ color: new Color(v.trim), metalness: 0.9, roughness: 0.26 }),
-      accent: new MeshPhysicalMaterial({ color: new Color(v.accent), emissive: new Color(v.accent), emissiveIntensity: 0.85, roughness: 0.3 }),
-      cloth: workedSurface(new MeshPhysicalMaterial({ color: new Color(v.material), roughness: 0.92, sheen: 1, sheenRoughness: 0.8, sheenColor: new Color(v.trim) }), 'cloth'),
-      dark: workedSurface(new MeshPhysicalMaterial({ color: new Color(tone(v.material, -0.62)), metalness: 0.4, roughness: 0.55 }), 'metal'),
-    }
-    const meshes: Mesh[] = []
-    for (const { bone, tone: t, geos } of this.parts.values()) {
-      const geo = geos.length === 1 ? geos[0] : mergeGeometries(geos, false)
-      if (!geo) continue
-      const mesh = new Mesh(geo, materials[t])
-      mesh.name = `gear:${v.key}:${bone}:${t}`
-      mesh.castShadow = true
-      mesh.receiveShadow = t !== 'accent'
-      this.rig.bone(bone).add(mesh)
-      meshes.push(mesh)
-    }
-    return {
-      dispose: () => {
-        for (const mesh of meshes) {
-          mesh.removeFromParent()
-          mesh.geometry.dispose()
-        }
-        for (const m of Object.values(materials)) m.dispose()
-      },
-    }
-  }
-}
-
-/** A point on an upright body, `lift` off the skin. `phi` is the angle round from the front, positive toward the character's left. */
-function onBody(host: Loft, y: number, phi: number, lift = 0): { at: Vector3; normal: Vector3 } {
-  const s = host.sAt(y)
-  const theta = Math.PI / 2 - phi
-  const normal = host.normal(s, theta)
-  return { at: host.point(s, theta).addScaledVector(normal, lift), normal }
-}
-
-/** Angle round an upright body from its front, 0 to PI, the same on both sides. */
-function fromFront(host: Loft, rest: Vector3): number {
-  const k = host.key(host.sAt(rest.y))
-  return Math.atan2(Math.abs(rest.x - (k.x ?? 0)), rest.z - (k.z ?? 0))
-}
-
-const tube = (points: Vector3[], r: number, rows = 24) => taperedTube(points, r, r, rows)
-
-/** A line on the body's surface between two (height, angle) ends. */
-function seam(host: Loft, from: [number, number], to: [number, number], lift: number, r: number, steps = 7): BufferGeometry {
-  const pts: Vector3[] = []
-  for (let i = 0; i <= steps; i++) {
-    const t = i / steps
-    pts.push(onBody(host, from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t, lift).at)
-  }
-  return tube(pts, r, steps * 4)
-}
-
-/** A flattened dome sitting on a surface: bolts, studs, gems and small plates. */
-function stud(at: Vector3, normal: Vector3, rx: number, ry = rx, depth = rx * 0.6): BufferGeometry {
-  const g = new SphereGeometry(1, 14, 10)
-  g.scale(rx, ry, depth)
-  return placed(g, at, lookQuaternion(normal))
-}
-
 function torsoArmour(kit: Kit, wear: Wearable): void {
   const { loft: host, bone, top, bottom } = wear.torso
   const { motif, construction: n } = kit.visual
@@ -260,6 +102,13 @@ function torsoArmour(kit: Kit, wear: Wearable): void {
 function belt(kit: Kit, wear: Wearable): void {
   const { loft: host, bone, belt: y } = wear.torso
   const { motif, construction: n } = kit.visual
+  if (motif === 'cord') return cordSash(kit, wear)
+  if (motif === 'dress') return dressBelt(kit, wear)
+  if (motif === 'buckle') return dressBelt(kit, wear, true)
+  if (motif === 'lanyard') return lanyard(kit, wear)
+  if (motif === 'scarf') return scarf(kit, wear)
+  if (motif === 'cape') return cape(kit, wear)
+  if (motif === 'stole') return stole(kit, wear)
   const half = 0.036 + n * 0.003
   const lift = 0.046
   kit.puff(bone, 'plate', (_p, w) => lift * within(w.y, y - half, y + half, 0.014))
@@ -284,6 +133,98 @@ function belt(kit: Kit, wear: Wearable): void {
       kit.addWorld(bone, 'accent', stud(side.at.clone().addScaledVector(side.normal, 0.017), side.normal, 0.008, 0.026, 0.008))
     }
     if (n === 3) kit.addWorld(bone, 'accent', seam(host, [y + half * 0.6, s * 0.36], [y - half * 0.3, s * 0.14], lift + 0.001, 0.006, 3))
+  }
+}
+
+/** Belts sit over whatever garment is worn, so their parts ride out past the cloth. */
+const OVER_CLOTH = 0.05
+
+/** Two cords twisted round the waist, knotted at the left hip, the ends left hanging with tassels. */
+function cordSash(kit: Kit, wear: Wearable): void {
+  const { loft: host, bone, belt: y } = wear.torso
+  for (const k of [0, Math.PI]) {
+    const pts: Vector3[] = []
+    for (let i = 0; i <= 160; i++) {
+      const phi = Math.PI - (i / 160) * Math.PI * 2
+      const twist = phi * 9 + k
+      pts.push(onBody(host, y + 0.011 * Math.sin(twist), phi, OVER_CLOTH - 0.012 + 0.007 * Math.cos(twist)).at)
+    }
+    kit.addWorld(bone, 'fabric', tube(pts, 0.011, 320))
+  }
+  const knot = onBody(host, y, 0.75, OVER_CLOTH + 0.006)
+  kit.addWorld(bone, 'fabric', stud(knot.at, knot.normal, 0.03, 0.028, 0.026))
+  for (const [dphi, len] of [[-0.05, 0.2], [0.07, 0.16]]) {
+    const pts = [0, 0.5, 1].map((t) => onBody(host, y - 0.02 - len * t, 0.75 + dphi * (1 + t), OVER_CLOTH + 0.01 + t * 0.015).at)
+    kit.addWorld(bone, 'fabric', tube(pts, 0.009, 16))
+    const end = pts[2]
+    const tassel = new CylinderGeometry(0.012, 0.022, 0.05, 10)
+    kit.addWorld(bone, 'soft', placed(tassel, end.clone().add(v(0, -0.025, 0))))
+  }
+}
+
+/**
+ * A slim leather dress belt with a plain rectangular frame buckle in front. `wide`: a broad
+ * pilgrim belt with a big square buckle.
+ */
+function dressBelt(kit: Kit, wear: Wearable, wide = false): void {
+  const { loft: host, bone, belt: y } = wear.torso
+  const half = wide ? 0.045 : 0.024
+  kit.puff(bone, 'plate', (_p, w) => OVER_CLOTH * within(w.y, y - half, y + half, 0.01))
+  for (const edge of [half - 0.005, -half + 0.005]) {
+    const pts: Vector3[] = []
+    for (let i = 0; i <= 40; i++) pts.push(onBody(host, y + edge, Math.PI - (i / 40) * Math.PI * 2, OVER_CLOTH * 0.9).at)
+    kit.addWorld(bone, 'seam', tube(pts, 0.003, 80))
+  }
+  const front = onBody(host, y, 0, OVER_CLOTH + 0.006)
+  const q = lookQuaternion(front.normal)
+  const w = wide ? 0.13 : 0.085
+  const h = wide ? 0.12 : 0.07
+  const bar = wide ? 0.02 : 0.011
+  for (const [bw, bh, x, by] of [[w, bar, 0, h / 2], [w, bar, 0, -h / 2], [bar, h, w / 2, 0], [bar, h, -w / 2, 0]]) {
+    kit.addWorld(bone, 'trim', placed(new BoxGeometry(bw + bar, bh + (bw === bar ? bar : 0), 0.012), front.at.clone().add(v(x, by, 0).applyQuaternion(q)), q))
+  }
+  // The prong across the middle, and the strap end through a keeper loop to the left.
+  if (wide) {
+    // The strap shows through the frame, and the prong runs up the middle.
+    kit.addWorld(bone, 'plate', placed(new BoxGeometry(w, h, 0.008), front.at.clone().add(v(0, 0, -0.004).applyQuaternion(q)), q))
+    kit.addWorld(bone, 'trim', placed(new BoxGeometry(0.01, h * 0.9, 0.01), front.at.clone().add(v(0, 0, 0.004).applyQuaternion(q)), q))
+  } else kit.addWorld(bone, 'trim', placed(new BoxGeometry(w * 0.7, 0.007, 0.01), front.at.clone().add(v(0, 0, 0.004).applyQuaternion(q)), q))
+  const keeper = onBody(host, y, 0.32, OVER_CLOTH + 0.004)
+  const kq = lookQuaternion(keeper.normal)
+  kit.addWorld(bone, 'plate', placed(new BoxGeometry(0.018, half * 2.4, 0.01), keeper.at, kq))
+}
+
+/**
+ * A lanyard: a strap round the back of the neck, down both sides of the chest to a badge on a clip.
+ * On a crab it hangs from under the face, over the shell.
+ */
+function lanyard(kit: Kit, wear: Wearable): void {
+  const crab = wear.race === 'crab'
+  const host = crab ? wear.head.loft : wear.torso.loft
+  const bone = crab ? wear.head.bone : wear.torso.bone
+  const neckFront = crab ? wear.head.eyeY - wear.head.eyeRadius * 2.25 : wear.torso.top - 0.03
+  const neck = (phi: number) => (crab ? neckFront + 0.2 * smooth(0.5, 2.3, phi) : neckFront)
+  const badgeY = neckFront - (crab ? 0.15 : Math.min(0.3, (wear.torso.top - wear.torso.belt) * 0.45))
+  const lift = OVER_CLOTH
+  const pts: Vector3[] = []
+  // Down the right side to the clip, round the back of the neck, and down the left side.
+  for (let i = 0; i <= 6; i++) pts.push(onBody(host, badgeY + 0.05 + (neck(0.55) - badgeY - 0.05) * (i / 6), -0.08 - 0.47 * Math.pow(i / 6, 1.4), lift).at)
+  for (let i = 1; i < 24; i++) {
+    const phi = -0.55 - (i / 24) * (Math.PI * 2 - 1.1)
+    const a = phi < -Math.PI ? phi + Math.PI * 2 : phi
+    pts.push(onBody(host, neck(Math.abs(a)), a, lift).at)
+  }
+  for (let i = 6; i >= 0; i--) pts.push(onBody(host, badgeY + 0.05 + (neck(0.55) - badgeY - 0.05) * (i / 6), 0.08 + 0.47 * Math.pow(i / 6, 1.4), lift).at)
+  kit.addWorld(bone, 'fabric', tube(pts, 0.01, 160))
+  const clip = onBody(host, badgeY + 0.045, 0, lift + 0.006)
+  kit.addWorld(bone, 'trim', stud(clip.at, clip.normal, 0.016, 0.022, 0.01))
+  const badge = onBody(host, badgeY - 0.04, 0, lift + 0.01)
+  const q = lookQuaternion(badge.normal)
+  kit.addWorld(bone, 'soft', placed(new BoxGeometry(0.11, 0.14, 0.008), badge.at, q))
+  kit.addWorld(bone, 'paint', placed(new BoxGeometry(0.11, 0.035, 0.01), badge.at.clone().add(v(0, 0.052, 0).applyQuaternion(q)), q))
+  for (const [x, lw] of [[0, 0.07], [-0.012, 0.05]] as const) {
+    const at = badge.at.clone().add(v(x, x ? -0.04 : -0.015, 0.005).applyQuaternion(q))
+    kit.addWorld(bone, 'dark', placed(new BoxGeometry(lw, 0.008, 0.004), at, q))
   }
 }
 
@@ -324,6 +265,7 @@ function clawGear(kit: Kit, wear: Wearable, tag: 'L' | 'R'): void {
   const { clawSize: S, claw: style, fore, radius: r } = wear.arm
   const bone = `claw${tag}`
   if (motif === 'hammer') return hammer(kit, wear, tag)
+  if (motif === 'tape') return taped(kit, wear, tag)
   // The pincer opens toward the body, so its outer edge is on the far side from the thumb.
   const outer = tag === 'L' ? 1 : -1
   const halfWidth = 0.24 * style.bulk * S
@@ -357,6 +299,30 @@ function clawGear(kit: Kit, wear: Wearable, tag: 'L' | 'R'): void {
     const edge = (t: number) => v(outer * (halfWidth * (0.96 + 0.06 * Math.sin(t * Math.PI)) + lift), -(0.1 + t * 0.36) * S, 0)
     kit.add(bone, 'trim', tube([edge(0), edge(0.33), edge(0.66), edge(1)], 0.012 + n * 0.002, 16))
   }
+}
+
+/**
+ * Athletic tape: a smooth wrap over the palm and the base of the thumb, wound on a slant, with a
+ * fine line at the edge of every strip, and two bands round the wrist. The pincer tips stay bare.
+ */
+function taped(kit: Kit, wear: Wearable, tag: 'L' | 'R'): void {
+  const { clawSize: S, claw: style, fore } = wear.arm
+  const lift = 0.014
+  // Strips run on a slant: u = y + x * slant is constant along each edge.
+  const slant = 0.3
+  const plane = v(slant, 1, 0)
+  const scale = plane.length()
+  plane.normalize()
+  const wrap = (bone: string, from: number, to: number, strip: number, soft: number) => {
+    kit.puff(bone, 'tape', (p) => lift * within(p.dot(plane) * scale, to, from, soft))
+    for (let u = from - strip; u > to + strip * 0.4; u -= strip) {
+      const line = kit.slice(bone, plane, u / scale, lift + 0.001)
+      if (line.length) kit.add(bone, 'seam', tube(line, 0.0035, 80))
+    }
+  }
+  wrap(`claw${tag}`, 0.05 * S, -0.4 * S * style.reach, 0.07 * S, 0.03 * S)
+  wrap(`thumb${tag}`, 0.0, -0.2 * S * style.reach, 0.06 * S, 0.025 * S)
+  wrap(`forearm${tag}`, -fore * 0.6, -fore * 0.92, fore * 0.11, 0.02)
 }
 
 /** Held upright in the pinch: the shaft runs up the front of the claw and the head sits above it. */
@@ -446,6 +412,10 @@ function antennaGear(kit: Kit, wear: Wearable): void {
       g.rotateX(Math.PI / 2)
       kit.addWorld(at(u), tone, placed(g, curve.getPointAt(u), alongY(curve.getTangentAt(u))))
     }
+    if (motif === 'panels') {
+      panels(kit, curve, at, t, s)
+      continue
+    }
     const sleeve = new CylinderGeometry(t * 1.5, t * 1.75, t * 2.4, 16)
     kit.addWorld(at(0.05), 'plate', placed(sleeve, curve.getPointAt(0.05), alongY(curve.getTangentAt(0.05))))
     ring(0.1, t * 1.6, t * 0.4, 'trim')
@@ -473,49 +443,126 @@ function antennaGear(kit: Kit, wear: Wearable): void {
   }
 }
 
+/**
+ * Small glass panels floating round an antenna, each square to the stalk and turned a little
+ * further round it than the last, with a fine ring marking its orbit. More panels with construction.
+ */
+function panels(kit: Kit, curve: CatmullRomCurve3, at: (u: number) => string, t: number, s: number): void {
+  const n = kit.visual.construction
+  const stops = n >= 3 ? [0.34, 0.6, 0.86] : n >= 1 ? [0.45, 0.8] : [0.6]
+  const sleeve = new CylinderGeometry(t * 1.4, t * 1.6, t * 2, 16)
+  kit.addWorld(at(0.05), 'trim', placed(sleeve, curve.getPointAt(0.05), alongY(curve.getTangentAt(0.05))))
+  stops.forEach((u, i) => {
+    const p = curve.getPointAt(u)
+    const dir = curve.getTangentAt(u)
+    const along = alongY(dir)
+    const radius = t * (3.6 - u)
+    if (i === 1 || stops.length === 1) {
+      const ring = new TorusGeometry(radius, t * 0.1, 6, 40)
+      ring.rotateX(Math.PI / 2)
+      kit.addWorld(at(u), 'accent', placed(ring, p, along))
+    }
+    // Round the stalk: outward to the side for the first, then further round for each one after.
+    const angle = s * (0.9 + i * 2.1)
+    const off = v(Math.cos(angle) * radius, 0, Math.sin(angle) * radius)
+    const centre = p.clone().add(off.clone().applyQuaternion(along))
+    const face = new Quaternion().setFromAxisAngle(v(0, 1, 0), Math.PI / 2 - angle)
+    const q = along.clone().multiply(face)
+    const w = t * (4.4 - u * 1.2)
+    const h = w * 0.68
+    kit.addWorld(at(u), 'glass', placed(new BoxGeometry(w, h, t * 0.25), centre, q))
+    const frame = (bw: number, bh: number, x: number, y: number) => kit.addWorld(at(u), 'trim', placed(new BoxGeometry(bw, bh, t * 0.35), centre.clone().add(v(x, y, 0).applyQuaternion(q)), q))
+    frame(w, t * 0.22, 0, h / 2)
+    frame(w, t * 0.22, 0, -h / 2)
+    frame(t * 0.22, h, w / 2, 0)
+    frame(t * 0.22, h, -w / 2, 0)
+    // A line of "text" across the glass.
+    kit.addWorld(at(u), 'accent', placed(new BoxGeometry(w * 0.55, t * 0.12, t * 0.3), centre.clone().add(v(-w * 0.1, h * 0.12, 0).applyQuaternion(q)), q))
+  })
+  const end = curve.getPointAt(1)
+  kit.addWorld(at(1), 'accent', placed(new SphereGeometry(t * (0.85 + n * 0.14), 16, 12), end))
+}
+
+/** How a shape is built. Claw shapes are built once per claw, with its side. */
+type ShapeBuilder = (kit: Kit, wear: Wearable, side: 'L' | 'R') => void
+
+/**
+ * One builder per shape. A new shape goes here (and in SHAPE_SLOT in src/lib/gear/catalog.ts);
+ * hats are the exception, built by `equipHat` from their own socket.
+ */
+const SHAPE_BUILDERS: Record<Exclude<GearShape, 'hat' | 'face-accessory'>, ShapeBuilder> = {
+  'shell-plate': (kit, wear) => torsoArmour(kit, wear),
+  'belt-plate': (kit, wear) => belt(kit, wear),
+  'leg-plate': (kit, wear) => legArmour(kit, wear),
+  gauntlet: (kit, wear, side) => clawGear(kit, wear, side),
+  hammer: (kit, wear, side) => hammer(kit, wear, side),
+  helmet: (kit, wear) => helmet(kit, wear),
+  'antenna-fittings': (kit, wear) => antennaGear(kit, wear),
+  garment: (kit, wear) => garment(kit, wear),
+  shoes: (kit, wear) => shoes(kit, wear),
+  'held-prop': (kit, wear, side) => heldProp(kit, wear, side),
+}
+
 /** Every catalog item this renderer can build. */
 export function supportsEquipment(key: string): boolean {
   return Boolean(getEquipmentVisual(key))
 }
 
 /**
+ * Slots in build order: body first so later pieces sit on the bare surface, and `head` before
+ * `face` so ear/face headsets know when a hat occupies the crown.
+ */
+const BUILD_ORDER = ['carapace', 'belt', 'legs', 'claws-1', 'claws-2', 'antennae', 'head', 'face'] as const
+
+/**
  * Build and mount everything a character has equipped. Call after the rig is finalized and the
  * rest positions are baked. A hat set through the legacy `accessory` field is used when the
- * head slot is empty.
+ * head slot is empty (or face slot is empty for legacy visor/headset).
  */
 export function equipAll(rig: Rig, equipment: EquippedAppearance | undefined, accessory: Parameters<typeof equipAccessory>[1]): GearItem[] {
   const wear = rig.wear
   const items: GearItem[] = []
-  const visualOf = (slot: keyof EquippedAppearance) => {
-    const key = equipment?.[slot]?.visualKey
-    return key ? getEquipmentVisual(key) : undefined
+  let headDone = false
+  const mountHeadWear = (key: string, visual: ReturnType<typeof getEquipmentVisual>) => {
+    const piece = visual?.hat ?? visual?.faceGear
+    if (!visual || !piece) return
+    // The original base hats keep their own colours; rarer versions are tinted like the rest of
+    // their tier, and collection hats wear their collection's palette.
+    const { baseKey, rarity } = parseVariantKey(key)
+    const designed = GEAR_PIECE_BY_KEY.get(baseKey)?.ladder === false
+    const mounted = equipHat(rig, piece, designed || (rarity && rarity !== 'common') ? visual : undefined)
+    if (mounted) items.push(mounted)
   }
-  const build = (visual: EquipmentVisual | undefined, make: (kit: Kit, wear: Wearable) => void) => {
-    if (!visual || !wear) return
+  const applyLegacyAccessory = () => {
+    if (headDone || accessory === 'none') return
+    headDone = true
+    if ((accessory === 'visor' || accessory === 'headset') && equipment?.face?.visualKey) return
+    const hat = equipAccessory(rig, accessory)
+    if (hat) {
+      items.push(hat)
+      const headSocket = rig.sockets.get('head')
+      if (headSocket?.node.children.length) headSocket.node.userData.occupied = true
+    }
+  }
+  for (const slot of BUILD_ORDER) {
+    if (slot === 'face') applyLegacyAccessory()
+    const key = equipment?.[slot]?.visualKey
+    const visual = key ? getEquipmentVisual(key) : undefined
+    if (!visual) continue
+    if (slot === 'head') {
+      headDone = true
+      const headSocket = rig.sockets.get('head')
+      if (headSocket) headSocket.node.userData.occupied = true
+    }
+    if (visual.shape === 'hat' || visual.shape === 'face-accessory') {
+      mountHeadWear(key ?? '', visual)
+      continue
+    }
+    if (!wear) continue
     const kit = new Kit(rig, visual)
-    make(kit, wear)
+    SHAPE_BUILDERS[visual.shape](kit, wear, slot === 'claws-2' ? 'R' : 'L')
     items.push(kit.finish())
   }
-  // The body goes on first, so later pieces are built over the bare surface, not over other gear.
-  build(visualOf('carapace'), torsoArmour)
-  build(visualOf('belt'), belt)
-  build(visualOf('legs'), legArmour)
-  build(visualOf('claws-1'), (kit, w) => clawGear(kit, w, 'L'))
-  build(visualOf('claws-2'), (kit, w) => clawGear(kit, w, 'R'))
-  build(visualOf('antennae'), antennaGear)
-
-  const head = visualOf('head')
-  if (head?.accessory) {
-    // Base hats keep their own colours; rarer variants are tinted like the rest of their tier.
-    const key = equipment?.head?.visualKey ?? ''
-    const rarity = parseVariantKey(key).rarity
-    const hat = equipAccessory(rig, head.accessory, rarity && rarity !== 'common' ? head : undefined)
-    if (hat) items.push(hat)
-  } else if (head) {
-    build(head, helmet)
-  } else {
-    const hat = equipAccessory(rig, accessory)
-    if (hat) items.push(hat)
-  }
+  applyLegacyAccessory()
   return items
 }

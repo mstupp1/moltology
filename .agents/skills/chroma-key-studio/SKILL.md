@@ -1,7 +1,7 @@
 ---
 name: chroma-key-studio
 description: >-
-  Automated end-to-end pipeline for generating isolated props, UI cutouts and merch illustrations with solid chroma key backgrounds (pink/magenta, green, blue, cyan, or custom hex) via Antigravity generate_image, followed by high-precision chroma key background removal into crisp transparent PNGs. Use whenever the user asks to generate transparent assets (not cast characters, which come from npm run cast:render), remove solid color backgrounds, or perform chroma key extraction.
+  Automated end-to-end pipeline for generating isolated props, UI cutouts and merch illustrations with solid chroma key backgrounds (pink/magenta, green, blue, cyan, or custom hex) via native image generation, followed by high-precision chroma key background removal into crisp transparent PNGs. Use whenever the user asks to generate transparent assets (not cast characters, which come from npm run cast:render), remove solid color backgrounds, or perform chroma key extraction.
 ---
 
 # Chroma Key Studio & Character Extraction Pipeline
@@ -10,7 +10,7 @@ description: >-
 
 Before starting, read and follow [content worktree hygiene](../../../docs/content-worktree-hygiene.md). Completion includes committing all intentional run-owned changes and checking final Git status; a clean start must finish clean. Preserve and report unrelated work. Apply this to drafts, chained skills, and partial failures too.
 
-This skill automates the complete lifecycle of generating and extracting transparent PNG cutouts, cartoon mascots, UI elements, and merchandise illustrations using **Antigravity's built-in `generate_image` tool** combined with the **high-precision multi-color chroma key engine** (`scripts/chroma_key.py`).
+This skill automates the complete lifecycle of generating and extracting transparent PNG cutouts, cartoon mascots, UI elements, and merchandise illustrations using the shared [native image provider order](../../../docs/assets-and-media.md#native-image-provider) and the multi-color chroma key engine (`scripts/chroma_key.py`). When the user asks for a transparent asset, you can use a provider's native alpha if the isolated subject passes the same edge and transparency checks. Use an opaque key plate for explicit chroma-key requests.
 
 ---
 
@@ -40,7 +40,7 @@ Choose the background chroma key color based on the subject's palette:
 
 ```mermaid
 flowchart LR
-    A[1. Select Key Color] --> B[2. Antigravity generate_image]
+    A[1. Select Key Color] --> B[2. Generate opaque key plate]
     B --> C[3. High-Precision Chroma Key]
     C --> D[4. Inspect Alpha & Edges]
     D --> E[5. Ingest / Composite]
@@ -50,7 +50,7 @@ flowchart LR
 
 ### Step 1: Prompt Engineering for Solid Chroma Backgrounds
 
-Always invoke the built-in Antigravity `generate_image` tool with strict background isolation constraints:
+For an opaque key plate, give the selected provider these background isolation constraints.
 
 #### Prompt Blueprint:
 ```text
@@ -62,25 +62,11 @@ Always invoke the built-in Antigravity `generate_image` tool with strict backgro
 * **Zero Shadow / Gradient Constraint**: State `"no gradients, no textures, no floor, no shadows on the background"`.
 * **Negative Color Exclusion**: Explicitly declare `"the subject does not contain any [COLOR] color"`.
 * **Anti-Flatness & Anti-Bug Guards**: Explicitly include `"no 2D flat illustration, no flat vector art, no cel-shading, no floating eyebrows, no bulging eyes, no eyestalks, high-end 3D CGI character render"`.
-* **Tool Call Parameters**:
-  - `AspectRatio`: `'1:1'` (mascots/stickers), `'3:4'` (standing characters), or `'16:9'` (wide scene elements).
-  - `ImageName`: Descriptive lowercase name (e.g. `mantis_punch_chroma`).
-  - `ImagePaths`: Optional paths to existing character references (e.g. `scratch/character_refs/char_lobster_speed_action.png`) for style anchoring.
+* **Asset brief** — Set the aspect ratio and output filename. Attach any visual references and describe their roles.
 
----
+### Step 2: Generate the key plate
 
-### Step 2: Invoke Antigravity `generate_image`
-
-Call `generate_image` directly:
-```json
-{
-  "Prompt": "3D Pixar and DreamWorks animated feature film CGI style, high-end 3D character render, anthropomorphic friendly face, cute charming cartoon coral-red lobster mascot, wearing a cute yellow safety hardhat with small goggles, holding up a glowing cyan holographic diagnostic tablet screen in one claw, waving cheerfully with the other claw, warm toothy smile, big glossy expressive friendly brown eyes set naturally into face with specular catchlights, thin expressive eyebrows sculpted directly on forehead carapace, smooth red chitin shell with subtle satin sheen and soft specular lighting highlights, pale tan segmented belly plates with subsurface scattering, volumetric 3D modeling with ray-traced ambient occlusion, articulated claws and legs, isolated on a completely uniform seamless flat solid vivid hot pink background (hex #FF00FF), perfectly plain solid flat hot pink, no gradients, no textures, no floor, no shadows on the background, clean sharp silhouette, the character does not contain any pink color, no 2D flat illustration, no flat vector art, no cel-shading, no floating eyebrows, no bulging eyes, no eyestalks, high-resolution full body 3D character render",
-  "ImageName": "lobster_engineer_chroma",
-  "AspectRatio": "1:1"
-}
-```
-
----
+Generate with the selected provider and inspect the opaque background and subject before keying. Stage the returned file with its actual extension.
 
 ### Step 3: Run the Multi-Color Chroma Key Engine
 

@@ -1,12 +1,14 @@
 import React from 'react'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { ShoppingBag } from 'lucide-react'
-import { MerchImage } from '@/components/store/MerchImage'
+import { MerchImage, MerchThumbnailFrame } from '@/components/store/MerchImage'
 import { useAuthSession } from '@/hooks/useAuthSession'
+import { useHiddenPageAccess } from '@/hooks/useHiddenPageAccess'
+import { useStoreAccess } from '@/hooks/useStoreAccess'
 import { getAuthJWTToken } from '@/lib/jwt'
 import { merchPriceLabel, type MerchProductView } from '@/lib/merch'
 import { MERCH_CUTOUTS } from '@/lib/merch-cutouts'
-import { getMerchCatalogFn, getStoreAccessFn } from '@/lib/server/merch-api'
+import { getMerchCatalogFn } from '@/lib/server/merch-api'
 import { cn } from '@/lib/utils'
 import { useAppQuery } from '@/lib/query/account'
 import { FRESH, contentKeys } from '@/lib/query/content'
@@ -21,6 +23,10 @@ export const DASHBOARD_STORE_LIMIT = 4
 export function DashboardStorePanel() {
   const navigate = useNavigate()
   const session = useAuthSession()
+  const hiddenAccess = useHiddenPageAccess()
+  const access = useStoreAccess()
+  const storeAccessible =
+    access.data?.publicEnabled !== false || (!hiddenAccess.pending && hiddenAccess.canView)
   // A viewer the store is not open to gets an error here. Save that as an empty catalog so the
   // panel stays out without asking again on every visit (failed reads retry on mount).
   const catalog = useAppQuery<MerchProductView[]>({
@@ -33,13 +39,7 @@ export function DashboardStorePanel() {
         return []
       }
     },
-    enabled: !session.isPending,
-    staleTime: FRESH.content,
-    retry: false,
-  })
-  const access = useAppQuery({
-    queryKey: contentKeys.storeAccess,
-    queryFn: () => getStoreAccessFn(),
+    enabled: !session.isPending && !access.isPending && storeAccessible,
     staleTime: FRESH.content,
     retry: false,
   })
@@ -65,13 +65,13 @@ export function DashboardStorePanel() {
                 params={{ slug: product.slug }}
                 className={cn('group block rounded-control -m-1 p-1 hover:bg-surface-2 transition-colors', DASHBOARD_FOCUS)}
               >
-                <span className={cn('block aspect-[4/3] overflow-hidden rounded-control border border-line-subtle', image?.background ?? 'bg-surface-3')}>
+                <MerchThumbnailFrame className="aspect-[4/3] rounded-control border border-line-subtle">
                   <MerchImage
                     src={image?.src ?? product.featuredImageUrl}
                     alt={image?.alt ?? product.title}
                     className={cn('h-full w-full transition duration-500 group-hover:scale-[1.03]', image ? 'object-contain p-3' : 'object-cover')}
                   />
-                </span>
+                </MerchThumbnailFrame>
                 <span className="mt-2 block text-sm font-semibold text-ink group-hover:text-cyan-glow transition-colors leading-snug line-clamp-2">
                   {product.title}
                 </span>

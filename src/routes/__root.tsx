@@ -1,10 +1,11 @@
-import React, { lazy, useEffect } from 'react'
+import React, { Suspense, lazy, useEffect } from 'react'
 import { createRootRouteWithContext, HeadContent, Outlet, Scripts } from '@tanstack/react-router'
 import type { QueryClient } from '@tanstack/react-query'
 import '@/index.css'
 import { SITE_ORIGIN, buildJsonLd, notFoundSeo, xRobotsNoindexHeaders } from '@/lib/seo'
 import {
   isPublicDocumentCachePath,
+  notFoundCacheHeaders,
   publicDocumentCacheHeaders,
 } from '@/lib/public-document-cache'
 import { HUDErrorBoundary, HUDErrorFallback } from '@/components/hud/HUDErrorBoundary'
@@ -14,8 +15,35 @@ import { Analytics } from '@vercel/analytics/react'
 import brandAssets from '@/components/ui/brand-assets.json'
 import { filterPrivateStoreTelemetry } from '@/lib/store-privacy'
 import { captureAttribution } from '@/lib/attribution'
-import { GuestProgressClaimer } from '@/components/GuestProgressClaimer'
-import { GoogleOneTap } from '@/components/GoogleOneTap'
+import { useIdleReady } from '@/hooks/useIdleReady'
+import { getPublicGoogleClientId } from '@/lib/auth-config'
+import { hasStoredGuestProgress } from '@/lib/guest-progress-key'
+import { hasStoredGuestCharacter } from '@/lib/guest-character-key'
+
+const LazyGuestProgressClaimer = lazy(() =>
+  import('@/components/GuestProgressClaimer').then((m) => ({ default: m.GuestProgressClaimer })),
+)
+const LazyGoogleOneTap = lazy(() =>
+  import('@/components/GoogleOneTap').then((m) => ({ default: m.GoogleOneTap })),
+)
+
+/**
+ * Defers root auth helpers past first paint and skips loading auth chunks entirely
+ * when there is no unclaimed guest data or One Tap client ID.
+ */
+function DeferredRootHelpers() {
+  const ready = useIdleReady()
+  if (!ready) return null
+  const shouldClaim = hasStoredGuestProgress() || hasStoredGuestCharacter()
+  const hasOneTap = Boolean(getPublicGoogleClientId())
+  if (!shouldClaim && !hasOneTap) return null
+  return (
+    <Suspense fallback={null}>
+      {shouldClaim && <LazyGuestProgressClaimer />}
+      {hasOneTap && <LazyGoogleOneTap />}
+    </Suspense>
+  )
+}
 
 const LazyHUDNotFound = lazy(() =>
   import('@/components/hud/HUDNotFound').then((m) => ({ default: m.HUDNotFound }))
@@ -77,12 +105,12 @@ export const Route = createRootRouteWithContext<RouterContext>()({
     }
   },
   headers: ({ matches }): Record<string, string> => {
+    const isProduction = process.env.NODE_ENV === 'production'
     if (matches.some(isNotFoundMatch)) {
-      return xRobotsNoindexHeaders()
+      return isProduction ? notFoundCacheHeaders() : xRobotsNoindexHeaders()
     }
     // Guest-identical public documents SSR-query Postgres. Serve them from the
     // CDN edge in production so crawlers do not keep Neon compute awake.
-    const isProduction = process.env.NODE_ENV === 'production'
     const pathname = matches[matches.length - 1]?.pathname
     if (isProduction && isPublicDocumentCachePath(pathname)) {
       return publicDocumentCacheHeaders()
@@ -142,8 +170,7 @@ function RootDocument() {
         <HUDErrorBoundary>
           <ToastProvider>
             <Outlet />
-            <GuestProgressClaimer />
-            <GoogleOneTap />
+            <DeferredRootHelpers />
           </ToastProvider>
         </HUDErrorBoundary>
         <Scripts />

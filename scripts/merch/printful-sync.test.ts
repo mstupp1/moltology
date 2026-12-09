@@ -10,6 +10,22 @@ const mugBlanks = [
 const teeBlanks = ['Black', 'White'].flatMap((color, c) =>
   ['S', 'M', 'L', 'XL', '2XL'].map((size, s) => ({ id: 4000 + c * 10 + s, size, color })),
 )
+const catalogBlanks = {
+  Mugs: mugBlanks,
+  Tees: teeBlanks,
+  Hoodies: teeBlanks,
+  Hats: [{ id: 7854, size: 'One size', color: 'Black' }],
+  Totes: [{ id: 7854, size: 'One size', color: 'Black' }],
+  'Desk mats': [{ id: 22327, size: '16″×32″', color: 'Black' }],
+  Notebooks: [{ id: 16952, size: '5.5″×8.5″', color: 'Black' }],
+  Beanies: [{ id: 8936, size: 'One size', color: 'Black' }],
+  'Water bottles': [{ id: 16030, size: '17 oz', color: 'Black' }],
+  Crewnecks: [
+    { id: 22456, size: 'S', color: 'Heather Grey' }, { id: 22461, size: 'M', color: 'Heather Grey' },
+    { id: 22466, size: 'L', color: 'Heather Grey' }, { id: 22471, size: 'XL', color: 'Heather Grey' },
+    { id: 22476, size: '2XL', color: 'Heather Grey' }, { id: 22481, size: '3XL', color: 'Heather Grey' },
+  ],
+}
 
 describe('Printful sync payloads', () => {
   it('matches mugs on size and tees on color and size', () => {
@@ -22,7 +38,7 @@ describe('Printful sync payloads', () => {
     for (const product of INITIAL_MERCH_PRODUCTS) {
       const { payload, missing } = buildSyncProductPayload({
         product,
-        catalogVariants: product.category === 'Mugs' ? mugBlanks : product.category === 'Tees' || product.category === 'Hoodies' ? teeBlanks : product.category === 'Hats' || product.category === 'Totes' ? [{ id: 7854, size: 'One size', color: 'Black' }] : [{ id: 22327, size: '16″×32″', color: 'Black' }],
+        catalogVariants: catalogBlanks[product.category as keyof typeof catalogBlanks],
         printFileUrl: (design) => `https://example.test/${design}.png`,
         thumbnailUrl: 'https://example.test/thumb.jpg',
       })

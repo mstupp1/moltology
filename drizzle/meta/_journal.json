@@ -456,6 +456,62 @@
       "when": 1794803916671,
       "tag": "0064_practice_days",
       "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1795395255170,
+      "tag": "0065_landing_page_collections",
+      "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1795477612229,
+      "tag": "0066_landing_collections_two",
+      "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1795534047682,
+      "tag": "0067_arcade_runs",
+      "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1796099825641,
+      "tag": "0068_pokes",
+      "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1796484056264,
+      "tag": "0069_face_equipment_slot",
+      "breakpoints": true
+    },
+    {
+      "idx": 70,
+      "version": "7",
+      "when": 1796509118111,
+      "tag": "0070_moltmatch_swipes",
+      "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "7",
+      "when": 1796789450658,
+      "tag": "0071_rare_shen",
+      "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1796850377895,
+      "tag": "0072_uneven_redwing",
+      "breakpoints": true
     }
   ]
 }

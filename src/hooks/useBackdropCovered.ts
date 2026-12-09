@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-const CHECK_INTERVAL_MS = 750
+const BACKDROP_ATTRIBUTE_FILTER = ['style', 'class', 'aria-modal', 'role', 'open', 'data-state', 'inert']
 
 /**
  * True when a full-screen overlay hides the app background: a dialog marked
@@ -12,17 +12,44 @@ export function isBackdropCovered(doc: Document = document): boolean {
 }
 
 /**
- * Polls isBackdropCovered so the bubble canvas can stop animating behind
- * overlays. A cheap check on a slow interval; only re-renders on a change.
+ * Watches DOM modal/body-lock changes so the bubble canvas stops animating
+ * behind overlays without polling on a background timer or rescanning on every text/stream tick.
  */
 export function useBackdropCovered(): boolean {
   const [covered, setCovered] = useState(false)
 
   useEffect(() => {
-    const check = () => setCovered(isBackdropCovered())
-    check()
-    const id = window.setInterval(check, CHECK_INTERVAL_MS)
-    return () => window.clearInterval(id)
+    const sync = () => {
+      const next = isBackdropCovered()
+      setCovered((prev) => (prev === next ? prev : next))
+    }
+    sync()
+
+    if (typeof MutationObserver !== 'function' || !document.body) {
+      return
+    }
+
+    let rafId = 0
+    const schedule = () => {
+      if (rafId) return
+      rafId = window.requestAnimationFrame(() => {
+        rafId = 0
+        sync()
+      })
+    }
+
+    const observer = new MutationObserver(schedule)
+    observer.observe(document.body, {
+      attributes: true,
+      childList: true,
+      subtree: true,
+      attributeFilter: BACKDROP_ATTRIBUTE_FILTER,
+    })
+
+    return () => {
+      observer.disconnect()
+      if (rafId) window.cancelAnimationFrame(rafId)
+    }
   }, [])
 
   return covered

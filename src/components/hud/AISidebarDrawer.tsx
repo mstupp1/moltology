@@ -1,7 +1,10 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { usePanelPresence } from '@/hooks/usePanelPresence'
-import { AIChatPanel } from '../ai/AIChatPanel'
 import { useSafeOracle } from './OracleContext'
+
+const LazyAIChatPanel = React.lazy(() =>
+  import('../ai/AIChatPanel').then((m) => ({ default: m.AIChatPanel }))
+)
 
 export interface AISidebarDrawerProps {
   isOpen?: boolean
@@ -156,13 +159,15 @@ export const AISidebarDrawer: React.FC<AISidebarDrawerProps> = ({
           />
         </div>
         <div className="flex-1 overflow-hidden">
-          <AIChatPanel
-            allowEntityMode
-            userId={userId}
-            isCompact={false}
-            onClose={handleClose}
-            className="h-full border-none shadow-none"
-          />
+          <React.Suspense fallback={<div className="h-full w-full bg-surface-1 animate-pulse" />}>
+            <LazyAIChatPanel
+              allowEntityMode
+              userId={userId}
+              isCompact={false}
+              onClose={handleClose}
+              className="h-full border-none shadow-none"
+            />
+          </React.Suspense>
         </div>
       </aside>
     </div>

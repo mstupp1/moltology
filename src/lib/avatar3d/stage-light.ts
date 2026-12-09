@@ -7,11 +7,27 @@
  *
  * Each lobe carries the same total light as the directional light it stands for, so diffuse
  * shading matches; highlights from it are softer, like a large softbox.
+ *
+ * On top of the lobes sit a few soft studio panels (a key softbox, a rim strip and a low card).
+ * They add a gentle sheen to glossy coats, eyes and visors. Their edges are kept very soft and
+ * their light low on purpose: sharp, bright panels read as a visible square on the skin and
+ * in the eyes.
  */
 import { DataTexture, DataUtils, EquirectangularReflectionMapping, HalfFloatType, LinearFilter, LinearSRGBColorSpace, RGBAFormat, Color, Vector3 } from 'three'
 import { ROOM_ENV, ROOM_ENV_RGBE } from './room-env'
 
-export type StageLighting = 'studio' | 'cinematic'
+export type StageLighting = 'studio' | 'cinematic' | 'scene'
+
+export interface SceneLightHint {
+  /** Upper ambient / soft rim tint (`#rrggbb`). */
+  sky: string
+  /** Lower floor bounce tint (`#rrggbb`). */
+  ground: string
+  /** Subtle key temperature tint (`#rrggbb`). */
+  key: string
+  /** Renderer `toneMappingExposure` (~0.82..1.04). */
+  exposure: number
+}
 
 interface Lobe {
   /** Where the light comes from (towards the light). */
@@ -22,6 +38,35 @@ interface Lobe {
   /** Higher is a tighter lobe (12 is about 25 degrees across). */
   sharpness: number
 }
+
+/** A flat, hard-edged studio panel, seen from the character. */
+interface Panel {
+  /** Where the panel's centre is (towards it). */
+  from: [number, number, number]
+  /** Half its width and height, as the tangent of the angle from its centre. */
+  w: number
+  h: number
+  /** How soft its edges are, in the same units. */
+  edge: number
+  /** Its radiance, linear RGB. */
+  rgb: [number, number, number]
+}
+
+/** The studio panels every lighting shares. */
+const PANELS: Panel[] = [
+  // The key's softbox, up and to the front right: a tall window on every clear coat.
+  { from: [2.2, 3.4, 4.4], w: 0.32, h: 0.42, edge: 0.48, rgb: [2.7, 2.58, 2.43] },
+  // A thin strip behind on the left that draws a sharp line down the edges.
+  { from: [-3.4, 1.2, -2.2], w: 0.05, h: 0.75, edge: 0.24, rgb: [1.5, 2.04, 2.4] },
+  // A low warm card at the front for a small catch along the lower curves.
+  { from: [-0.8, -0.6, 4.6], w: 0.45, h: 0.06, edge: 0.32, rgb: [0.48, 0.36, 0.33] },
+]
+
+/**
+ * The live key light is dimmed by this much: the key softbox panel now carries part of its
+ * light, so the overall brightness stays about where it was.
+ */
+export const KEY_WITH_PANELS = 0.94
 
 interface LightRecipe {
   /** How much of the captured room shows (what scene.environmentIntensity was). */
@@ -55,10 +100,22 @@ export const LIGHT_RECIPES: Record<StageLighting, LightRecipe> = {
       { from: [3.4, 1.4, -1.4], color: 0xff8fc4, intensity: 3.2, sharpness: 12 },
     ],
   },
+  scene: {
+    room: 0.24,
+    sky: 0xe6f2f6,
+    ground: 0x3b352d,
+    hemi: 0.36,
+    lobes: [
+      { from: [-3.2, 1.8, 2.6], color: 0xdce8f4, intensity: 0.45, sharpness: 5 },
+      { from: [-2.6, 2.8, -2.4], color: 0xbce6f2, intensity: 1.8, sharpness: 10 },
+      { from: [3.0, 1.8, -1.8], color: 0xffe4c4, intensity: 0.9, sharpness: 8 },
+    ],
+  },
 }
 
-const WIDTH = 256
-const HEIGHT = 128
+// 512 wide makes PMREM's sharpest level a 128 cube face (256 made it 64), so the panels stay crisp.
+const WIDTH = 512
+const HEIGHT = 256
 
 let room: Float32Array | null = null
 
@@ -100,21 +157,35 @@ function sampleRoom(u: number, v: number, out: number[]): void {
 const built = new Map<StageLighting, Uint16Array>()
 
 /**
- * The baked light as an equirectangular half-float picture (256x128, laid out the way three
- * reads equirectangular maps). The pixels are made once per lighting and shared by every stage.
+ * The baked light as an equirectangular half-float picture (512x256, laid out the way three
+ * reads equirectangular maps). The pixels are made once per lighting and shared by every stage
+ * unless a per-scene `sceneLight` hint customizes `'scene'` ambient/bounce/rim tints.
  */
-export function bakedLightTexture(lighting: StageLighting): DataTexture {
-  let data = built.get(lighting)
+export function bakedLightTexture(lighting: StageLighting, sceneLight?: SceneLightHint): DataTexture {
+  const useCustom = lighting === 'scene' && Boolean(sceneLight)
+  let data = useCustom ? undefined : built.get(lighting)
   if (!data) {
     const recipe = LIGHT_RECIPES[lighting]
-    const sky = new Color(recipe.sky)
-    const ground = new Color(recipe.ground)
-    const lobes = recipe.lobes.map((l) => ({
-      dir: new Vector3(...l.from).normalize(),
-      // Peak radiance of a lobe whose total over the sphere is the light's intensity.
-      rgb: new Color(l.color).multiplyScalar((l.intensity * l.sharpness) / (2 * Math.PI * (1 - Math.exp(-2 * l.sharpness)))),
-      sharpness: l.sharpness,
-    }))
+    const sky = useCustom ? new Color(0xeef4f7).lerp(new Color(sceneLight!.sky), 0.65) : new Color(recipe.sky)
+    const ground = useCustom ? new Color(0x3a3530).lerp(new Color(sceneLight!.ground), 0.7) : new Color(recipe.ground)
+    const lobes = recipe.lobes.map((l, idx) => {
+      const baseColor = useCustom && idx === 1 ? new Color(l.color).lerp(new Color(sceneLight!.sky), 0.5) : new Color(l.color)
+      return {
+        dir: new Vector3(...l.from).normalize(),
+        // Peak radiance of a lobe whose total over the sphere is the light's intensity.
+        rgb: baseColor.multiplyScalar((l.intensity * l.sharpness) / (2 * Math.PI * (1 - Math.exp(-2 * l.sharpness)))),
+        sharpness: l.sharpness,
+      }
+    })
+    const panels = PANELS.map((p) => {
+      const c = new Vector3(...p.from).normalize()
+      const right = new Vector3(0, 1, 0).cross(c).normalize()
+      return { ...p, c, right, up: c.clone().cross(right).normalize() }
+    })
+    const fill = (x: number) => {
+      const t = Math.min(1, Math.max(0, x))
+      return t * t * (3 - 2 * t)
+    }
     data = new Uint16Array(WIDTH * HEIGHT * 4)
     const px = [0, 0, 0]
     const d = new Vector3()
@@ -141,6 +212,18 @@ export function bakedLightTexture(lighting: StageLighting): DataTexture {
           g += l.rgb.g * k
           b += l.rgb.b * k
         }
+        for (const p of panels) {
+          const along = d.dot(p.c)
+          if (along <= 0) continue
+          // Where this direction meets the panel's plane, in its own width and height.
+          const across = Math.abs(d.dot(p.right) / along)
+          const high = Math.abs(d.dot(p.up) / along)
+          const k = fill((p.w - across) / p.edge + 0.5) * fill((p.h - high) / p.edge + 0.5)
+          if (!k) continue
+          r += p.rgb[0] * k
+          g += p.rgb[1] * k
+          b += p.rgb[2] * k
+        }
         const i = (y * WIDTH + x) * 4
         data[i] = DataUtils.toHalfFloat(r)
         data[i + 1] = DataUtils.toHalfFloat(g)
@@ -148,7 +231,7 @@ export function bakedLightTexture(lighting: StageLighting): DataTexture {
         data[i + 3] = DataUtils.toHalfFloat(1)
       }
     }
-    built.set(lighting, data)
+    if (!useCustom) built.set(lighting, data)
   }
   const texture = new DataTexture(data, WIDTH, HEIGHT, RGBAFormat, HalfFloatType)
   texture.mapping = EquirectangularReflectionMapping

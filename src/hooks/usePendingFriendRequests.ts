@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { countPendingFriendRequestsFn } from '@/lib/server/api'
 import { accountKeys, authToken, useAppQuery, useAppQueryClient } from '@/lib/query/account'
+import { FRESH } from '@/lib/query/content'
 
 /** Fired by the friends lists after they reload, so the account badge stays in step without its own fetch. */
 export const FRIEND_REQUESTS_CHANGED_EVENT = 'friend-requests-changed'
@@ -27,8 +28,8 @@ export function usePendingFriendRequests(
       (await countPendingFriendRequestsFn({ data: { token: await authToken() } }))?.incoming ?? 0,
     // cachedOnly: show a count another screen already read, never fetch one (public pages).
     enabled: Boolean(userId) && !cachedOnly,
-    refetchOnWindowFocus: true,
-    staleTime: 0,
+    refetchOnWindowFocus: false,
+    staleTime: FRESH.panel,
   })
 
   useEffect(() => {

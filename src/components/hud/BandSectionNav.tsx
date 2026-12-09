@@ -10,8 +10,10 @@ export interface BandSection<K extends string = string> {
   to: LinkProps['to']
   search?: LinkProps['search']
   hash?: string
-  /** Small count pill after the label (Profile's pending requests). Hidden at 0. */
+  /** Small count pill after the label. Hidden at 0. */
   badge?: number
+  badgeLabel?: string
+  badgeTone?: 'cyan' | 'amber'
   /** Replace history instead of pushing (tabs of one page). */
   replace?: boolean
 }
@@ -50,6 +52,7 @@ export function BandSectionNav<K extends string>({
                   search={section.search}
                   hash={section.hash}
                   replace={section.replace}
+                  activeOptions={{ exact: true }}
                   aria-current={selected ? 'page' : undefined}
                   data-tab-active={selected ? 'true' : undefined}
                   data-testid={`band-section-${section.id}`}
@@ -57,11 +60,18 @@ export function BandSectionNav<K extends string>({
                 >
                   {section.label}
                   {section.badge ? (
-                    <span className="min-w-5 h-5 px-1.5 inline-flex items-center justify-center rounded-full bg-cyan-glow text-2xs font-semibold text-abyss tabular-nums">
-                      <span className="sr-only">, </span>
-                      {section.badge > 99 ? '99+' : section.badge}
-                      <span className="sr-only"> waiting</span>
-                    </span>
+                    <>
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          'min-w-5 h-5 px-1.5 inline-flex items-center justify-center rounded-full text-2xs font-medium tabular-nums',
+                          section.badgeTone === 'amber' ? 'bg-amber-500/15 text-amber-400' : 'bg-cyan-glow text-abyss',
+                        )}
+                      >
+                        {section.badge > 99 ? '99+' : section.badge}
+                      </span>
+                      <span className="sr-only">, {section.badge} {section.badgeLabel ?? 'waiting'}</span>
+                    </>
                   ) : null}
                 </Link>
               </li>

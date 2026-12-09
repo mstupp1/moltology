@@ -7,11 +7,18 @@ import { merchPriceLabel, uniqueVariantLabels, type MerchProductView } from '@/l
 import { MERCH_CUTOUTS } from '@/lib/merch-cutouts'
 import { getAssetUrl } from '@/lib/assets'
 import { getMerchCatalogFn } from '@/lib/server/merch-api'
+import { pillTabClass } from '@/components/ui/pillTab'
 import { StorePolicies } from './StorePolicies'
-import { MerchImage } from './MerchImage'
+import { MerchImage, MerchThumbnailFrame } from './MerchImage'
 import { useMerchCart } from './MerchCartProvider'
 
 const FOCUS = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow'
+const PRODUCT_GRID = 'grid grid-cols-2 gap-x-3 gap-y-8 sm:gap-x-5 sm:gap-y-10'
+
+const STORE_COLLECTIONS = [
+  { id: 'field-essentials', title: 'Field essentials', categories: ['Tees', 'Crewnecks', 'Hoodies', 'Hats', 'Beanies', 'Totes'] },
+  { id: 'desk-and-rituals', title: 'Desk & rituals', categories: ['Desk mats', 'Notebooks', 'Mugs', 'Water bottles'] },
+]
 
 export function StoreCatalog({
   category,
@@ -62,6 +69,16 @@ export function StoreCatalog({
     if (!category) return products
     return products.filter((product) => product.category === category)
   }, [category, products])
+
+  const collections = STORE_COLLECTIONS.map(({ id, title, categories }) => ({
+    id,
+    title,
+    items: categories.flatMap((name) => visible.filter((product) => product.category === name)),
+  }))
+  const otherItems = visible.filter((product) => !collections.some(({ items }) => items.includes(product)))
+  const shelves = category
+    ? [{ id: 'category-results', title: category, items: visible }]
+    : [...collections, { id: 'more-products', title: 'More products', items: otherItems }].filter(({ items }) => items.length > 0)
 
   return (
     <div>
@@ -116,24 +133,28 @@ export function StoreCatalog({
       </header>
 
       <div id="store-collection" className="mx-auto max-w-7xl scroll-mt-28 space-y-8 px-4 pt-8 sm:px-6 sm:pt-10 lg:px-8">
-        <nav className="flex flex-wrap items-baseline justify-between gap-3" aria-label="Categories">
-          <div className="flex flex-wrap items-baseline gap-x-6 gap-y-2">
-            <CategoryLink label="All" count={products?.length} to="/store" active={!category} />
-            {categories.map(([name, count]) => (
-              <CategoryLink key={name} label={name} count={count} to="/store" search={{ category: name }} active={category === name} />
+        {!category && shelves.length > 1 ? (
+          <nav aria-label="Collections" className="flex flex-wrap gap-x-4 gap-y-1 border-b border-line-subtle pb-3 sm:gap-x-10">
+            {shelves.map(({ id, title }) => (
+              <a key={id} href={`#${id}`} className={`group inline-flex min-h-10 items-center gap-2 rounded-control text-sm font-medium text-ink transition-colors hover:text-cyan-glow ${FOCUS}`}>
+                {title}
+                <ArrowDownRight className="h-4 w-4 text-ink-muted transition-transform group-hover:translate-y-0.5 group-hover:text-cyan-glow motion-reduce:transform-none" aria-hidden="true" />
+              </a>
             ))}
-          </div>
-          {products ? (
-            <p className="text-sm text-ink-muted">
-              {visible.length} {visible.length === 1 ? 'item' : 'items'}
-            </p>
-          ) : null}
+          </nav>
+        ) : null}
+
+        <nav className="flex flex-wrap items-center gap-1" aria-label="Product categories">
+          <CategoryLink label="All" count={products?.length} to="/store" active={!category} />
+          {categories.map(([name, count]) => (
+            <CategoryLink key={name} label={name} count={count} to="/store" search={{ category: name }} active={category === name} />
+          ))}
         </nav>
 
         {error ? <p className="text-sm text-crimson-text">{error}</p> : null}
 
         {products === null && !error ? (
-          <div className="grid grid-cols-2 gap-x-3 gap-y-8 sm:gap-x-5 sm:gap-y-10 lg:grid-cols-3">
+          <div className={`${PRODUCT_GRID} lg:grid-cols-3`}>
             {[0, 1, 2, 3, 4, 5].map((key) => (
               <div key={key} className="space-y-3">
                 <div className="aspect-[4/3] animate-pulse rounded-card bg-surface-3" />
@@ -148,13 +169,20 @@ export function StoreCatalog({
         ) : null}
 
         {visible.length > 0 ? (
-          <ul className="grid grid-cols-2 gap-x-3 gap-y-8 sm:gap-x-5 sm:gap-y-10 lg:grid-cols-3">
-            {visible.map((product, index) => (
-              <li key={product.id}>
-                <ProductCard product={product} eager={index < 3} />
-              </li>
+          <div className="space-y-10 sm:space-y-12">
+            {shelves.map(({ id, title, items }, shelfIndex) => (
+              <section key={id} id={id} aria-labelledby={`${id}-heading`} className="scroll-mt-24 border-t border-line-subtle pt-5 sm:scroll-mt-28 sm:pt-6">
+                <h2 id={`${id}-heading`} className="mb-4 font-grotesk text-xl font-semibold tracking-tight text-ink sm:mb-5 sm:text-2xl">{title}</h2>
+                <ul className={`${PRODUCT_GRID} ${items.length === 6 ? 'lg:grid-cols-3' : 'lg:grid-cols-4'}`}>
+                  {items.map((product, index) => (
+                    <li key={product.id}>
+                      <ProductCard product={product} eager={shelfIndex === 0 && index < 4} />
+                    </li>
+                  ))}
+                </ul>
+              </section>
             ))}
-          </ul>
+          </div>
         ) : null}
 
         <section aria-label="How orders work" className="grid gap-px overflow-hidden rounded-card border border-line-subtle bg-surface-3 sm:grid-cols-3">
@@ -195,12 +223,10 @@ function CategoryLink({
       to={to}
       search={search ?? {}}
       aria-current={active ? 'page' : undefined}
-      className={`rounded-control font-grotesk text-lg transition-colors ${FOCUS} ${
-        active ? 'text-ink' : 'text-ink-muted hover:text-ink'
-      }`}
+      className={pillTabClass(active)}
     >
       {label}
-      {count != null ? <sup className="ml-0.5 text-xs text-ink-muted">{count}</sup> : null}
+      {count != null ? <span className="text-2xs text-ink-muted">{count}</span> : null}
     </Link>
   )
 }
@@ -236,13 +262,13 @@ function ProductCard({ product, eager }: { product: MerchProductView; eager: boo
 
   return (
     <article className="group relative">
-      <div className={`relative aspect-[4/3] overflow-hidden rounded-card ${cutout?.background ?? 'bg-line-subtle'}`}>
+      <MerchThumbnailFrame className="relative aspect-[4/3] rounded-card">
         <Link to="/store/$slug" params={{ slug: product.slug }} className={`block h-full w-full rounded-card ${FOCUS}`}>
           <span className="sr-only">{product.title}</span>
           <MerchImage
             src={cutout?.src ?? product.featuredImageUrl}
             loading={eager ? 'eager' : 'lazy'}
-            className={`h-full w-full transition duration-500 ease-out group-hover:scale-[1.03] ${cutout ? 'object-contain p-5 sm:p-10' : 'object-cover'}`}
+            className={`h-full w-full transition duration-500 ease-out group-hover:scale-[1.03] ${cutout ? 'object-contain p-2 sm:p-5' : 'object-cover'}`}
           />
         </Link>
         {quickSizes.length > 0 && cart.canOrder ? (
@@ -265,14 +291,14 @@ function ProductCard({ product, eager }: { product: MerchProductView; eager: boo
             </div>
           </div>
         ) : null}
-      </div>
+      </MerchThumbnailFrame>
       <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
         <div className="min-w-0">
-          <h2 className="font-grotesk text-sm font-medium text-ink sm:text-base">
+          <h3 className="text-sm font-medium text-ink sm:text-base">
             <Link to="/store/$slug" params={{ slug: product.slug }} className={`rounded-control hover:text-cyan-glow ${FOCUS}`}>
               {product.title}
             </Link>
-          </h2>
+          </h3>
           <p className="mt-0.5 text-sm text-ink-body">{merchPriceLabel(product)}</p>
         </div>
         {colors.length > 1 ? (

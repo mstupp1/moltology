@@ -57,8 +57,8 @@ const TAB_LABELS: Record<(typeof TABS)[number], string> = {
   scene: 'Scene',
 }
 /** Slots shown down each side of the character on wide screens. */
-const LEFT_SLOTS: EquipSlotId[] = ['head', 'antennae', 'carapace', 'belt']
-const RIGHT_SLOTS: EquipSlotId[] = ['claws-1', 'claws-2', 'legs']
+const LEFT_SLOTS: EquipSlotId[] = ['head', 'face', 'antennae', 'carapace']
+const RIGHT_SLOTS: EquipSlotId[] = ['belt', 'claws-1', 'claws-2', 'legs']
 export const SLOT_NAMES: Record<EquipSlotId, string> = EQUIP_SLOT_LABELS
 
 const WIDE_QUERY = '(min-width: 1024px)'

@@ -72,7 +72,7 @@ describe('Moltology science pipeline', () => {
     expect(cards[0]).toHaveAttribute('aria-expanded', 'true')
     expect(Array.from(nav.querySelectorAll('img'), (img) => img.getAttribute('src'))).toEqual([
       'larval', 'soft-shed', 'exoshell', 'ascendant',
-    ].map((name) => getAssetUrl(`images/dashboard/stages/${name}-v1.png`)))
+    ].map((name) => getAssetUrl(`images/science/stages/${name}-v1.png`)))
 
     for (const index of [1, 3, 2, 0]) {
       fireEvent.click(cards[index])

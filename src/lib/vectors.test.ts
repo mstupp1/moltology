@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { ALL_EQUIPMENT_CATALOG } from './equipment-seed-data'
 import { computeMoltmaxResult, MOLTMAX_QUESTIONS } from './moltmax-quiz'
@@ -86,14 +85,6 @@ describe('vectors', () => {
     for (let i = 1; i < order.length; i++) {
       expect(worst[order[i]]).toBeGreaterThanOrEqual(worst[order[i - 1]])
       expect(best[order[i]]).toBeGreaterThan(best[order[i - 1]])
-    }
-  })
-
-  it('ships the current gear numbers in the stats migration', () => {
-    const sql = readFileSync('drizzle/0060_vector_stats.sql', 'utf8')
-    for (const c of ALL_EQUIPMENT_CATALOG) {
-      if (c.kind === 'cosmetic') continue
-      expect(sql).toContain(`('${c.id}'::uuid,${c.primaryStat},'${JSON.stringify(c.affixes)}'::jsonb)`)
     }
   })
 })

@@ -12,7 +12,7 @@ import type { Loft } from './loft'
 import { merge, type ClawStyle } from './parts'
 
 /** `fin` is shell that is thin enough for light to come through: antennae, the tail fan, swimmerets. */
-export type MaterialSlot = 'shell' | 'fin' | 'belly' | 'eye' | 'mouth' | 'brow' | 'teeth' | 'tongue' | 'glow'
+export type MaterialSlot = 'shell' | 'fin' | 'belly' | 'eye' | 'eyeR' | 'mouth' | 'brow' | 'teeth' | 'tongue' | 'glow'
 
 export interface BoneOptions {
   /** Point the bone's -Y toward this position. */
@@ -29,6 +29,8 @@ export interface SocketInfo {
   radius: number
   /** Height from the socket up to the crown, for gear that arches over the head. */
   rise?: number
+  /** Where the socket sits, in character space. */
+  at?: Vector3
 }
 
 /**
@@ -39,7 +41,7 @@ export interface Wearable {
   race: 'lobster' | 'crab'
   /** The body a chest plate and belt wrap: the band a plate covers and the belt line, as heights. */
   torso: { loft: Loft; bone: string; top: number; bottom: number; belt: number }
-  head: { loft: Loft; bone: string; top: number; eyeY: number; eyeRadius: number }
+  head: { loft: Loft; bone: string; top: number; eyeY: number; eyeRadius: number; /** Where the mouth line sits on this head shape, so cloth stops below it. */ mouthY: number }
   arm: { radius: number; upper: number; fore: number; clawSize: number; claw: ClawStyle }
   leg: { radius: number; thigh: number; shin: number; ankle: number; footLength: number }
   /** The left antenna's path in character space, and its thickness at the base. */
@@ -236,7 +238,7 @@ export class Rig {
       const mesh = new SkinnedMesh(merge(geos), materials[slot])
       mesh.name = `skin:${slot}`
       mesh.castShadow = true
-      mesh.receiveShadow = slot !== 'eye' && slot !== 'glow'
+      mesh.receiveShadow = slot !== 'eye' && slot !== 'eyeR' && slot !== 'glow'
       // It moves with its bones, so its resting bounds say little about where it is.
       mesh.frustumCulled = false
       this.root.add(mesh)
@@ -262,7 +264,7 @@ export class Rig {
     node.position.copy(at).sub(r.position).applyQuaternion(inv)
     node.quaternion.copy(inv).multiply(worldQuaternion)
     this.bone(bone).add(node)
-    this.sockets.set(name, { node, radius, rise })
+    this.sockets.set(name, { node, radius, rise, at: at.clone() })
   }
 
   /** Merge each bone's parts into one mesh per material and add them to the scene graph. */
@@ -271,7 +273,7 @@ export class Rig {
       const mesh = new Mesh(merge(geos), materials[slot])
       mesh.name = `${bone}:${slot}`
       mesh.castShadow = true
-      mesh.receiveShadow = slot !== 'eye' && slot !== 'glow'
+      mesh.receiveShadow = slot !== 'eye' && slot !== 'eyeR' && slot !== 'glow'
       this.bone(bone).add(mesh)
       this.meshes.push(mesh)
     }

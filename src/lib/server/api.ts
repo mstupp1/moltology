@@ -12,6 +12,10 @@ import {
   type EquipSlotId,
   type MoveTarget,
 } from '../chassis-loadout'
+import { ARCADE_GAME_IDS, type ArcadeGameId } from '../arcade'
+import { POKE_ACTION_IDS, type PokeActionId } from '../pokes'
+import { MOLTMATCH_FILTERS, type MoltmatchFilter } from '../moltmatch'
+import type { MoltmatchSwipeDirection } from '../../db/schema'
 import { ACTIVITY_FEED_FILTER_IDS } from '../activity-events'
 import { avatarConfigShape } from '../avatar/config-schema'
 
@@ -57,6 +61,15 @@ export const buyGearFn = createServerFn({ method: 'POST' })
   .handler(async (args) => {
     const { buyGearHandler } = await import('./market')
     return buyGearHandler(args)
+  })
+export const buyBundleFn = createServerFn({ method: 'POST' })
+  .middleware(publicMiddleware)
+  .validator((data: { token?: string; bundleId: string }) =>
+    z.object({ token: z.string().optional(), bundleId: z.string().min(1).max(80) }).parse(data),
+  )
+  .handler(async (args) => {
+    const { buyBundleHandler } = await import('./market')
+    return buyBundleHandler(args)
   })
 export const getOracleSkillsFn = createServerFn({ method: 'POST' })
   .middleware(publicMiddleware)
@@ -142,14 +155,14 @@ export type { ExperimentRow } from './experiments'
 // ============================================================================
 
 export const getPublicChangelogsFn = createServerFn({ method: 'POST' })
-  .middleware(publicMiddleware)
+  .middleware(loggingOnlyMiddleware)
   .handler(async (args) => {
     const { getPublicChangelogsHandler } = await import('./db-services')
     return getPublicChangelogsHandler(args)
   })
 
 export const getChangelogBySlugFn = createServerFn({ method: 'POST' })
-  .middleware(publicMiddleware)
+  .middleware(loggingOnlyMiddleware)
   .validator((data: string) => z.string().min(1).parse(data))
   .handler(async (args) => {
     const { getChangelogBySlugHandler } = await import('./db-services')
@@ -312,14 +325,14 @@ export const deleteAIThreadFn = createServerFn({ method: 'POST' })
   })
 
 export const getBlogPostsFn = createServerFn({ method: 'GET' })
-  .middleware(publicMiddleware)
+  .middleware(loggingOnlyMiddleware)
   .handler(async (args) => {
     const { getBlogPostsHandler } = await import('./db-services')
     return getBlogPostsHandler(args)
   })
 
 export const getBlogPostBySlugFn = createServerFn({ method: 'GET' })
-  .middleware(publicMiddleware)
+  .middleware(loggingOnlyMiddleware)
   .validator((slug: string) => z.string().min(1).parse(slug))
   .handler(async (args) => {
     const { getBlogPostBySlugHandler } = await import('./db-services')
@@ -335,7 +348,7 @@ export const incrementBlogPostViewsFn = createServerFn({ method: 'POST' })
   })
 
 export const getBlogCommentsFn = createServerFn({ method: 'POST' })
-  .middleware(publicMiddleware)
+  .middleware(loggingOnlyMiddleware)
   .validator((data: string | { postId: string; limit?: number; before?: string }) =>
     typeof data === 'string'
       ? data
@@ -378,11 +391,12 @@ export const createBlogCommentFn = createServerFn({ method: 'POST' })
 
 export const getForumCategoryBySlugFn = createServerFn({ method: 'POST' })
   .middleware(publicMiddleware)
-  .validator((data: { slug: string; userId?: string; token?: string }) =>
+  .validator((data: { slug: string; userId?: string; token?: string; publicOnly?: boolean }) =>
     z.object({
       slug: z.string().min(1),
       userId: z.string().optional(),
       token: z.string().optional(),
+      publicOnly: z.boolean().optional(),
     }).parse(data),
   )
   .handler(async (args) => {
@@ -392,11 +406,12 @@ export const getForumCategoryBySlugFn = createServerFn({ method: 'POST' })
 
 export const getForumCategoriesFn = createServerFn({ method: 'POST' })
   .middleware(publicMiddleware)
-  .validator((data?: { userId?: string; token?: string }) =>
+  .validator((data?: { userId?: string; token?: string; publicOnly?: boolean }) =>
     z
       .object({
         userId: z.string().optional(),
         token: z.string().optional(),
+        publicOnly: z.boolean().optional(),
       })
       .optional()
       .parse(data || {}),
@@ -416,6 +431,7 @@ export const getForumTopicsFn = createServerFn({ method: 'POST' })
     offset?: number
     userId?: string
     token?: string
+    publicOnly?: boolean
   }) =>
     z
       .object({
@@ -426,6 +442,7 @@ export const getForumTopicsFn = createServerFn({ method: 'POST' })
         offset: z.number().int().min(0).max(100_000).optional(),
         userId: z.string().optional(),
         token: z.string().optional(),
+        publicOnly: z.boolean().optional(),
       })
       .parse(data)
   )
@@ -441,6 +458,7 @@ export const getForumTopicDetailFn = createServerFn({ method: 'POST' })
     categorySlug?: string
     userId?: string
     token?: string
+    publicOnly?: boolean
     trackView?: boolean
     replySort?: 'oldest' | 'newest' | 'top'
     replyLimit?: number
@@ -451,6 +469,7 @@ export const getForumTopicDetailFn = createServerFn({ method: 'POST' })
         categorySlug: z.string().optional(),
         userId: z.string().optional(),
         token: z.string().optional(),
+        publicOnly: z.boolean().optional(),
         trackView: z.boolean().optional(),
         replySort: z.enum(['oldest', 'newest', 'top']).optional(),
         replyLimit: z.number().int().min(1).max(100).optional(),
@@ -979,7 +998,7 @@ export const getPublicProfileFn = createServerFn({ method: 'POST' })
   })
 
 export const getMemberLoadoutFn = createServerFn({ method: 'POST' })
-  .middleware(publicMiddleware)
+  .middleware(loggingOnlyMiddleware)
   .validator((data: { profileId: string; token?: string; userId?: string }) =>
     z.object({ profileId: z.string().min(1), token: z.string().optional(), userId: z.string().optional() }).parse(data)
   )
@@ -1306,7 +1325,7 @@ export const saveAvatarStillFn = createServerFn({ method: 'POST' })
 
 /** The forum's group photo, and whether this visitor's browser should retake it. */
 export const getCommunityPhotoFn = createServerFn({ method: 'GET' })
-  .middleware(publicMiddleware)
+  .middleware(loggingOnlyMiddleware)
   .handler(async () => {
     const { getCommunityPhotoHandler } = await import('./community-photo')
     return getCommunityPhotoHandler()
@@ -1432,4 +1451,151 @@ export const getOracleCardsFn = createServerFn({ method: 'POST' })
     const { getOracleCardsHandler } = await import('./oracle-content-source')
     const { token, ...refs } = data
     return getOracleCardsHandler(refs, token)
+  })
+
+/* ── Arcade ─────────────────────────────────────────────── */
+
+export type { ArcadeBoard, ArcadeBoardEntry, ArcadeRunResult, ArcadeRunTicket } from './arcade'
+
+const arcadeGameSchema = z.enum(ARCADE_GAME_IDS)
+
+/** A seed for the next run, and a run id when a signed-in member's score will be recorded. */
+export const startArcadeRunFn = createServerFn({ method: 'POST' })
+  .middleware(publicMiddleware)
+  .validator((data: { token?: string; game: ArcadeGameId }) =>
+    z.object({ token: z.string().optional(), game: arcadeGameSchema }).parse(data),
+  )
+  .handler(async (args) => {
+    const { startArcadeRunHandler } = await import('./arcade')
+    return startArcadeRunHandler(args)
+  })
+
+/** Records a finished run's score (checked against its time) and any XP it earns. */
+export const finishArcadeRunFn = createServerFn({ method: 'POST' })
+  .middleware(publicMiddleware)
+  .validator((data: { token?: string; game: ArcadeGameId; runId: string; score: number }) =>
+    z
+      .object({
+        token: z.string().optional(),
+        game: arcadeGameSchema,
+        runId: z.string().uuid(),
+        score: z.number().int().min(0).max(99999),
+      })
+      .parse(data),
+  )
+  .handler(async (args) => {
+    const { finishArcadeRunHandler } = await import('./arcade')
+    return finishArcadeRunHandler(args)
+  })
+
+/** Public: a game's top 10 this week or all time, plus the viewer's own place. */
+export const getArcadeBoardFn = createServerFn({ method: 'POST' })
+  .middleware(publicMiddleware)
+  .validator((data: { token?: string; game: ArcadeGameId; window?: 'week' | 'all' }) =>
+    z
+      .object({ token: z.string().optional(), game: arcadeGameSchema, window: z.enum(['week', 'all']).default('week') })
+      .parse(data),
+  )
+  .handler(async (args) => {
+    const { getArcadeBoardHandler } = await import('./arcade')
+    return getArcadeBoardHandler(args)
+  })
+
+/* ── Pokes ──────────────────────────────────────────────── */
+
+/** Pokes another member with one of the actions in src/lib/pokes.ts; returns the new turn. */
+export const sendPokeFn = createServerFn({ method: 'POST' })
+  .middleware(publicMiddleware)
+  .validator((data: { token?: string; userId?: string; targetId: string; action: PokeActionId }) =>
+    z
+      .object({
+        token: z.string().optional(),
+        userId: z.string().optional(),
+        targetId: z.string().min(1).max(128),
+        action: z.enum(POKE_ACTION_IDS),
+      })
+      .parse(data),
+  )
+  .handler(async (args) => {
+    const { sendPokeHandler } = await import('./pokes')
+    return sendPokeHandler(args)
+  })
+
+/* ── Moltmatch ──────────────────────────────────────────── */
+
+export const getMoltmatchDeckFn = createServerFn({ method: 'POST' })
+  .middleware(publicMiddleware)
+  .validator((data?: {
+    token?: string
+    userId?: string
+    filter?: MoltmatchFilter
+    excludeIds?: string[]
+    limit?: number
+  }) =>
+    z
+      .object({
+        token: z.string().optional(),
+        userId: z.string().optional(),
+        filter: z.enum(MOLTMATCH_FILTERS).optional(),
+        excludeIds: z.array(z.string().min(1).max(128)).max(100).optional(),
+        limit: z.number().int().min(1).max(30).optional(),
+      })
+      .parse(data ?? {}),
+  )
+  .handler(async (args) => {
+    const { getMoltmatchDeckHandler } = await import('./moltmatch')
+    return getMoltmatchDeckHandler(args)
+  })
+
+export const swipeMoltmatchFn = createServerFn({ method: 'POST' })
+  .middleware(publicMiddleware)
+  .validator((data: {
+    targetId: string
+    direction: MoltmatchSwipeDirection
+    token?: string
+    userId?: string
+  }) =>
+    z
+      .object({
+        targetId: z.string().min(1).max(128),
+        direction: z.enum(['like', 'pass', 'super']),
+        token: z.string().optional(),
+        userId: z.string().optional(),
+      })
+      .parse(data),
+  )
+  .handler(async (args) => {
+    const { swipeMoltmatchHandler } = await import('./moltmatch')
+    return swipeMoltmatchHandler(args)
+  })
+
+export const undoMoltmatchSwipeFn = createServerFn({ method: 'POST' })
+  .middleware(publicMiddleware)
+  .validator((data: { targetId: string; token?: string; userId?: string }) =>
+    z
+      .object({
+        targetId: z.string().min(1).max(128),
+        token: z.string().optional(),
+        userId: z.string().optional(),
+      })
+      .parse(data),
+  )
+  .handler(async (args) => {
+    const { undoMoltmatchSwipeHandler } = await import('./moltmatch')
+    return undoMoltmatchSwipeHandler(args)
+  })
+
+export const resetMoltmatchPassesFn = createServerFn({ method: 'POST' })
+  .middleware(publicMiddleware)
+  .validator((data?: { token?: string; userId?: string }) =>
+    z
+      .object({
+        token: z.string().optional(),
+        userId: z.string().optional(),
+      })
+      .parse(data ?? {}),
+  )
+  .handler(async (args) => {
+    const { resetMoltmatchPassesHandler } = await import('./moltmatch')
+    return resetMoltmatchPassesHandler(args)
   })

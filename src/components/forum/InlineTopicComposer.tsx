@@ -10,7 +10,7 @@ import { useHiddenPageAccess } from '@/hooks/useHiddenPageAccess'
 import { isForumStaffBoard } from '@/lib/forum-utils'
 import { HudGhostSkeleton } from '@/components/ui/HudGhostLoader'
 import { useForumAuth } from './ForumShell'
-import { ForumEditor } from '@/components/forum/ForumEditor'
+import { LazyForumEditor as ForumEditor } from '@/components/forum/LazyForumEditor'
 
 export interface InlineTopicComposerHandle {
   expandAndFocus: () => void

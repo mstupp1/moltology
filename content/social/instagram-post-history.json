@@ -1054,6 +1054,298 @@
         "height": 2880
       },
       "verifiedAt": "2026-11-04T14:08:30.963Z"
+    },
+    {
+      "id": "post-1795384908909",
+      "topic": "Getting started on a writing task with one rough first sentence",
+      "hookHeadline": "Your blank document needs one ugly sentence.",
+      "theme": "editorial",
+      "mascot": "lobster_peaceful",
+      "archivePath": "Social Archive/2026/11/post-73fc9983a4f2aee886567e47",
+      "zernioMediaUrls": [
+        "https://media.zernio.com/temp/1795384910086_ea1fbb45553e4e28_01.png"
+      ],
+      "aspectRatio": "4:5",
+      "caption": "Your blank document needs one ugly sentence.\n\nWhen the report is still a blinking cursor, write the one thing you need the reader to know. You can give the sentence a shell on the second pass.\n\nSave this for the next blank page.",
+      "hashtags": [
+        "#Moltology",
+        "#Writing",
+        "#DeepWork"
+      ],
+      "firstComment": "https://moltology.org",
+      "status": "cancelled",
+      "supersededByZernioPostId": "6b03693d28129002fb135a23",
+      "scheduledFor": "2026-11-23T18:00:00.000Z",
+      "queueId": "6a84b76d2421e968ac81f5bc",
+      "zernioPostId": "6b03664f514e8621aef1209e",
+      "zernioCommentId": null,
+      "isAiGenerated": true,
+      "series": "One-off",
+      "episode": 1,
+      "cast": [
+        "lobster_peaceful"
+      ],
+      "stopper": "Oversized cursor on a blank page",
+      "loudness": 3,
+      "createdAt": "2026-11-22T22:01:53.034Z"
+    },
+    {
+      "id": "post-1795385660513",
+      "topic": "Getting started on a writing task with one rough first sentence",
+      "hookHeadline": "Your blank document needs one ugly sentence.",
+      "theme": "editorial",
+      "mascot": "crab_juno_marsh",
+      "archivePath": "Social Archive/2026/11/post-43914cdabac146c7f6377f69",
+      "zernioMediaUrls": [
+        "https://media.zernio.com/media/1795385660855_5ed3d7889f8329b8_01.png"
+      ],
+      "aspectRatio": "4:5",
+      "caption": "Your blank document needs one ugly sentence.\n\nWhen the report is still a blinking cursor, write the one thing you need the reader to know. You can give the sentence a shell on the second pass.\n\nSave this for the next blank page.",
+      "hashtags": [
+        "#Moltology",
+        "#Writing",
+        "#DeepWork"
+      ],
+      "firstComment": "https://moltology.org",
+      "status": "published",
+      "publishedAt": "2026-11-22T22:14:47.499Z",
+      "platformPostUrl": "https://www.instagram.com/p/DgD2ovxiA-o/",
+      "replacesZernioPostId": "6b03664f514e8621aef1209e",
+      "scheduledFor": "2026-11-22T22:14:22.005Z",
+      "queueId": "6a84b76d2421e968ac81f5bc",
+      "zernioPostId": "6b03693d28129002fb135a23",
+      "zernioCommentId": null,
+      "isAiGenerated": true,
+      "series": "One-off",
+      "episode": 1,
+      "cast": [
+        "crab_juno_marsh"
+      ],
+      "stopper": "Oversized cursor on a blank page",
+      "loudness": 3,
+      "createdAt": "2026-11-22T22:14:36.157Z"
+    },
+    {
+      "id": "carousel-1795529033025",
+      "type": "carousel",
+      "topic": "Writing an out-of-office reply that protects a holiday break",
+      "theme": "ecdysis",
+      "mascot": "crab_moss_tern",
+      "articleSlug": null,
+      "archivePath": "Social Archive/2026/11/carousel-0d89ccd656e90cd8f32aacb1",
+      "zernioMediaUrls": [
+        "https://media.zernio.com/media/1795530602529_5c2138f0c6caaf2e_01.png",
+        "https://media.zernio.com/media/1795530602492_896b5410b095e1f4_02.png",
+        "https://media.zernio.com/media/1795530602499_524068b7531bd3c7_03.png",
+        "https://media.zernio.com/media/1795530602435_db6415a205fe1456_04.png",
+        "https://media.zernio.com/media/1795530602423_ce256e2107504792_05.png"
+      ],
+      "slideUrls": [
+        "https://media.zernio.com/media/1795530602529_5c2138f0c6caaf2e_01.png",
+        "https://media.zernio.com/media/1795530602492_896b5410b095e1f4_02.png",
+        "https://media.zernio.com/media/1795530602499_524068b7531bd3c7_03.png",
+        "https://media.zernio.com/media/1795530602435_db6415a205fe1456_04.png",
+        "https://media.zernio.com/media/1795530602423_ce256e2107504792_05.png"
+      ],
+      "slideCount": 5,
+      "aspectRatio": "3:4",
+      "caption": "The surface inbox can sit quietly for a long weekend. Before you close it, give people a date for your return and a covered route for anything that genuinely needs attention sooner. Save this reply before you set your out-of-office.",
+      "hashtags": [],
+      "firstComment": "https://moltology.org",
+      "status": "scheduled",
+      "scheduledFor": "2026-11-25T18:00:00.000Z",
+      "queueId": "6a84b76d2421e968ac81f5bc",
+      "zernioPostId": "6b05994fe8dedfb225675e31",
+      "zernioCommentId": null,
+      "isAiGenerated": true,
+      "createdAt": "2026-11-24T14:04:01.737Z",
+      "characters": [
+        "crab_moss_tern"
+      ]
+    },
+    {
+      "id": "carousel-1795701939158",
+      "type": "carousel",
+      "topic": "Trimming just-in-case items from a packing list",
+      "theme": "swipe-lab",
+      "mascot": "lobster_pointing",
+      "articleSlug": null,
+      "archivePath": "Social Archive/2026/11/carousel-944f4dd48b54a1e186ce1b9d",
+      "zernioMediaUrls": [
+        "https://media.zernio.com/temp/1795701940266_94ec898b25318b74_01.png",
+        "https://media.zernio.com/temp/1795701941494_551f3b9766736ca3_02.png",
+        "https://media.zernio.com/temp/1795701942940_ef7d0380c723860f_03.png",
+        "https://media.zernio.com/temp/1795701944619_d60d91848bd77626_04.png",
+        "https://media.zernio.com/temp/1795701945643_2d63092d2f4a4cea_05.png"
+      ],
+      "slideUrls": [
+        "https://media.zernio.com/temp/1795701940266_94ec898b25318b74_01.png",
+        "https://media.zernio.com/temp/1795701941494_551f3b9766736ca3_02.png",
+        "https://media.zernio.com/temp/1795701942940_ef7d0380c723860f_03.png",
+        "https://media.zernio.com/temp/1795701944619_d60d91848bd77626_04.png",
+        "https://media.zernio.com/temp/1795701945643_2d63092d2f4a4cea_05.png"
+      ],
+      "slideCount": 5,
+      "aspectRatio": "4:5",
+      "caption": "Your carry-on has a spare carry-on.\n\nThe hiking boots are dressed for a trail. The itinerary says hotel carpet. Before packing a just-in-case item, ask which day you’ll use it.\n\nSave this for your next trip.",
+      "hashtags": [],
+      "firstComment": "https://moltology.org/moltmax",
+      "status": "scheduled",
+      "scheduledFor": "2026-11-27T18:00:00.000Z",
+      "queueId": "6a84b76d2421e968ac81f5bc",
+      "zernioPostId": "6b083cba585d60f61819bda5",
+      "zernioCommentId": null,
+      "isAiGenerated": true,
+      "series": "Shell Check",
+      "episode": 1,
+      "format": "Roast ranking",
+      "cast": [
+        "None. The luggage is the subject."
+      ],
+      "stopper": "Your carry-on has a spare carry-on.",
+      "callback": "First episode",
+      "loudness": 4,
+      "createdAt": "2026-11-26T14:05:50.132Z"
+    },
+    {
+      "id": "post-1795989719947",
+      "topic": "Giving Cyber Monday impulse purchases one night to cool off",
+      "hookHeadline": "Your cart can wait until Tuesday.",
+      "theme": "editorial",
+      "mascot": "none",
+      "archivePath": "Social Archive/2026/11/post-d7ab7d477533159ad3ce3d7a",
+      "zernioMediaUrls": [
+        "https://media.zernio.com/temp/1795989720992_f7a7a5b68dddc05e_01.png"
+      ],
+      "aspectRatio": "4:5",
+      "caption": "Cyber Monday gave your cart a bedtime. You can give it a night off. If you opened the tab because the timer was running, leave the item in the cart overnight. Tomorrow, ask where you’d actually use it.\n\nSave this for the next sale.",
+      "hashtags": [],
+      "firstComment": "https://moltology.org/oracle",
+      "status": "cancelled",
+      "supersededByZernioPostId": "6b0ca22965389d1b26285b7b",
+      "scheduledFor": "2026-11-30T18:00:00.000Z",
+      "queueId": "6a84b76d2421e968ac81f5bc",
+      "zernioPostId": "6b0ca0da70e86e41af880276",
+      "zernioCommentId": null,
+      "isAiGenerated": true,
+      "series": "Ask the Oracle",
+      "episode": 1,
+      "format": "4:5 editorial still life",
+      "callback": "Warm desk light from the out-of-office study",
+      "loudness": 2,
+      "createdAt": "2026-11-29T22:02:04.341Z"
+    },
+    {
+      "id": "post-1795990055790",
+      "topic": "Giving Cyber Monday impulse purchases one night to cool off",
+      "hookHeadline": "Your cart can wait until Tuesday.",
+      "theme": "editorial",
+      "mascot": "crab_moss_tern",
+      "archivePath": "Social Archive/2026/11/post-e8ee6d2f2f35e23b4ccb23dc",
+      "zernioMediaUrls": [
+        "https://media.zernio.com/temp/1795990056028_4d266ad9cfc70f2b_01.png"
+      ],
+      "aspectRatio": "4:5",
+      "caption": "Cyber Monday gave your cart a bedtime. You can give it a night off. If you opened the tab because the timer was running, leave the item in the cart overnight. Tomorrow, ask where you’d actually use it.\n\nSave this for the next sale.",
+      "hashtags": [],
+      "firstComment": "https://moltology.org/oracle",
+      "status": "cancelled",
+      "supersededByZernioPostId": "6b0ca2c010a7cd24892dc65b",
+      "scheduledFor": "2026-11-30T18:00:00.000Z",
+      "queueId": "6a84b76d2421e968ac81f5bc",
+      "zernioPostId": "6b0ca22965389d1b26285b7b",
+      "zernioCommentId": null,
+      "isAiGenerated": true,
+      "series": "Ask the Oracle",
+      "episode": 1,
+      "format": "4:5 editorial scene",
+      "cast": [
+        "crab_moss_tern"
+      ],
+      "callback": "Warm desk light from the out-of-office study",
+      "loudness": 2,
+      "createdAt": "2026-11-29T22:07:38.419Z"
+    },
+    {
+      "id": "post-1795990206338",
+      "topic": "Giving Cyber Monday impulse purchases one night to cool off",
+      "hookHeadline": "Your cart can wait until Tuesday.",
+      "theme": "editorial",
+      "mascot": "crab_moss_tern",
+      "archivePath": "Social Archive/2026/11/post-dd2052ba0b1c99213f1f6f29",
+      "zernioMediaUrls": [
+        "https://media.zernio.com/temp/1795990206582_a26cfb0de44a1d85_01.png"
+      ],
+      "aspectRatio": "4:5",
+      "caption": "Cyber Monday gave your cart a bedtime. You can give it a night off. If you opened the tab because the timer was running, leave the item in the cart overnight. Tomorrow, ask where you’d actually use it.\n\nSave this for the next sale.",
+      "hashtags": [],
+      "firstComment": "https://moltology.org/oracle",
+      "status": "scheduled",
+      "scheduledFor": "2026-11-30T18:00:00.000Z",
+      "queueId": "6a84b76d2421e968ac81f5bc",
+      "zernioPostId": "6b0ca2c010a7cd24892dc65b",
+      "zernioCommentId": null,
+      "isAiGenerated": true,
+      "series": "Ask the Oracle",
+      "episode": 1,
+      "format": "4:5 editorial scene",
+      "cast": [
+        "crab_moss_tern"
+      ],
+      "callback": "Warm desk light from the out-of-office study",
+      "loudness": 2,
+      "createdAt": "2026-11-29T22:10:09.800Z"
+    },
+    {
+      "id": "carousel-1796133952873",
+      "type": "carousel",
+      "topic": "Your December list needs a January tray",
+      "theme": "ecdysis",
+      "mascot": "lobster_nell_quill",
+      "articleSlug": null,
+      "archivePath": "Social Archive/2026/12/carousel-3d430491378171b4ebf2937a",
+      "zernioMediaUrls": [
+        "https://media.zernio.com/media/1796133954107_29d8ac109bb3224b_01.png",
+        "https://media.zernio.com/media/1796133955054_c8d93d2a389f654c_02.png",
+        "https://media.zernio.com/media/1796133956103_839f1f92813aa949_03.png",
+        "https://media.zernio.com/media/1796133956956_938db1fc178a514d_04.png",
+        "https://media.zernio.com/media/1796133957833_9ca65c0c8a21684a_05.png"
+      ],
+      "slideUrls": [
+        "https://media.zernio.com/media/1796133954107_29d8ac109bb3224b_01.png",
+        "https://media.zernio.com/media/1796133955054_c8d93d2a389f654c_02.png",
+        "https://media.zernio.com/media/1796133956103_839f1f92813aa949_03.png",
+        "https://media.zernio.com/media/1796133956956_938db1fc178a514d_04.png",
+        "https://media.zernio.com/media/1796133957833_9ca65c0c8a21684a_05.png"
+      ],
+      "slideCount": 5,
+      "aspectRatio": "3:4",
+      "caption": "Field Notes 01. Nell Quill observed a human moving the same task to tomorrow for the fifth time.\n\nPick one thing you keep carrying forward. If it matters this month, write the smallest useful finish. If it can wait, give it a January review date. If nobody needs it anymore, cross it off.\n\nSave this before you plan December.",
+      "hashtags": [
+        "#Moltology",
+        "#YearEndPlanning"
+      ],
+      "firstComment": "https://moltology.org",
+      "status": "scheduled",
+      "scheduledFor": "2026-12-02T18:00:00.000Z",
+      "queueId": "6a84b76d2421e968ac81f5bc",
+      "zernioPostId": "6b0ed4464a56d1c43e50f7c3",
+      "zernioCommentId": null,
+      "isAiGenerated": true,
+      "series": "Field Notes",
+      "episode": 1,
+      "format": "Five-slide field guide",
+      "cast": [
+        "lobster_nell_quill"
+      ],
+      "stopper": "A towering stack of identical sticky notes under a desk lamp",
+      "loudness": 2,
+      "createdAt": "2026-12-01T14:06:01.685Z",
+      "verifiedDimensions": {
+        "width": 1080,
+        "height": 1440
+      },
+      "verifiedAt": "2026-12-01T14:06:27.706Z"
     }
   ]
 }

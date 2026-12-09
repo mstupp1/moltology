@@ -4,6 +4,7 @@
  */
 import { createStage, type Stage } from '../../../src/lib/avatar3d/stage'
 import { timelinePlayer, type AnimationTimeline } from '../../../src/lib/avatar3d/scripted'
+import { preloadTextures, TEXTURE_MARKINGS } from '../../../src/lib/avatar3d/textures'
 
 declare global {
   interface Window {
@@ -20,13 +21,23 @@ let canvas: HTMLCanvasElement | null = null
 
 window.__anim = {
   async setup(timeline, options) {
+    // Shell textures arrive as data URLs (render.ts); load them all before the first frame.
+    await Promise.all(TEXTURE_MARKINGS.map((marking) => preloadTextures({ marking, accessory: 'crown' })))
     canvas = document.createElement('canvas')
     canvas.width = timeline.width
     canvas.height = timeline.height
     canvas.style.width = `${timeline.width}px`
     canvas.style.height = `${timeline.height}px`
     document.body.appendChild(canvas)
-    stage = createStage(canvas, { manual: true, preserveDrawingBuffer: true, pixelRatio: 1, lighting: timeline.lighting ?? 'cinematic', quality: 'high', shadows: options?.shadows })
+    stage = createStage(canvas, {
+      manual: true,
+      preserveDrawingBuffer: true,
+      pixelRatio: 1,
+      lighting: timeline.lighting ?? 'scene',
+      sceneLight: timeline.sceneLight,
+      quality: 'high',
+      shadows: options?.shadows,
+    })
     player = timelinePlayer(stage, timeline)
     await player.ready
   },

@@ -66,6 +66,11 @@ export function startShellCompanion(opts: ShellCompanionOptions): { destroy: () 
   let destroyed = false
   const passed = new Set<Element>()
 
+  const buckets: number[][] = Array.from({ length: LEVELS * 2 + 1 }, () => [])
+  const xs = new Float32Array(POINTS)
+  const ys = new Float32Array(POINTS)
+  const ss = new Float32Array(POINTS)
+
   function setGrowth(next: number) {
     if (next <= grown) return
     for (let i = 0; i < POINTS; i++) {
@@ -95,10 +100,7 @@ export function startShellCompanion(opts: ShellCompanionOptions): { destroy: () 
     ctx!.globalCompositeOperation = 'lighter'
 
     // Outline still to grow, then calcified plates by brightness level.
-    const buckets: number[][] = Array.from({ length: LEVELS * 2 + 1 }, () => [])
-    const xs = new Float32Array(POINTS)
-    const ys = new Float32Array(POINTS)
-    const ss = new Float32Array(POINTS)
+    for (let b = 0; b < buckets.length; b++) buckets[b].length = 0
     for (let i = 0; i < POINTS; i++) {
       const x = shell.x[i], y = shell.y[i], z = shell.z[i]
       const X = cyw * x + syw * z

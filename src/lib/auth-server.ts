@@ -1,6 +1,6 @@
 import { betterAuth } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
-import { jwt, oneTap } from 'better-auth/plugins'
+import { emailOTP, jwt, oneTap } from 'better-auth/plugins'
 import { tanstackStartCookies } from 'better-auth/tanstack-start'
 import { getDb } from '../db'
 import {
@@ -19,13 +19,17 @@ import {
   getGoogleClientCredentials,
   isEmailVerificationEnabled,
   MIN_PASSWORD_LENGTH,
+  SIGN_IN_CODE_ALLOWED_ATTEMPTS,
+  SIGN_IN_CODE_EXPIRES_IN_SECONDS,
+  SIGN_IN_CODE_LENGTH,
 } from './auth-config'
 import { EMAIL_VERIFICATION_COPY } from './auth-email-verification'
-import { sendEmailVerificationEmail } from './server/mail'
+import { sendEmailVerificationEmail, sendSignInCodeEmail } from './server/mail'
+import { SIGN_IN_CODE_COPY, buildSignInCodeUrl } from './auth-sign-in-code'
 import { readSignupTelemetry } from './server/signup-request-state'
 import { confirmSignupMarketing, handleMarketingSignup } from './server/email-opt-in'
 import { persistAdmittedSignup, signupAuthAfterHook, validateSignupUser } from './server/signup-auth'
-import { isVerifiedGoogleSignup, sendWelcomeForVerifiedUser } from './server/welcome-email'
+import { isEmailCodeSignup, isVerifiedGoogleSignup, sendWelcomeForVerifiedUser } from './server/welcome-email'
 
 /**
  * Better Auth `sendVerificationEmail` hook. Throws when Resend did not send
@@ -42,6 +46,29 @@ export async function sendVerificationEmail({
   if (result.sent !== true) {
     throw new Error(EMAIL_VERIFICATION_COPY.sendFailed)
   }
+}
+
+/**
+ * Better Auth emailOTP hook. Only the passwordless "sign-in" code is used; it
+ * signs in existing members and creates new accounts. Throws when Resend did
+ * not send so the form shows an error instead of waiting for an email.
+ */
+export async function sendSignInCode({
+  email,
+  otp,
+  type,
+}: {
+  email: string
+  otp: string
+  type: string
+}): Promise<void> {
+  if (type !== 'sign-in') return
+  const result = await sendSignInCodeEmail({
+    to: email,
+    code: otp,
+    url: buildSignInCodeUrl(getAuthBaseUrl(), email, otp),
+  })
+  if (result.sent !== true) throw new Error(SIGN_IN_CODE_COPY.sendFailed)
 }
 
 function getAuthSecret(): string {
@@ -118,8 +145,11 @@ export const auth = betterAuth({
       jwks: authJwks,
     },
   }),
+  // Passwords stay only for scripted test accounts (dev:verify-login); members
+  // sign in with an email code or Google, and nobody can sign up with a password.
   emailAndPassword: {
     enabled: true,
+    disableSignUp: true,
     minPasswordLength: MIN_PASSWORD_LENGTH,
     autoSignIn: true,
     requireEmailVerification: emailVerificationEnabled,
@@ -189,7 +219,9 @@ export const auth = betterAuth({
             if (telemetry) telemetry.marketingError = true
             console.warn('[marketing] Could not update signup subscription; retry in account settings.')
           }
-          if (isVerifiedGoogleSignup(user, context)) await sendWelcomeForVerifiedUser(user)
+          if (isVerifiedGoogleSignup(user, context) || isEmailCodeSignup(user, context)) {
+            await sendWelcomeForVerifiedUser(user)
+          }
         },
       },
     },
@@ -211,6 +243,15 @@ export const auth = betterAuth({
     // socialProviders.google, then runs the normal OAuth user/link path
     // (signup screening, account-linking rules, new-user hooks).
     oneTap(),
+    // Passwordless email: one email with a 6-digit code and a sign-in button.
+    // Codes are stored hashed; a new request replaces the old code.
+    emailOTP({
+      otpLength: SIGN_IN_CODE_LENGTH,
+      expiresIn: SIGN_IN_CODE_EXPIRES_IN_SECONDS,
+      allowedAttempts: SIGN_IN_CODE_ALLOWED_ATTEMPTS,
+      storeOTP: 'hashed',
+      sendVerificationOTP: sendSignInCode,
+    }),
     tanstackStartCookies(),
   ],
 })

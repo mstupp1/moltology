@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { checkStorePromoFn, createMerchCheckoutSessionFn, getStoreAccessFn, quoteStoreShippingFn } from '@/lib/server/merch-api'
+import { checkStorePromoFn, createMerchCheckoutSessionFn, quoteStoreShippingFn } from '@/lib/server/merch-api'
+import { useStoreAccess } from '@/hooks/useStoreAccess'
 import { getAuthJWTToken } from '@/lib/jwt'
 import { storeDeliverySchema } from '@/lib/store'
 import { formatMerchPrice, type CheckoutLineRequest } from '@/lib/merch'
@@ -8,12 +9,15 @@ import { useOptionalToast } from '@/components/ui/ToastProvider'
 export function DeliveryCheckout({ items, clearCart, testing = false, close }: { items: CheckoutLineRequest[]; clearCart: boolean; testing?: boolean; close: () => void }) {
   const [email, setEmail] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false)
   const [address, setAddress] = useState({ name: '', line1: '', line2: '', city: '', state: '', postalCode: '', country: 'US', phone: '' })
-  const [access, setAccess] = useState<Awaited<ReturnType<typeof getStoreAccessFn>> | null>(null)
+  const accessQuery = useStoreAccess()
+  const access = accessQuery.data ?? null
   const [quote, setQuote] = useState<Awaited<ReturnType<typeof quoteStoreShippingFn>> | null>(null)
   const [promoInput, setPromoInput] = useState(''), [promo, setPromo] = useState<Awaited<ReturnType<typeof checkStorePromoFn>> | null>(null)
   const [promoError, setPromoError] = useState(''), [promoBusy, setPromoBusy] = useState(false)
   const toast = useOptionalToast()
-  useEffect(() => { void getStoreAccessFn().then(setAccess).catch(() => setError('Could not load shipping destinations.')) }, [])
+  useEffect(() => {
+    if (accessQuery.isError) setError('Could not load shipping destinations.')
+  }, [accessQuery.isError])
   const binding = JSON.stringify({ items, address, email })
   useEffect(() => { setQuote(null) }, [binding])
   // The estimate depends on the cart and the once-per-email rule, so check again after either changes.

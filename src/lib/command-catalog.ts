@@ -19,6 +19,7 @@ export type CommandIconId =
   | 'premium'
   | 'pipeline'
   | 'forum'
+  | 'arcade'
   | 'stream'
   | 'landing'
   | 'support'
@@ -43,6 +44,7 @@ export type CommandNavTo =
   | '/character/progress'
   | '/forum'
   | '/forum/$categorySlug'
+  | '/arcade'
   | '/support'
   | '/oracle'
   | '/character'
@@ -162,6 +164,14 @@ export const COMMAND_CATALOG: CommandCatalogItem[] = [
     keywords: ['forum', 'community', 'boards', 'topics', 'posts'],
   },
   {
+    id: 'nav-arcade',
+    label: 'Arcade',
+    category: 'Page',
+    icon: 'arcade',
+    to: '/arcade',
+    keywords: ['arcade', 'games', 'play', 'riptide', 'current runner', 'runner', 'vent hopper', 'hopper', 'reef rush', 'platformer', 'stomp', 'jump', 'bounce', 'climb', 'leaderboard', 'high score', 'swim', 'run'],
+  },
+  {
     id: 'nav-friends',
     label: 'Friends',
     category: 'Page',
@@ -169,6 +179,15 @@ export const COMMAND_CATALOG: CommandCatalogItem[] = [
     to: '/profile',
     search: { tab: 'friends' },
     keywords: ['friends', 'connections', 'people', 'fellows', 'followers', 'activity', 'activity stream', 'stream', 'feed', 'requests'],
+  },
+  {
+    id: 'nav-moltmatch',
+    label: 'Moltmatch',
+    category: 'Page',
+    icon: 'connections',
+    to: '/profile',
+    search: { tab: 'moltmatch' },
+    keywords: ['moltmatch', 'match', 'swipe', 'discover', 'friends', 'tinder'],
   },
   {
     id: 'nav-premium',

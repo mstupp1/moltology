@@ -44,7 +44,7 @@ flowchart TD
     C --> D["Step 4: Stage Markdown Locally in content/news/<slug>.md<br/>(Wire local image paths & Field Telemetry citations)"]
     D --> E["Step 5: Ingest to Neon DB & Upload Images to S3<br/>(npx tsx scripts/ingest.ts content/news/<slug>.md --commit)"]
     E --> F["Step 6: Continuity Ledger Updated & Auto-Committed to Git<br/>(content/news/blog-history.json clean & conflict-free)"]
-    F --> G["Step 7: Modular Companion Social Handoff<br/>(Optional: Carousel, Reel, or Post skills)"]
+    F --> G["Step 7: Optional Companion Social Handoff<br/>(3D Molt Pod clip using animated-lessons)"]
 ```
 
 ---
@@ -81,6 +81,8 @@ News picks the story; search demand picks how we frame and title it. Before draf
 4. **Carry the target query through the dispatch** (see Step 2 §2): it goes in the slug, the subtitle after the colon, the summary, the first tag, and naturally in the body. Never stuff it; once in the opening and once in the what-happened section is plenty.
 5. **Optional manual check:** the script prints a Google Trends compare link. Mention it to the user if relative interest would settle a close call; Google Trends has no free API, so the script doesn't fetch it.
 6. **If a source fails** (rate limit, network), the script reports it and keeps the others. Continue with whatever came back and tell the user which signal was missing.
+
+7. **Benefit topics.** When the story touches one of the 48 benefit angles (focus, energy, investing, community...; `npm run costumes:brief -- --list`), add that page's search phrase to the phrases you test, and link the benefit page once in the body if it is live (the brief says when a page is still a draft). The dispatch keeps the news look; costumes are for social, see [costumes](../../../content/costumes.md).
 
 #### 4. Continuity Check & Slug Deduplication
 * Inspect `content/news/blog-history.json` or check existing slugs in `content/news/` to verify that this topic or slug has not already been published.
@@ -213,44 +215,24 @@ Re-read the full draft and fix every failure. Record in the brief that the pass 
 
 ---
 
-### Step 3: Dynamic Visual Art Direction via ImageGen or Antigravity
+### Step 3: Dynamic visual art direction
 
-Generate all 3 article visuals in **16:9 aspect ratio** using either **ImageGen's built-in `image_gen` tool** or **Antigravity's `generate_image` tool**. Both providers are approved; use the available provider without pausing solely because the other is unavailable.
+Follow the shared [native image provider order](../../../docs/assets-and-media.md#native-image-provider). Generate all three article visuals in **16:9** with one call per asset. Stage the inspected files in the project's ignored `tmp/blog/<slug>/` workspace before wiring local paths into the article.
 
-For ImageGen, follow the installed `imagegen` skill and use the built-in tool by default, with one generation call per asset. Copy selected outputs into the project's ignored `tmp/blog/<slug>/` workspace before wiring local paths into the article. Inspect each asset and verify its aspect ratio. CLI/API fallback requires the user's explicit choice under the imagegen skill.
-
-The examples below show Antigravity syntax; the same art direction applies to ImageGen prompts. Keep heavy images out of tracked `public/` and let the ingestion CLI upload them. Label conceptual supporting figures as illustrations rather than presenting them as documentary evidence.
+Use the same art direction with either provider. Let the ingestion CLI upload the staged files and label conceptual figures as illustrations.
 
 #### 1. Cover Hero Image (16:9)
 * **Standalone 3D Cinematic Render:** Focus on a single heroic subject drawn from the article's theme (e.g. an autonomous quadruped robot at a power plant threshold, an articulated bimanual robotic arm, subsea datacenter pod).
 * **Strict Zero Text Overlay Rule:** Keep completely free of HUD cards, text boxes, badges, or titles.
-```ts
-generate_image({
-  Prompt: 'Cinematic 3D render of an industrial autonomous quadruped inspection robot pausing before a heavy reinforced steel security door inside a modern power station, subtle blue data beacon, dark atmospheric lighting, volumetric god rays, polished concrete reflections, 8k',
-  ImageName: 'hero_cover_<slug>',
-  AspectRatio: '16:9',
-})
-```
+* **Example brief** — An autonomous quadruped inspection robot pausing at a reinforced steel door inside a power station. One subtle blue beacon, atmospheric lighting and reflections on polished concrete.
 
 #### 2. Figure 1: Technical Core / Hardware Macro (16:9)
 * **Macro Hardware / Architecture Focus:** Exploded view, microchip traces, tactile sensor pads, robotic gripper, or access transponder module.
-```ts
-generate_image({
-  Prompt: 'Macro 3D render of articulated bimanual robotic hand with soft tactile sensor fingertip pads delicately grasping a contoured metal panel without leaving a mark, dark glassmorphic substrate, subtle cyan illumination, 8k',
-  ImageName: 'figure1_<slug>',
-  AspectRatio: '16:9',
-})
-```
+* **Example brief** — Macro 3D render of robotic fingertips with soft tactile sensor pads delicately grasping a contoured metal panel under subtle cyan light.
 
 #### 3. Figure 2: Environmental / Collaborative Context (16:9)
 * **Contextual Environment:** The collaborative factory floor, an empty dining room seat, subsea datacenter pod, or quiet personal focus pod.
-```ts
-generate_image({
-  Prompt: 'Cinematic wide 3D render of an industrial automotive logistics training cell with high-density parts cubbies, organized component bins, and sequencing pallets under cool ambient lighting, 8k',
-  ImageName: 'figure2_<slug>',
-  AspectRatio: '16:9',
-})
-```
+* **Example brief** — Wide 3D render of an automotive logistics training cell with organized component bins and sequencing pallets under cool ambient light.
 
 ---
 
@@ -300,18 +282,8 @@ This utility scans all `content/news/*.md` files, extracts frontmatter, and dete
 
 ---
 
-### Step 7: Modular Companion Social Handoff (Optional)
+### Step 7: Optional Companion Social Handoff (3D Only)
 
-Once the blog article is published and committed, you can optionally chain companion social distribution using the article slug (`<slug>`):
+Automated image-only social distribution (`instagram-carousel-creator`, `instagram-post-creator`, `benthic-swipe-lab`) and Gemini Omni reels (`reels-and-shorts-creator`) are paused. Do not auto-chain static posts, carousels, or Omni reels from blog dispatches.
 
-#### 1. Companion Instagram Carousel (5-to-8 Slide Story or Quote Deck)
-```bash
-npm run carousel:create -- --article <slug>
-```
-Follow the `instagram-carousel-creator` skill for reviewed copy, five to eight final slides, shared seasonal treatment and built-in ImageGen artwork. Its three scaffold seeds are not the finished deck; Google Flow is a user-selected alternative.
-
-#### 2. Short-Form Vertical Video (Reels & Shorts)
-* Use `reels-and-shorts-creator` (`npm run reel:create`) with a reviewed script built from one of its video formats. Recurring segments are formats in that skill's library.
-
-#### 3. Lead Magnet Post
-* Use `instagram-post-creator` (`npm run post:create`) to generate a single diagnostic audit or lead magnet card.
+When a published dispatch has a strong, debatable human-workplace or tech hook worth bringing onto social video, optionally hand the angle to **`animated-lessons`** (`npm run anim:create`) as a **3D `Molt Pod` clip** on `podcast-studio`—reusing one of the dispatch's 16:9 native-image-gen figures in `scene.monitorImage` while Juno and Vera argue the thesis—and respect Zernio's 1-upload-per-day YouTube spacing.

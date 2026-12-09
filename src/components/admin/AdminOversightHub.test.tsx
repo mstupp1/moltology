@@ -1,6 +1,6 @@
 import React from 'react'
 import { describe, expect, it, vi, beforeEach } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { AdminAccessGuard } from './AdminAccessGuard'
 import { AdminOversightHub } from './AdminOversightHub'
 import { AdminShell } from './AdminShell'
@@ -9,22 +9,13 @@ const access = { canView: false, pending: false }
 const session = { userId: 'staff-1' as string | null, isPending: false }
 
 vi.mock('@tanstack/react-router', () => ({
-  Link: ({
-    children,
-    to,
-    search,
-    ...rest
-  }: {
-    children: React.ReactNode
+  Link: React.forwardRef<HTMLAnchorElement, React.AnchorHTMLAttributes<HTMLAnchorElement> & {
     to: string
     search?: { tab?: string }
-    'aria-current'?: 'page'
-    'data-testid'?: string
-  }) => (
-    <a href={search?.tab ? `${to}?tab=${search.tab}` : to} aria-current={rest['aria-current']} data-testid={rest['data-testid']}>
-      {children}
-    </a>
-  ),
+    activeOptions?: unknown
+  }>(({ to, search, activeOptions: _activeOptions, ...props }, ref) => (
+    <a ref={ref} href={search?.tab ? `${to}?tab=${search.tab}` : to} {...props} />
+  )),
 }))
 
 vi.mock('@/hooks/useHiddenPageAccess', () => ({
@@ -104,18 +95,20 @@ describe('Admin access and oversight hub', () => {
     expect(screen.getByTestId('admin-oversight-hub')).toBeInTheDocument()
     expect(screen.getByTestId('covenant-watch')).toBeInTheDocument()
     await waitFor(() => {
-      expect(screen.getByText('2')).toBeInTheDocument()
-      expect(screen.getByText('5')).toBeInTheDocument()
-      expect(screen.getByText('Healthy')).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: /Covenant Watch.*2 pending flags/i })).toBeInTheDocument()
+      expect(within(screen.getByRole('group', { name: 'System status' })).getByText('5')).toBeInTheDocument()
+      expect(within(screen.getByRole('group', { name: 'System status' })).getByText('Healthy')).toBeInTheDocument()
     })
 
-    // Tools sit in the header band, so they show alongside whichever tab is open.
-    expect(screen.getByTestId('admin-sectors')).toBeInTheDocument()
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Tools' }), { key: 'Enter' })
+    const tools = await screen.findByTestId('admin-sectors')
+    expect(tools).toHaveAttribute('role', 'menu')
     expect(screen.getByTestId('band-section-watch')).toHaveAttribute('aria-current', 'page')
-    expect(screen.getByRole('link', { name: /Composite Studio/i })).toHaveAttribute('href', '/render/composite')
+    expect(within(tools).getByRole('menuitem', { name: 'Composite Studio' })).toHaveAttribute('href', '/render/composite')
+    expect(within(tools).getByRole('menuitem', { name: 'Oracle MAX' })).toHaveAttribute('href', '/max')
     expect(screen.getByRole('link', { name: /Logic Atlas/i })).toHaveAttribute('href', '/admin?tab=logic')
     expect(screen.queryByRole('link', { name: /Store settings/i })).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Storefront/i })).toHaveAttribute('href', '/store')
+    expect(within(tools).getByRole('menuitem', { name: 'Storefront' })).toHaveAttribute('href', '/store')
   })
 
   it('switches an experiment on for the signed-in admin', async () => {
@@ -142,6 +135,8 @@ describe('Admin access and oversight hub', () => {
     expect(screen.getByTestId('band-section-store')).toHaveAttribute('href', '/admin?tab=store')
     expect(screen.getByTestId('admin-shop')).toBeInTheDocument()
     expect(screen.getByTestId('admin-store-settings')).toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'System status' })).not.toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: /Covenant Watch.*2 pending flags/i })).toBeInTheDocument()
     expect(await screen.findByTestId('admin-purchases-empty')).toHaveTextContent('No Oracle MAX purchases')
   })
 })

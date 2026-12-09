@@ -54,6 +54,8 @@ Open each new reference's `preview.jpg` and fill `analysis` in its `reference.js
 - `copyPattern`: the shape of the words ("question hook, one-line answer, CTA"), not the words.
 - `whyItWorks`, `borrow`, `avoid`, and `startFrom` (closest layout in `content/composite-layouts/` or built-in template).
 
+When a reference comes from one of the benefit-page industries (telehealth, energy drinks, wellness, fashion, fintech, sportswear, AI software, gaming, self-help, social apps), name the matching costume in `startFrom` (for example `costume-can-label.json`) and recreate it with `"costume"` set, so it picks up that costume's fonts, colours and lockup instead of hard-coded values. Costume tokens and rules: [costumes](../../../content/costumes.md).
+
 Work in batches; analysis of ten references is one pass of viewing ten previews.
 
 ## 3. Recreate
@@ -69,7 +71,7 @@ npm run refs -- recreate <id> --guides   # with safe area and layer boxes drawn
 ```
 
 5. Look at `compare.jpg`. Fix the biggest structural gap and render again; two or three rounds is normal. Lint warnings print with each render.
-6. Background plates: if the reference relies on photography or 3D, generate a plate with ImageGen, save it beside the spec and reference it as `"./plate.png"` from `background.image` or an `image` layer. Local files are inlined at render time.
+6. Background plates: if the reference relies on photography or 3D, generate a plate using the [native image provider order](../../../docs/assets-and-media.md#native-image-provider), save it beside the spec and reference it as `"./plate.png"` from `background.image` or an `image` layer. Local files are inlined at render time.
 
 ## 4. Promote and polish
 

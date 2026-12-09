@@ -1,0 +1,161 @@
+{
+  "preparedOn": "2026-12-08",
+  "revision": {
+    "recordedAt": "2026-12-09T00:42:02.191Z",
+    "activeCollections": [
+      "Field essentials",
+      "Desk & rituals"
+    ],
+    "retiredProducts": [
+      {
+        "slug": "crab-logic-sticker-sheet",
+        "devPublished": false,
+        "printfulIgnored": true
+      },
+      {
+        "slug": "molt-pod-studio-print",
+        "devPublished": false,
+        "printfulIgnored": true
+      }
+    ],
+    "notebook": {
+      "title": "Moltology Notebook",
+      "slug": "nightly-molt-notebook",
+      "draftRetailUSD": 26,
+      "printFile": "merch/print/notebook-moltology-v2.png",
+      "printfulSyncProductId": 505899627,
+      "printfulSyncVariantId": 5702715129,
+      "artSources": [
+        "content/brand/synaptic-path/parts/icon.svg",
+        "content/brand/synaptic-path/parts/merch-v2/moltology-stacked-dark.svg"
+      ],
+      "officialPrimary": "images/merch/moltology-notebook-v2.jpg",
+      "cutout": "images/merch/dashboard/2026-12-08/moltology-notebook-v2.png",
+      "cutoutPrompt": "Background extraction from the supplied official Printful photo of the black Moltology Notebook. Remove only the white studio background and the exterior floor shadow, to genuine alpha transparency. Keep the entire object, its exact shape, elastic, edge texture, and the supplied cover artwork unchanged. Preserve the red emblem and the exact text “Moltology” and “THE SYNAPTIC PATH” in the existing typography, scale, and positions. Preserve the original pixels inside the notebook silhouette. Center the full notebook on a square canvas with modest transparent margins.",
+      "verification": "Inspected the new official cover and cutout. The revised print file was active on the original Printful variant, and the revised notebook was listed in development. The notebook retained its two interior photos and its original listing URL."
+    },
+    "productionPublished": false
+  },
+  "treatment": "Evergreen Field Issue. Quiet desk essentials, a cast sticker sheet, and a vintage Molt Pod broadcast print.",
+  "printfulStore": "Manual/API",
+  "developmentSeeded": true,
+  "productionPublished": false,
+  "physicalSamplesReviewed": false,
+  "collections": {
+    "field-essentials": [
+      "moltology-tee",
+      "moltology-hoodie",
+      "moltology-hat",
+      "moltology-tote"
+    ],
+    "desk-and-rituals": [
+      "moltology-desk-mat",
+      "nightly-molt-notebook",
+      "moltology-mug"
+    ],
+    "the-cast": [
+      "crab-logic-sticker-sheet",
+      "molt-pod-studio-print"
+    ]
+  },
+  "printFiles": [
+    {
+      "product": "nightly-molt-notebook",
+      "blank": "JournalBook",
+      "variantId": 16952,
+      "placement": "front",
+      "file": "merch/print/notebook-nightly-molt-v1.png",
+      "size": [
+        900,
+        1500
+      ],
+      "dpi": 300,
+      "draftRetailUSD": 26
+    },
+    {
+      "product": "crab-logic-sticker-sheet",
+      "blank": "Kiss-Cut Sticker Sheet",
+      "variantId": 12917,
+      "placement": "default",
+      "file": "merch/print/sticker-sheet-crab-logic-v2.png",
+      "size": [
+        1750,
+        2482
+      ],
+      "dpi": 300,
+      "draftRetailUSD": 12
+    },
+    {
+      "product": "crab-logic-sticker-sheet",
+      "blank": "Kiss-Cut Sticker Sheet",
+      "variantId": 12917,
+      "placement": "background",
+      "file": "merch/print/sticker-sheet-crab-logic-backing-v1.png",
+      "size": [
+        1822,
+        2554
+      ],
+      "dpi": 300
+    },
+    {
+      "product": "molt-pod-studio-print",
+      "blank": "Enhanced Matte Paper Poster (in)",
+      "variantId": 1349,
+      "placement": "default",
+      "file": "merch/print/poster-molt-pod-studio-v1.png",
+      "size": [
+        3600,
+        4800
+      ],
+      "dpi": 300,
+      "draftRetailUSD": 24
+    }
+  ],
+  "castSourcePrefix": "images/merch/art/field-issue-2026-12/",
+  "castSources": {
+    "juno-wave.png": "juno full wave, signature expression, scale 2",
+    "vera-point.png": "vera full point, signature expression, scale 2",
+    "bo-cheer.png": "bo full cheer, signature expression, scale 2",
+    "otto-flex.png": "otto full flex, signature expression, scale 2",
+    "juno-studio.png": "juno full rest, happy, gaze right, yaw 0.26, scale 3",
+    "vera-studio.png": "vera full shrug, focused, gaze left, yaw -0.28, scale 3"
+  },
+  "productImages": {
+    "nightly-molt-notebook": [
+      "images/merch/nightly-molt-notebook-v1.jpg",
+      "images/merch/library/2026-12-08/notebook-lined-pages.jpg",
+      "images/merch/library/2026-12-08/notebook-inside-pocket.jpg"
+    ],
+    "crab-logic-sticker-sheet": [
+      "images/merch/crab-logic-sticker-sheet-v2.jpg",
+      "images/merch/library/2026-12-08/sticker-sheet-on-desk.jpg"
+    ],
+    "molt-pod-studio-print": [
+      "images/merch/molt-pod-studio-print-v1.jpg",
+      "images/merch/library/2026-12-08/studio-print-on-wall.jpg"
+    ]
+  },
+  "cutoutEdits": {
+    "tool": "Built-in ImageGen",
+    "prompts": {
+      "notebook": "Background extraction for a product catalog cutout. Edit the supplied official Printful product photograph of the Nightly Molt Notebook. Remove only the white studio background and floor shadow to actual alpha transparency. Preserve the entire black textured hardcover, strap, curved corners, angle, proportions, lighting, printed red emblem and exact front wording and line breaks “NIGHTLY MOLT” and “One thing to / leave behind.” Preserve the fine teal contours. Keep the complete product centered with modest transparent margins on a square canvas. Preserve original pixels wherever possible. No additional text, texture, props, shadow, white halo, matte, or visible checkerboard.",
+      "sticker": "Background extraction for a product catalog cutout. Edit the exact supplied official Printful image of a Crab Logic sticker sheet. Remove only the outer white studio background and cast shadow, leaving actual alpha transparency around the complete rectangular cream sheet. Keep that cream backing and its thin border opaque, including all four circular character stickers and all exact text “Crab Logic”, “JUNO”, “VERA”, “BO”, “OTTO”, “MOLTOLOGY”. Maintain the original angles, placement, colors, typography, and exact character designs. Do not redraw the artwork or remove the white outline around any sticker. Center the whole sheet with modest margins on a square transparent canvas. No frame, checkerboard, props or halo.",
+      "poster": "Background extraction for a product catalog cutout. Edit this exact official Printful photo of a flat, unframed Molt Pod Studio poster. Remove only the white studio background and cast shadow outside the poster rectangle, leaving actual alpha transparency. Keep the original rectangular artwork completely intact, including all typography, edge rules, the two characters, their microphones, exact colors, and physical aspect ratio. Do not redraw any part of the poster. Center the complete poster with modest transparent margins on a square canvas. No decorations, frame, checkerboard, halo, texture, or new lighting."
+    },
+    "outputs": {
+      "nightly-molt-notebook": "images/merch/dashboard/2026-12-08/nightly-molt-notebook-v1.png",
+      "crab-logic-sticker-sheet": "images/merch/dashboard/2026-12-08/crab-logic-sticker-sheet-v2.png",
+      "molt-pod-studio-print": "images/merch/dashboard/2026-12-08/molt-pod-studio-print-v1.png"
+    }
+  },
+  "verification": {
+    "printful": "All three sync variants reported synced. All four files reported OK. The notebook front placement was returned as the provider default.",
+    "proofs": "Placed the first row of stickers higher after finding the provider peel borders over the cast names. Verified revised clearance and portrait poster orientation on the official mockups.",
+    "development": "Three products and three available variants matched the catalog and provider IDs on database read-back.",
+    "shipping": "Printful returned STANDARD/USD for all three products in one request to the documented California fixture. Quoted $15.17. No order was placed.",
+    "cutouts": "Inspected all three transparent square cutouts against their official primary images and the store thumbnail backdrop. Primary images remain separate.",
+    "media": "The public media endpoint returned image responses for all four print files, six cast sources, seven product photos, and three cutouts.",
+    "browser": "The signed-in development storefront passed desktop and mobile checks for collection jumps, category filters, product pages, and notebook add-to-cart."
+  },
+  "recordedAt": "2026-12-09T00:25:47.521Z"
+}

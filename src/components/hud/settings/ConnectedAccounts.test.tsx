@@ -77,7 +77,7 @@ describe('ConnectedAccounts', () => {
       expect(screen.getByText('Google')).toBeInTheDocument()
     })
 
-    expect(screen.getByText('Email and password')).toBeInTheDocument()
+    expect(screen.getByText('Email code')).toBeInTheDocument()
     expect(screen.getAllByText('Connected').length).toBeGreaterThanOrEqual(2)
 
     fireEvent.click(screen.getByRole('button', { name: /disconnect google/i }))

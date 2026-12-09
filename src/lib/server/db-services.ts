@@ -7,7 +7,7 @@ import {
   DISABLED_REMOTE_INBOX_MARK_READ,
   isRemoteInboxEnabled,
 } from '../notifications-refresh'
-import { changelogs, profiles, users, userStats, routines, routineCompletions, routineDaySummaries, routineStreakCarries, practiceDaySchedules, blogPosts, blogComments, forumCategories, forumTopics, forumPosts, forumVotes, forumReports, forumTopicVisits, forumBoardVisits, leads, equipmentCatalog, userGearItems, friendRequests, friendships, suggestionDismissals, memberBonds, notifications, xpTransactions, type NotificationKind, type NotificationPayload } from '../../db/schema'
+import { changelogs, profiles, users, userStats, routines, routineCompletions, routineDaySummaries, routineStreakCarries, practiceDaySchedules, blogPosts, blogComments, forumCategories, forumTopics, forumPosts, forumVotes, forumReports, forumTopicVisits, forumBoardVisits, leads, userGearItems, friendRequests, friendships, suggestionDismissals, memberBonds, notifications, xpTransactions, type NotificationKind, type NotificationPayload } from '../../db/schema'
 import { getDb } from '../../db'
 import { eq, desc, like, or, sql, and, asc, ne, ilike, inArray, notInArray, isNull, getTableColumns } from 'drizzle-orm'
 import { union } from 'drizzle-orm/pg-core'
@@ -16,7 +16,9 @@ import { MAX_PAGE_SIZE, PAGE_SIZES, clampOffset, clampPageSize, nextOffsetFor, t
 import { olderThanRow } from './keyset'
 import type { ChangelogEntry } from '../changelogs-data'
 import { tryCheckGemMilestones } from './gems'
-import { STARTER_EQUIPMENT_CATALOG_IDS } from '../equipment-seed-data'
+import { getPokeState } from './pokes'
+import { GEAR_CATALOG, STARTER_EQUIPMENT_CATALOG_IDS, gearCatalogRow } from '../equipment-seed-data'
+import { ensureGearCatalog } from './gear-catalog'
 import { guestStarterItems } from '../guest-character'
 import { resolveWriteAuth } from './write-auth'
 import { ensureUserProfile } from '../user-sync'
@@ -172,7 +174,7 @@ import {
 } from '../forum-replies'
 
 /** Public render data contains visuals only, never inventory instances or vault contents. */
-const publicAvatarConfig = sql<LobsterAvatarConfig | null>`CASE WHEN ${profiles.avatarConfig} IS NULL THEN NULL ELSE (${profiles.avatarConfig} - 'accessory' - 'claws' - 'equipment') || jsonb_build_object('equipment', CASE WHEN ${profiles.equipmentVersion} = 1 THEN ${profiles.equippedAppearance} ELSE '{}'::jsonb END) END`
+export const publicAvatarConfig = sql<LobsterAvatarConfig | null>`CASE WHEN ${profiles.avatarConfig} IS NULL THEN NULL ELSE (${profiles.avatarConfig} - 'accessory' - 'claws' - 'equipment') || jsonb_build_object('equipment', CASE WHEN ${profiles.equipmentVersion} = 1 THEN ${profiles.equippedAppearance} ELSE '{}'::jsonb END) END`
 function withCharacterAppearance<
   T extends { avatarConfig?: unknown; equipmentVersion?: number; equippedAppearance?: unknown },
 >(profile: T) {
@@ -985,9 +987,10 @@ export interface ForumPostEntry {
  * context has no user — the same path vote writes already take.
  */
 async function resolveForumReaderId(
-  data?: { userId?: string; token?: string } | null,
+  data?: { userId?: string; token?: string; publicOnly?: boolean } | null,
   context?: ServerFnContext,
 ): Promise<string | null> {
+  if (data?.publicOnly === true) return null
   const auth = await resolveWriteAuth({ data, context, requireAuth: false })
   return auth?.userId ?? null
 }
@@ -1709,19 +1712,21 @@ export const getForumTopicDetailHandler = async ({ data, context }: ServerFnArgs
           .catch((err: any) => console.warn('[getForumTopicDetailFn] View count update error:', err))
       }
 
-      const replyPage = await loadForumReplyPage(dbClient, t.id, {
-        sort: replySort,
-        offset: 0,
-        limit: replyLimit,
-      })
+      const [replyPage, votedTopicIds] = await Promise.all([
+        loadForumReplyPage(dbClient, t.id, {
+          sort: replySort,
+          offset: 0,
+          limit: replyLimit,
+        }),
+        currentUserId
+          ? fetchVotedTopicIds(dbClient, currentUserId, [t.id])
+          : Promise.resolve(new Set<string>()),
+        currentUserId
+          ? persistForumTopicVisit(dbClient, currentUserId, t.id, t.categoryId)
+          : Promise.resolve(),
+      ])
 
-      if (currentUserId) {
-        await persistForumTopicVisit(dbClient, currentUserId, t.id, t.categoryId)
-      }
-
-      const topicVoted = currentUserId
-        ? (await fetchVotedTopicIds(dbClient, currentUserId, [t.id])).has(t.id)
-        : false
+      const topicVoted = votedTopicIds.has(t.id)
 
       return {
         topic: {
@@ -1767,6 +1772,45 @@ export const getForumTopicDetailHandler = async ({ data, context }: ServerFnArgs
   }
 }
 
+
+/** Lean public forum board slugs and non-deleted topic sitemap rows. */
+export async function loadForumSitemapData(maxTopics = 500, dbClient: Db = getDb()): Promise<{
+  categories: Array<{ slug: string }>
+  topics: Array<{
+    slug: string
+    categorySlug: string | null
+    lastReplyAt: string | null
+    updatedAt: string | null
+    createdAt: string | null
+  }>
+}> {
+  const [categories, topics] = await Promise.all([
+    dbClient.select({ slug: forumCategories.slug }).from(forumCategories),
+    dbClient
+      .select({
+        slug: forumTopics.slug,
+        categorySlug: forumCategories.slug,
+        lastReplyAt: forumTopics.lastReplyAt,
+        updatedAt: forumTopics.updatedAt,
+        createdAt: forumTopics.createdAt,
+      })
+      .from(forumTopics)
+      .leftJoin(forumCategories, eq(forumTopics.categoryId, forumCategories.id))
+      .where(isNull(forumTopics.deletedAt))
+      .orderBy(desc(forumTopics.lastReplyAt), desc(forumTopics.createdAt))
+      .limit(maxTopics),
+  ])
+  return {
+    categories,
+    topics: topics.map((row) => ({
+      slug: row.slug,
+      categorySlug: row.categorySlug ?? null,
+      lastReplyAt: toForumIso(row.lastReplyAt),
+      updatedAt: toForumIso(row.updatedAt),
+      createdAt: toForumIso(row.createdAt),
+    })),
+  }
+}
 
 export interface CreateForumTopicInput {
   categoryId: string
@@ -1827,7 +1871,7 @@ export const createForumTopicHandler = async ({ data, context }: ServerFnArgs<Cr
     handle: userProfile?.handle,
     larvaId: userProfile?.larvaId,
   })
-  const authorAvatar = (payload as any)?.image || '/images/stage1_larva.png'
+  const authorAvatar = '/images/stage1_larva.png'
   const authorStage = userProfile?.stage ?? 1
 
   // Generate clean unique slug
@@ -1956,7 +2000,7 @@ export const createForumPostHandler = async ({ data, context }: ServerFnArgs<Cre
     handle: userProfile?.handle,
     larvaId: userProfile?.larvaId,
   })
-  const authorAvatar = (payload as any)?.image || '/images/stage1_larva.png'
+  const authorAvatar = '/images/stage1_larva.png'
   const authorStage = userProfile?.stage ?? 1
 
   const [topicExists] = await dbClient
@@ -2261,7 +2305,7 @@ export const updateForumTopicHandler = async ({
   }
 
   const [userProfile] = await dbClient
-    .select({ handle: profiles.handle })
+    .select({ handle: profiles.handle, avatarConfig: publicAvatarConfig })
     .from(profiles)
     .where(eq(profiles.id, userId))
     .limit(1)
@@ -2276,6 +2320,7 @@ export const updateForumTopicHandler = async ({
     authorName: updated.authorName,
     authorHandle: userProfile?.handle?.trim() || null,
     authorAvatar: updated.authorAvatar,
+    authorAvatarConfig: userProfile?.avatarConfig ?? null,
     authorStage: updated.authorStage,
     title: updated.title,
     slug: updated.slug,
@@ -2372,7 +2417,7 @@ export const updateForumPostHandler = async ({
   }
 
   const [userProfile] = await dbClient
-    .select({ handle: profiles.handle })
+    .select({ handle: profiles.handle, avatarConfig: publicAvatarConfig })
     .from(profiles)
     .where(eq(profiles.id, userId))
     .limit(1)
@@ -2385,6 +2430,7 @@ export const updateForumPostHandler = async ({
     authorName: updated.authorName,
     authorHandle: userProfile?.handle?.trim() || null,
     authorAvatar: updated.authorAvatar,
+    authorAvatarConfig: userProfile?.avatarConfig ?? null,
     authorStage: updated.authorStage,
     content: updated.content,
     upvotes: updated.upvotes,
@@ -2434,7 +2480,7 @@ export const deleteForumTopicHandler = async ({
 
   const cat = await loadTopicCategory(dbClient, updated.categoryId)
   const [userProfile] = await dbClient
-    .select({ handle: profiles.handle })
+    .select({ handle: profiles.handle, avatarConfig: publicAvatarConfig })
     .from(profiles)
     .where(eq(profiles.id, userId))
     .limit(1)
@@ -2449,6 +2495,7 @@ export const deleteForumTopicHandler = async ({
     authorName: updated.authorName,
     authorHandle: userProfile?.handle?.trim() || null,
     authorAvatar: updated.authorAvatar,
+    authorAvatarConfig: userProfile?.avatarConfig ?? null,
     authorStage: updated.authorStage,
     title: updated.title,
     slug: updated.slug,
@@ -2504,7 +2551,7 @@ export const deleteForumPostHandler = async ({
     .returning()
 
   const [userProfile] = await dbClient
-    .select({ handle: profiles.handle })
+    .select({ handle: profiles.handle, avatarConfig: publicAvatarConfig })
     .from(profiles)
     .where(eq(profiles.id, userId))
     .limit(1)
@@ -2517,6 +2564,7 @@ export const deleteForumPostHandler = async ({
     authorName: updated.authorName,
     authorHandle: userProfile?.handle?.trim() || null,
     authorAvatar: updated.authorAvatar,
+    authorAvatarConfig: userProfile?.avatarConfig ?? null,
     authorStage: updated.authorStage,
     content: visibleForumContent(updated.content, updated.deletedAt),
     upvotes: updated.upvotes,
@@ -2778,20 +2826,43 @@ export const listForumReportsHandler = async ({
 
   const topicIds = [...new Set(reports.map((row) => row.topicId).filter((id): id is string => Boolean(id)))]
   const reporterIds = [...new Set(reports.map((row) => row.reporterId))]
+  const postIds = [...new Set(reports.map((row) => row.postId).filter((id): id is string => Boolean(id)))]
 
-  const topicRows = topicIds.length
-    ? await dbClient
-        .select({
-          id: forumTopics.id,
-          title: forumTopics.title,
-          slug: forumTopics.slug,
-          categoryId: forumTopics.categoryId,
-          deletedAt: forumTopics.deletedAt,
-          content: forumTopics.content,
-        })
-        .from(forumTopics)
-        .where(inArray(forumTopics.id, topicIds))
-    : []
+  const [topicRows, reporterRows, postRows] = await Promise.all([
+    topicIds.length
+      ? dbClient
+          .select({
+            id: forumTopics.id,
+            title: forumTopics.title,
+            slug: forumTopics.slug,
+            categoryId: forumTopics.categoryId,
+            deletedAt: forumTopics.deletedAt,
+            content: forumTopics.content,
+          })
+          .from(forumTopics)
+          .where(inArray(forumTopics.id, topicIds))
+      : Promise.resolve([]),
+    reporterIds.length
+      ? dbClient
+          .select({
+            id: profiles.id,
+            handle: profiles.handle,
+            larvaId: profiles.larvaId,
+          })
+          .from(profiles)
+          .where(inArray(profiles.id, reporterIds))
+      : Promise.resolve([]),
+    postIds.length
+      ? dbClient
+          .select({
+            id: forumPosts.id,
+            deletedAt: forumPosts.deletedAt,
+            content: forumPosts.content,
+          })
+          .from(forumPosts)
+          .where(inArray(forumPosts.id, postIds))
+      : Promise.resolve([]),
+  ])
 
   const categoryIds = [...new Set(topicRows.map((row) => row.categoryId))]
   const categoryRows = categoryIds.length
@@ -2804,32 +2875,9 @@ export const listForumReportsHandler = async ({
         .where(inArray(forumCategories.id, categoryIds))
     : []
 
-  const reporterRows = reporterIds.length
-    ? await dbClient
-        .select({
-          id: profiles.id,
-          handle: profiles.handle,
-          larvaId: profiles.larvaId,
-        })
-        .from(profiles)
-        .where(inArray(profiles.id, reporterIds))
-    : []
-
   const topicsById = new Map(topicRows.map((row) => [row.id, row]))
   const categoriesById = new Map(categoryRows.map((row) => [row.id, row]))
   const reportersById = new Map(reporterRows.map((row) => [row.id, row]))
-
-  const postIds = [...new Set(reports.map((row) => row.postId).filter((id): id is string => Boolean(id)))]
-  const postRows = postIds.length
-    ? await dbClient
-        .select({
-          id: forumPosts.id,
-          deletedAt: forumPosts.deletedAt,
-          content: forumPosts.content,
-        })
-        .from(forumPosts)
-        .where(inArray(forumPosts.id, postIds))
-    : []
   const postsById = new Map(postRows.map((row) => [row.id, row]))
 
   return reports.map((row) => {
@@ -4039,10 +4087,14 @@ export const getActivityFeedHandler = async ({
 
 function toGearState(row: typeof userGearItems.$inferSelect): GearItemState {
   const look = isLookSlot(row.equippedSlot) ? row.equippedSlot : null
+  let equippedSlot = look ? null : normalizeEquipSlot(row.equippedSlot as EquipSlotId | 'claws' | null)
+  if (equippedSlot === 'head' && gearCatalogRow(row.catalogItemId)?.category === 'face') {
+    equippedSlot = 'face'
+  }
   return {
     id: row.id,
     catalogItemId: row.catalogItemId,
-    equippedSlot: look ? null : normalizeEquipSlot(row.equippedSlot as EquipSlotId | 'claws' | null),
+    equippedSlot,
     vaultIndex: row.vaultIndex ?? null,
     lookSlot: look,
   }
@@ -4053,18 +4105,16 @@ async function loadChassisPayload(dbClient: Db, userId: string): Promise<Chassis
   // One statement gives config, revision, and owned placements the same MVCC snapshot.
   // Separate concurrent SELECTs could pair a newer revision with older equipment.
   const result = await dbClient.execute<{
-    catalog: (typeof equipmentCatalog.$inferSelect)[]
     items: (typeof userGearItems.$inferSelect)[]
     profile: typeof profiles.$inferSelect
     unlocks: string[]
     stats: { moltmaxDimensionScores: Record<string, number> | null; moltmaxCompletedAt: string | null } | null
   }>(sql`SELECT
-    (SELECT COALESCE(jsonb_agg(c ORDER BY c."sortOrder"), '[]'::jsonb) FROM public.equipment_catalog c) AS catalog,
     (SELECT COALESCE(jsonb_agg(g ORDER BY g.id), '[]'::jsonb) FROM public.user_gear_items g WHERE g."userId"=${userId}) AS items,
     (SELECT to_jsonb(p) FROM public.profiles p WHERE p.id=${userId}) AS profile,
     (SELECT COALESCE(jsonb_agg(u."catalogItemId"), '[]'::jsonb) FROM public.gear_unlocks u WHERE u."userId"=${userId}) AS unlocks,
     (SELECT jsonb_build_object('moltmaxDimensionScores', s."moltmaxDimensionScores", 'moltmaxCompletedAt', s."moltmaxCompletedAt") FROM public.user_stats s WHERE s."userId"=${userId}) AS stats`)
-  const { catalog: catalogRows, items: gearRows, profile, unlocks, stats } = result.rows[0]
+  const { items: gearRows, profile, unlocks, stats } = result.rows[0]
   const items = gearRows.map(toGearState)
   // Everyone, admins included, wears what they own: the starter set, anything unlocked, and anything already placed.
   const owned = new Set<string>([
@@ -4072,10 +4122,7 @@ async function loadChassisPayload(dbClient: Db, userId: string): Promise<Chassis
     ...(unlocks ?? []),
     ...items.map((i) => i.catalogItemId),
   ])
-  const catalog = catalogRows
-    .filter((c) => c.kind !== 'cosmetic' && getEquipmentVisual(c.appearanceKey || c.slug))
-    .filter((c) => owned.has(c.id))
-    .map(toCatalogRef)
+  const catalog = GEAR_CATALOG.filter((c) => owned.has(c.id) && getEquipmentVisual(c.appearanceKey || c.slug)).map(toCatalogRef)
   return {
     catalog,
     items,
@@ -4115,6 +4162,7 @@ async function applyAdminGearChanges(
     await dbClient
       .delete(userGearItems)
       .where(and(eq(userGearItems.userId, userId), inArray(userGearItems.id, released)))
+  if (grants.length) await ensureGearCatalog(dbClient)
   if (grants.length)
     await dbClient
       .insert(userGearItems)
@@ -4196,14 +4244,7 @@ export async function saveCharacterHandler({ data, context }: ServerFnArgs<SaveC
  */
 async function loadGuestChassisPayload(dbClient: Db): Promise<ChassisLoadoutPayload> {
   const owned = new Set(STARTER_EQUIPMENT_CATALOG_IDS)
-  const rows = await dbClient
-    .select()
-    .from(equipmentCatalog)
-    .where(inArray(equipmentCatalog.id, [...owned]))
-    .orderBy(asc(equipmentCatalog.sortOrder))
-  const catalog = rows
-    .filter((c) => c.kind !== 'cosmetic' && getEquipmentVisual(c.appearanceKey || c.slug))
-    .map(toCatalogRef)
+  const catalog = GEAR_CATALOG.filter((c) => owned.has(c.id) && getEquipmentVisual(c.appearanceKey || c.slug)).map(toCatalogRef)
   const listed = new Set(catalog.map((c) => c.id))
   const items = guestStarterItems().filter((i) => listed.has(i.catalogItemId))
   return {
@@ -4304,17 +4345,12 @@ async function loadMemberEquippedLoadout(dbClient: Db, targetUserId: string) {
   const vectorBase = resolveVectorBase(stats, targetUserId)
   if (owner?.version !== 1)
     return { catalog: [], items: [], totals: computeLoadoutTotals([], new Map()), vectorBase }
-  const catalogRows = await dbClient
-    .select()
-    .from(equipmentCatalog)
-    .orderBy(asc(equipmentCatalog.sortOrder))
-
   const gearRows = await dbClient
     .select()
     .from(userGearItems)
     .where(eq(userGearItems.userId, targetUserId))
 
-  const catalog = catalogRows.map(toCatalogRef)
+  const catalog = GEAR_CATALOG.map(toCatalogRef)
   const items = gearRows.map(toGearState).filter((item) => item.equippedSlot != null)
   const catalogById = new Map(catalog.map((c) => [c.id, c]))
   const totals = computeLoadoutTotals(items, catalogById)
@@ -4327,7 +4363,7 @@ async function loadMemberEquippedLoadout(dbClient: Db, targetUserId: string) {
   }
 }
 
-async function resolveRelationship(
+export async function resolveRelationship(
   dbClient: Db,
   viewerId: string,
   targetId: string
@@ -4489,7 +4525,7 @@ export async function recordForumReplyNotifications(
   return written
 }
 
-async function insertNotification(
+export async function insertNotification(
   dbClient: Db,
   input: {
     userId: string
@@ -4565,6 +4601,7 @@ export const getPublicProfileHandler = async ({
   const { relationship, pendingRequestId } = auth
     ? await resolveRelationship(dbClient, auth.userId, profile.id)
     : { relationship: 'none' as const, pendingRequestId: null }
+  const poke = auth && auth.userId !== profile.id ? await getPokeState(dbClient, auth.userId, profile.id) : undefined
 
   const displayName = resolveMemberPublicName({
     userId: profile.id,
@@ -4676,6 +4713,7 @@ export const getPublicProfileHandler = async ({
     referredBy,
     bonds,
     isPremium: profile.isPremium === true,
+    ...(poke ? { poke } : {}),
   }
 }
 
@@ -4766,6 +4804,110 @@ export const searchMembersHandler = async ({
 }
 
 
+export async function createPendingFriendRequest(
+  dbClient: Db,
+  sender: { id: string; larvaId?: string | null; handle?: string | null },
+  recipientId: string,
+): Promise<{ requestId: string; status: 'pending' }> {
+  const [created] = await dbClient
+    .insert(friendRequests)
+    .values({
+      senderId: sender.id,
+      recipientId,
+      status: 'pending',
+    })
+    .returning()
+
+  const copy = presentFriendNotification('friend_request', {
+    userId: sender.id,
+    handle: sender.handle,
+    larvaId: sender.larvaId,
+  })
+  await insertNotification(dbClient, {
+    userId: recipientId,
+    kind: 'friend_request',
+    actorUserId: sender.id,
+    title: copy.title,
+    detail: copy.detail,
+    payload: { requestId: created.id, profileId: sender.id },
+    sourceKey: friendRequestSourceKey(created.id),
+  })
+
+  return { requestId: created.id, status: 'pending' }
+}
+
+export async function acceptPendingFriendRequest(
+  dbClient: Db,
+  request: { id: string; senderId: string; recipientId: string },
+  actor?: { id: string; larvaId?: string | null; handle?: string | null } | null,
+): Promise<void> {
+  await dbClient
+    .update(friendRequests)
+    .set({ status: 'accepted', respondedAt: new Date() })
+    .where(eq(friendRequests.id, request.id))
+
+  const resolvedActor =
+    actor ??
+    (
+      await dbClient
+        .select({ id: profiles.id, larvaId: profiles.larvaId, handle: profiles.handle })
+        .from(profiles)
+        .where(eq(profiles.id, request.recipientId))
+        .limit(1)
+    )[0]
+
+  const [userAId, userBId] = normalizeFriendPair(request.senderId, request.recipientId)
+  await dbClient
+    .insert(friendships)
+    .values({ userAId, userBId })
+    .onConflictDoNothing()
+  await Promise.all([userAId, userBId].map((id) => tryCheckGemMilestones(dbClient, id)))
+
+  const copy = presentFriendNotification('friend_accepted', {
+    userId: request.recipientId,
+    handle: resolvedActor?.handle,
+    larvaId: resolvedActor?.larvaId,
+  })
+  await insertNotification(dbClient, {
+    userId: request.senderId,
+    kind: 'friend_accepted',
+    actorUserId: request.recipientId,
+    title: copy.title,
+    detail: copy.detail,
+    payload: { requestId: request.id, profileId: request.recipientId },
+    sourceKey: friendAcceptedSourceKey(request.id),
+  })
+
+  try {
+    const [sender] = await dbClient
+      .select({ id: profiles.id, larvaId: profiles.larvaId, handle: profiles.handle })
+      .from(profiles)
+      .where(eq(profiles.id, request.senderId))
+      .limit(1)
+    if (sender) {
+      await recordConnectionAcceptedEvents(
+        dbClient,
+        { id: request.recipientId, handle: resolvedActor?.handle, larvaId: resolvedActor?.larvaId },
+        { id: sender.id, handle: sender.handle, larvaId: sender.larvaId }
+      )
+    }
+  } catch (err) {
+    console.warn('[acceptPendingFriendRequest] Activity persist error:', err)
+  }
+
+  // Mark the recipient's actionable notification as read
+  await dbClient
+    .update(notifications)
+    .set({ readAt: new Date() })
+    .where(
+      and(
+        eq(notifications.userId, request.recipientId),
+        eq(notifications.sourceKey, friendRequestSourceKey(request.id)),
+        isNull(notifications.readAt)
+      )
+    )
+}
+
 export const sendFriendRequestHandler = async ({
   data,
   context,
@@ -4796,31 +4938,11 @@ export const sendFriendRequestHandler = async ({
     .where(eq(profiles.id, auth.userId))
     .limit(1)
 
-  const [created] = await auth.dbClient
-    .insert(friendRequests)
-    .values({
-      senderId: auth.userId,
-      recipientId: data.recipientId,
-      status: 'pending',
-    })
-    .returning()
-
-  const copy = presentFriendNotification('friend_request', {
-    userId: auth.userId,
-    handle: sender?.handle,
-    larvaId: sender?.larvaId,
-  })
-  await insertNotification(auth.dbClient, {
-    userId: data.recipientId,
-    kind: 'friend_request',
-    actorUserId: auth.userId,
-    title: copy.title,
-    detail: copy.detail,
-    payload: { requestId: created.id, profileId: auth.userId },
-    sourceKey: friendRequestSourceKey(created.id),
-  })
-
-  return { requestId: created.id, status: created.status as string }
+  return createPendingFriendRequest(
+    auth.dbClient,
+    { id: auth.userId, handle: sender?.handle, larvaId: sender?.larvaId },
+    data.recipientId,
+  )
 }
 
 
@@ -4847,11 +4969,6 @@ export const respondFriendRequestHandler = async ({
   }
 
   const nextStatus = data.action === 'accept' ? 'accepted' : 'rejected'
-  await auth.dbClient
-    .update(friendRequests)
-    .set({ status: nextStatus, respondedAt: new Date() })
-    .where(eq(friendRequests.id, request.id))
-
   const [actor] = await auth.dbClient
     .select({ id: profiles.id, larvaId: profiles.larvaId, handle: profiles.handle })
     .from(profiles)
@@ -4859,60 +4976,29 @@ export const respondFriendRequestHandler = async ({
     .limit(1)
 
   if (data.action === 'accept') {
-    const [userAId, userBId] = normalizeFriendPair(request.senderId, request.recipientId)
-    await auth.dbClient
-      .insert(friendships)
-      .values({ userAId, userBId })
-      .onConflictDoNothing()
-    await Promise.all([userAId, userBId].map((id) => tryCheckGemMilestones(auth.dbClient, id)))
-
-    const copy = presentFriendNotification('friend_accepted', {
-      userId: auth.userId,
-      handle: actor?.handle,
-      larvaId: actor?.larvaId,
-    })
-    await insertNotification(auth.dbClient, {
-      userId: request.senderId,
-      kind: 'friend_accepted',
-      actorUserId: auth.userId,
-      title: copy.title,
-      detail: copy.detail,
-      payload: { requestId: request.id, profileId: auth.userId },
-      sourceKey: friendAcceptedSourceKey(request.id),
-    })
-
-    try {
-      const [sender] = await auth.dbClient
-        .select({ id: profiles.id, larvaId: profiles.larvaId, handle: profiles.handle })
-        .from(profiles)
-        .where(eq(profiles.id, request.senderId))
-        .limit(1)
-      if (sender) {
-        await recordConnectionAcceptedEvents(
-          auth.dbClient,
-          { id: auth.userId, handle: actor?.handle, larvaId: actor?.larvaId },
-          { id: sender.id, handle: sender.handle, larvaId: sender.larvaId }
-        )
-      }
-    } catch (err) {
-      console.warn('[respondFriendRequestFn] Activity persist error:', err)
-    }
-  } else {
-    const copy = presentFriendNotification('friend_rejected', {
-      userId: auth.userId,
-      handle: actor?.handle,
-      larvaId: actor?.larvaId,
-    })
-    await insertNotification(auth.dbClient, {
-      userId: request.senderId,
-      kind: 'friend_rejected',
-      actorUserId: auth.userId,
-      title: copy.title,
-      detail: copy.detail,
-      payload: { requestId: request.id, profileId: auth.userId },
-      sourceKey: friendRejectedSourceKey(request.id),
-    })
+    await acceptPendingFriendRequest(auth.dbClient, request, actor)
+    return { requestId: request.id, status: nextStatus }
   }
+
+  await auth.dbClient
+    .update(friendRequests)
+    .set({ status: nextStatus, respondedAt: new Date() })
+    .where(eq(friendRequests.id, request.id))
+
+  const copy = presentFriendNotification('friend_rejected', {
+    userId: auth.userId,
+    handle: actor?.handle,
+    larvaId: actor?.larvaId,
+  })
+  await insertNotification(auth.dbClient, {
+    userId: request.senderId,
+    kind: 'friend_rejected',
+    actorUserId: auth.userId,
+    title: copy.title,
+    detail: copy.detail,
+    payload: { requestId: request.id, profileId: auth.userId },
+    sourceKey: friendRejectedSourceKey(request.id),
+  })
 
   // Mark the recipient's actionable notification as read
   await auth.dbClient
@@ -5047,7 +5133,7 @@ export const listConnectionsHandler = async ({
   const friendsLimit = clampPageSize(data?.friendsLimit, PAGE_SIZES.friends)
   const mine = or(eq(friendships.userAId, auth.userId), eq(friendships.userBId, auth.userId))
 
-  const [friendshipRows, [friendTotal]] = await Promise.all([
+  const [friendshipRows, [friendTotal], pendingRows] = await Promise.all([
     auth.dbClient
       .select()
       .from(friendships)
@@ -5056,15 +5142,29 @@ export const listConnectionsHandler = async ({
       .limit(friendsLimit + 1)
       .offset(friendsOffset),
     auth.dbClient.select({ count: sql<number>`count(*)::int` }).from(friendships).where(mine),
+    auth.dbClient
+      .select()
+      .from(friendRequests)
+      .where(
+        and(
+          eq(friendRequests.status, 'pending'),
+          or(eq(friendRequests.senderId, auth.userId), eq(friendRequests.recipientId, auth.userId))
+        )
+      )
+      .orderBy(desc(friendRequests.createdAt)),
   ])
   const friendPage = takePage(friendshipRows, friendsLimit)
 
   const friendIds = friendPage.items.map((row) =>
     row.userAId === auth.userId ? row.userBId : row.userAId
   )
+  const relatedIds = [
+    ...new Set(pendingRows.flatMap((row) => [row.senderId, row.recipientId])),
+  ].filter((id) => id !== auth.userId)
+  const combinedIds = [...new Set([...friendIds, ...relatedIds])]
 
-  const friendProfiles =
-    friendIds.length === 0
+  const combinedProfiles =
+    combinedIds.length === 0
       ? []
       : await auth.dbClient
           .select({
@@ -5075,7 +5175,7 @@ export const listConnectionsHandler = async ({
             avatarConfig: publicAvatarConfig,
           })
           .from(profiles)
-          .where(inArray(profiles.id, friendIds))
+          .where(inArray(profiles.id, combinedIds))
 
   const friendSinceById = new Map(
     friendPage.items.map((row) => [
@@ -5084,36 +5184,7 @@ export const listConnectionsHandler = async ({
     ])
   )
 
-  const pendingRows = await auth.dbClient
-    .select()
-    .from(friendRequests)
-    .where(
-      and(
-        eq(friendRequests.status, 'pending'),
-        or(eq(friendRequests.senderId, auth.userId), eq(friendRequests.recipientId, auth.userId))
-      )
-    )
-    .orderBy(desc(friendRequests.createdAt))
-
-  const relatedIds = [
-    ...new Set(pendingRows.flatMap((row) => [row.senderId, row.recipientId])),
-  ].filter((id) => id !== auth.userId)
-
-  const relatedProfiles =
-    relatedIds.length === 0
-      ? []
-      : await auth.dbClient
-          .select({
-            id: profiles.id,
-            larvaId: profiles.larvaId,
-            handle: profiles.handle,
-            stage: profiles.stage,
-            avatarConfig: publicAvatarConfig,
-          })
-          .from(profiles)
-          .where(inArray(profiles.id, relatedIds))
-
-  const profileById = new Map(relatedProfiles.map((p) => [p.id, p]))
+  const profileById = new Map(combinedProfiles.map((p) => [p.id, p]))
 
   const incoming = pendingRows
     .filter((row) => row.recipientId === auth.userId)
@@ -5143,7 +5214,7 @@ export const listConnectionsHandler = async ({
     })
     .filter(Boolean) as ConnectionsListView['outgoing']
 
-  const profileByFriendId = new Map(friendProfiles.map((p) => [p.id, p]))
+  const profileByFriendId = profileById
   // Keep newest-friendship-first order; profiles come back in arbitrary order.
   const friends = friendIds.flatMap((id) => {
     const p = profileByFriendId.get(id)

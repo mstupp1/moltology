@@ -117,6 +117,8 @@ describe('activity event copy and mapping', () => {
       ACTIVITY_EVENT_KIND_FORUM_TOPIC_OPENED,
       ACTIVITY_EVENT_KIND_FORUM_REPLY_POSTED,
       ACTIVITY_EVENT_KIND_ORACLE_MILESTONE,
+      'poke_sent',
+      'poke_received',
     ])
     expect(isActivityInboxOnlyKind('forum_mention')).toBe(true)
     expect(isActivityInboxOnlyKind('forum_reply')).toBe(true)

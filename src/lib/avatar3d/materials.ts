@@ -1,14 +1,18 @@
 /**
  * Materials. One physically based shell material carries the palette, finish and marking; the
  * marking is painted in the shader from each vertex's rest position, so patterns stay glued to
- * the shell in any pose and need no textures.
+ * the shell in any pose. Most markings are drawn in code; a few, and the shell's fine surface,
+ * come from small greyscale textures (textures.ts) sampled the same way.
  */
-import { Color, MeshPhysicalMaterial, MeshStandardMaterial, type Material, Vector2, Vector4 } from 'three'
+import { BufferAttribute, Color, ShaderChunk, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, type Material, type Object3D, type Texture, Vector2, Vector3, Vector4 } from 'three'
 import { OCCLUDERS } from './flex'
 import type { ShellFinish, ShellMarking, ShellPalette } from '../avatar/traits'
 import { SHELL_PALETTE_MAP } from '../avatar/traits'
 import { EYE_COLOR_SWATCH, type AvatarEyeColor } from '../avatar/parts'
 import type { MaterialSlot } from './rig'
+import { detailOnUniform, detailSlopeUniform, detailUniform, engravingMask, FLAT_DETAIL, gearTile, isTextureMarking, markingMask, NO_MARK, shellDetail, slopeOn, type GearSurface } from './textures'
+
+const WHITE = new Color('#ffffff')
 
 const MARKING_INDEX: Record<ShellMarking, number> = {
   none: 0,
@@ -20,6 +24,18 @@ const MARKING_INDEX: Record<ShellMarking, number> = {
   calico: 6,
   split: 7,
   circuit: 8,
+  // Drawn from an image mask (uMarkMap).
+  lace: 9,
+  tide: 9,
+  camo: 9,
+  scales: 9,
+  rosettes: 9,
+  flames: 9,
+  honeycomb: 9,
+  barnacles: 9,
+  ripple: 9,
+  constellation: 9,
+  marble: 9,
 }
 
 export const NOISE_GLSL = /* glsl */ `
@@ -86,40 +102,218 @@ export const NOISE_GLSL = /* glsl */ `
   }
 `
 
+/** Sampling a tiling texture from a 3D point: one look along each axis, blended by which way the surface faces. */
+const TRIPLANAR_GLSL = /* glsl */ `
+  vec3 a3TriWeights(vec3 n) {
+    vec3 w = pow(abs(n), vec3(6.0));
+    return w / max(w.x + w.y + w.z, 1e-5);
+  }
+  // A packed height tile (textures.ts: R height, G and B its slope) sampled triplanar at p, given
+  // in tiles. Returns the height and, in .yzw, its slope along p per tile. \`sloped\` is 0 for a
+  // plain placeholder, whose G and B are not slopes.
+  vec4 a3TriTile(sampler2D map, vec3 p, vec3 w, vec3 o, float sloped) {
+    vec3 tx = texture2D(map, p.yz + o.x).rgb;
+    vec3 ty = texture2D(map, p.xz + o.y).rgb;
+    vec3 tz = texture2D(map, p.xy + o.z).rgb;
+    vec2 kx = tx.gb * sloped;
+    vec2 ky = ty.gb * sloped;
+    vec2 kz = tz.gb * sloped;
+    return vec4(tx.r * w.x + ty.r * w.y + tz.r * w.z, vec3(0.0, kx) * w.x + vec3(ky.x, 0.0, ky.y) * w.y + vec3(kz, 0.0) * w.z);
+  }
+`
+
 /**
- * Give a gear material a worked surface, drawn in the shader from each point's own position so it
- * needs no textures: `metal` is brushed along its length with a slightly uneven tone, `cloth` is
- * a fine weave.
+ * Specular anti-aliasing: where the bumped normal turns a lot within one pixel, widen the
+ * highlight to cover it, so fine bumps read as a soft sheen instead of glitter that crawls as
+ * the character moves (Kaplanyan and Hoffman's filtered roughness).
  */
-export function workedSurface<T extends MeshPhysicalMaterial>(material: T, kind: 'metal' | 'cloth'): T {
+const SPECULAR_AA_GLSL = /* glsl */ `
+  {
+    vec3 a3dN = fwidth(normal - nonPerturbedNormal);
+    roughnessFactor = sqrt(min(roughnessFactor * roughnessFactor + min(2.0 * dot(a3dN, a3dN), 0.18), 1.0));
+  }
+`
+
+/** Gear's look by material. Each has its own height tile; the code-drawn surface stands in until it loads. */
+const GEAR_SURFACE_LOOK: Record<GearSurface, { freq: number; bump: number; pits: number; rough: number }> = {
+  // freq: tiles per unit of the piece's own size; bump: how strongly the tile catches light.
+  metal: { freq: 3, bump: 0.006, pits: 0.1, rough: 0.25 },
+  cloth: { freq: 5, bump: 0.008, pits: 0.18, rough: 0.1 },
+  leather: { freq: 3.5, bump: 0.006, pits: 0.14, rough: 0.15 },
+  coral: { freq: 2.5, bump: 0.009, pits: 0.22, rough: 0.2 },
+  bone: { freq: 2, bump: 0.003, pits: 0.06, rough: 0.12 },
+  // Garment cloths (gear-kit.ts uses these for fabric when a piece names one).
+  knit: { freq: 4, bump: 0.012, pits: 0.1, rough: 0.12 },
+  denim: { freq: 6, bump: 0.007, pits: 0.12, rough: 0.1 },
+  velvet: { freq: 5, bump: 0.003, pits: 0.04, rough: 0.06 },
+  fleece: { freq: 5, bump: 0.01, pits: 0.2, rough: 0.14 },
+  nylon: { freq: 5, bump: 0.004, pits: 0.04, rough: 0.05 },
+}
+
+export interface WorkedOptions {
+  /** Trim colour for the engraving rare and better gear carries (left out: none). */
+  engrave?: string
+}
+
+/**
+ * Give a gear material a worked surface from its material's height tile (textures.ts), sampled
+ * triplanar from each point's own position so it stays put as the piece moves. Until the tile has
+ * loaded (or if it never does) the surface is drawn in code: `metal` brushed, `cloth` woven, the rest
+ * plain. Rare and better gear can add an engraving inlaid in its trim colour.
+ */
+export function workedSurface<T extends MeshPhysicalMaterial>(material: T, kind: GearSurface, options: WorkedOptions = {}): T {
+  const look = GEAR_SURFACE_LOOK[kind]
+  const uniforms = {
+    uWorkMap: { value: FLAT_DETAIL as Texture },
+    uWorkOn: { value: 0 },
+    uWorkSloped: { value: 0 },
+    uEngraveMap: { value: NO_MARK as Texture },
+    uEngraveOn: { value: 0 },
+    uEngraveSloped: { value: 0 },
+    uEngrave: { value: new Color(options.engrave ?? '#000000') },
+  }
+  const tile = gearTile(kind, (t) => {
+    uniforms.uWorkMap.value = t
+    uniforms.uWorkSloped.value = slopeOn(t)
+    uniforms.uWorkOn.value = 1
+  })
+  if (tile !== FLAT_DETAIL) {
+    uniforms.uWorkMap.value = tile
+    uniforms.uWorkSloped.value = slopeOn(tile)
+    uniforms.uWorkOn.value = 1
+  }
+  if (options.engrave) {
+    const mask = engravingMask((t) => {
+      uniforms.uEngraveMap.value = t
+      uniforms.uEngraveSloped.value = slopeOn(t)
+      uniforms.uEngraveOn.value = 1
+    })
+    if (mask !== NO_MARK) {
+      uniforms.uEngraveMap.value = mask
+      uniforms.uEngraveSloped.value = slopeOn(mask)
+      uniforms.uEngraveOn.value = 1
+    }
+  }
+  material.userData.workUniforms = uniforms
+  const coded =
+    kind === 'metal'
+      ? `
+        // Brushed along the piece, with soft patches where the tone shifts like worked metal.
+        a3Work = a3Noise(vec3(vWorkRaw.x * 14.0, vWorkRaw.y * 260.0, vWorkRaw.z * 14.0)) * 0.7 + a3Noise(vWorkRaw * 420.0) * 0.3;
+        diffuseColor.rgb *= 0.93 + 0.14 * a3Noise(vWorkRaw * 11.0 + 2.0) + 0.05 * (a3Work - 0.5);`
+      : kind === 'cloth'
+        ? `
+        // Over and under threads.
+        vec3 a3Thread = vWorkRaw * 380.0;
+        a3Work = (sin(a3Thread.x + a3Thread.z) * sin(a3Thread.y)) * 0.5 + 0.5;
+        diffuseColor.rgb *= 0.88 + 0.2 * a3Work;`
+        : ''
   material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms)
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vWork;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWork = position;')
+      .replace('#include <common>', '#include <common>\nattribute vec3 workPos;\nvarying vec3 vWork;\nvarying vec3 vWorkRaw;')
+      .replace(
+        '#include <begin_vertex>',
+        // The tile is sized to the piece as drawn, so a hat scaled onto a small head is not coarser.
+        // That size is fixed when the character is built (bakeWorkPos), so breathing never slides it.
+        '#include <begin_vertex>\nvWorkRaw = position;\nvWork = workPos;',
+      )
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vWork;\nfloat a3Work = 0.0;\n${NOISE_GLSL}`)
+      .replace(
+        '#include <common>',
+        `#include <common>
+        varying vec3 vWork;
+        varying vec3 vWorkRaw;
+        uniform sampler2D uWorkMap; uniform float uWorkOn; uniform float uWorkSloped;
+        uniform sampler2D uEngraveMap; uniform float uEngraveOn; uniform float uEngraveSloped; uniform vec3 uEngrave;
+        float a3Work = 0.5;
+        float a3Height = 0.5;
+        float a3Cut = 0.0;
+        #define A3_ENGRAVE_FREQ 0.6
+        vec2 a3dH = vec2(0.0);
+        ${NOISE_GLSL}
+        ${TRIPLANAR_GLSL}`,
+      )
       .replace(
         '#include <color_fragment>',
-        kind === 'metal'
-          ? `#include <color_fragment>
-        // Brushed along the piece, with soft patches where the tone shifts like worked metal.
-        a3Work = a3Noise(vec3(vWork.x * 14.0, vWork.y * 260.0, vWork.z * 14.0)) * 0.7 + a3Noise(vWork * 420.0) * 0.3;
-        diffuseColor.rgb *= 0.93 + 0.14 * a3Noise(vWork * 11.0 + 2.0) + 0.05 * (a3Work - 0.5);`
-          : `#include <color_fragment>
-        // Over and under threads.
-        vec3 a3Thread = vWork * 380.0;
-        a3Work = (sin(a3Thread.x + a3Thread.z) * sin(a3Thread.y)) * 0.5 + 0.5;
-        diffuseColor.rgb *= 0.88 + 0.2 * a3Work;`,
+        `#include <color_fragment>
+        vec3 a3WdX = dFdx(vWork);
+        vec3 a3WdY = dFdy(vWork);
+        vec3 a3TriW = a3TriWeights(normalize(cross(a3WdX, a3WdY)));
+        vec4 a3T = a3TriTile(uWorkMap, vWork * ${look.freq.toFixed(1)}, a3TriW, vec3(0.0, 0.37, 0.71), uWorkSloped);
+        float a3Tile = a3T.x;
+        // Engraving: the same size on every material, cut in and inlaid with the trim colour.
+        vec4 a3E = a3TriTile(uEngraveMap, vWork * A3_ENGRAVE_FREQ, a3TriW, vec3(0.0, 0.29, 0.53), uEngraveSloped);
+        // Tone on tone: cut in and only lightly touched with the trim colour, so it reads up close
+        // without taking over the piece.
+        a3Cut = uEngraveOn * smoothstep(0.35, 0.65, a3E.x);
+        a3Height = mix(0.5, a3Tile, uWorkOn) - a3Cut * 0.2;
+        // The height's slope on the piece itself, carried onto the screen through how the piece
+        // lies there. (Taking it from neighbouring pixels made the bumps crawl as the piece moved.)
+        float a3CutT = clamp((a3E.x - 0.35) / 0.3, 0.0, 1.0);
+        vec3 a3HGrad = a3T.yzw * ${look.freq.toFixed(1)} * uWorkOn - a3E.yzw * A3_ENGRAVE_FREQ * uEngraveOn * 6.0 * a3CutT * (1.0 - a3CutT) / 0.3 * 0.2;
+        a3dH = vec2(dot(a3HGrad, a3WdX), dot(a3HGrad, a3WdY));
+        if (uWorkOn < 0.5) {${coded}
+        } else {
+          diffuseColor.rgb *= 1.0 - ${look.pits.toFixed(2)} * smoothstep(0.5, 0.1, a3Tile);
+        }
+        diffuseColor.rgb = mix(diffuseColor.rgb * (1.0 - a3Cut * 0.18), uEngrave, a3Cut * 0.16);`,
       )
       .replace(
         '#include <roughnessmap_fragment>',
-        kind === 'metal'
-          ? '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + 0.3 * (a3Work - 0.5), 0.05, 1.0);'
-          : '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor - 0.1 * a3Work, 0.05, 1.0);',
+        `#include <roughnessmap_fragment>
+        roughnessFactor = uWorkOn > 0.5
+          ? clamp(roughnessFactor + ${look.rough.toFixed(2)} * (0.5 - a3Height), 0.05, 1.0)
+          : clamp(roughnessFactor + ${kind === 'metal' ? '0.3 * (a3Work - 0.5)' : kind === 'cloth' ? '-0.1 * a3Work' : '0.0'}, 0.05, 1.0);
+        roughnessFactor = mix(roughnessFactor, 0.22, a3Cut * 0.4);`,
+      )
+      .replace(
+        '#include <metalnessmap_fragment>',
+        `#include <metalnessmap_fragment>
+        metalnessFactor = mix(metalnessFactor, 0.9, a3Cut * 0.3);`,
+      )
+      .replace('#include <lights_physical_fragment>', `${SPECULAR_AA_GLSL}\n#include <lights_physical_fragment>`)
+      .replace(
+        '#include <normal_fragment_maps>',
+        `#include <normal_fragment_maps>
+        {
+          vec3 a3Sx = dFdx(-vViewPosition);
+          vec3 a3Sy = dFdy(-vViewPosition);
+          vec3 a3R1 = cross(a3Sy, normal);
+          vec3 a3R2 = cross(normal, a3Sx);
+          float a3Det = dot(a3Sx, a3R1);
+          vec3 a3Grad = sign(a3Det) * (a3dH.x * a3R1 + a3dH.y * a3R2) * ${look.bump.toFixed(4)};
+          normal = normalize(abs(a3Det) * normal - a3Grad);
+        }`,
       )
   }
-  material.customProgramCacheKey = () => `avatar3d-gear-${kind}-1`
+  material.customProgramCacheKey = () => `avatar3d-gear-${kind}-5`
   return material
+}
+
+/**
+ * Fix where each gear surface samples its tiles: the piece's own points at the size they are drawn
+ * on the finished character (a hat scaled onto a small head is not coarser). Called once the
+ * character is built and standing at rest, so breathing and other live scaling never slide the
+ * texture across the piece.
+ */
+export function bakeWorkPos(root: Object3D): void {
+  root.updateMatrixWorld(true)
+  const scale = new Vector3()
+  root.traverse((o) => {
+    if (!(o instanceof Mesh)) return
+    if (!([o.material].flat() as Material[]).some((m) => m.userData.workUniforms)) return
+    const pos = o.geometry.getAttribute('position')
+    if (!pos) return
+    const s = scale.setFromMatrixScale(o.matrixWorld).x
+    const out = new Float32Array(pos.count * 3)
+    for (let i = 0; i < pos.count; i++) {
+      out[i * 3] = pos.getX(i) * s
+      out[i * 3 + 1] = pos.getY(i) * s
+      out[i * 3 + 2] = pos.getZ(i) * s
+    }
+    o.geometry.setAttribute('workPos', new BufferAttribute(out, 3))
+  })
 }
 
 export interface ShellMaterialOptions {
@@ -142,6 +336,10 @@ export interface ShellMaterialOptions {
   markingScale?: number
   /** Thin enough for light to come through at the edges (antennae, fins, membrane). */
   thin?: boolean
+  /** Colour the shell fades to toward its tips (see `setShellCore`). */
+  tip?: string
+  /** Blush colour for the cheeks (see `setShellCore`). */
+  blush?: string
 }
 
 /** Set a shell material's colours, finish and marking. Used to make one and to repaint it. */
@@ -149,30 +347,93 @@ export function paintShell(material: MeshPhysicalMaterial, o: ShellMaterialOptio
   const finish = o.finish ?? 'satin'
   material.color.set(o.base)
   material.sheenColor.set(o.highlight)
-  // A wet shell: a thin, fairly tight clear coat over the satin, broken up a little in the shader.
-  Object.assign(material, { roughness: 0.5, metalness: 0, clearcoat: 0.42, clearcoatRoughness: 0.26, sheen: 0.55, sheenRoughness: 0.55, iridescence: 0, iridescenceIOR: 1.3, envMapIntensity: 1 })
+  // Soft plastic clay: a smooth satin body under a tight, glossy clear coat, so highlights sit
+  // on top as one clean sheen. The bounce light from the studio picture comes up a little too.
+  Object.assign(material, { roughness: 0.4, metalness: 0, clearcoat: 0.75, clearcoatRoughness: 0.14, sheen: 0.3, sheenRoughness: 0.55, iridescence: 0, iridescenceIOR: 1.3, envMapIntensity: 1.35 })
   if (finish === 'glossy') Object.assign(material, { roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.07 })
-  if (finish === 'pearl') Object.assign(material, { roughness: 0.34, clearcoat: 0.7, clearcoatRoughness: 0.2, iridescence: 1, iridescenceIOR: 1.6 })
+  if (finish === 'pearl') Object.assign(material, { roughness: 0.34, clearcoat: 0.75, clearcoatRoughness: 0.14, iridescence: 1, iridescenceIOR: 1.6 })
   // Polished metal that still reads as the shell's colour: not a full mirror, which shows the
   // room as blotches on rounded shells.
   if (finish === 'chrome') Object.assign(material, { roughness: 0.2, metalness: 0.45, clearcoat: 1, clearcoatRoughness: 0.05, sheen: 0, envMapIntensity: 2.2 })
+  // Chalky and soft: no clear coat, so the light spreads instead of sitting on top as a sheen.
+  if (finish === 'matte') Object.assign(material, { roughness: 0.85, clearcoat: 0, sheen: 0, envMapIntensity: 0.8 })
+  // Peach fuzz: a broad sheen of the light colour round the edges of every form.
+  if (finish === 'velvet') {
+    Object.assign(material, { roughness: 0.92, clearcoat: 0, sheen: 1, sheenRoughness: 0.5, envMapIntensity: 0.85 })
+    material.sheenColor.set(o.highlight).lerp(WHITE, 0.35)
+  }
+  // Jewel beetle: coloured metal under a hard coat, its colour sliding with the angle.
+  if (finish === 'beetle') Object.assign(material, { roughness: 0.24, metalness: 0.55, clearcoat: 1, clearcoatRoughness: 0.06, sheen: 0, iridescence: 1, iridescenceIOR: 2.0, envMapIntensity: 1.8 })
+  // Glassy candy: very smooth, a little pearly, lit from inside toward the edges (see uThin below).
+  if (finish === 'crystal') Object.assign(material, { roughness: 0.08, clearcoat: 1, clearcoatRoughness: 0.02, sheen: 0, iridescence: 0.6, iridescenceIOR: 1.5, envMapIntensity: 1.9 })
+  if (finish === 'beetle') material.iridescenceThicknessRange = [320, 720]
+  else if (finish === 'crystal') material.iridescenceThicknessRange = [200, 420]
+  else material.iridescenceThicknessRange = [100, 400]
   const u = material.userData.uniforms as ShellUniforms
   u.uShade.value.set(o.shade)
   u.uMark.value.set(o.markingColor ?? o.shade)
   u.uSplit.value.set(o.splitBase ?? o.base)
   u.uSoft.value.set(o.soft ?? o.shade)
   u.uMarking.value = MARKING_INDEX[o.marking ?? 'none']
+  const marking = o.marking
+  material.userData.marking = marking
+  u.uMarkMap.value = isTextureMarking(marking)
+    ? markingMask(marking, (mask) => {
+        // Still the same marking once it arrives (a repaint may have changed it meanwhile).
+        if (material.userData.marking === marking) u.uMarkMap.value = mask
+      })
+    : NO_MARK
   u.uMarkScale.value = 1 / Math.min(1.8, Math.max(0.5, o.markingScale ?? 1))
-  u.uGrain.value = o.grain ?? (finish === 'chrome' ? 0.015 : 0.07)
+  u.uGrain.value = (o.grain ?? (finish === 'chrome' || finish === 'crystal' || finish === 'beetle' ? 0.015 : finish === 'velvet' ? 0.12 : 0.07)) * CLAY_GRAIN
   // Polished finishes keep a smoother shell, so their reflections stay clean.
-  u.uDetail.value = (o.detail ?? 1) * (finish === 'chrome' ? 0.3 : finish === 'glossy' || finish === 'pearl' ? 0.6 : 1)
-  u.uGlow.value = finish === 'glow' ? 0.45 : 0
+  const smooth = finish === 'chrome' || finish === 'crystal' ? 0.3 : finish === 'glossy' || finish === 'pearl' || finish === 'beetle' ? 0.6 : 1
+  u.uDetail.value = (o.detail ?? 1) * smooth * CLAY_DETAIL
+  u.uGlow.value = finish === 'glow' ? 0.45 : finish === 'crystal' ? 0.1 : 0
   u.uMarkGlow.value = o.marking === 'circuit' ? 0.35 : 0
-  u.uThin.value = o.thin ? 1 : 0
-  // Water beads on the shell, less so on polished metal; the plain belly and brows stay dry-looking.
-  u.uWet.value = (o.detail ?? 1) === 0 ? 0 : finish === 'chrome' ? 0.4 : 1
+  u.uThin.value = o.thin ? 1 : finish === 'crystal' ? 1.6 : 0
+  // Water beads on the shell, less so on polished metal; the plain belly and brows stay dry-looking,
+  // and so do the soft finishes.
+  u.uWet.value = (o.detail ?? 1) === 0 || finish === 'matte' || finish === 'velvet' ? 0 : finish === 'chrome' || finish === 'beetle' ? 0.4 : 1
+  u.uTipOn.value = o.tip ? 1 : 0
+  u.uTip.value.set(o.tip ?? o.base)
+  u.uCrystal.value = finish === 'crystal' ? 1 : 0
+  u.uBlushOn.value = o.blush ? 1 : 0
+  u.uBlush.value.set(o.blush ?? o.base)
   // A change of finish can switch shader features on or off.
   material.needsUpdate = true
+}
+
+/**
+ * The shell reads as smooth plastic clay, not leathery: the fine grain, pebbles, mottling and
+ * detail tile all stay, but faint (shares of their full strength).
+ */
+const CLAY_GRAIN = 0.3
+const CLAY_DETAIL = 0.35
+
+const DIRECT_DIFFUSE = `float dotNL = saturate( dot( geometryNormal, directLight.direction ) );
+	vec3 irradiance = dotNL * directLight.color;`
+
+/**
+ * three's physical lighting with the key light's diffuse wrapped a little past the shadow edge,
+ * plus (with `band`) a richer, deeper band of the surface's own colour where light turns to
+ * shadow: the look of light soaking into the surface and coming back out, without a
+ * subsurface pass. Highlights and the clear coat still use the true angle.
+ */
+function wrappedLighting(band: number): string {
+  const chunk = ShaderChunk.lights_physical_pars_fragment
+  if (!chunk.includes(DIRECT_DIFFUSE)) throw new Error('avatar3d: three lighting chunk changed; update wrappedLighting')
+  return chunk.replace(
+    DIRECT_DIFFUSE,
+    `float a3NL = dot( geometryNormal, directLight.direction );
+	float dotNL = saturate( a3NL );
+	vec3 irradiance = saturate( ( a3NL + 0.32 ) / 1.32 ) * directLight.color;
+	${
+    band > 0
+      ? `vec3 a3Deep = material.diffuseColor * material.diffuseColor / max( max( material.diffuseColor.r, max( material.diffuseColor.g, material.diffuseColor.b ) ), 0.05 );
+	irradiance += directLight.color * a3Deep * smoothstep( -0.45, 0.05, a3NL ) * smoothstep( 0.45, 0.0, a3NL ) * ${band.toFixed(2)};`
+      : ''
+  }`,
+  )
 }
 
 /** How strongly the baked shading darkens (1 is the full measured amount). */
@@ -198,6 +459,20 @@ const shellUniforms = () => ({
   uBaked: { value: 0 },
   uThin: { value: 0 },
   uWet: { value: 0 },
+  uMarkMap: { value: NO_MARK as Texture },
+  // Tip fade: the colour, and the body's middle (xyz) and reach (w) in rest space.
+  uTip: { value: new Color() },
+  uTipOn: { value: 0 },
+  uCore: { value: new Vector4(0, 0.6, 0, 1) },
+  // Cheeks: where each sits in rest space (xyz) and its radius (w).
+  uBlush: { value: new Color() },
+  uBlushOn: { value: 0 },
+  uCrystal: { value: 0 },
+  uCheek: { value: [new Vector4(0, -1000, 0, 0.01), new Vector4(0, -1000, 0, 0.01)] },
+  // Shared by every shell, so the tile is swapped in once when it arrives.
+  uDetailMap: detailUniform,
+  uDetailOn: detailOnUniform,
+  uDetailSloped: detailSlopeUniform,
 })
 
 /** Let a character's shell materials shade themselves with its own occluder spheres. */
@@ -212,8 +487,21 @@ export function shadeWith(materials: Record<MaterialSlot, Material>, spheres: Ve
   }
 }
 
+/**
+ * Where a character's body sits, for the paint that depends on it: `core` is the middle of the
+ * body and how far its tips reach (the tip fade), `cheeks` the two cheek spots and their radius.
+ */
+export function setShellCore(materials: Record<MaterialSlot, Material>, core: Vector4, cheeks: Vector4[]): void {
+  for (const slot of SHELL_SLOTS) {
+    const u = (materials[slot] as MeshPhysicalMaterial).userData.uniforms as ShellUniforms
+    u.uCore.value = core
+    if (cheeks.length === 2) u.uCheek.value = cheeks
+  }
+}
+
 export function shellMaterial(o: ShellMaterialOptions): MeshPhysicalMaterial {
   const material = new MeshPhysicalMaterial({ vertexColors: true })
+  shellDetail()
   const uniforms = shellUniforms()
   material.userData.uniforms = uniforms
   // Every mesh drawn with it carries a `bake` attribute (bake.ts).
@@ -229,6 +517,7 @@ export function shellMaterial(o: ShellMaterialOptions): MeshPhysicalMaterial {
         '#include <project_vertex>\nvA3World = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvA3Normal = normalize(mat3(modelMatrix) * objectNormal);',
       )
     shader.fragmentShader = shader.fragmentShader
+      .replace('#include <lights_physical_pars_fragment>', wrappedLighting(0.55))
       .replace(
         '#include <common>',
         `#include <common>
@@ -242,22 +531,56 @@ export function shellMaterial(o: ShellMaterialOptions): MeshPhysicalMaterial {
         uniform float uThin; uniform float uWet;
         uniform vec3 uShade; uniform vec3 uMark; uniform vec3 uSplit; uniform vec3 uSoft;
         uniform int uMarking; uniform float uMarkScale; uniform float uGrain; uniform float uDetail; uniform float uGlow; uniform float uMarkGlow;
+        uniform sampler2D uMarkMap; uniform sampler2D uDetailMap; uniform float uDetailOn; uniform float uDetailSloped;
+        uniform vec3 uTip; uniform float uTipOn; uniform vec4 uCore;
+        uniform vec3 uBlush; uniform float uBlushOn; uniform vec4 uCheek[2]; uniform float uCrystal;
+        // Shell detail tiles about every 0.18 units; image markings about every 1.3.
+        #define A3_DETAIL_FREQ 5.5
+        #define A3_MARK_FREQ 0.75
+        #define A3_DETAIL_BUMP 0.0045
         #define A3_BAKE_STRENGTH ${BAKE_STRENGTH.toFixed(2)}
         float a3Mask = 0.0;
         float a3Soft = 0.0;
         float a3Pebble = 0.0;
-        ${NOISE_GLSL}`,
+        float a3Height = 0.5;
+        vec2 a3dH = vec2(0.0);
+        // How the rest position changes across one pixel: carries slopes taken on the shell onto the screen.
+        vec3 a3RdX = vec3(0.0);
+        vec3 a3RdY = vec3(0.0);
+        ${NOISE_GLSL}
+        ${TRIPLANAR_GLSL}`,
       )
       .replace(
         '#include <color_fragment>',
         `
+        a3RdX = dFdx(vRest);
+        a3RdY = dFdy(vRest);
         float a3Ao = vColor.r;
         a3Soft = 1.0 - vColor.g;
         a3Pebble = vColor.b * uDetail;
+        // Which way the shell faces at rest, for the tiling textures: they stay put however it moves.
+        vec3 a3TriW = a3TriWeights(normalize(cross(a3RdX, a3RdY)));
+        // Fine shell surface from the detail tile (a height map packed with its slope).
+        float a3DetailAmt = uDetailOn * ${CLAY_DETAIL.toFixed(2)} * mix(0.2, 1.0, uDetail * uDetail) * (1.0 - a3Soft * 0.6);
+        vec4 a3DT = a3TriTile(uDetailMap, vRest * A3_DETAIL_FREQ, a3TriW, vec3(0.0, 0.37, 0.71), uDetailSloped);
+        a3Height = mix(0.5, a3DT.x, a3DetailAmt);
+        // Its slope on screen, for the bump below: taken on the shell and carried through how the
+        // shell lies on screen, so the bumps stay glued on as it moves (neighbouring pixels made them crawl).
+        vec3 a3HGrad = a3DT.yzw * A3_DETAIL_FREQ * a3DetailAmt;
+        a3dH = vec2(dot(a3HGrad, a3RdX), dot(a3HGrad, a3RdY));
+        // Image markings: the mask's three looks blended, then sharpened back to a clean edge.
+        vec3 a3Mp = vRest * uMarkScale * A3_MARK_FREQ;
+        float a3MarkTex = texture2D(uMarkMap, a3Mp.yz).r * a3TriW.x + texture2D(uMarkMap, a3Mp.xz + 0.29).r * a3TriW.y + texture2D(uMarkMap, a3Mp.xy + 0.53).r * a3TriW.z;
         vec3 a3Tint = diffuse;
         // The partner colour takes the viewer's right half, as in the 2D drawing.
         if (uMarking == 7 && vRest.x > 0.0) a3Tint = uSplit;
-        a3Mask = uMarking == 7 ? 0.0 : a3Marking(uMarking, vRest * uMarkScale) * (1.0 - a3Soft);
+        // Tip fade: the shell turns to the second colour out toward the claws, feet, feelers and tail.
+        if (uTipOn > 0.5) {
+          float a3Reach = length((vRest - uCore.xyz) * vec3(1.0, 0.85, 1.0)) / uCore.w;
+          a3Tint = mix(a3Tint, uTip, smoothstep(0.5, 1.05, a3Reach));
+        }
+        a3Mask = uMarking == 7 ? 0.0 : uMarking == 9 ? smoothstep(0.38, 0.62, a3MarkTex) : a3Marking(uMarking, vRest * uMarkScale);
+        a3Mask *= 1.0 - a3Soft;
         a3Tint = mix(a3Tint, uMark, a3Mask);
         // Shell is never one flat colour: it is a little darker and blotchier along the back and
         // on top, and paler underneath.
@@ -269,6 +592,15 @@ export function shellMaterial(o: ShellMaterialOptions): MeshPhysicalMaterial {
         a3Tint *= 1.0 - a3Pebble * 0.09 * (1.0 - smoothstep(0.25, 0.6, a3Lump));
         float a3Grain = a3Noise(vRest * 90.0) * 0.6 + a3Noise(vRest * 240.0) * 0.4;
         a3Tint *= 1.0 + uGrain * (a3Grain - 0.5);
+        // Pores and pits from the detail tile sit a little darker.
+        a3Tint *= 1.0 - 0.08 * smoothstep(0.5, 0.15, a3Height);
+        // Rosy cheeks: two soft round flushes under the eyes, painted on before the creases.
+        if (uBlushOn > 0.5) {
+          for (int i = 0; i < 2; i++) {
+            float a3C = length(vRest - uCheek[i].xyz) / uCheek[i].w;
+            a3Tint = mix(a3Tint, uBlush, 0.62 * (1.0 - smoothstep(0.2, 1.0, a3C)));
+          }
+        }
         // Joints are soft, pale membrane, not shell.
         a3Tint = mix(a3Tint, uSoft, a3Soft * 0.8);
         // Creases take the palette's shade colour instead of going grey.
@@ -280,12 +612,30 @@ export function shellMaterial(o: ShellMaterialOptions): MeshPhysicalMaterial {
         `#include <normal_fragment_maps>
         // Fine leathery grain, so highlights break up the way they do on the painted references.
         vec3 a3Bump = vec3(a3Noise(vRest * 120.0 + 11.0), a3Noise(vRest * 120.0 + 37.0), a3Noise(vRest * 120.0 + 71.0)) - 0.5;
-        normal = normalize(normal + a3Bump * uGrain * 1.1);
-        // Pebbled shell: the surface tips away from each lump, strongest on the claws.
+        normal = normalize(normal + a3Bump * uGrain * mix(1.1, 0.6, uDetailOn * ${CLAY_DETAIL.toFixed(2)}));
+        // The detail tile's ridges and pores catch the light (bump as three's bumpMap does it, from
+        // the slope worked out above).
+        vec3 a3Sx = dFdx(-vViewPosition);
+        vec3 a3Sy = dFdy(-vViewPosition);
+        {
+          vec3 a3R1 = cross(a3Sy, normal);
+          vec3 a3R2 = cross(normal, a3Sx);
+          float a3Det = dot(a3Sx, a3R1);
+          vec3 a3Grad = sign(a3Det) * (a3dH.x * a3R1 + a3dH.y * a3R2) * A3_DETAIL_BUMP;
+          normal = normalize(abs(a3Det) * normal - a3Grad);
+        }
+        // Pebbled shell: the surface tips away from each lump, strongest on the claws. The lumps'
+        // slope is in rest space, so it is carried onto the screen the same way as the tile's, and
+        // the lumps turn with the claw instead of staying lit from one fixed side.
         if (a3Pebble > 0.01) {
           vec3 a3P = vRest * 30.0 + 5.0;
           vec3 a3Slope = vec3(a3Noise(a3P + vec3(0.5, 0.0, 0.0)) - a3Noise(a3P - vec3(0.5, 0.0, 0.0)), a3Noise(a3P + vec3(0.0, 0.5, 0.0)) - a3Noise(a3P - vec3(0.0, 0.5, 0.0)), a3Noise(a3P + vec3(0.0, 0.0, 0.5)) - a3Noise(a3P - vec3(0.0, 0.0, 0.5)));
-          normal = normalize(normal - (viewMatrix * vec4(a3Slope, 0.0)).xyz * a3Pebble * 0.42);
+          vec2 a3dL = vec2(dot(a3Slope, a3RdX), dot(a3Slope, a3RdY)) * 30.0;
+          vec3 a3R1 = cross(a3Sy, normal);
+          vec3 a3R2 = cross(normal, a3Sx);
+          float a3Det = dot(a3Sx, a3R1);
+          vec3 a3Grad = sign(a3Det) * (a3dL.x * a3R1 + a3dL.y * a3R2) * (a3Pebble * 0.42 / 30.0);
+          normal = normalize(abs(a3Det) * normal - a3Grad);
         }
         // Undersides sink toward the shade colour, which gives the forms weight without an occlusion pass.
         float a3Under = smoothstep(0.25, -0.95, inverseTransformDirection(normal, viewMatrix).y);
@@ -293,7 +643,8 @@ export function shellMaterial(o: ShellMaterialOptions): MeshPhysicalMaterial {
       )
       .replace(
         '#include <lights_physical_fragment>',
-        `#include <lights_physical_fragment>
+        `${SPECULAR_AA_GLSL}
+        #include <lights_physical_fragment>
         #ifdef USE_CLEARCOAT
         // Wet shell: the clear coat is sharper in patches, as if water has beaded there.
         material.clearcoatRoughness = clamp(material.clearcoatRoughness * mix(1.0, 0.35 + 1.1 * a3Noise(vRest * 9.0 + 13.0), uWet), 0.03, 1.0);
@@ -302,7 +653,7 @@ export function shellMaterial(o: ShellMaterialOptions): MeshPhysicalMaterial {
       .replace(
         '#include <roughnessmap_fragment>',
         `#include <roughnessmap_fragment>
-        roughnessFactor = clamp(roughnessFactor + uGrain * 1.6 * (a3Grain - 0.5) + a3Soft * 0.3 + a3Pebble * 0.1 * (0.5 - a3Lump), 0.04, 1.0);`,
+        roughnessFactor = clamp(roughnessFactor + uGrain * 1.6 * (a3Grain - 0.5) + a3Soft * 0.3 + a3Pebble * 0.1 * (0.5 - a3Lump) + 0.12 * (0.5 - a3Height), 0.04, 1.0);`,
       )
       .replace(
         '#include <aomap_fragment>',
@@ -330,6 +681,12 @@ export function shellMaterial(o: ShellMaterialOptions): MeshPhysicalMaterial {
         reflectedLight.directDiffuse *= mix(1.0, a3Occ, 0.55) * mix(1.0, a3Baked, 0.75);
         reflectedLight.directSpecular *= mix(1.0, a3Occ, 0.4) * mix(1.0, a3Baked, 0.6);
         a3Occ *= a3Baked;
+        // Crystal: like coloured glass, deeper where the shell faces you and bright toward its edges.
+        if (uCrystal > 0.5) {
+          float a3Face = abs(dot(normal, normalize(vViewPosition)));
+          reflectedLight.directDiffuse *= mix(1.0, 0.62, smoothstep(0.35, 0.95, a3Face));
+          reflectedLight.indirectDiffuse *= mix(1.0, 0.7, smoothstep(0.35, 0.95, a3Face));
+        }
         // Light through thin parts: fins, feelers and soft joints glow warm toward their edges.
         float a3Thin = max(uThin, a3Soft * 0.6);
         if (a3Thin > 0.0) {
@@ -340,10 +697,20 @@ export function shellMaterial(o: ShellMaterialOptions): MeshPhysicalMaterial {
       .replace(
         '#include <emissivemap_fragment>',
         `#include <emissivemap_fragment>
-        totalEmissiveRadiance += diffuseColor.rgb * uGlow + uMark * a3Mask * uMarkGlow;`,
+        totalEmissiveRadiance += diffuseColor.rgb * uGlow + uMark * a3Mask * uMarkGlow;
+        if (uCrystal > 0.5) {
+          float a3Edge = pow(1.0 - saturate(abs(dot(normal, normalize(vViewPosition)))), 2.0);
+          totalEmissiveRadiance += mix(diffuseColor.rgb, vec3(1.0), 0.45) * a3Edge * 0.55;
+        }
+        // Soft rim: a bright edge round the silhouette, stronger on the tops of forms, so the
+        // character lifts off the background.
+        {
+          float a3Fr = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.0);
+          totalEmissiveRadiance += mix(diffuseColor.rgb, vec3(1.0), 0.3) * a3Fr * 0.22 * (0.5 + 0.5 * normal.y);
+        }`,
       )
   }
-  material.customProgramCacheKey = () => 'avatar3d-shell-8'
+  material.customProgramCacheKey = () => 'avatar3d-shell-12'
   return material
 }
 
@@ -370,8 +737,9 @@ export function paintEye(material: MeshPhysicalMaterial, color: AvatarEyeColor, 
 
 export function eyeMaterial(color: AvatarEyeColor, pupilScale = 1, stretch: [number, number] = [1, 1]): MeshPhysicalMaterial {
   const swatch = eyeSwatch(color)
-  // Matte enough that the room does not print window shapes on the eye; the highlight is painted.
-  const material = new MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.4, clearcoat: 0.1, clearcoatRoughness: 0.4, envMapIntensity: 0.25 })
+  // Glass over the eye: a tight clear coat picks up the studio's lights as soft reflections. The
+  // crisp catchlights and the window reflection are painted, so they never smear into blotches.
+  const material = new MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.025, envMapIntensity: 1.6 })
   const uniforms = {
     uInner: { value: new Color(swatch.inner) },
     uMid: { value: new Color(swatch.mid) },
@@ -387,6 +755,7 @@ export function eyeMaterial(color: AvatarEyeColor, pupilScale = 1, stretch: [num
       .replace('#include <common>', '#include <common>\nvarying vec3 vEye;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvEye = position;')
     shader.fragmentShader = shader.fragmentShader
+      .replace('#include <lights_physical_pars_fragment>', wrappedLighting(0))
       .replace(
         '#include <common>',
         `#include <common>
@@ -399,11 +768,12 @@ export function eyeMaterial(color: AvatarEyeColor, pupilScale = 1, stretch: [num
         '#include <color_fragment>',
         `
         vec3 a3Dir = normalize(vEye);
-        // Distance from the eye's axis as it appears on the widened eye, in eye radii.
-        vec2 a3At = a3Dir.xy * uStretch;
+        // Distance from the iris centre as it appears on the widened eye, in eye radii. The iris sits
+        // a touch below the eye's axis, so its top clears the upper lid.
+        vec2 a3At = a3Dir.xy * uStretch + vec2(0.0, 0.06);
         float a3Rho = a3Dir.z > 0.0 ? length(a3At) : 9.0;
-        float a3Iris = 0.6;
-        float a3Pupil = 0.31 * uPupil;
+        float a3Iris = 0.68;
+        float a3Pupil = 0.36 * uPupil;
         float a3T = clamp((a3Rho - a3Pupil) / (a3Iris - a3Pupil), 0.0, 1.0);
         float a3Angle = atan(a3At.y, a3At.x);
         float a3Spoke = pow(sin(a3Angle * 19.0) * 0.5 + 0.5, 2.0) * 0.6 + pow(sin(a3Angle * 43.0 + 1.3) * 0.5 + 0.5, 3.0) * 0.4;
@@ -414,12 +784,25 @@ export function eyeMaterial(color: AvatarEyeColor, pupilScale = 1, stretch: [num
         // Lit from above: the lower half of the iris catches the light.
         a3Col *= 0.68 + 0.22 * smoothstep(0.5, -0.6, a3At.y / a3Iris);
         a3Col = mix(a3Col, uRing, smoothstep(0.72, 1.0, a3T) * 0.9);
-        // Soft warm shade toward the back of the white, as if the lids shadow it.
-        vec3 a3White = mix(vec3(1.0), vec3(0.84, 0.79, 0.8), smoothstep(0.75, 1.25, a3Rho));
+        // Light through the lens: the iris glows on the side away from the light.
+        a3Col += mix(uMid, uInner, 0.6) * 0.55 * smoothstep(0.2, 0.95, a3T) * smoothstep(0.1, -0.7, a3At.y / a3Iris) * smoothstep(-0.2, 0.6, a3At.x / a3Iris + 0.3);
+        // Soft warm shade toward the back of the white, as if the lids shadow it, and a faint
+        // darker ring where the white meets the iris.
+        vec3 a3White = mix(vec3(1.0, 0.995, 1.0), vec3(0.86, 0.8, 0.82), smoothstep(0.85, 1.3, a3Rho));
+        a3White *= 1.0 - 0.22 * (1.0 - smoothstep(a3Iris, a3Iris + 0.1, a3Rho));
         vec3 a3Eye = mix(a3Col, a3White, smoothstep(a3Iris - 0.012, a3Iris + 0.012, a3Rho));
         a3Eye = mix(vec3(0.02, 0.015, 0.02), a3Eye, smoothstep(a3Pupil - 0.012, a3Pupil + 0.012, a3Rho));
         a3Dark = 1.0 - smoothstep(a3Pupil - 0.012, a3Pupil + 0.012, a3Rho);
-        a3Highlight = 1.0 - smoothstep(0.095, 0.11, length(a3At - a3Pupil * vec2(-0.5, 0.7)));
+        // One crisp catchlight on the pupil's upper edge, a small second one low on the iris, and a
+        // soft window reflection curving over the top of the cornea: what makes the eye read as glass.
+        a3Highlight = 1.0 - smoothstep(0.085, 0.1, length(a3At - a3Pupil * vec2(-0.5, 0.7)));
+        a3Highlight = max(a3Highlight, 0.7 * (1.0 - smoothstep(0.035, 0.05, length(a3At - vec2(0.2, -0.24)))));
+        {
+          vec2 a3Q = a3At - vec2(-0.05, 0.84);
+          a3Q.y += 0.35 * a3Q.x * a3Q.x;
+          float a3Win = (1.0 - smoothstep(0.42, 0.6, abs(a3Q.x))) * (1.0 - smoothstep(0.05, 0.12, abs(a3Q.y)));
+          a3Highlight = max(a3Highlight, 0.32 * a3Win * step(0.0, a3Dir.z));
+        }
         // The lids sit over the eye and shade it where they meet it: a soft shadow under the upper
         // lid, a fainter one over the lower, so the eye reads as set into the face, not laid on it.
         float a3Lid = smoothstep(0.25, 0.92, a3Dir.y) * 0.42 + smoothstep(-0.45, -0.95, a3Dir.y) * 0.18;
@@ -431,7 +814,7 @@ export function eyeMaterial(color: AvatarEyeColor, pupilScale = 1, stretch: [num
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 1.0, a3Dark);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(0.9) * a3Highlight;')
   }
-  material.customProgramCacheKey = () => 'avatar3d-eye-6'
+  material.customProgramCacheKey = () => 'avatar3d-eye-9'
   return material
 }
 
@@ -440,6 +823,8 @@ export interface LookMaterials {
   finish: ShellFinish
   marking: ShellMarking
   eyeColor: AvatarEyeColor
+  /** The right eye's colour, when it differs. */
+  eyeColorRight?: AvatarEyeColor
   pupilScale?: number
   /** How far the eye socket is widened and heightened. */
   eyeStretch?: [number, number]
@@ -448,6 +833,9 @@ export interface LookMaterials {
   /** Palette whose colour the marking is drawn in, instead of the shell's own marking colour. */
   markingColor?: string
   markingScale?: number
+  /** Palette id the shell fades to toward its tips. */
+  tipColor?: string
+  blush?: boolean
 }
 
 function shellOptions(look: LookMaterials): Record<'shell' | 'belly' | 'brow', ShellMaterialOptions> {
@@ -455,8 +843,9 @@ function shellOptions(look: LookMaterials): Record<'shell' | 'belly' | 'brow', S
   const split = SHELL_PALETTE_MAP[p.splitWith] ?? p
   const belly = (look.bellyColor && SHELL_PALETTE_MAP[look.bellyColor]) || p
   const mark = look.markingColor ? SHELL_PALETTE_MAP[look.markingColor] : undefined
+  const tip = look.tipColor ? SHELL_PALETTE_MAP[look.tipColor] : undefined
   // Stardust and circuit traces are drawn in light, as in the 2D art; the rest in the darker marking colour.
-  const light = look.marking === 'stardust' || look.marking === 'circuit'
+  const light = look.marking === 'stardust' || look.marking === 'circuit' || look.marking === 'constellation'
   return {
     shell: {
       base: p.base,
@@ -468,6 +857,9 @@ function shellOptions(look: LookMaterials): Record<'shell' | 'belly' | 'brow', S
       splitBase: split.base,
       finish: look.finish,
       soft: '#' + new Color(p.base).lerp(new Color(belly.bellyShade), 0.55).getHexString(),
+      tip: tip?.base,
+      // A rosy pink that shows on red shells too: the palette's blush lifted toward light pink.
+      blush: look.blush ? '#' + new Color(p.blush).lerp(new Color('#ffc2d4'), 0.35).getHexString() : undefined,
     },
     belly: { base: belly.belly, shade: belly.bellyShade, highlight: '#ffffff', finish: 'satin', grain: 0.04, detail: 0 },
     brow: { base: '#' + new Color(p.base).lerp(new Color(p.shade), 0.6).getHexString(), shade: p.shade, highlight: p.highlight, finish: 'satin', detail: 0 },
@@ -480,10 +872,11 @@ export function buildMaterials(look: LookMaterials): Record<MaterialSlot, Materi
   const o = shellOptions(look)
   return {
     shell: shellMaterial(o.shell),
-    fin: shellMaterial({ ...o.shell, thin: true }),
+    fin: shellMaterial({ ...o.shell, thin: true, blush: undefined }),
     belly: shellMaterial(o.belly),
     brow: shellMaterial(o.brow),
     eye: eyeMaterial(look.eyeColor, look.pupilScale, look.eyeStretch),
+    eyeR: eyeMaterial(look.eyeColorRight ?? look.eyeColor, look.pupilScale, look.eyeStretch),
     mouth: new MeshStandardMaterial({ color: new Color(p.deep), roughness: 0.7 }),
     teeth: new MeshStandardMaterial({ color: new Color('#fffaf0'), roughness: 0.35 }),
     tongue: new MeshStandardMaterial({ color: new Color('#ff7d93'), roughness: 0.5 }),
@@ -495,13 +888,105 @@ export function buildMaterials(look: LookMaterials): Record<MaterialSlot, Materi
 export function repaintMaterials(materials: Record<MaterialSlot, Material>, look: LookMaterials): void {
   const o = shellOptions(look)
   paintShell(materials.shell as MeshPhysicalMaterial, o.shell)
-  paintShell(materials.fin as MeshPhysicalMaterial, { ...o.shell, thin: true })
+  paintShell(materials.fin as MeshPhysicalMaterial, { ...o.shell, thin: true, blush: undefined })
   paintShell(materials.belly as MeshPhysicalMaterial, o.belly)
   paintShell(materials.brow as MeshPhysicalMaterial, o.brow)
   paintEye(materials.eye as MeshPhysicalMaterial, look.eyeColor, look.pupilScale)
+  paintEye(materials.eyeR as MeshPhysicalMaterial, look.eyeColorRight ?? look.eyeColor, look.pupilScale)
   ;(materials.mouth as MeshStandardMaterial).color.set(look.palette.deep)
 }
 
 export function disposeMaterials(materials: Record<string, Material>): void {
   for (const m of Object.values(materials)) m.dispose()
+}
+
+/**
+ * Optical polycarbonate shield lens: crystal clear straight-on so the eyes read sharply, with
+ * physical Fresnel grazing sheen, compound-curved studio softbox reflections, subtle top-brow
+ * anti-glare tint, and bright internal-reflection perimeter catchlights.
+ */
+export function visorGlassMaterial(tintHex: string): MeshPhysicalMaterial {
+  const tint = new Color(tintHex)
+  const material = new MeshPhysicalMaterial({
+    color: tint.clone().lerp(WHITE, 0.35),
+    roughness: 0.05,
+    metalness: 0.02,
+    ior: 1.52,
+    reflectivity: 0.9,
+    clearcoat: 0.85,
+    clearcoatRoughness: 0.065,
+    iridescence: 0.5,
+    iridescenceIOR: 1.38,
+    iridescenceThicknessRange: [180, 420],
+    envMapIntensity: 1.15,
+    transparent: true,
+    opacity: 0.25,
+    side: 2,
+    depthWrite: false,
+  })
+  const uniforms = {
+    uTint: { value: tint },
+  }
+  material.userData.visorUniforms = uniforms
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms)
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vVisorUv;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvVisorUv = uv;')
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vVisorUv;\nuniform vec3 uTint;')
+      .replace(
+        '#include <opaque_fragment>',
+        `{
+          vec3 a3V = normalize(vViewPosition);
+          vec3 a3N = normalize(normal);
+          float a3NdotV = saturate(abs(dot(a3N, a3V)));
+          float a3Fr = pow(1.0 - a3NdotV, 2.6);
+          // Reflected ray in world space, so curved studio highlights glide smoothly as the character turns.
+          vec3 a3Refl = normalize(inverseTransformDirection(reflect(-a3V, a3N), viewMatrix));
+          // Diagonal studio softbox reflections sweeping across the curved wings rather than pooling over the bridge.
+          float a3Sweep = (vVisorUv.x - 0.5) * 2.0 + (vVisorUv.y - 0.5) * 0.85 + a3Refl.x * 0.65 + a3Refl.y * 0.35;
+          float a3StreakA = exp(-pow((a3Sweep - 0.44) / 0.11, 2.0)) * smoothstep(0.10, 0.92, vVisorUv.y);
+          float a3StreakB = exp(-pow((a3Sweep + 0.66) / 0.18, 2.0)) * smoothstep(0.15, 0.88, vVisorUv.y);
+          vec3 a3KeyDir = normalize(vec3(0.56, 0.52, 0.64));
+          float a3KeySpec = pow(max(dot(a3Refl, a3KeyDir), 0.0), 64.0);
+          vec3 a3RimDir = normalize(vec3(-0.76, 0.28, -0.36));
+          float a3RimSpec = pow(max(dot(a3Refl, a3RimDir), 0.0), 20.0);
+          float a3TopGrad = smoothstep(0.68, 1.0, vVisorUv.y);
+          float a3Edge = smoothstep(0.08, 0.0, vVisorUv.y) * 0.65 + smoothstep(0.055, 0.0, min(vVisorUv.x, 1.0 - vVisorUv.x)) * 0.5;
+          vec3 a3Glint = vec3(1.0, 0.99, 0.97) * (a3KeySpec * 0.52 + a3StreakA * 0.34 + a3StreakB * 0.18)
+            + mix(uTint, vec3(0.85, 0.96, 1.0), 0.62) * (a3RimSpec * 0.48 + a3Fr * 0.44 + a3Edge * 0.30);
+          outgoingLight += a3Glint;
+          vec3 a3Spec = totalSpecular + a3Glint;
+          #ifdef USE_CLEARCOAT
+          a3Spec += (clearcoatSpecularDirect + clearcoatSpecularIndirect) * material.clearcoat;
+          #endif
+          float a3SpecLuma = max(a3Spec.r, max(a3Spec.g, a3Spec.b));
+          float a3BaseA = mix(0.08, 0.38, a3Fr) + a3TopGrad * 0.08 + a3Edge * 0.12;
+          diffuseColor.a = clamp(a3BaseA + a3SpecLuma * 0.22, 0.0, 0.62);
+        }
+        #include <opaque_fragment>`,
+      )
+  }
+  material.customProgramCacheKey = () => 'avatar3d-visor-glass-3'
+  return material
+}
+
+/** Polished beveled cut edge of an optical shield lens: catches studio light via internal reflection. */
+export function visorEdgeMaterial(tintHex: string): MeshPhysicalMaterial {
+  const tint = new Color(tintHex)
+  return new MeshPhysicalMaterial({
+    color: tint.clone().lerp(WHITE, 0.45),
+    emissive: tint,
+    emissiveIntensity: 0.25,
+    roughness: 0.04,
+    metalness: 0.04,
+    ior: 1.52,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.02,
+    envMapIntensity: 2.4,
+    transparent: true,
+    opacity: 0.6,
+    depthWrite: false,
+  })
 }

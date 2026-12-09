@@ -17,7 +17,7 @@ import { ForumPostCard } from '@/components/forum/ForumPostCard'
 import { ForumAvatar } from '@/components/forum/ForumAvatar'
 import { ForumAuthorTools, ForumRevisedMark, ForumWithdrawnBody } from '@/components/forum/ForumAuthorTools'
 import { ForumFlagControl } from '@/components/forum/ForumFlagControl'
-import { ForumEditor } from '@/components/forum/ForumEditor'
+import { LazyForumEditor as ForumEditor } from '@/components/forum/LazyForumEditor'
 import {
   getForumTopicDetailFn,
   getForumRepliesFn,
@@ -91,7 +91,7 @@ export const Route = createFileRoute('/_hud/forum/$categorySlug/$topicSlug')({
     let res = null
     try {
       res = await getForumTopicDetailFn({
-        data: { slugOrId: params.topicSlug, categorySlug: params.categorySlug },
+        data: { slugOrId: params.topicSlug, categorySlug: params.categorySlug, publicOnly: true },
       })
     } catch (e) {
       console.warn('Thread loader error:', e)
@@ -463,7 +463,9 @@ function ForumThreadPage() {
           </HudTitlePanel>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-2 sm:gap-4 lg:gap-5 items-start">
+        {/* The panel runs full width on desktop, so the post and its rail keep a readable,
+            centred column instead of stretching lines across wide screens. */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-2 sm:gap-4 lg:gap-5 items-start w-full lg:max-w-[1240px] lg:mx-auto">
           <div className="lg:col-span-8 min-w-0 space-y-2 sm:space-y-4">
             {/* The post itself */}
             <article

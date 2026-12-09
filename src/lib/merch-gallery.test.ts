@@ -5,8 +5,9 @@ import { productAssetKeys } from '../../scripts/merch/selection'
 
 describe('reviewed product galleries', () => {
   const products = INITIAL_MERCH_PRODUCTS.filter(product => product.slug in MERCH_PRODUCT_GALLERIES)
+  const coreSlugs = ['moltology-hoodie', 'moltology-tote', 'moltology-mug', 'moltology-tee', 'moltology-hat', 'moltology-desk-mat']
   it('keeps the primary first and protects curated media from regeneration and uploads', () => {
-    expect(products).toHaveLength(6)
+    expect(products.map(product => product.slug)).toEqual(expect.arrayContaining(coreSlugs))
     for (const product of products) {
       expect(product.galleryImageUrls[0]).toBe(product.featuredImageUrl)
       expect(product.galleryImageUrls).toEqual(expect.arrayContaining(MERCH_PRODUCT_GALLERIES[product.slug]))
@@ -29,12 +30,19 @@ describe('reviewed product galleries', () => {
     expect(merchGalleryAlt(null, 'Product')).toBe('Product')
   })
   it('keeps six images with three lifestyle scenes for each core product', () => {
-    for (const product of products) {
+    for (const product of products.filter(product => coreSlugs.includes(product.slug))) {
       expect(product.galleryImageUrls).toHaveLength(6)
       expect(product.galleryImageUrls.filter(key => /square-v2|(?:hat|mat|hoodie|tote)-(?:studio|terrace|gallery|reading|workspace)(?:-square)?\.jpg/.test(key))).toHaveLength(3)
     }
     const tee = products.find(product => product.slug === 'moltology-tee')!
     expect(tee.galleryImageUrls.some(key => /on-hanger|ghost-1/.test(key))).toBe(false)
     expect(tee.galleryImageUrls).toHaveLength(6)
+  })
+  it('keeps three official views followed by three lifestyle images for the new essentials', () => {
+    for (const slug of ['moltology-beanie', 'moltology-water-bottle', 'moltology-crewneck']) {
+      const product = products.find(item => item.slug === slug)!
+      expect(product.galleryImageUrls).toHaveLength(6)
+      expect(product.galleryImageUrls.map(key => key.includes('/lifestyle/'))).toEqual([false, false, false, true, true, true])
+    }
   })
 })

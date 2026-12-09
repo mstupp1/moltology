@@ -1,8 +1,9 @@
 import React from 'react'
+import { ForumPageBar } from '@/components/forum/ForumPageBar'
 import { HudGhostSkeleton } from '@/components/ui/HudGhostLoader'
 
-/** The header band's shape while a forum page loads: crumbs row, then a title row. */
-function BandGhost({ titleWidth = '55%', action = false }: { titleWidth?: string; action?: boolean }) {
+/** The header band's shape while a thread loads: crumbs row, then a title row. */
+function ThreadBandGhost() {
   return (
     <div>
       <div className="hud-title-band-top bg-surface-2">
@@ -12,8 +13,8 @@ function BandGhost({ titleWidth = '55%', action = false }: { titleWidth?: string
         </div>
       </div>
       <div className="hud-title-band-rest bg-surface-2 border-b border-line-subtle pt-2 pb-4 md:pb-5 flex items-center justify-between gap-4">
-        <HudGhostSkeleton variant="neutral" preset="heading" width={titleWidth} height={26} />
-        {action ? <HudGhostSkeleton variant="neutral" preset="button" width={112} height={32} /> : null}
+        <HudGhostSkeleton variant="neutral" preset="heading" width="65%" height={26} />
+        <HudGhostSkeleton variant="neutral" preset="button" width={112} height={32} />
       </div>
     </div>
   )
@@ -37,7 +38,16 @@ function RowGhost() {
 export function ForumBoardGhost() {
   return (
     <div className="space-y-2 sm:space-y-4 lg:space-y-5 select-none animate-in fade-in duration-150" data-testid="forum-board-ghost">
-      <BandGhost titleWidth="40%" action />
+      <ForumPageBar
+        title="Forum"
+        actions={<HudGhostSkeleton variant="neutral" preset="button" width={112} height={32} />}
+        details={<HudGhostSkeleton variant="neutral" preset="text" width="55%" height={14} />}
+      >
+        <div className="flex min-h-9 items-center gap-2">
+          <HudGhostSkeleton variant="neutral" preset="text" width={48} height={11} />
+          <HudGhostSkeleton variant="neutral" preset="text" width={140} height={11} />
+        </div>
+      </ForumPageBar>
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-2 sm:gap-4 lg:gap-5 items-start">
         <div className="lg:col-span-8 space-y-2.5">
           <HudGhostSkeleton variant="neutral" preset="custom" width="100%" height={44} className="rounded-card" />
@@ -59,7 +69,7 @@ export function ForumBoardGhost() {
 export function ForumThreadGhost() {
   return (
     <div className="space-y-2 sm:space-y-4 lg:space-y-5 select-none animate-in fade-in duration-150" data-testid="forum-thread-ghost">
-      <BandGhost titleWidth="65%" action />
+      <ThreadBandGhost />
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-2 sm:gap-4 lg:gap-5 items-start">
         <div className="lg:col-span-8 space-y-2 sm:space-y-4">
           <div className="rounded-card border border-line-subtle bg-surface-1 p-3 sm:p-4 lg:p-5 space-y-3">

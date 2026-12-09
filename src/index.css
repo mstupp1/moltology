@@ -193,6 +193,19 @@
   .emblem-turntable-strip { animation: none; }
 }
 
+/* Poke: the poked member's portrait jolts once, like a shell knocked sideways (PokeButton). */
+.poke-jolt { animation: poke-jolt 0.6s cubic-bezier(0.36, 0.07, 0.19, 0.97) both; }
+@keyframes poke-jolt {
+  0%, 100% { transform: translateX(0) rotate(0); }
+  18% { transform: translateX(-6px) rotate(-4deg); }
+  38% { transform: translateX(5px) rotate(3deg); }
+  58% { transform: translateX(-3px) rotate(-1.5deg); }
+  78% { transform: translateX(1px) rotate(0.5deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .poke-jolt { animation: none; }
+}
+
 /* Logo lockup: title over a tracked tagline stretched to the title's width (HeaderBrand).
    Sizes are in em of the title so the pair scales together. The tagline is part of the mark,
    so it sits below the 11px text floor on purpose. */
@@ -1123,4 +1136,77 @@
 @media (prefers-reduced-motion: reduce) {
   .xp-gain-float, .xp-level-pulse, .xp-badge-in, .xp-notch-pop, .xp-stage-burst { animation: none; }
   .xp-gain-float { display: none; }
+}
+
+/* ============================================================================
+   Moltmatch: match celebration shell-bump & sonar pulse (transform + opacity only)
+   ============================================================================ */
+@keyframes moltmatchBumpLeft {
+  0% { opacity: 0; transform: translateX(-48px) rotate(-14deg) scale(0.85); }
+  58% { opacity: 1; transform: translateX(10px) rotate(5deg) scale(1.04); }
+  80% { transform: translateX(-3px) rotate(-2deg) scale(1); }
+  100% { opacity: 1; transform: translateX(0) rotate(-3deg) scale(1); }
+}
+@keyframes moltmatchBumpRight {
+  0% { opacity: 0; transform: translateX(48px) rotate(14deg) scale(0.85); }
+  58% { opacity: 1; transform: translateX(-10px) rotate(-5deg) scale(1.04); }
+  80% { transform: translateX(3px) rotate(2deg) scale(1); }
+  100% { opacity: 1; transform: translateX(0) rotate(3deg) scale(1); }
+}
+@keyframes moltmatchCrestPop {
+  0% { opacity: 0; transform: scale(0.4) rotate(-18deg); }
+  62% { opacity: 1; transform: scale(1.16) rotate(4deg); }
+  100% { opacity: 1; transform: scale(1) rotate(0deg); }
+}
+@keyframes moltmatchSonarRing {
+  0% { opacity: 0.72; transform: scale(0.6); }
+  100% { opacity: 0; transform: scale(1.85); }
+}
+@keyframes moltmatchFlyRight {
+  from {
+    opacity: 1;
+    transform: translate3d(var(--fly-x, 0px), var(--fly-y, 0px), 0) rotate(var(--fly-rot, 0deg));
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(420px, -28px, 0) rotate(22deg);
+  }
+}
+@keyframes moltmatchFlyLeft {
+  from {
+    opacity: 1;
+    transform: translate3d(var(--fly-x, 0px), var(--fly-y, 0px), 0) rotate(var(--fly-rot, 0deg));
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(-420px, -28px, 0) rotate(-22deg);
+  }
+}
+@keyframes moltmatchFlyUp {
+  from {
+    opacity: 1;
+    transform: translate3d(var(--fly-x, 0px), var(--fly-y, 0px), 0) rotate(var(--fly-rot, 0deg)) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, -380px, 0) scale(0.92);
+  }
+}
+.moltmatch-bump-left { animation: moltmatchBumpLeft 520ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.moltmatch-bump-right { animation: moltmatchBumpRight 520ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.moltmatch-crest-pop { animation: moltmatchCrestPop 460ms 220ms cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+.moltmatch-sonar-ring { animation: moltmatchSonarRing 1.8s ease-out infinite; }
+.moltmatch-sonar-ring-delay { animation: moltmatchSonarRing 1.8s 0.75s ease-out infinite; }
+.moltmatch-fly-right { animation: moltmatchFlyRight 240ms cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+.moltmatch-fly-left { animation: moltmatchFlyLeft 240ms cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+.moltmatch-fly-up { animation: moltmatchFlyUp 240ms cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+@media (prefers-reduced-motion: reduce) {
+  .moltmatch-bump-left,
+  .moltmatch-bump-right,
+  .moltmatch-crest-pop,
+  .moltmatch-sonar-ring,
+  .moltmatch-sonar-ring-delay,
+  .moltmatch-fly-right,
+  .moltmatch-fly-left,
+  .moltmatch-fly-up { animation: none; }
 }

@@ -1,21 +1,24 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { GearIcon } from '../avatar3d/GearIcon'
 import { gearStill } from '@/lib/avatar3d-gear-icon'
 import { LocalTime } from '@/components/ui/LocalTime'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { Calendar, Shell, UserPlus } from 'lucide-react'
+import { LobsterAvatarFullBody } from '@/components/hud/LobsterAvatarFullBody'
 import { LobsterAvatarPortrait } from '@/components/hud/LobsterAvatarPortrait'
 import { CharacterOverlay } from '@/components/hud/CharacterOverlay'
 import { BonusList, VectorSheetPanel } from '@/components/hud/chassis/VectorSheetPanel'
 import { PremiumBadge } from '@/components/hud/PremiumBadge'
 import { RankCrest, RankRecordChip } from '@/components/leaderboard/RankCrest'
 import { FriendRequestButton } from './FriendRequestButton'
+import { PokeButton } from './PokeButton'
 import { ProfileLinkButton } from './ProfileLinkButton'
 import { AuthModal } from '@/components/AuthModal'
 import { HudButton } from '@/components/ui/HudButton'
 import { HudWorkspaceGhost } from '@/components/hud/HudGhostSkeletons'
 import { getAuthJWTToken } from '@/lib/jwt'
 import { cn } from '@/lib/utils'
+import { reactAvatars } from '@/lib/avatar3d-events'
 import { getPublicProfileFn, getMemberLoadoutFn } from '@/lib/server/api'
 import type { PublicProfileView } from '@/lib/connections'
 import { useAuthSession } from '@/hooks/useAuthSession'
@@ -44,8 +47,8 @@ export interface MemberProfilePageProps {
   canonicalizePath?: boolean
   /** The profile opens the page (no header band above it), so its hero becomes the band. */
   opensPage?: boolean
-  /** Sits right under a header band (your own Overview tab), so its hero joins that band. */
-  joinsBand?: boolean
+  /** The signed-in Profile layout already shows the portrait and member name. */
+  identityInHeader?: boolean
 }
 
 type MemberLoadout = {
@@ -59,7 +62,7 @@ export const MemberProfilePage: React.FC<MemberProfilePageProps> = ({
   profileId,
   canonicalizePath = false,
   opensPage = false,
-  joinsBand = false,
+  identityInHeader = false,
 }) => {
   const navigate = useNavigate()
   const session = useAuthSession()
@@ -95,6 +98,15 @@ export const MemberProfilePage: React.FC<MemberProfilePageProps> = ({
   }
   const [showCharacter, setShowCharacter] = useState(false)
   const [authOpen, setAuthOpen] = useState(false)
+  // The portrait jolts once per poke; re-adding the class restarts the animation.
+  const portraitRef = useRef<HTMLButtonElement>(null)
+  const joltPortrait = useCallback(() => {
+    const el = portraitRef.current
+    if (!el) return
+    el.classList.remove('poke-jolt')
+    void el.offsetWidth
+    el.classList.add('poke-jolt')
+  }, [])
   const closeCharacter = useCallback(() => setShowCharacter(false), [])
 
   useEffect(() => {
@@ -135,7 +147,11 @@ export const MemberProfilePage: React.FC<MemberProfilePageProps> = ({
     return (
       <div className="space-y-2 sm:space-y-4 lg:space-y-5 font-sans relative">
         <div className="rounded-card p-5 border border-crimson-aggro/40 bg-surface-crimson hud-sheen text-crimson-text">
-          <h1 className="font-grotesk text-sm font-semibold">Profile unavailable</h1>
+          {identityInHeader ? (
+            <h2 className="font-grotesk text-sm font-semibold">Profile unavailable</h2>
+          ) : (
+            <h1 className="font-grotesk text-sm font-semibold">Profile unavailable</h1>
+          )}
           <p className="text-xs mt-2 text-ink-muted">{error || 'Member not found.'}</p>
           <Link to="/profile" search={{ tab: 'friends' }} className="inline-block mt-4 text-xs text-cyan-glow underline rounded-control focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow">
             Back to friends
@@ -157,10 +173,10 @@ export const MemberProfilePage: React.FC<MemberProfilePageProps> = ({
   return (
     <div className={cn('space-y-2 sm:space-y-4 lg:space-y-5 font-sans relative', opensPage && 'hud-page-hero-top')}>
       <section
-        aria-labelledby="member-name"
+        aria-labelledby={identityInHeader ? undefined : 'member-name'}
+        aria-label={identityInHeader ? 'Profile overview' : undefined}
         className={cn(
-          (opensPage || joinsBand) && 'hud-band-hero',
-          joinsBand && 'hud-band-hero-joined',
+          opensPage && 'hud-band-hero',
           'relative overflow-hidden rounded-card border border-line-subtle bg-surface-1 shadow-sheen-inset',
         )}
       >
@@ -170,21 +186,24 @@ export const MemberProfilePage: React.FC<MemberProfilePageProps> = ({
           className="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_90%_at_0%_0%,rgba(0,195,255,0.14),transparent_55%)]"
         />
         <div className="relative p-4 sm:p-5 lg:p-6 space-y-5">
-          <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4 sm:gap-6 text-center sm:text-left">
-            <button
-              type="button"
-              onClick={() => setShowCharacter(true)}
-              aria-label={`View ${profile.displayName}'s full character`}
-              aria-haspopup="dialog"
-              className="shrink-0 rounded-card bg-abyss/80 p-1.5 ring-1 ring-cyan-glow/30 shadow-[0_0_32px_rgba(0,195,255,0.12)] cursor-zoom-in focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-glow"
-            >
-              <LobsterAvatarPortrait
-                config={effectiveAvatarConfig}
-                className="w-28 h-28 sm:w-36 sm:h-36"
-                size={256}
-                interactive
-              />
-            </button>
+          <div className={cn('flex flex-col gap-4 sm:flex-row sm:items-start sm:gap-6 sm:text-left', !identityInHeader && 'items-center text-center')}>
+            {!identityInHeader && (
+              <button
+                ref={portraitRef}
+                type="button"
+                onClick={() => setShowCharacter(true)}
+                aria-label={`View ${profile.displayName}'s full character`}
+                aria-haspopup="dialog"
+                className="shrink-0 rounded-card bg-abyss/80 p-1.5 ring-1 ring-cyan-glow/30 shadow-[0_0_32px_rgba(0,195,255,0.12)] cursor-zoom-in focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-glow"
+              >
+                <LobsterAvatarPortrait
+                  config={effectiveAvatarConfig}
+                  className="w-28 h-28 sm:w-36 sm:h-36"
+                  size={256}
+                  interactive
+                />
+              </button>
+            )}
             {session.isGuest && (
               <AuthModal isOpen={authOpen} onClose={() => setAuthOpen(false)} initialMode="signup" />
             )}
@@ -197,16 +216,18 @@ export const MemberProfilePage: React.FC<MemberProfilePageProps> = ({
             <div className="min-w-0 flex-1 w-full space-y-3">
               <div>
                 <div className="min-w-0 space-y-1.5">
-                  <h1
-                    id="member-name"
-                    className="font-grotesk text-2xl sm:text-3xl font-semibold text-ink tracking-tight break-words"
-                  >
-                    {profile.displayName}
-                  </h1>
-                  {profile.handle && profile.displayName !== profile.larvaId && (
+                  {!identityInHeader && (
+                    <h1
+                      id="member-name"
+                      className="font-grotesk text-2xl sm:text-3xl font-semibold text-ink tracking-tight break-words"
+                    >
+                      {profile.displayName}
+                    </h1>
+                  )}
+                  {!identityInHeader && profile.handle && profile.displayName !== profile.larvaId && (
                     <p className="text-xs text-ink-muted font-mono">{profile.larvaId}</p>
                   )}
-                  <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 pt-0.5">
+                  <div className={cn('flex flex-wrap items-center gap-2 pt-0.5', !identityInHeader && 'justify-center sm:justify-start')}>
                     <span className="px-2 py-0.5 text-2xs font-semibold border border-cyan-glow/40 text-cyan-glow bg-cyan-soft rounded-chip">
                       Stage {profile.stage} · {profile.stageLabel}
                     </span>
@@ -277,6 +298,19 @@ export const MemberProfilePage: React.FC<MemberProfilePageProps> = ({
                   }
                 />
                 )}
+                {!session.isGuest && !isSelf && profile.poke && (
+                  <PokeButton
+                    profileId={profile.id}
+                    displayName={profile.displayName}
+                    poke={profile.poke}
+                    onPoked={(next) => {
+                      setProfile((prev) => (prev ? { ...prev, poke: next } : prev))
+                      joltPortrait()
+                      // The live character in the Character card flinches too.
+                      reactAvatars('poke')
+                    }}
+                  />
+                )}
               </div>
             </div>
           </div>
@@ -341,12 +375,39 @@ export const MemberProfilePage: React.FC<MemberProfilePageProps> = ({
         </div>
       </section>
 
+      {/* Character sheet: the whole character beside stats and gear from lg, above them on phones. */}
+      <div className="grid grid-cols-1 lg:grid-cols-[300px_minmax(0,1fr)] 2xl:grid-cols-[420px_minmax(0,1fr)] gap-2 sm:gap-4 lg:gap-5 items-stretch">
+      <section
+        aria-labelledby="member-character-heading"
+        className="rounded-card border border-line-subtle bg-surface-1 hud-sheen shadow-sheen-inset p-3 sm:p-4 lg:p-5 flex flex-col gap-3 min-w-0"
+        data-testid="member-character-card"
+      >
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 id="member-character-heading" className="font-grotesk text-sm font-semibold text-ink">Character</h2>
+          <button
+            type="button"
+            onClick={() => setShowCharacter(true)}
+            aria-haspopup="dialog"
+            className="text-xs text-cyan-glow hover:text-ink rounded-control focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow"
+          >
+            Full view
+          </button>
+        </div>
+        <div className="flex-1 flex items-center justify-center">
+          <LobsterAvatarFullBody
+            config={effectiveAvatarConfig}
+            alt={`${profile.displayName}'s character`}
+            className="w-full max-w-[280px] sm:max-w-[320px] lg:max-w-none aspect-[4/5]"
+          />
+        </div>
+      </section>
+
       <section
         aria-label="Stats and gear"
-        className="rounded-card border border-line-subtle bg-surface-1 hud-sheen shadow-sheen-inset p-3 sm:p-4 lg:p-5 grid grid-cols-1 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] gap-5 lg:gap-8"
+        className="rounded-card border border-line-subtle bg-surface-1 hud-sheen shadow-sheen-inset p-3 sm:p-4 lg:p-5 grid grid-cols-1 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] gap-5 xl:gap-8 min-w-0"
       >
         <VectorSheetPanel sheet={sheet} self={isSelf} bare hideRating />
-        <div className="space-y-3 min-w-0 lg:border-l lg:border-line-subtle lg:pl-8 max-lg:border-t max-lg:border-line-subtle max-lg:pt-4">
+        <div className="space-y-3 min-w-0 xl:border-l xl:border-line-subtle xl:pl-8 max-xl:border-t max-xl:border-line-subtle max-xl:pt-4">
           <div className="flex items-baseline justify-between gap-3">
             <h2 className="font-grotesk text-sm font-semibold text-ink">Equipped gear</h2>
             {isSelf && (
@@ -368,6 +429,7 @@ export const MemberProfilePage: React.FC<MemberProfilePageProps> = ({
           )}
         </div>
       </section>
+      </div>
     </div>
   )
 }

@@ -54,7 +54,7 @@ async function authData(userId: string) {
 
 export function AdminOversightHub({ tab = 'watch' }: { tab?: AdminTab }) {
   const session = useAuthSession()
-  // The header band (title, tabs, status figures) is drawn by the /admin layout route (AdminShell).
+  // The /admin layout draws the header and owns the shared readouts.
   const loadTelemetry = useAdminTelemetryReload()
   return (
     <div className="space-y-2 sm:space-y-4 lg:space-y-5 font-sans" data-testid="admin-oversight-hub">

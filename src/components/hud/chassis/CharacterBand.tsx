@@ -1,5 +1,4 @@
 import React from 'react'
-import { HudTitlePanel } from '@/components/hud/HudTitlePanel'
 import { useAuthSession } from '@/hooks/useAuthSession'
 import { useDailyAlignment } from '@/hooks/useDailyAlignment'
 import { useWalletBalances } from '@/hooks/useWalletBalances'
@@ -11,18 +10,27 @@ import { CharacterSectionNav, type CharacterSection } from './CharacterSectionNa
 /**
  * The one header for every Character tab (Customize, Shop, Progress). It lives in the
  * /character layout route, so switching tabs swaps only the content below it.
- * Shows the wallet (members only), XP and stage in the title row, compact on phones.
+ * The tabs lead the workspace. The wallet (members only), XP and stage sit beside
+ * the tabs when there is room.
  */
 export function CharacterBand({ current, className }: { current: CharacterSection; className?: string }) {
   return (
-    <HudTitlePanel
-      treatment="band"
-      title="Character"
-      sections={<CharacterSectionNav current={current} />}
-      actions={<CharacterStats />}
-      className={className}
+    <div
+      className={cn(
+        'hud-title-band hud-title-band-inline-tabs hud-band-with-pill-space character-workspace-band relative flex flex-wrap items-stretch justify-between gap-x-2 border-b border-line-subtle bg-surface-2 md:gap-x-4',
+        className,
+      )}
       data-testid="character-band"
-    />
+    >
+      <h1 className="sr-only">Character</h1>
+      <CharacterSectionNav
+        current={current}
+        className="max-sm:[&_ul]:gap-x-3"
+      />
+      <div className="min-w-0 self-center py-1.5">
+        <CharacterStats />
+      </div>
+    </div>
   )
 }
 
@@ -39,7 +47,7 @@ export function CharacterStats() {
       role="group"
       aria-label="Your character"
       data-testid="character-stats"
-      className="flex items-center gap-x-3 md:gap-x-5"
+      className="flex flex-wrap items-center gap-x-2 gap-y-1 sm:gap-x-3 md:gap-x-5"
     >
       {member ? (
         <>

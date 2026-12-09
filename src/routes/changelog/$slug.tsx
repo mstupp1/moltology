@@ -1,7 +1,6 @@
 import React, { Suspense, lazy } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { getChangelogBySlugFn } from '@/lib/server/api'
-import { INITIAL_CHANGELOGS } from '@/lib/changelogs-data'
 import type { ChangelogEntry } from '@/lib/changelogs-data'
 import { seo } from '@/lib/seo'
 import { getAssetUrl } from '@/lib/assets'
@@ -27,6 +26,7 @@ export const Route = createFileRoute('/changelog/$slug')({
     } catch (e) {
       console.warn('Loader error fetching changelog by slug:', e)
     }
+    const { INITIAL_CHANGELOGS } = await import('@/lib/changelogs-data')
     return INITIAL_CHANGELOGS.find((c) => c.slug === params.slug) ?? null
   },
   head: ({ loaderData }) => {

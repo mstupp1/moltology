@@ -37,7 +37,7 @@ the time for one task. Close with “Save this before planning Monday.”
 
 Carousels contain **five to eight slides depending on the story**. Plan the full deck;
 the CLI's three seed scaffolds are not the final length. Author the remaining slides
-with matching layouts or built-in ImageGen, and place the payoff/CTA on the final slide.
+with matching layouts or native image generation, and place the payoff/CTA on the final slide.
 
 ### Quote decks
 
@@ -93,14 +93,13 @@ keep/retest/drop with evidence. A single result does not establish a universal r
 
 ## Artwork workflow
 
-Both skills default to the built-in `image_gen.imagegen` tool for generation and edits.
+Both skills follow the shared [native image provider order](../../docs/assets-and-media.md#native-image-provider).
 Inspect local scaffolds and real character references, supply them as image inputs,
 and specify exact approved text. Generate separate full-frame images for each carousel
 slide. Inspect exact typography, reading order, mobile readability, margins and mascot
 identity before ingestion. Preserve full 3:4 frames; no silent crop to 4:5.
 
-Google Flow is an explicitly requested alternative. Legacy CLI prompts mentioning Flow
-or Antigravity do not override the default. Use reviewed `--content-json` for both post
+Google Flow is an explicitly requested alternative. Use reviewed `--content-json` for both post
 and carousel queueing so campaign presets cannot replace the approved caption and first
 comment. Ingestion requires reviewed JSON; the copy readers block retired keyword/DM
 copy before uploads, and carousel ingestion enforces five to eight final slides. Inspect
@@ -276,3 +275,37 @@ Next test / confirmation post:
 - Confirmed result: ledger `carousel-1793801288957` / Zernio `6aeb3c4fd3d9f49b616eba85`. Independent GET at 2026-11-04T14:08:30.963Z confirmed scheduled November 9 at 13:00 EST, correct moltology_org account, exact caption, native first comment pending and AI disclosure enabled. Five ordered provider files are 2160×2880 and SHA-256-identical to inspected local finals. Ledger media URLs reconciled with promoted provider URLs. Drive archive `Social Archive/2026/11/carousel-caf679aa5c45e16e39e8717d` independently hash-checked against the same five files and saved publication metadata.
 - Verification: dry run passed; all full-frame scenes and five 360×480 mobile finals inspected for spelling, readable copy, safe margins, canonical identity and exact official emblem. Boredom check passed: concrete cover, escalating visual jokes, late punchline, reusable filename pattern. Composite production capture server failed startup; existing development launcher successfully rendered the complete deck with no missing images, renderer warnings or browser console errors. Production build and TypeScript check passed during renderer setup. No application source changed; no application tests needed.
 - Publication / 24h / 7d metrics / decision / confirmation test: pending observed results.
+
+### November 22, 2026. One sentence for the blank page
+
+- Resumed the unfinished blank-page draft as a one-off editorial post. Loudness 3. A giant cursor on a blank document makes the starting problem visible. The image gives one step, “Write the point. Polish it later.” The caption and artwork share one save invitation.
+- Goal is saves per reach at 24 hours and seven days, with shares per reach secondary. Compared with post-1792374607050, the exploratory change is a literal visual exaggeration of the problem. Both use a single portrait, the peaceful lobster, a navy and cyan palette, an editorial save invitation and a 1 p.m. Eastern slot. Subject, copy and date also differ. Results are pending.
+- Late-November warmth comes from the desk light. Built-in ImageGen polished the existing 4:5 scaffold. Full frame and 390px proof inspected for legibility, copy, margins and character likeness.
+- Zernio readback confirmed post-1795384908909 / 6b03664f514e8621aef1209e scheduled for November 23 at 1 p.m. Eastern on moltology_org with AI disclosure and the native first comment. Drive archive is Social Archive/2026/11/post-73fc9983a4f2aee886567e47.
+
+- Replacement at Myles's request. Juno Marsh (`crab_juno_marsh`) delivers the same practical step. ImageGen cleared the character from the background, then `cast:render --over` placed the site's actual focused point render. The full-frame result and 390px proof were inspected, and the provider image matched the local final byte for byte.
+- Zernio confirmed replacement post-1795385660513 / 6b03693d28129002fb135a23 published November 22 at 5:14 p.m. Eastern at https://www.instagram.com/p/DgD2ovxiA-o/. Drive archive is Social Archive/2026/11/post-43914cdabac146c7f6377f69. The original November 23 queue entry was removed after confirmation. Measure saves and shares from the replacement's publication time. The changed cast and publication slot make this an exploratory comparison.
+
+### November 24, 2026. The out-of-office reply
+
+- Five-slide standalone editorial carousel, loudness 2. An empty chair and a warm desk lamp set the Thanksgiving lead-in. The slides build a reply from a return date, an inbox expectation and a confirmed route for urgent requests. The save invitation follows a fill-in reply.
+- Published comparator: carousel-1793714956021, the November 6 meeting handoff. Test whether a fill-in reply gets more saves per reach than a worked handoff example. Both decks use five slides, an editorial save invitation and a 1 p.m. Eastern slot. Subject, cast, season and weekday also differ, so treat the comparison as exploratory.
+- Assess saves per reach at 24 hours and seven days after publication, with shares per reach secondary. Results pending.
+- Zernio readback confirmed carousel-1795529033025 / 6b05994fe8dedfb225675e31 scheduled for November 25 at 1 p.m. Eastern on moltology_org with the native first comment and AI disclosure. All five 1080×1440 slides match the provider and Drive archive files in order. Drive archive: Social Archive/2026/11/carousel-289038e61162493a9b666698.
+- Artwork revised at Myles's request. ImageGen used the site's Moss Tern 3D renders as identity references and rendered him into all five scenes, with shared lighting and prop interaction. A phone-width proof confirmed the character and copy were clear on every slide. Zernio readback confirmed the original entry with the same schedule, caption and first comment. All five ordered images matched the revised Drive archive, Social Archive/2026/11/carousel-0d89ccd656e90cd8f32aacb1.
+
+### November 29, 2026. Your cart can wait until Tuesday
+
+- Ask the Oracle episode 1. Cyber Monday editorial still life with a one-night pause before checkout. Goal is saves per reach.
+- Exploratory comparison with post-1795385660513, “Your blank document needs one ugly sentence.” Test a headline that names when to revisit the decision. Both use one 4:5 image, a dark palette and one practical action. Topic, cast and publication slot also differ.
+- Built-in ImageGen artwork passed the 390px-wide proof. Zernio readback confirmed post-1795989719947 / 6b0ca0da70e86e41af880276 scheduled for November 30 at 1 p.m. Eastern on moltology_org with the reviewed caption, Oracle link in the native first comment and AI disclosure. Drive archive is Social Archive/2026/11/post-d7ab7d477533159ad3ce3d7a.
+- 24-hour and seven-day results are pending publication.
+- Remade the scene with Moss Tern's canonical 3D render in a calm resting pose. The final phone proof confirmed the cast, headline, cart and footer were clear. Zernio readback matched the archived image and confirmed replacement 6b0ca22965389d1b26285b7b at the original November 30 slot. The original queue entry 6b0ca0da70e86e41af880276 was removed after verification. Replacement archive is Social Archive/2026/11/post-e8ee6d2f2f35e23b4ccb23dc.
+- Regenerated the scene with Moss Tern's official 3D still as the ImageGen identity reference. Moss shares the scene's lighting and casts shadows on the desk. The 390px proof preserved his defining features and the approved copy. Verified that Zernio's image matched the final artwork byte for byte and that replacement 6b0ca2c010a7cd24892dc65b kept the November 30 slot. The previous composite was removed. Final archive is Social Archive/2026/11/post-dd2052ba0b1c99213f1f6f29.
+
+### December 1, 2026. Your December list needs a January tray
+
+- Field Notes episode 1 follows Nell Quill through five slides. A stack of copied sticky notes opens the story. The close gives readers three ways to decide what to do with one lingering task. The caption and final slide ask readers to save it before planning December.
+- Published comparator: November 6 meeting handoff, `carousel-1793714956021`. Explore whether a fill-in decision checklist earns more saves per reach than a worked handoff example. Both are five-slide editorial decks at 1 p.m. Eastern. Topic, cast, weekday and seasonal treatment differ, so treat the comparison as exploratory. Review at 24 hours and seven days, with shares per reach secondary.
+- Early December treatment uses restrained holiday lights in the same office across the deck. Built-in ImageGen rendered Nell into each scene from her official 3D still. Reviewed the finished lettering, margins and character identity on a 390px-wide phone proof.
+- Zernio readback confirmed `carousel-1796133952873` / `6b0ed4464a56d1c43e50f7c3` scheduled for December 2 at 1 p.m. Eastern on `moltology_org`, with the reviewed caption, native first comment and AI disclosure. The five ordered 1080×1440 slides matched the final files in Zernio and the Drive archive `Social Archive/2026/12/carousel-3d430491378171b4ebf2937a`. Publication and metrics are pending.

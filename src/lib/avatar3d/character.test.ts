@@ -8,11 +8,13 @@ import { ALL_EQUIPMENT_CATALOG } from '../equipment-seed-data'
 import { buildCharacter } from './character'
 import { supportsEquipment } from './equipment'
 import { SUPPORTED_ACCESSORIES } from './gear'
+import { FACE_GEAR, HATS } from '../gear/types'
 import { resolveAvatarTraits, type LobsterAvatarConfig } from '../lobster-avatar'
 import { baselineLook, lookChange, lookFromConfig } from './look'
 import { REACTION_SECONDS } from './motion'
 import { POSES } from './poses'
 import { keySampler } from './loft'
+import { EYE_STRETCH } from './species'
 
 type Built = ReturnType<typeof buildCharacter>
 
@@ -125,8 +127,9 @@ describe('avatar3d', () => {
     }
   })
 
-  it('has a 3D build for every hat in the catalog', () => {
-    expect([...SUPPORTED_ACCESSORIES].sort()).toEqual(AVATAR_ACCESSORIES.filter((a) => a !== 'none').sort())
+  it('has a 3D build for every hat and face accessory, old accessory values included', () => {
+    expect([...SUPPORTED_ACCESSORIES].sort()).toEqual([...HATS, ...FACE_GEAR].sort())
+    for (const a of AVATAR_ACCESSORIES) if (a !== 'none') expect(SUPPORTED_ACCESSORIES).toContain(a)
   })
 
   it('mounts a hat on the head socket, scaled to the head', () => {
@@ -137,8 +140,23 @@ describe('avatar3d', () => {
     character.dispose()
   })
 
+  it('wears a hat on head and eyewear or headset on face simultaneously without errors', () => {
+    for (const race of AVATAR_RACES) {
+      for (const faceKey of ['wire-reading-glasses', 'creator-headset'] as const) {
+        const equipment: EquippedAppearance = {
+          head: { visualKey: 'santa-hat', rarity: 'uncommon' },
+          face: { visualKey: faceKey, rarity: 'common' },
+        }
+        const character = buildCharacter({ ...baselineLook(race), equipment })
+        expect(character.rig.sockets.get('head')!.node.children.length).toBeGreaterThan(0)
+        expect(gearMeshes(character.root).length).toBeGreaterThan(1)
+        character.dispose()
+      }
+    }
+  })
+
   it.each(AVATAR_RACES)('builds every catalog item on a %s, attached to the body part it covers', (race) => {
-    const slotsFor = { carapace: ['carapace'], belt: ['belt'], legs: ['legs'], antennae: ['antennae'], head: ['head'], claws: ['claws-1', 'claws-2'] } as const
+    const slotsFor = { carapace: ['carapace'], belt: ['belt'], legs: ['legs'], antennae: ['antennae'], head: ['head'], face: ['face'], claws: ['claws-1', 'claws-2'] } as const
     for (const visual of Object.values(EQUIPMENT_VISUALS)) {
       for (const slot of slotsFor[visual.category]) {
         const equipment: EquippedAppearance = { [slot]: { visualKey: visual.key, rarity: 'common' } }
@@ -160,6 +178,12 @@ describe('avatar3d', () => {
     for (const item of ALL_EQUIPMENT_CATALOG) expect(supportsEquipment(item.appearanceKey || item.slug), item.slug).toBe(true)
     const character = buildCharacter({ ...baselineLook('crab'), pose: 'cheer', equipment: STARTER_CHARACTER_EQUIPMENT })
     expect(gearMeshes(character.root).length).toBeGreaterThan(6)
+    // Every textured gear surface samples from a fixed, baked position (no live scale).
+    for (const mesh of gearMeshes(character.root)) {
+      if (!([mesh.material].flat() as { userData: Record<string, unknown> }[]).some((m) => m.userData.workUniforms)) continue
+      const work = mesh.geometry.getAttribute('workPos')
+      expect(work?.count, mesh.name).toBe(mesh.geometry.getAttribute('position').count)
+    }
     character.dispose()
   })
 
@@ -258,6 +282,118 @@ describe('avatar3d', () => {
       // No two legs hold the same offset from rest at the same moment.
       const offsets = a.map((q, i) => q.angleTo(held[i]))
       expect(new Set(offsets.map((o) => o.toFixed(4))).size).toBe(names.length)
+      character.dispose()
+    }
+  })
+
+  it('pulls a face over its own expression and lets it go again', () => {
+    const character = buildCharacter({ ...baselineLook('crab'), expression: 'relaxed' })
+    const lid = character.rig.bones.get('lidUpL')!
+    const brow = character.rig.bones.get('browR')!
+    character.update(0, 0, false)
+    const rest = lid.quaternion.clone()
+    const browRest = brow.position.y
+    character.setFace('deadpan', true)
+    character.update(0, 0, false)
+    // Heavier lids: the upper lid turns down by the difference between the two expressions.
+    expect(lid.quaternion.angleTo(rest)).toBeCloseTo(((37 - 10) * Math.PI) / 180, 2)
+    character.setFace('skeptical')
+    let t = 0
+    for (let i = 0; i < 20; i++) character.update(0.05, (t += 0.05), true)
+    expect(brow.position.y).toBeGreaterThan(browRest + 0.015)
+    character.setFace('own')
+    character.update(0, t, false)
+    expect(lid.quaternion.angleTo(rest)).toBeLessThan(1e-4)
+    character.dispose()
+  })
+
+  it('plays every acting reaction through and comes back to its pose', () => {
+    const character = buildCharacter({ ...baselineLook('crab'), pose: 'rest' })
+    const pose = () => [...character.rig.bones.values()].map((b) => b.quaternion.clone())
+    const apart = (a: Quaternion[], b: Quaternion[]) => Math.max(...a.map((q, i) => q.angleTo(b[i])))
+    character.update(0, 0, false)
+    const held = pose()
+    let t = 0
+    for (const kind of ['doubletake', 'jawdrop', 'sigh', 'laugh', 'recoil', 'facepalm', 'stare'] as const) {
+      character.react(kind, -1)
+      let moved = 0
+      for (let i = 0; i < Math.ceil(REACTION_SECONDS[kind] / 0.05) + 4; i++) {
+        character.update(0.05, (t += 0.05), true)
+        moved = Math.max(moved, apart(pose(), held))
+      }
+      expect(moved, kind).toBeGreaterThan(0.05)
+      for (const bone of character.rig.bones.values()) expect(Number.isFinite(bone.quaternion.w)).toBe(true)
+    }
+    character.update(0, t, false)
+    expect(apart(pose(), held)).toBeLessThan(1e-3)
+    character.dispose()
+  })
+
+  it('keeps feet and legs completely stationary while rotating the character', () => {
+    for (const race of AVATAR_RACES) {
+      const turned = buildCharacter({ ...baselineLook(race), temperament: 'calm' })
+      const still = buildCharacter({ ...baselineLook(race), temperament: 'calm' })
+      const legBones = ['thighL', 'shinL', 'footL', 'thighR', 'shinR', 'footR'] as const
+      let t = 0
+      for (let i = 0; i < 60; i++) {
+        t += 1 / 60
+        turned.root.rotation.y += 0.14
+        turned.update(1 / 60, t, true)
+        still.update(1 / 60, t, true)
+        for (const name of legBones) {
+          const a = turned.rig.bone(name)
+          const b = still.rig.bone(name)
+          expect(a.position.distanceTo(b.position), `${race} ${name} f${i}`).toBeLessThan(1e-6)
+          expect(a.quaternion.angleTo(b.quaternion), `${race} ${name} f${i}`).toBeLessThan(1e-6)
+        }
+      }
+      turned.dispose()
+      still.dispose()
+    }
+  })
+
+  it('jumps high with happy eyes and smiling mouth during twirl, then restores expression and pose', () => {
+    for (const race of AVATAR_RACES) {
+      const character = buildCharacter({ ...baselineLook(race), pose: 'rest', expression: 'angry' })
+      const footL = character.rig.bone('footL')
+      const mouth = character.rig.bone('mouthOpen')
+      const lidUp = character.rig.bone('lidUpL')
+      const lidLo = character.rig.bone('lidLoL')
+      const restBones = [...character.rig.bones.values()].map((b) => b.quaternion.clone())
+
+      character.update(0, 0, false)
+      character.root.updateMatrixWorld(true)
+      const restFootY = footL.getWorldPosition(new Vector3()).y
+      const angryUp = lidUp.quaternion.clone()
+      const angryLo = lidLo.quaternion.clone()
+
+      character.react('twirl', 1)
+      let t = 0
+      let maxFootLift = 0
+      let sawMouthOpen = false
+      let maxUpShift = 0
+      let maxLoShift = 0
+      const steps = Math.ceil((REACTION_SECONDS.twirl + 0.35) / 0.04)
+      for (let i = 0; i < steps; i++) {
+        character.update(0.04, (t += 0.04), true)
+        character.root.updateMatrixWorld(true)
+        maxFootLift = Math.max(maxFootLift, footL.getWorldPosition(new Vector3()).y - restFootY)
+        if (mouth.visible) sawMouthOpen = true
+        maxUpShift = Math.max(maxUpShift, lidUp.quaternion.angleTo(angryUp))
+        maxLoShift = Math.max(maxLoShift, lidLo.quaternion.angleTo(angryLo))
+      }
+
+      expect(maxFootLift, race).toBeGreaterThan(0.24)
+      expect(sawMouthOpen, race).toBe(true)
+      expect(maxUpShift, race).toBeGreaterThan(0.15)
+      expect(maxLoShift, race).toBeGreaterThan(0.15)
+
+      character.update(0, t, false)
+      expect(mouth.visible, race).toBe(false)
+      expect(lidUp.quaternion.angleTo(angryUp), race).toBeLessThan(1e-3)
+      expect(lidLo.quaternion.angleTo(angryLo), race).toBeLessThan(1e-3)
+      const endBones = [...character.rig.bones.values()].map((b) => b.quaternion.clone())
+      expect(Math.max(...endBones.map((q, i) => q.angleTo(restBones[i]!))), race).toBeLessThan(1e-3)
       character.dispose()
     }
   })
@@ -398,6 +534,50 @@ describe('avatar3d', () => {
     }
   })
 
+  it('centers camera gaze and keeps left/right gaze symmetric without initial blink in scripted mode', () => {
+    const eyeYawAvg = (character: Built) => {
+      character.root.updateMatrixWorld(true)
+      const yawOf = (bone: string) => {
+        const d = new Vector3(0, 0, 1).applyQuaternion(character.rig.bone(bone).getWorldQuaternion(new Quaternion()))
+        return (Math.atan2(d.x, d.z) * 180) / Math.PI
+      }
+      return (yawOf('eyeL') + yawOf('eyeR')) / 2
+    }
+    for (const race of AVATAR_RACES) {
+      for (const temperament of AVATAR_TEMPERAMENTS) {
+        const character = buildCharacter({ ...baselineLook(race), temperament })
+        // Preserves reference side-glance when idle = false (static stills)
+        character.update(0, 0, false)
+        expect(eyeYawAvg(character), `${race} ${temperament} static`).toBeGreaterThan(8)
+
+        character.avoidContacts(true)
+        for (const pose of ['rest', 'point'] as const) {
+          character.setPose(pose, true)
+          character.lookAt({ x: 0, y: 0 }, true)
+          for (let i = 1; i <= 40; i++) character.update(0.05, i * 0.05, true)
+          expect(Math.abs(eyeYawAvg(character)), `${race} ${temperament} ${pose} camera`).toBeLessThan(3)
+        }
+        character.setPose('rest', true)
+        character.lookAt({ x: -1.4, y: 0 }, true)
+        const lidOpenRest = character.rig.bone('lidUpL').quaternion.clone()
+        character.update(1 / 30, 0.01, true)
+        // Immediate lookAt on a cut must not trigger a blink
+        expect(character.rig.bone('lidUpL').quaternion.angleTo(lidOpenRest), `${race} ${temperament} no snap blink`).toBeLessThan(0.05)
+        for (let i = 2; i <= 40; i++) character.update(0.05, i * 0.05, true)
+        const leftYaw = eyeYawAvg(character)
+
+        character.lookAt({ x: 1.4, y: 0 }, true)
+        for (let i = 41; i <= 80; i++) character.update(0.05, i * 0.05, true)
+        const rightYaw = eyeYawAvg(character)
+
+        expect(leftYaw, `${race} ${temperament} left`).toBeLessThan(-15)
+        expect(rightYaw, `${race} ${temperament} right`).toBeGreaterThan(15)
+        expect(Math.abs(Math.abs(leftYaw) - Math.abs(rightYaw)), `${race} ${temperament} symmetry`).toBeLessThan(3)
+        character.dispose()
+      }
+    }
+  })
+
   it('tells a repaint from a rebuild', () => {
     const base = baselineLook('lobster')
     expect(lookChange(base, { ...base, pose: 'think', temperament: 'goofy' })).toBe('motion')
@@ -431,4 +611,58 @@ describe('avatar3d', () => {
       big.dispose()
     }
   })
+
+  it('fits clear visors over every species, head shape, and eye shape without covering the mouth', () => {
+    const eyeShapes = Object.keys(EYE_STRETCH) as (keyof typeof EYE_STRETCH)[]
+    for (const visualKey of ['soft-shell-visor', 'holo-glass-visor'] as const) {
+      for (const race of AVATAR_RACES) {
+        const base = baselineLook(race)
+        const configs = [
+          ...AVATAR_HEAD_SHAPES.map((headShape, i) => ({ ...base, headShape, build: AVATAR_BUILDS[i % AVATAR_BUILDS.length] })),
+          ...eyeShapes.map((eyeShape) => ({ ...base, eyeShape })),
+        ]
+        for (const look of configs) {
+          const character = buildCharacter({ ...look, equipment: { face: { visualKey, rarity: 'rare' } } })
+          character.root.updateMatrixWorld(true)
+          const faceSocket = character.rig.sockets.get('face')!
+          const meshes = gearMeshes(character.root)
+          expect(meshes.length, `${visualKey} ${race} ${look.headShape} ${look.eyeShape}`).toBeGreaterThanOrEqual(6)
+
+          const eyeMid = character.rig
+            .bone('eyeL')
+            .getWorldPosition(new Vector3())
+            .add(character.rig.bone('eyeR').getWorldPosition(new Vector3()))
+            .multiplyScalar(0.5)
+          const mouthY = character.rig.wear!.head.mouthY
+          const glassMesh = meshes.find((m) => !Array.isArray(m.material) && m.material.transparent && m.material.opacity < 0.5)!
+          expect(glassMesh).toBeDefined()
+
+          let minVisorY = Infinity
+          let maxGlassZ = -Infinity
+          const pt = new Vector3()
+          for (const mesh of meshes) {
+            const pos = mesh.geometry.getAttribute('position')
+            expect(pos.count).toBeGreaterThan(0)
+            for (let i = 0; i < pos.count; i++) {
+              pt.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld)
+              expect(Number.isFinite(pt.x) && Number.isFinite(pt.y) && Number.isFinite(pt.z)).toBe(true)
+              if (mesh.parent?.parent === faceSocket.node) minVisorY = Math.min(minVisorY, pt.y)
+              if (mesh === glassMesh) maxGlassZ = Math.max(maxGlassZ, pt.z)
+            }
+            if (!Array.isArray(mesh.material) && mesh.material.userData.workUniforms) {
+              const work = mesh.geometry.getAttribute('workPos')
+              expect(work?.count).toBe(pos.count)
+            }
+          }
+
+          expect(Number.isFinite(minVisorY)).toBe(true)
+          expect(maxGlassZ, `${visualKey} ${race} ${look.headShape} ${look.eyeShape} z`).toBeGreaterThan(eyeMid.z)
+          expect(minVisorY, `${visualKey} ${race} ${look.headShape} ${look.eyeShape} mouth clearance`).toBeGreaterThan(mouthY + 0.02)
+
+          character.dispose()
+          expect(gearMeshes(character.root)).toHaveLength(0)
+        }
+      }
+    }
+  }, 60_000)
 })

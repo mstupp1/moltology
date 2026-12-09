@@ -32,5 +32,51 @@
       "key": "animation/sets/open-water/floor.jpg",
       "sha": "a8dc1718791c"
     }
+  },
+  "podcast-studio": {
+    "plate": {
+      "key": "animation/sets/podcast-studio/plate.jpg",
+      "sha": "dabf1bbd71b6"
+    },
+    "floor": {
+      "key": "animation/sets/podcast-studio/floor.jpg",
+      "sha": "0d577fc42c91"
+    }
+  },
+  "reef-breakroom": {
+    "plate": {
+      "key": "animation/sets/reef-breakroom/plate.jpg",
+      "sha": "00272cbb7ae5"
+    },
+    "floor": {
+      "key": "animation/sets/reef-breakroom/floor.jpg",
+      "sha": "17e770b023cb"
+    }
+  },
+  "surface-window": {
+    "plate": {
+      "key": "animation/sets/surface-window/plate.jpg",
+      "sha": "7699d58b251d"
+    },
+    "floor": {
+      "key": "animation/sets/surface-window/floor.jpg",
+      "sha": "7d5df6055538"
+    }
+  },
+  "abyssal-court": {
+    "plate": {
+      "key": "animation/sets/abyssal-court/plate.jpg",
+      "sha": "fc738b7f920a"
+    },
+    "floor": {
+      "key": "animation/sets/abyssal-court/floor.jpg",
+      "sha": "01b2e6e52e09"
+    }
+  },
+  "podcast-studio@christmas": {
+    "plate": {
+      "key": "animation/sets/podcast-studio/variants/christmas/plate.jpg",
+      "sha": "bf86e2dd5eee"
+    }
   }
 }

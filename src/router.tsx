@@ -1,10 +1,22 @@
+import React, { Suspense, lazy } from 'react'
 import { createRouter } from '@tanstack/react-router'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { getQueryClient } from '@/lib/query/client'
 import { FRESH, registerRouteCache } from '@/lib/query/content'
 import { routeTree } from './routeTree.gen'
 import { HUDPageLoader } from '@/components/ui/HUDPageLoader'
-import { HUDNotFound } from '@/components/hud/HUDNotFound'
+
+const LazyHUDNotFound = lazy(() =>
+  import('@/components/hud/HUDNotFound').then((m) => ({ default: m.HUDNotFound })),
+)
+
+function RouterNotFoundComponent() {
+  return (
+    <Suspense fallback={null}>
+      <LazyHUDNotFound />
+    </Suspense>
+  )
+}
 
 export function getRouter() {
   // Account data cache (TanStack Query). See src/lib/query/ and AGENTS.md "Loading account data".
@@ -14,7 +26,7 @@ export function getRouter() {
     context: { queryClient },
     Wrap: ({ children }) => <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>,
     scrollRestoration: true,
-    defaultNotFoundComponent: HUDNotFound,
+    defaultNotFoundComponent: RouterNotFoundComponent,
     // Preload routes on intent (hover/focus) for instant navigation transitions.
     defaultPreload: 'intent',
     defaultPreloadDelay: 50,

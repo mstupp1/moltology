@@ -178,6 +178,8 @@ export const profiles = pgTable('profiles', {
 }, (table) => [
   uniqueIndex('profiles_handle_lower_uidx').on(sql`lower(${table.handle})`),
   index('profiles_referred_by_idx').on(table.referredByUserId),
+  index('profiles_xp_created_idx').on(table.xp, table.createdAt, table.id),
+  index('profiles_stage_xp_idx').on(table.stage, table.xp),
   uniqueIndex('profiles_stripe_customer_uidx').on(table.stripeCustomerId),
   uniqueIndex('profiles_stripe_subscription_uidx').on(table.stripeSubscriptionId),
   pgPolicy('profiles_isolation_policy', {
@@ -357,6 +359,8 @@ export type ActivityEventMetadata = {
   mentionedHandles?: string[]
   consultationCount?: number
   threadId?: string
+  pokeAction?: string
+  pokeCount?: number
 }
 
 /**
@@ -427,6 +431,8 @@ export const xpTransactions = pgTable('xp_transactions', {
 }, (table) => [
   uniqueIndex('xp_transactions_user_source_key_unique').on(table.userId, table.sourceKey),
   index('xp_transactions_user_id_idx').on(table.userId),
+  index('xp_transactions_created_at_idx').on(table.createdAt),
+  index('xp_transactions_user_source_created_idx').on(table.userId, table.source, table.createdAt),
   pgPolicy('xp_transactions_isolation_policy', {
     for: 'all',
     using: sql`"userId" = (NULLIF(current_setting('request.jwt.claims', true), '')::json->>'sub') OR (current_setting('request.jwt.claims', true) IS NULL)`
@@ -446,6 +452,50 @@ export const gemTransactions = pgTable('gem_transactions', {
   uniqueIndex('gem_transactions_user_source_key_unique').on(table.userId, table.sourceKey),
   index('gem_transactions_user_created_idx').on(table.userId, table.createdAt),
   pgPolicy('gem_transactions_server_only', {
+    for: 'all',
+    using: sql`NULLIF(current_setting('request.jwt.claims', true), '') IS NULL`,
+    withCheck: sql`NULLIF(current_setting('request.jwt.claims', true), '') IS NULL`,
+  }),
+])
+
+// Arcade runs: one row per game started by a signed-in member, finished with its score. The
+// server-measured time between start and finish bounds the score (src/lib/arcade.ts).
+export const arcadeRuns = pgTable('arcade_runs', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  userId: text('userId').notNull().references(() => profiles.id, { onDelete: 'cascade' }),
+  game: text('game').$type<import('../lib/arcade').ArcadeGameId>().notNull(),
+  seed: integer('seed').notNull(),
+  score: integer('score'),
+  startedAt: timestamp('startedAt').notNull().defaultNow(),
+  finishedAt: timestamp('finishedAt'),
+}, (table) => [
+  index('arcade_runs_game_finished_idx').on(table.game, table.finishedAt),
+  index('arcade_runs_user_started_idx').on(table.userId, table.startedAt),
+  index('arcade_runs_game_user_score_idx').on(table.game, table.userId, table.score),
+  pgPolicy('arcade_runs_server_only', {
+    for: 'all',
+    using: sql`NULLIF(current_setting('request.jwt.claims', true), '') IS NULL`,
+    withCheck: sql`NULLIF(current_setting('request.jwt.claims', true), '') IS NULL`,
+  }),
+])
+
+/**
+ * Pokes between two members: one row per pair (userAId < userBId). Members take turns, so
+ * whoever poked last waits for the other to poke back. Server-only; see src/lib/server/pokes.ts.
+ */
+export const pokes = pgTable('pokes', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  userAId: text('userAId').notNull().references(() => profiles.id, { onDelete: 'cascade' }),
+  userBId: text('userBId').notNull().references(() => profiles.id, { onDelete: 'cascade' }),
+  lastPokerId: text('lastPokerId').notNull().references(() => profiles.id, { onDelete: 'cascade' }),
+  lastAction: text('lastAction').notNull(),
+  count: integer('count').notNull().default(1),
+  createdAt: timestamp('createdAt').notNull().defaultNow(),
+  updatedAt: timestamp('updatedAt').notNull().defaultNow(),
+}, (table) => [
+  uniqueIndex('pokes_pair_unique').on(table.userAId, table.userBId),
+  index('pokes_user_b_idx').on(table.userBId),
+  pgPolicy('pokes_server_only', {
     for: 'all',
     using: sql`NULLIF(current_setting('request.jwt.claims', true), '') IS NULL`,
     withCheck: sql`NULLIF(current_setting('request.jwt.claims', true), '') IS NULL`,
@@ -535,6 +585,7 @@ export const aiThreads = pgTable('ai_threads', {
   updatedAt: timestamp('updatedAt').defaultNow().notNull(),
 }, (table) => [
   index('ai_threads_user_id_idx').on(table.userId),
+  index('ai_threads_user_updated_idx').on(table.userId, table.updatedAt),
   pgPolicy('ai_threads_isolation_policy', {
     for: 'all',
     using: sql`"userId" = (NULLIF(current_setting('request.jwt.claims', true), '')::json->>'sub') OR (current_setting('request.jwt.claims', true) IS NULL)`
@@ -751,6 +802,7 @@ export const forumPosts = pgTable('forum_posts', {
   }).onDelete('set null'),
   index('forum_posts_topic_parent_idx').on(table.topicId, table.parentId),
   index('forum_posts_topic_created_idx').on(table.topicId, table.createdAt),
+  index('forum_posts_user_id_idx').on(table.userId),
   pgPolicy('forum_posts_public_read_policy', {
     for: 'select',
     using: sql`true`
@@ -778,6 +830,7 @@ export const forumVotes = pgTable('forum_votes', {
   uniqueIndex('forum_votes_post_user_unique').on(table.userId, table.postId),
   index('forum_votes_topic_id_idx').on(table.topicId),
   index('forum_votes_post_id_idx').on(table.postId),
+  index('forum_votes_user_id_idx').on(table.userId),
   pgPolicy('forum_votes_public_read_policy', {
     for: 'select',
     using: sql`true`
@@ -913,7 +966,7 @@ export const userAvatars = pgTable('user_avatars', {
 ])
 
 /** Chassis equipment categories (equip slots). */
-export type EquipmentCategory = 'carapace' | 'claws' | 'head' | 'legs' | 'antennae' | 'belt'
+export type EquipmentCategory = 'carapace' | 'claws' | 'head' | 'face' | 'legs' | 'antennae' | 'belt'
 
 /** Paper-doll hardpoint ids — claws use dual sub-slots. */
 export type EquipSlotId =
@@ -1048,8 +1101,11 @@ export type NotificationKind =
   | 'friend_rejected'
   | 'forum_mention'
   | 'forum_reply'
+  | 'poke'
 
 export type NotificationPayload = {
+  /** Poke notifications: the action the actor used (see src/lib/pokes.ts). */
+  pokeAction?: string
   requestId?: string
   profileId?: string
   topicId?: string
@@ -1072,6 +1128,8 @@ export const friendRequests = pgTable('friend_requests', {
   uniqueIndex('friend_requests_pending_pair_uidx')
     .on(table.senderId, table.recipientId)
     .where(sql`status = 'pending'`),
+  index('friend_requests_recipient_status_idx').on(table.recipientId, table.status),
+  index('friend_requests_sender_status_idx').on(table.senderId, table.status),
   pgPolicy('friend_requests_party_select_policy', {
     for: 'select',
     using: sql`"senderId" = (NULLIF(current_setting('request.jwt.claims', true), '')::json->>'sub')
@@ -1102,6 +1160,7 @@ export const friendships = pgTable('friendships', {
   createdAt: timestamp('createdAt').defaultNow().notNull(),
 }, (table) => [
   uniqueIndex('friendships_pair_uidx').on(table.userAId, table.userBId),
+  index('friendships_user_b_idx').on(table.userBId),
   pgPolicy('friendships_party_select_policy', {
     for: 'select',
     using: sql`"userAId" = (NULLIF(current_setting('request.jwt.claims', true), '')::json->>'sub')
@@ -1144,6 +1203,45 @@ export const suggestionDismissals = pgTable('suggestion_dismissals', {
       OR (current_setting('request.jwt.claims', true) IS NULL)`,
   }),
   pgPolicy('suggestion_dismissals_owner_delete_policy', {
+    for: 'delete',
+    using: sql`"viewerId" = (NULLIF(current_setting('request.jwt.claims', true), '')::json->>'sub')
+      OR (current_setting('request.jwt.claims', true) IS NULL)`,
+  }),
+])
+
+export type MoltmatchSwipeDirection = 'like' | 'pass' | 'super'
+
+/**
+ * Per-viewer Moltmatch swipe history for pass cooldowns, deck reset, undo, and simulation.
+ * Owner-only: a pass never notifies the other member.
+ */
+export const moltmatchSwipes = pgTable('moltmatch_swipes', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  viewerId: text('viewerId').notNull().references(() => profiles.id, { onDelete: 'cascade' }),
+  targetId: text('targetId').notNull().references(() => profiles.id, { onDelete: 'cascade' }),
+  direction: text('direction').$type<MoltmatchSwipeDirection>().notNull(),
+  createdAt: timestamp('createdAt').defaultNow().notNull(),
+}, (table) => [
+  uniqueIndex('moltmatch_swipes_viewer_target_uidx').on(table.viewerId, table.targetId),
+  index('moltmatch_swipes_viewer_created_idx').on(table.viewerId, table.createdAt),
+  pgPolicy('moltmatch_swipes_owner_select_policy', {
+    for: 'select',
+    using: sql`"viewerId" = (NULLIF(current_setting('request.jwt.claims', true), '')::json->>'sub')
+      OR (current_setting('request.jwt.claims', true) IS NULL)`,
+  }),
+  pgPolicy('moltmatch_swipes_owner_insert_policy', {
+    for: 'insert',
+    withCheck: sql`"viewerId" = (NULLIF(current_setting('request.jwt.claims', true), '')::json->>'sub')
+      OR (current_setting('request.jwt.claims', true) IS NULL)`,
+  }),
+  pgPolicy('moltmatch_swipes_owner_update_policy', {
+    for: 'update',
+    using: sql`"viewerId" = (NULLIF(current_setting('request.jwt.claims', true), '')::json->>'sub')
+      OR (current_setting('request.jwt.claims', true) IS NULL)`,
+    withCheck: sql`"viewerId" = (NULLIF(current_setting('request.jwt.claims', true), '')::json->>'sub')
+      OR (current_setting('request.jwt.claims', true) IS NULL)`,
+  }),
+  pgPolicy('moltmatch_swipes_owner_delete_policy', {
     for: 'delete',
     using: sql`"viewerId" = (NULLIF(current_setting('request.jwt.claims', true), '')::json->>'sub')
       OR (current_setting('request.jwt.claims', true) IS NULL)`,
@@ -1197,6 +1295,7 @@ export const notifications = pgTable('notifications', {
   createdAt: timestamp('createdAt').defaultNow().notNull(),
 }, (table) => [
   uniqueIndex('notifications_user_source_unique').on(table.userId, table.sourceKey),
+  index('notifications_user_created_idx').on(table.userId, table.createdAt),
   pgPolicy('notifications_owner_select_policy', {
     for: 'select',
     using: sql`"userId" = (NULLIF(current_setting('request.jwt.claims', true), '')::json->>'sub')
@@ -1389,6 +1488,7 @@ export const academyLessons = pgTable('academy_lessons', {
 }, (table) => [
   uniqueIndex('academy_lessons_course_slug_uidx').on(table.courseId, table.slug),
   index('academy_lessons_module_sort_idx').on(table.moduleId, table.sortOrder),
+  index('academy_lessons_course_sort_idx').on(table.courseId, table.sortOrder),
   pgPolicy('academy_lessons_public_read_policy', {
     for: 'select',
     using: sql`EXISTS (
@@ -1488,6 +1588,56 @@ export const academyCertificateAwards = pgTable('academy_certificate_awards', {
   pgPolicy('academy_certificate_awards_owner_select_policy', { for: 'select', using: academyOwnerOnly }),
   pgPolicy('academy_certificate_awards_owner_insert_policy', { for: 'insert', withCheck: academyOwnerOnly }),
 ])
+
+const dailyQuestionServerOnly = sql`NULLIF(current_setting('request.jwt.claims', true), '') IS NULL`
+
+/** Daily question bank. Server-only RLS prevents clients from reading correctIndex before answering. */
+export const dailyQuestions = pgTable('daily_questions', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  date: text('date').notNull(),
+  slug: text('slug').notNull(),
+  category: text('category').$type<import('../lib/daily-question').DailyQuestionCategory>().notNull(),
+  prompt: text('prompt').notNull(),
+  choices: jsonb('choices').$type<string[]>().notNull(),
+  correctIndex: integer('correctIndex').notNull(),
+  explanation: text('explanation').notNull(),
+  sourceLabel: text('sourceLabel'),
+  sourceHref: text('sourceHref'),
+  weekKey: text('weekKey'),
+  status: text('status').$type<'draft' | 'published'>().default('published').notNull(),
+  createdAt: timestamp('createdAt').defaultNow().notNull(),
+  updatedAt: timestamp('updatedAt').defaultNow().notNull(),
+}, (table) => [
+  uniqueIndex('daily_questions_date_uidx').on(table.date),
+  uniqueIndex('daily_questions_slug_uidx').on(table.slug),
+  pgPolicy('daily_questions_server_only', {
+    for: 'all',
+    using: dailyQuestionServerOnly,
+    withCheck: dailyQuestionServerOnly,
+  }),
+]).enableRLS()
+
+/** One recorded attempt per member per daily question and date. */
+export const dailyQuestionAttempts = pgTable('daily_question_attempts', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  userId: text('userId').notNull().references(() => profiles.id, { onDelete: 'cascade' }),
+  questionId: uuid('questionId').notNull().references(() => dailyQuestions.id, { onDelete: 'cascade' }),
+  date: text('date').notNull(),
+  selectedIndex: integer('selectedIndex').notNull(),
+  correct: boolean('correct').notNull(),
+  xpAwarded: integer('xpAwarded').default(0).notNull(),
+  gemsAwarded: integer('gemsAwarded').default(0).notNull(),
+  answeredAt: timestamp('answeredAt').defaultNow().notNull(),
+}, (table) => [
+  uniqueIndex('daily_question_attempts_user_question_uidx').on(table.userId, table.questionId),
+  uniqueIndex('daily_question_attempts_user_date_uidx').on(table.userId, table.date),
+  index('daily_question_attempts_user_answered_idx').on(table.userId, table.answeredAt),
+  pgPolicy('daily_question_attempts_server_only', {
+    for: 'all',
+    using: dailyQuestionServerOnly,
+    withCheck: dailyQuestionServerOnly,
+  }),
+]).enableRLS()
 
 /**
  * Signup fraud audit. Blocked attempts have a null userId.

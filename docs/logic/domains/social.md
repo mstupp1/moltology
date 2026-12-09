@@ -85,6 +85,21 @@ rules:
       - file: src/lib/server/referrals.ts
         symbol: handleInvitation
     tests: [src/lib/server/referrals.integration.test.ts, src/lib/auth-welcome.test.ts]
+  - id: social.moltmatch
+    title: Moltmatch discovery deck and swipe passes
+    kind: flow
+    statement: Moltmatch deals up to 18 members per batch, blending incoming friend requests with stage-close and wildcard members. Swiping right sends a friend request or completes an instant match when an incoming request exists; swiping left hides the member for 14 days without notifying them.
+    dependsOn: [social.suggestions]
+    anchors:
+      - file: src/lib/moltmatch.ts
+        symbol: MOLTMATCH_DECK_LIMIT
+      - file: src/lib/moltmatch.ts
+        symbol: MOLTMATCH_PASS_COOLDOWN_DAYS
+      - file: src/lib/moltmatch.ts
+        symbol: blendMoltmatchDeck
+      - file: src/lib/simulation-social.ts
+        symbol: MAX_SIM_PENDING_REQUESTS_PER_REAL_MEMBER
+    tests: [src/lib/moltmatch.test.ts, src/lib/simulation-social.test.ts]
 ---
 
 Social surfaces follow one rule. Show real people and real activity, or show nothing. A quiet new account sees an honest, empty stream instead of fake veterans.

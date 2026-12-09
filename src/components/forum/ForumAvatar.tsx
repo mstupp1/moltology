@@ -37,6 +37,8 @@ export interface ForumAvatarProps {
   alt?: string
   /** Lazy-load below the fold. Eager is OK for the signed-in author's own composer face. */
   loading?: 'lazy' | 'eager'
+  /** Member's character is still loading: hold a soft pulse instead of a fallback character or photo. */
+  pending?: boolean
 }
 
 /** Check if src is an actual valid image URL rather than an empty placeholder or broken default */
@@ -66,6 +68,7 @@ export const ForumAvatar: React.FC<ForumAvatarProps> = React.memo(({
   className,
   alt,
   loading = 'lazy',
+  pending = false,
 }) => {
   const [imageError, setImageError] = useState(false)
 
@@ -84,7 +87,7 @@ export const ForumAvatar: React.FC<ForumAvatarProps> = React.memo(({
   const lens = !showPhoto && size !== 'xs'
 
   const character = useMemo((): LobsterAvatarConfig | null => {
-    if (hasCustomImage && !imageError) return null
+    if (pending || (hasCustomImage && !imageError)) return null
     const effectiveSeed =
       avatarConfig?.seed?.trim() ||
       authorHandle?.trim().toLowerCase() ||
@@ -92,7 +95,24 @@ export const ForumAvatar: React.FC<ForumAvatarProps> = React.memo(({
       userId?.trim() ||
       'larva-unit'
     return { style: avatarConfig?.style || LOBSTER_AVATAR_STYLE, ...avatarConfig, seed: effectiveSeed }
-  }, [hasCustomImage, imageError, avatarConfig, authorHandle, authorName, userId])
+  }, [pending, hasCustomImage, imageError, avatarConfig, authorHandle, authorName, userId])
+
+  if (pending) {
+    return (
+      <div
+        className={cn(
+          'relative rounded-full overflow-hidden shrink-0 bg-abyss',
+          size !== 'xs' ? GLASS_FRAME_CLASS : 'border border-line',
+          SIZE_CLASSES[size],
+          className,
+        )}
+        data-testid="forum-avatar-pending"
+        aria-label={displayAlt}
+      >
+        <span aria-hidden className="absolute inset-0 animate-pulse bg-white/[0.05] motion-reduce:animate-none" />
+      </div>
+    )
+  }
 
   return (
     <div

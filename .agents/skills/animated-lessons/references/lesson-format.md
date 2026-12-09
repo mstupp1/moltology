@@ -9,16 +9,22 @@ A lesson is one JSON file. `npm run anim:create` checks it before rendering and 
 | `id` | Slug for the output folder, e.g. `codex-scr-030-daily-shedding-routine` |
 | `title`, `topic` | For the ledger and review |
 | `series`, `episode` | `Codex Lessons` and the next episode number |
-| `format` | `short` (the only format built so far) |
+| `format` | `short`, `sketch`, `reaction`, or `clip` (`clip` is 16:9 blocks for `longform:create`) |
 | `host` | Cast key, first name or alias from `content/characters/cast.json` (`juno`); speaks any line without a `speaker` |
-| `cast` | Optional `[{ "id", "at" }]` for two or more characters; `at` is a mark: `left`, `center` or `right`. Must include the host |
+| `cast` | Optional `[{ "id", "at", "from", "equipment" }]` for two or more characters; `at` is a mark: `left`, `center`, `right`, or (on `moltmatch-stage`) `stool`, `podium-1`, `podium-2`, `podium-3`, `host`. Must include the host. Leave `from` unset by default so characters start already in frame on their marks; `from` (`off-left` or `off-right`) is reserved for intentional narrative or comedy arrivals, and an entering character cannot speak until on stage (see [Walking](#walking)). `equipment` dresses that character for this lesson only, slot by slot over their own gear, with gear keys from `src/lib/gear/pieces.ts`: `{ "head": { "visualKey": "santa-hat", "rarity": "uncommon" }, "face": { "visualKey": "wire-reading-glasses", "rarity": "uncommon" } }` (slots `head` for hats/helmets, `face` for eyewear/visors/headsets, `carapace`, `belt`, `legs`, `antennae`, `claws-1`, `claws-2`). `head` and `face` stack simultaneously, and `podcast-studio` routes studio headphones behind the head when wearing a hat (or defers to `face` headsets) |
 | `acting` | Optional `auto` (default), `calm` or `none`: how much the cast acts on their own while talking and listening (see [Acting](#acting)) |
-| `set` | Optional 3D set: `codex-study`, `reef-office` or `open-water` (pieces stay behind and beside the marks). Its art kit from `content/animation/sets/` is used automatically |
+| `set` | Optional 3D set: `codex-study`, `reef-office`, `open-water`, `podcast-studio`, `reef-breakroom`, `surface-window`, `abyssal-court` or `moltmatch-stage` (pieces stay behind and beside the marks, except the podcast desk and MoltMatch podiums/divider, which stand in front of the cast on purpose). Its art kit from `content/animation/sets/` is used automatically |
+| `setVariant` | Optional seasonal set variant slug (e.g. `"christmas"`, `"winter"`, `"newyear"`, `"autumn"`, `"halloween"`). Loads `<set>@<setVariant>`'s plate from `content/animation/sets/manifest.json` (falling back gracefully to the base set if not cached yet) |
+| `holidayOrEvent`, `seasonalTreatment` | Optional calendar anchor label (e.g. `"Christmas (restrained)"`) and intensity (`"evergreen"`, `"season-only"`, `"restrained"`, `"strong"`), forwarded to `draft.json` and the continuity ledger alongside auto-derived `wardrobe` |
+| `handheld` | Optional camera drift: `1` (default, a slow handheld float so held shots never look locked off), `0` locked off (Molt Pod reactions and any episode with a monitor scene default to `0` so the monitor stays put), up to `2` for a nervier feel |
 | `codex` | `{ id, title, url }` when teaching a passage |
+| `forumThread` | Optional `{ url, slug?, board?, title? }` forwarded to `draft.json` when featuring a `/forum` thread |
 | `hookHeadline` | Scene 1's whole line, under 14 words |
-| `backdrop` | Optional 9:16 image, relative to the lesson file; overrides the set's painted plate |
-| `scenes` | Six to ten scenes (below) |
+| `backdrop` | Optional 9:16 image, relative to the lesson file; overrides the set's painted plate. When set without `floor`, `anim:create` uses a transparent shadow-catcher floor and samples `'scene'` lighting from the plate |
+| `floor` | Optional square floor tile, relative to the lesson file; replaces the set's floor so the ground matches a custom backdrop (snow under a winter plate) |
+| `scenes` | Six to ten scenes (`6–12` for multi-cast `short`, `4–10` for `sketch`, `5–12` for `reaction`; below) |
 | `caption`, `hashtags`, `firstComment`, `youtubeTitle`, `youtubeDescription`, `youtubeTags`, `ctaGoal` | Platform copy, same rules as reels |
+| `isAiGenerated`, `containsSyntheticMedia` | Optional booleans forwarded to `draft.json`; deterministic 3D renders default to `false`, whereas episodes using `brollVideo` or `monitorVideo` default both to `true` (`containsSyntheticMedia` falls back to `isAiGenerated` when omitted) |
 | `outro` | Optional finished outro image; without it the host waves under "Read the full passage at moltology.org" |
 
 ## Scene fields
@@ -27,20 +33,30 @@ A lesson is one JSON file. `npm run anim:create` checks it before rendering and 
 | --- | --- | --- |
 | `line` | Spoken text | The lines joined are the soundtrack |
 | `speaker` | Cast id or `narrator` | Default: the host. Each speaker uses their own voice from `cast.json`; only the speaker's mouth moves; the narrator is off screen |
-| `focus` | Cast id or `all` | Who the camera frames. Default: everyone in a `two` shot, otherwise the speaker |
-| `act` | `{ "<cast id>": { pose, react, gesture, acting, look, turn } }` | Direction for other characters in this scene. The scene's own `pose`, `react`, `gesture`, `acting`, `look` and `turn` go to the speaker (or the host when the narrator speaks). Reaction and gesture words still count words of this scene's line |
+| `focus` | Cast id, `all`, or `bachelors` | Who the camera frames. Default: everyone in a `two` shot, otherwise the speaker. `bachelors` frames all `podium-*` marks together |
+| `act` | `{ "<cast id>": { pose, face, react, gesture, acting, look, turn } }` | Direction for other characters in this scene. The scene's own `pose`, `face`, `react`, `gesture`, `acting`, `look` and `turn` go to the speaker (or the host when the narrator speaks). Face, reaction and gesture words still count words of this scene's line |
 | `description` | One sentence | What the scene shows; stored as the reel's scene prompt |
 | `shot` | `wide`, `two`, `medium`, `close`, `extreme`, `low`, `high` | Two fits the whole cast; wide shows the whole body; medium is the everyday talking shot; close is head and shoulders; extreme fills the frame with the face (one punchline only); low makes the host look sure of itself; high makes it look small or thoughtful |
-| `move` | `cut` (default for a new idea), `glide`, `push-in`, `pull-out` | Scene 1 always opens on its shot. Glide eases there in half a second; push-in and pull-out creep across the whole scene. On a two-shot, a pull-out opens on the plain two-shot and eases wider, so outer claws never start cropped |
+| `move` | `cut` (default for a new idea), `glide`, `push-in`, `pull-out`, `crash` | Scene 1 always opens on its shot. Crash opens wide and rams into the shot in a fifth of a second with a jolt: for the scene that is the reaction to a bombshell. Glide eases there in half a second; push-in and pull-out creep across the whole scene. On a two-shot, a pull-out opens on the plain two-shot and eases wider, so outer claws never start cropped |
+| `punch` | `{ "word", "zoom" }` | A crash zoom on one word of the line: the camera rams in (`zoom` 1.1 to 2.2, default 1.45) with a jolt and holds there. One per short, on the word the joke turns on |
+| `walk` | `{ "to", "word", "seconds", "style" }` | The subject walks to a mark (`left`, `center`, `right`) or off stage (`off-left`, `off-right`), starting on `word` (or as the scene starts). `style` is `forward` (default) or `sideways`. Also in `act` for other characters. See [Walking](#walking) |
 | `frame` | `center`, `left`, `right` | Where the subject sits in frame; left or right leaves room for the eye to rest |
 | `pose` | `rest`, `wave`, `cheer`, `flex`, `think`, `point`, `shrug`, `victory`, `ready`, `strut` | The host blends into it over about half a second. `think` holds a claw over the mouth, so it is for listeners only (the check rejects it on a speaker) |
-| `react` | `[{ "kind", "word", "side" }]` | `snap` (claw snap: emphasis), `poke` (startled jump: surprise, a twist), `equip` (looks itself over: "check yourself"), `celebrate` (cheer and hop: the win). `word` is the 0-based word of this scene's line it lands on; `side` 1 or -1 picks the claw |
+| `react` | `[{ "kind", "word", "side" }]` | `word` is the 0-based word of this scene's line it lands on; `side` (`1` = viewer's right, `-1` = viewer's left) picks the claw (or, for `doubletake` and `recoil`, the side the thing is on — defaults toward the gaze/partner when omitted). See [Reactions](#reactions) |
+| `face` | A face name, or `[{ "face", "word" }]` | The expression the character wears: lids, brows and antennae blend to it in about a quarter of a second (at once on a cut). It carries over into later scenes until changed; `own` goes back to the character's own. A list changes face on words of the line. See [Faces](#faces) |
 | `gesture` | `[{ "kind", "word", "side" }]` | Hand-placed talking gestures (below), each landing on a word. Any here replace the automatic acting for that character in this scene |
 | `acting` | `auto`, `calm`, `none` | Overrides the lesson's `acting` for this character in this scene. `none` for a frozen beat (a stunned pause), `calm` for a quiet line |
-| `look` | `camera` (default), `other`, `wander`, `left`, `right`, `down`, `up` | `other` looks at whoever is speaking (or, for the speaker, at the nearest character). Listeners default to looking at the speaker and turn slightly toward them |
-| `turn` | Degrees | Turns the whole host; small values (10 to 25) add life to a static shot |
+| `look` | `camera` (default), `other`, `<cast id>`, `left`, `right`, `down`, `up`, `wander` | `<cast id>` (e.g. `"sol"`, `"vera"`) or `other` looks directly at that character (`other` targets the current speaker or active dialogue partner and turns the body slightly toward them). `left` and `right` are **viewer-relative** (`left` looks toward the left edge of the screen); in multi-cast dialogues prefer `<cast id>`, `other`, or `camera`, avoid `wander`, and never point an edge character toward empty space (`lessonProblems` rejects `left` when nobody is to the character's viewer-left, or `right` with nobody to their viewer-right) |
+| `turn` | Degrees | Turns the whole character (positive turns toward the viewer's right, negative toward the viewer's left); small values (10 to 25) add life to a static shot |
 | `spin` | Degrees per second | Slow turntable, for a "look at this" beat |
-| `backdrop` | Image path | Overrides the lesson backdrop for this scene |
+| `backdrop` | Image path | Overrides the lesson backdrop for this scene (swapped on the 3D back plate at the scene cut) |
+| `overlay` | Image path | A full-frame 1080x1920 transparent PNG over this scene, above the characters (a greeting title on a holiday sign-off, or a painted gag prop). Keep it clear of faces and the subtitle band at y 1180 |
+| `monitorImage` | `{ path, label? }` | A 16:9 image exhibit (native image gen graphic, chart, etc.) displayed inside the `podcast-studio` studio monitor (`960x540` at `(60, 304)`) while the cast continues speaking below it. Not allowed on scene 1 or combined with other monitor/B-roll fields; keep `path` outside `public/` and `src/` and `label` <= 90 chars |
+| `forumCard` | `{ kind: 'post' \| 'reply' \| 'versus', ... }` | Programmatic dark-HUD Moltology forum card (`post`, highlighted `reply`, or 2-column `versus` debate) rendered cleanly inside the `podcast-studio` monitor (`960x540` at `(60, 304)`) while the cast speaks below it. Not allowed on scene 1; scout threads and preview cards via `npm run anim:forum` |
+| `monitorVideo` | `{ path, start?, loop?, label? }` | Muted 16:9 B-roll clip (e.g. Gemini Omni 1.2) looped inside the `podcast-studio` monitor (`960x540` at `(60, 304)`) while the cast continues speaking and reacting below it. Not allowed on scene 1; `path` must stay outside `public/` and `src/` |
+| `brollVideo` | `{ path, start?, loop? }` | Full-screen 9:16 muted cutaway clip (e.g. Gemini Omni 1.2) played while the cast talks over it (`groundingReport` skips `brollVideo` scenes and cuts cleanly back to studio on the next scene). Allowed on any scene; `path` must stay outside `public/` and `src/` |
+| `sfx` | `[{ sound, at?, word?, delay?, volume? }]` | Timed studio/game-show sound effects (`game-show-sting`, `applause-short`, `audience-ooh`, `audience-laugh`, `buzzer`, `ding`, `match-chime`, `record-scratch`, `drumroll-short`) mixed cleanly over the dialogue (`at`: `'start'` or `'end'`, `word`: 0-based word index, `delay`: seconds, `volume`: `0.05..2.0`) |
+| `sourceClip` | `{ path, start, duration, attribution, ... }` | Reaction-only YouTube clip (`1.5s–9.5s`) shown inside the `podcast-studio` monitor while the cast watches silently (`line: ""`) |
 
 Word indexes count words as the voice does: hyphenated words split ("check-in" is two words) and "moltology.org" is one.
 
@@ -52,9 +68,67 @@ Characters act on their own unless told not to, so nobody stands frozen through 
 - **Listeners** `nod` at the end of most sentences, `tilt` at a question and now and then shift their weight.
 - Nothing automatic lands within about a second of a hand-written reaction, gesture or pose change, so direction always wins.
 
-Hand-placed `gesture` kinds: `beat` (emphasis on a word), `open` (a big idea or a list), `offer` (giving the other character something: an answer, a turn to speak), `tilt` (a question, doubt), `nod` (agreeing), `shift` (a change of thought). `side` 1 is the character's own left claw (the viewer's right when it faces the camera). Use a reaction instead for anything bigger than a gesture (surprise, a win).
+- **"No" and "you".** A speaker usually shakes its head on a word that says no ("no", "not", "never", "can't", ...), and now and then points a claw on "you": at the other character in a dialogue, at the viewer otherwise.
+
+Hand-placed `gesture` kinds: `beat` (emphasis on a word), `open` (a big idea or a list), `offer` (giving the other character something: an answer, a turn to speak), `tilt` (a question, doubt), `nod` (agreeing), `shift` (a change of thought), `point` (a claw straight out at someone on that side), `jab` (a claw at the viewer: "you"), `headshake` ("no"), `stop` (claw up, flat: "stop right there"), `clap` (claws clack together twice: a win, "perfect"), `wave` (hello or goodbye; pair it with an exit). `side` 1 is the character's own left claw (the viewer's right when it faces the camera). Use a reaction instead for anything bigger than a gesture (surprise, a win).
 
 Pose changes roll out from the body to the claws (shoulder first, pincers last), and every gesture winds up slightly the other way before it hits, which is what makes the motion read as drawn rather than stiff.
+
+## Faces
+
+Every character is built wearing its own expression from the creator. A `face` swaps it while the video plays, which is what makes a close-up land: the line says one thing, the face says another.
+
+| Face | Reads as | Use it for |
+| --- | --- | --- |
+| `deadpan` | Heavy lids, flat brows, antennae a touch flat | The unimpressed straight man; the beat before a hard cut |
+| `skeptical` | One brow up, eyes narrowed | "Really?" A listener hearing a bad idea |
+| `delighted` | Happy eyes, small open grin (while quiet), antennae up | A listener loving it; the payoff |
+| `shocked` | Wide eyes, a small round open mouth (while quiet), antennae shot up | The reveal landing on a listener |
+| `sad`, `worried` | Brows tipped up in the middle, antennae drooping | Defeat, dread |
+| `angry`, `focused` | Brows down, lids lowered | Indignation, determination |
+| `smug`, `wink` | One brow cocked / one eye shut | Being right; letting the viewer in on it |
+| `open`, `relaxed`, `chill`, `cheerful_squint` | The creator's everyday looks | Resetting to a mood |
+| `own` | The character's own expression | Back to normal |
+
+A face's mouth only shows while the character is quiet, so speech is never held open. Faces are the cheapest acting there is: give every listener in a two-shot a face, and change the speaker's face on the word that turns the line.
+
+## Reactions
+
+| Reaction | What happens | Use it for |
+| --- | --- | --- |
+| `snap` | A claw snap | Emphasis |
+| `poke` | A startled little jump, gasp | Surprise, a twist |
+| `equip` | Looks itself over | "Check yourself" |
+| `celebrate` | Cheer and two hops | The win |
+| `doubletake` | Glances at the thing, looks away, then snaps back wide-eyed with a jolt | Hearing something absurd a beat late. `side` is where the thing is (toward the other character) |
+| `jawdrop` | Jaw falls open and hangs, eyes wide, claws slack, antennae shoot up then wilt | Disbelief that needs a second to sink in |
+| `sigh` | Big breath in, then a full-body slump, lids half shut, antennae drooping | Defeat, patience running out |
+| `laugh` | Head bobs on each "ha", squeezed eyes, wide grin, body bouncing | A listener cracking up (keep it on a listener: it holds the mouth open) |
+| `recoil` | Leans and slides away, claws up between, wince | Disgust, a bad smell, a terrible idea. `side` is where the thing is |
+| `facepalm` | One claw up to the eyes, head drops into it, slow shake | Second-hand embarrassment. Best on a listener: the claw covers the face |
+| `stare` | Head comes round to the camera, lids heavy, still, one slow blink | The deadpan look to the viewer before a hard cut |
+
+Reactions are written by hand, never added by the automatic acting, because comic timing is the writer's call. One big reaction per scene reads; two on one character fight. A reaction on the last word of a sketch, followed by the hard cut, is the strongest button.
+
+## Walking
+
+By default, characters start **already in frame on their marks** — do not use `from` or walk characters onto the set at the beginning unless an arrival itself has a clear narrative or comedic reason. Never start a character off stage (`from: "off-left" | "off-right"`) or walking in while already speaking; `lessonProblems` rejects any character speaking while off stage or entering from off stage. When an arrival or move is genuinely needed:
+
+By default a character walks like a person: it turns to face where it is going and walks there heel to toe, hips rocking side to side with the steps, chest turning against the hips and claws swinging opposite the legs, then turns back to the camera (or whoever it was facing) as it arrives. `"style": "sideways"` keeps it facing the camera and scuttles it sideways like a crab, claws held up: save that for a crab joke. Either way the feet step in time and stay planted between steps; the middle legs tuck in on a forward walk and patter on a scuttle. A walk eases in and out, takes about a second per mark at a steady scuttle (`seconds` to change it), and anyone standing in the way is passed round the back. The camera frames where people end up, so an entrance walks into a shot that is waiting for it.
+
+- **Intentional entrance (when the joke or story calls for it):** give the arriving member `"from": "off-left"` (or `"off-right"`) and have them walk in silently (`act.<id>.walk: { "to": "left" }`) while another character or the narrator speaks before the newcomer gets a spoken line. Never speak while entering from off stage.
+- **Exit:** `"walk": { "to": "off-right", "word": 3 }` on the character's last on-stage line, then the hard cut. Pair it with a `wave` gesture or a `stare` from whoever is left.
+- **Re-blocking:** walk to another mark mid-scene to change the picture without a cut.
+
+The clipping check rehearses walks like everything else.
+
+## Camera life
+
+Held shots drift slightly, like a handheld camera (`handheld`, default on). `crash` moves and `punch` zooms jolt the camera on arrival and the jolt dies away in about half a second. Use them sparingly: one crash or punch in a short, on the turn of the joke, does more than three.
+
+## Eyes
+
+Eyes move like real eyes on their own: they dart to a new target in a couple of frames, the head turns after them, and a big change of look or a fast turn of the body carries a blink. A `look` change between scenes therefore reads as a thought, not a slide.
 
 ## Lip sync
 
@@ -89,10 +163,12 @@ Before any frame is drawn, `anim:create` rehearses the whole timeline in Node (a
 
 ## Layout facts
 
-- Output is 1080x1920 at 30 fps.
+- Output is 1080x1920 at 30 fps (or 1920x1080 for 16:9 long-form clips).
+- Portrait `two` shots (`zoom: 0.56`, `lift: 0.52` on standing sets, `0.65` in `podcast-studio`) and `two`/`wide` camera tilts (`0.10–0.11` rad) anchor cast feet in the lower floor zone (`~71%` down) so characters stand on the painted floor rather than floating over walls; `anim:create` writes projected foot/plate metrics to `grounding.json` and per-scene stills to `checks/scene-NN.jpg`.
+- Scripted clips render with `'scene'` lighting (backdrop-sampled upper sky/rim, floor bounce, key warmth, and exposure, with per-foot contact AO decals and baked AO for every cast member) instead of neon portrait studio rims.
 - The hook headline sits inside x 120-900, y 460-900 at 80 to 104px. The opening shot aims higher so the cast stands below the headline; that framing holds for all of scene 1 and changes on the cut to scene 2 (scene 2 always cuts in), so the frame never slides. Keep scene 1 short after the hook.
 - Regular subtitles sit at y 1180 (from the reel compositor). In a medium or close shot the host's face is above them; in an extreme close-up the subtitles cross the mouth, so keep extreme shots short.
-- With a cast, everyone shares one key light; a set's lamp adds a warm pool. Marks stand at ±1.05 so two characters' claws have room to gesture without crowding each other; the two shot (a little wider than before) fits them, and a three-character cast fits too, but tightly.
+- With a cast, everyone shares one key light; a set's lamp adds a warm pool. Marks stand at ±1.05 so two characters' claws have room to gesture without crowding each other; the two shot fits them, and a three-character cast fits too, but tightly.
 - On a cut, a character whose pose changes opens the new shot already in it (no blend), so a limb never sweeps across the frame or through a neighbour at the cut. A glide still blends.
 - The host's temperament (`lively` for Juno) drives breathing, sway, glances and blinks between cues. Talking adds the mouth shapes, a slow drift of the head, and a head dip with a brow lift on stressed words (see [Lip sync](#lip-sync)); the acting pass adds the gestures.
 

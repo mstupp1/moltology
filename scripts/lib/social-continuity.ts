@@ -3,6 +3,7 @@
  * `npm run social:continuity` prints before a creative brief.
  * The fields and series are defined in content/creative-direction.md.
  */
+import { formatSeasonalBrief, resolveSeasonalContext, type SeasonalContext } from './seasonal-calendar'
 
 export interface ContinuityFields {
   series?: string
@@ -12,6 +13,14 @@ export interface ContinuityFields {
   stopper?: string
   callback?: string
   loudness?: number
+  /** Benefit-page costume the piece wore (content/costumes.md), and the benefit page it points to. */
+  costume?: string
+  benefit?: string
+  /** Seasonal metadata and non-default temporary 3D cast wardrobe worn in the episode. */
+  holidayOrEvent?: string
+  seasonalTreatment?: string
+  setVariant?: string
+  wardrobe?: string[]
 }
 
 type Draft = Record<string, unknown> | null | undefined
@@ -40,6 +49,9 @@ export function continuityFields(draft: Draft): ContinuityFields {
         ? [str(draft.mascot) as string]
         : undefined
 
+  const wardrobeRaw = pick('wardrobe')
+  const wardrobe = Array.isArray(wardrobeRaw) ? wardrobeRaw.map(str).filter((w): w is string => !!w) : undefined
+
   const fields: ContinuityFields = {
     series: str(pick('series')),
     episode: num(pick('episode')),
@@ -48,6 +60,12 @@ export function continuityFields(draft: Draft): ContinuityFields {
     stopper: str(pick('stopper')),
     callback: str(pick('callback')),
     loudness: num(pick('loudness')),
+    costume: str(pick('costume')),
+    benefit: str(pick('benefit')),
+    holidayOrEvent: str(pick('holidayOrEvent')),
+    seasonalTreatment: str(pick('seasonalTreatment')),
+    setVariant: str(pick('setVariant')),
+    wardrobe: wardrobe && wardrobe.length ? wardrobe : undefined,
   }
   return Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined)) as ContinuityFields
 }
@@ -74,7 +92,13 @@ export interface ContinuityReport {
   seriesLatest: { series: string; episode: number | null; channel: string; when: string; hook?: string }[]
   castCounts: { character: string; count: number }[]
   repeatedHooks: { hook: string; count: number }[]
+  /** Costumes worn in the recent pieces, most used first. */
+  costumeCounts: { costume: string; count: number }[]
+  /** Recent pieces that wore a costume. */
+  costumed: number
   untracked: number
+  /** Seasonal calendar window, unlocked 3D gear, set plate cache status, and lookahead. */
+  seasonal?: SeasonalContext
 }
 
 const normalizeHook = (hook: string) =>
@@ -93,7 +117,12 @@ function toChannelEntries(posts: LedgerEntry[], reels: LedgerEntry[]): ChannelEn
 }
 
 /** Builds the report from the two ledgers' entry arrays. `recentCount` bounds every section. */
-export function summarizeContinuity(posts: LedgerEntry[], reels: LedgerEntry[], recentCount = 12): ContinuityReport {
+export function summarizeContinuity(
+  posts: LedgerEntry[],
+  reels: LedgerEntry[],
+  recentCount = 12,
+  opts?: { forDate?: Date | string; lookaheadDays?: number },
+): ContinuityReport {
   const entries = toChannelEntries(posts, reels)
   const recent = entries.slice(0, recentCount)
 
@@ -118,12 +147,22 @@ export function summarizeContinuity(posts: LedgerEntry[], reels: LedgerEntry[], 
     else hooks.set(key, { hook: e.hookHeadline, count: 1 })
   }
 
+  const costumes = new Map<string, number>()
+  for (const e of recent) if (e.costume) costumes.set(e.costume, (costumes.get(e.costume) ?? 0) + 1)
+
   return {
     recent,
     seriesLatest: [...seriesLatest.values()],
     castCounts: [...cast.entries()].map(([character, count]) => ({ character, count })).sort((a, b) => b.count - a.count),
     repeatedHooks: [...hooks.values()].filter((h) => h.count > 1).sort((a, b) => b.count - a.count),
+    costumeCounts: [...costumes.entries()].map(([costume, count]) => ({ costume, count })).sort((a, b) => b.count - a.count),
+    costumed: recent.filter((e) => e.costume).length,
     untracked: recent.filter((e) => !e.series).length,
+    seasonal: resolveSeasonalContext({
+      forDate: opts?.forDate,
+      lookaheadDays: opts?.lookaheadDays,
+      recentEntries: entries,
+    }),
   }
 }
 
@@ -135,7 +174,8 @@ export function formatContinuityReport(report: ContinuityReport): string {
   for (const e of report.recent) {
     const series = e.series ? `${e.series}${e.episode ? ` #${e.episode}` : ''}` : 'no series'
     const who = e.cast?.join(', ') || e.mascot || 'no cast'
-    lines.push(`  ${day(e.when)}  ${e.channel.padEnd(8)} ${series} | ${e.format || 'format?'} | ${who} | ${e.hookHeadline || e.topic || ''}`)
+    const costume = e.costume ? ` | costume ${e.costume}` : ''
+    lines.push(`  ${day(e.when)}  ${e.channel.padEnd(8)} ${series} | ${e.format || 'format?'} | ${who}${costume} | ${e.hookHeadline || e.topic || ''}`)
   }
 
   lines.push('', 'Latest episode per series:')
@@ -150,6 +190,9 @@ export function formatContinuityReport(report: ContinuityReport): string {
     lines.push(`  ${c.character}: ${c.count}${c.count >= crowd ? '  <- overused, pick someone else unless the series needs them' : ''}`)
   }
 
+  lines.push('', `Costumes in the last ${report.recent.length} pieces: ${report.costumed}${report.recent.length && report.costumed * 3 > report.recent.length ? '  <- over 1 in 3, make the next piece in the house look' : ''}`)
+  for (const c of report.costumeCounts) lines.push(`  ${c.costume}: ${c.count}${c.count > 1 ? '  <- worn more than once, pick another costume next' : ''}`)
+
   if (report.repeatedHooks.length) {
     lines.push('', 'Hooks used more than once (do not reuse):')
     for (const h of report.repeatedHooks) lines.push(`  ${h.count}x  ${h.hook}`)
@@ -157,6 +200,9 @@ export function formatContinuityReport(report: ContinuityReport): string {
 
   if (report.untracked) {
     lines.push('', `${report.untracked} recent pieces have no series recorded (made before the creative-direction playbook).`)
+  }
+  if (report.seasonal) {
+    lines.push('', formatSeasonalBrief(report.seasonal))
   }
   return lines.join('\n')
 }

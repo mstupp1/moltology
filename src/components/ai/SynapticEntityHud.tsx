@@ -19,10 +19,13 @@ import {
   withStreamingCursor,
 } from '../ai-elements/message'
 import { DEFAULT_PROMPT_SHORTCUTS, type PromptShortcut } from './NewChatScreen'
-import { SynapticEntityCanvas } from './SynapticEntityCanvas'
 import type { OracleEntityBridge } from '@/lib/ai/oracle-entity-bridge'
 import { BenthicCTAButton } from '../hud/BenthicCTAButton'
 import { OracleCoreGlyph } from './OracleCoreGlyph'
+
+const LazySynapticEntityCanvas = React.lazy(() =>
+  import('./SynapticEntityCanvas').then((m) => ({ default: m.SynapticEntityCanvas }))
+)
 
 export interface EntityHudMessage {
   id: string
@@ -215,12 +218,14 @@ export const SynapticEntityHud: React.FC<SynapticEntityHudProps> = ({
             className={`absolute oracle-core-box ${deferMsRef.current > 0 ? 'oracle-core-canvas-in' : ''}`}
             style={{ left: coreBox.cx - coreBox.side / 2, top: coreBox.cy - coreBox.side / 2, width: coreBox.side, height: coreBox.side }}
           >
-            <SynapticEntityCanvas
-              bridge={bridge}
-              isCompact={isCompact || isPhone}
-              coreSize={coreBox.size}
-              className="w-full h-full"
-            />
+            <React.Suspense fallback={null}>
+              <LazySynapticEntityCanvas
+                bridge={bridge}
+                isCompact={isCompact || isPhone}
+                coreSize={coreBox.size}
+                className="w-full h-full"
+              />
+            </React.Suspense>
           </div>
         )}
         {/* Subtle top/bottom vignette for HUD legibility */}
@@ -388,9 +393,9 @@ export const SynapticEntityHud: React.FC<SynapticEntityHudProps> = ({
                   onClick={onOpenAuthModal}
                   className="shrink-0 w-full sm:w-auto !py-1 !px-3"
                 >
-                  <span className="eyebrow flex items-center justify-center gap-1">
-                    <UserPlus className="w-3 h-3" />
-                    <span>Sign Up</span>
+                  <span className="flex items-center justify-center gap-1.5">
+                    <UserPlus className="w-3.5 h-3.5" />
+                    <span>Sign up</span>
                   </span>
                 </BenthicCTAButton>
               </div>

@@ -311,6 +311,130 @@ describe('Forum Server Handlers', () => {
     expect(mockDb.insert).toHaveBeenCalled()
   })
 
+  it('ignores payload.image on topic and reply creation and always stores default stage1_larva authorAvatar', async () => {
+    const topicId = '20000000-0000-0000-0000-000000000099'
+    const categoryId = '10000000-0000-0000-0000-000000000005'
+    const topicInserts: Record<string, unknown>[] = []
+    let topicSelectCall = 0
+    const topicDb = {
+      select: vi.fn().mockImplementation(() => ({
+        from: vi.fn().mockImplementation(() => ({
+          where: vi.fn().mockImplementation(() => ({
+            limit: vi.fn().mockImplementation(() => {
+              topicSelectCall += 1
+              if (topicSelectCall === 1) return Promise.resolve([{ id: categoryId, slug: 'general-discussion', name: 'General Discussion' }])
+              if (topicSelectCall === 2) return Promise.resolve([{ handle: 'claw_lord', larvaId: null, stage: 2, avatarConfig: { style: 'critters', seed: 'claw-seed' } }])
+              return Promise.resolve([{ id: categoryId, slug: 'general-discussion', name: 'General Discussion', color: '#00ffff' }])
+            }),
+          })),
+        })),
+      })),
+      insert: vi.fn().mockImplementation(() => ({
+        values: vi.fn().mockImplementation((values: Record<string, unknown>) => {
+          if ('title' in values && 'authorAvatar' in values) topicInserts.push(values)
+          return {
+            onConflictDoNothing: vi.fn().mockResolvedValue([]),
+            onConflictDoUpdate: vi.fn().mockResolvedValue([]),
+            returning: vi.fn().mockResolvedValue([
+              {
+                id: topicId,
+                categoryId,
+                userId: 'oauth-user',
+                authorName: values.authorName,
+                authorAvatar: values.authorAvatar,
+                authorStage: values.authorStage,
+                title: values.title,
+                slug: values.slug,
+                content: values.content,
+                isPinned: false,
+                isLocked: false,
+                views: 0,
+                repliesCount: 0,
+                upvotes: 0,
+                lastReplyAt: new Date('2026-09-04T12:00:00.000Z'),
+                createdAt: new Date('2026-09-04T12:00:00.000Z'),
+              },
+            ]),
+          }
+        }),
+      })),
+    }
+
+    const topicRes = await createForumTopicHandler({
+      data: {
+        categoryId,
+        title: 'Ignore oauth picture in topic insert',
+        content: 'Enough valid body text for creating a topic.',
+      },
+      context: {
+        user: { sub: 'oauth-user', image: 'https://lh3.googleusercontent.com/a/oauth-topic.jpg' },
+        db: topicDb as any,
+      },
+    })
+
+    expect(topicInserts[0]?.authorAvatar).toBe('/images/stage1_larva.png')
+    expect(topicRes.authorAvatar).toBe('/images/stage1_larva.png')
+
+    const postInserts: Record<string, unknown>[] = []
+    let postSelectCall = 0
+    const postDb = {
+      select: vi.fn().mockImplementation(() => ({
+        from: vi.fn().mockImplementation(() => ({
+          where: vi.fn().mockImplementation(() => ({
+            limit: vi.fn().mockImplementation(() => {
+              postSelectCall += 1
+              if (postSelectCall === 1) return Promise.resolve([{ handle: 'claw_lord', larvaId: null, stage: 2, avatarConfig: { style: 'critters', seed: 'claw-seed' } }])
+              if (postSelectCall === 2) return Promise.resolve([{ id: topicId, title: 'T', slug: 't', categoryId, userId: 'other', isLocked: false }])
+              return Promise.resolve([{ repliesCount: 0 }])
+            }),
+          })),
+        })),
+      })),
+      insert: vi.fn().mockImplementation(() => ({
+        values: vi.fn().mockImplementation((values: Record<string, unknown>) => {
+          if ('content' in values && 'authorAvatar' in values) postInserts.push(values)
+          return {
+            onConflictDoNothing: vi.fn().mockResolvedValue([]),
+            onConflictDoUpdate: vi.fn().mockResolvedValue([]),
+            returning: vi.fn().mockResolvedValue([
+              {
+                id: 'post-oauth-ignore',
+                topicId,
+                parentId: null,
+                userId: 'oauth-user',
+                authorName: values.authorName,
+                authorAvatar: values.authorAvatar,
+                authorStage: values.authorStage,
+                content: values.content,
+                upvotes: 0,
+                createdAt: new Date('2026-09-04T12:00:00.000Z'),
+              },
+            ]),
+          }
+        }),
+      })),
+      update: vi.fn().mockImplementation(() => ({
+        set: vi.fn().mockImplementation(() => ({
+          where: vi.fn().mockResolvedValue([]),
+        })),
+      })),
+    }
+
+    const postRes = await createForumPostHandler({
+      data: {
+        topicId,
+        content: 'Enough valid body text for creating a reply.',
+      },
+      context: {
+        user: { sub: 'oauth-user', image: 'https://lh3.googleusercontent.com/a/oauth-reply.jpg' },
+        db: postDb as any,
+      },
+    })
+
+    expect(postInserts[0]?.authorAvatar).toBe('/images/stage1_larva.png')
+    expect(postRes.authorAvatar).toBe('/images/stage1_larva.png')
+  })
+
   it('toggles a topic upvote on when no existing vote', async () => {
     let selectCall = 0
     const updateMock = vi.fn().mockImplementation(() => ({
@@ -443,21 +567,13 @@ describe('Forum Server Handlers', () => {
             }),
           }
         }
-        if (selectCall === 2) {
-          // posts + profile join
-          return {
-            from: vi.fn().mockReturnValue({
-              leftJoin: vi.fn().mockReturnValue({
-                where: vi.fn().mockReturnValue({
-                  orderBy: vi.fn().mockImplementation(() => limitable([])),
-                }),
-              }),
-            }),
-          }
-        }
-        // voted topic ids
         return {
           from: vi.fn().mockReturnValue({
+            leftJoin: vi.fn().mockReturnValue({
+              where: vi.fn().mockReturnValue({
+                orderBy: vi.fn().mockImplementation(() => limitable([])),
+              }),
+            }),
             where: vi.fn().mockResolvedValue([
               { topicId: '20000000-0000-0000-0000-000000000001' },
             ]),
@@ -1496,6 +1612,7 @@ describe('Forum author edit and soft-delete', () => {
 
   it('lets the author revise a reply and persist a new hail', async () => {
     const mentionedId = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'
+    const avatarConfig = { style: 'critters', seed: 'claw-post-update' }
     const captured: Record<string, unknown>[] = []
     const notificationValues: Record<string, unknown>[] = []
     const select = vi.fn()
@@ -1503,7 +1620,7 @@ describe('Forum author edit and soft-delete', () => {
       .mockImplementationOnce(() => selectLimit([{ slug: 'original-topic-title-here', categoryId: existingTopic.categoryId }]))
       .mockImplementationOnce(() => selectLimit([category]))
       .mockImplementationOnce(() => selectWhere([{ id: mentionedId, handle: 'pincer_prime' }]))
-      .mockImplementationOnce(() => selectLimit([{ handle: 'claw_lord' }]))
+      .mockImplementationOnce(() => selectLimit([{ handle: 'claw_lord', avatarConfig }]))
 
     const mockDb = {
       select,
@@ -1523,6 +1640,7 @@ describe('Forum author edit and soft-delete', () => {
 
     expect(res.content).toBe('Ask @pincer_prime before the next molt cycle.')
     expect(res.deletedAt).toBeNull()
+    expect(res.authorAvatarConfig).toEqual(avatarConfig)
     expect(captured[0]).toEqual(expect.objectContaining({
       content: 'Ask @pincer_prime before the next molt cycle.',
     }))
@@ -1535,10 +1653,11 @@ describe('Forum author edit and soft-delete', () => {
 
   it('lets the author revise their topic title and body', async () => {
     const captured: Record<string, unknown>[] = []
+    const avatarConfig = { style: 'critters', seed: 'claw-topic-update' }
     const select = vi.fn()
       .mockImplementationOnce(() => selectLimit([existingTopic]))
       .mockImplementationOnce(() => selectLimit([category]))
-      .mockImplementationOnce(() => selectLimit([{ handle: 'claw_lord' }]))
+      .mockImplementationOnce(() => selectLimit([{ handle: 'claw_lord', avatarConfig }]))
 
     const res = await updateForumTopicHandler({
       data: { topicId, title: 'Revised topic title here', content: 'Revised topic body long enough.' },
@@ -1551,6 +1670,7 @@ describe('Forum author edit and soft-delete', () => {
     expect(res.title).toBe('Revised topic title here')
     expect(res.content).toBe('Revised topic body long enough.')
     expect(res.slug).toBe(existingTopic.slug)
+    expect(res.authorAvatarConfig).toEqual(avatarConfig)
     expect(captured[0]).toEqual(expect.objectContaining({
       title: 'Revised topic title here',
       content: 'Revised topic body long enough.',
@@ -1559,9 +1679,10 @@ describe('Forum author edit and soft-delete', () => {
 
   it('soft-deletes an author reply and redacts the body', async () => {
     const captured: Record<string, unknown>[] = []
+    const avatarConfig = { style: 'critters', seed: 'claw-post-delete' }
     const select = vi.fn()
       .mockImplementationOnce(() => selectLimit([existingPost]))
-      .mockImplementationOnce(() => selectLimit([{ handle: 'claw_lord' }]))
+      .mockImplementationOnce(() => selectLimit([{ handle: 'claw_lord', avatarConfig }]))
 
     const res = await deleteForumPostHandler({
       data: { postId },
@@ -1573,16 +1694,18 @@ describe('Forum author edit and soft-delete', () => {
 
     expect(res.content).toBe('')
     expect(res.deletedAt).toBeTruthy()
+    expect(res.authorAvatarConfig).toEqual(avatarConfig)
     expect(captured[0].deletedAt).toBeInstanceOf(Date)
     expect(captured[0].content).toBeUndefined()
   })
 
   it('soft-deletes an author topic without wiping the title', async () => {
     const captured: Record<string, unknown>[] = []
+    const avatarConfig = { style: 'critters', seed: 'claw-topic-delete' }
     const select = vi.fn()
       .mockImplementationOnce(() => selectLimit([existingTopic]))
       .mockImplementationOnce(() => selectLimit([category]))
-      .mockImplementationOnce(() => selectLimit([{ handle: 'claw_lord' }]))
+      .mockImplementationOnce(() => selectLimit([{ handle: 'claw_lord', avatarConfig }]))
 
     const res = await deleteForumTopicHandler({
       data: { topicId },
@@ -1595,6 +1718,7 @@ describe('Forum author edit and soft-delete', () => {
     expect(res.title).toBe(existingTopic.title)
     expect(res.content).toBe('')
     expect(res.deletedAt).toBeTruthy()
+    expect(res.authorAvatarConfig).toEqual(avatarConfig)
     expect(captured[0].deletedAt).toBeInstanceOf(Date)
   })
 
@@ -1730,19 +1854,13 @@ describe('Forum author edit and soft-delete', () => {
             }),
           }
         }
-        if (selectCall === 2) {
-          return {
-            from: vi.fn().mockReturnValue({
-              leftJoin: vi.fn().mockReturnValue({
-                where: vi.fn().mockReturnValue({
-                  orderBy: vi.fn().mockImplementation(() => limitable([])),
-                }),
-              }),
-            }),
-          }
-        }
         return {
           from: vi.fn().mockReturnValue({
+            leftJoin: vi.fn().mockReturnValue({
+              where: vi.fn().mockReturnValue({
+                orderBy: vi.fn().mockImplementation(() => limitable([])),
+              }),
+            }),
             where: vi.fn().mockResolvedValue([]),
           }),
         }

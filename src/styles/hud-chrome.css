@@ -235,10 +235,10 @@ input[type="range"].dial-range:focus-visible {
   /* The floating pill is centred on the band's title row, so the title, actions and pill
      share one centre line on every page. Content on a page without a band starts under it. */
   [data-hud-page-panel] {
-    --hud-band-x: 15px;
+    --hud-band-x: 24px;
     --hud-band-row: 2.25rem;
-    /* (pill height - panel top border - band bottom border - row) / 2 */
-    --hud-band-pad: calc((var(--hud-band-h) - 2px - var(--hud-band-row)) / 2);
+    /* (title row height - band bottom border - row) / 2 */
+    --hud-band-pad: calc((var(--hud-band-h) - 1px - var(--hud-band-row)) / 2);
     --hud-band-top: calc(var(--hud-band-h) + 0.75rem);
   }
   [data-hud-page-panel][data-hud-main-only] {
@@ -267,6 +267,23 @@ input[type="range"].dial-range:focus-visible {
   padding-top: 0.75rem;
   padding-bottom: 0.875rem;
 }
+.hud-title-band.hud-title-band-compact {
+  padding-block: 0.5rem;
+}
+/* Tabs in the lead row fill its height so their indicator meets the band divider. */
+.hud-title-band.hud-title-band-inline-tabs {
+  padding-block: 0;
+}
+.hud-title-band-inline-tabs > nav,
+.hud-title-band-inline-tabs > nav > div {
+  display: flex;
+}
+.hud-title-band-inline-tabs > nav {
+  max-width: 100%;
+}
+.hud-title-band-inline-tabs > nav a {
+  height: 100%;
+}
 .hud-title-band-top {
   padding-top: 0.625rem;
 }
@@ -282,18 +299,14 @@ input[type="range"].dial-range:focus-visible {
   display: none;
 }
 @media (min-width: 768px) {
-  .hud-title-band,
-  .hud-title-band-top,
-  .hud-title-band-lead {
-    /* Panel radius 12px less its 1px border. */
-    border-top-left-radius: 11px;
-    border-top-right-radius: 11px;
-  }
-  /* The search pill straddles the panel's top-right corner, so the title row sits level
+  /* The search pill floats over the panel's top-right corner, so the title row sits level
      with it, in the strip the panel keeps for it, and stops short of it. */
   .hud-title-band {
     padding-top: var(--hud-band-pad);
     padding-bottom: var(--hud-band-pad);
+  }
+  .hud-title-band-compact {
+    min-height: calc(var(--hud-band-h) - 0.75rem);
   }
   /* A band with more content under its title row uses standard bottom padding. */
   .hud-title-band.has-more {
@@ -318,8 +331,11 @@ input[type="range"].dial-range:focus-visible {
   [data-pill-clear='none'] .hud-pill-clear {
     display: none;
   }
+  [data-hud-page-panel]:not([data-hud-main-only]) .hud-band-with-pill-space {
+    padding-right: calc(var(--hud-band-inset, 1rem) + var(--hud-pill-clear, 220px));
+  }
 }
-/* A page that opens with its own hero instead of a band (Dashboard, another member's profile):
+/* A page that opens with its own hero instead of a band (such as another member's profile):
    the hero is the page's band, starting at the panel's top edge and running to its sides (on
    phones, to the screen edges like every band), instead of a card floating below the top. */
 .hud-page-hero-top {
@@ -341,11 +357,6 @@ input[type="range"].dial-range:focus-visible {
     margin-top: -1rem;
   }
 }
-@media (min-width: 768px) {
-  .hud-band-hero:not(.hud-band-hero-joined) {
-    border-radius: 11px 11px 0 0;
-  }
-}
 /* Codex: the reader's slim sticky bar on phones becomes the page's header band from lg up. */
 @media (min-width: 1024px) {
   .hud-codex-band {
@@ -354,8 +365,6 @@ input[type="range"].dial-range:focus-visible {
     margin-left: calc(var(--hud-band-x, 0px) * -1);
     margin-right: calc(var(--hud-band-x, 0px) * -1);
     padding: var(--hud-band-pad) var(--hud-band-x, 1rem);
-    border-top-left-radius: 11px;
-    border-top-right-radius: 11px;
   }
 }
 @media (min-width: 1024px) {
@@ -729,6 +738,11 @@ input[type="range"].dial-range:focus-visible {
   --character-pin-top: -0.625rem;
   /* The layout's section gap (space-y-2 sm:space-y-4), cancelled so band and stage join. */
   --character-gap: 0.5rem;
+}
+@media (min-width: 768px) {
+  .hud-title-band.character-workspace-band {
+    min-height: var(--hud-band-h);
+  }
 }
 @media (min-width: 640px) {
   .character-area {

@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { Loader2, Search, Users } from 'lucide-react'
+import { Loader2, Search, Sparkles, Users } from 'lucide-react'
 import { useAuthSession } from '@/hooks/useAuthSession'
 import { useConnectionsSummary } from '@/hooks/useConnectionsSummary'
 import {
@@ -156,7 +156,7 @@ export function ConnectionsHubCard() {
             </div>
           )}
 
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <CountTabs
               items={[
                 { label: 'Friends', count: friendCount, onOpen: () => openConnections('friends') },
@@ -164,7 +164,22 @@ export function ConnectionsHubCard() {
                 { label: 'Sent', count: sentCount, onOpen: () => openConnections('sent') },
               ]}
             />
-            <HubAvatarStack members={circle} overflow={Math.max(0, friendCount - circle.length)} />
+            <div className="flex items-center gap-2 shrink-0">
+              <HubAvatarStack members={circle} overflow={Math.max(0, friendCount - circle.length)} />
+              {canSearch && (
+                <Link
+                  to="/profile"
+                  search={{ tab: 'moltmatch' }}
+                  className={cn(
+                    'inline-flex items-center gap-1 min-h-8 px-2.5 rounded-full border border-cyan-glow/35 bg-cyan-soft text-xs font-medium text-cyan-glow hover:bg-surface-3 hover:border-line-strong transition-colors',
+                    DASHBOARD_FOCUS,
+                  )}
+                >
+                  <Sparkles className="w-3 h-3" aria-hidden="true" />
+                  <span>Moltmatch</span>
+                </Link>
+              )}
+            </div>
           </div>
 
           {showSearchResults && searchResults.length > 0 && (

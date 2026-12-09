@@ -5,12 +5,17 @@ import {
   DEFAULT_YOUTUBE_ACCOUNT_ID,
   QUEUE_IDS,
   getZernioApiKey,
+  getNextQueueSlot,
   createZernioPost,
-  postZernioComment,
   queueInstagramPost,
   queueInstagramCarousel,
   queueDualReelAndShort,
+  assertFixedTimeWindow,
 } from './zernio-client'
+
+function json(data: unknown, status = 201) {
+  return Response.json(data, { status })
+}
 
 describe('zernio-client', () => {
   const originalEnv = process.env
@@ -33,6 +38,8 @@ describe('zernio-client', () => {
     expect(QUEUE_IDS.REELS_AND_SHORTS).toBe('6a84b7702421e968ac81f5bd')
     expect(QUEUE_IDS.LEAD_MAGNETS_DAILY).toBe('6a8d93576f0e96efe2960c91')
     expect(QUEUE_IDS.COMEDY_SHORTS).toBe('6b00c2052c18af30956c81c9')
+    expect(QUEUE_IDS.MOLT_POD_REACTS).toBe('6b0a417a494a7f556edd91b9')
+    expect(QUEUE_IDS.FORMAT_LAB).toBe('6b10f0a6904f9044c99cc13c')
   })
 
   it('retrieves API key from environment', () => {
@@ -41,16 +48,13 @@ describe('zernio-client', () => {
 
   it('creates a post via Zernio REST API', async () => {
     const mockPost = {
-      _id: 'post_123',
+      id: 'post_123',
       status: 'scheduled',
       scheduledFor: '2026-09-03T17:00:00.000Z',
       platforms: [{ platform: 'instagram' }],
     }
 
-    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
-      ok: true,
-      text: async () => JSON.stringify({ post: mockPost }),
-    } as any)
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(json(mockPost))
 
     const result = await createZernioPost({
       queuedFromProfile: DEFAULT_PROFILE_ID,
@@ -59,9 +63,9 @@ describe('zernio-client', () => {
       platforms: [{ platform: 'instagram', accountId: DEFAULT_INSTAGRAM_ACCOUNT_ID }],
     })
 
-    expect(result._id).toBe('post_123')
+    expect(result.id).toBe('post_123')
     expect(fetchSpy).toHaveBeenCalledWith(
-      'https://zernio.com/api/v1/posts',
+      'https://api.zernio.com/v2/posts',
       expect.objectContaining({
         method: 'POST',
         headers: expect.objectContaining({
@@ -76,44 +80,46 @@ describe('zernio-client', () => {
     expect(sentBody.queueId).toBe(QUEUE_IDS.CAROUSELS_AND_POSTS)
   })
 
-  it('posts a first comment via Zernio inbox API', async () => {
-    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
-      ok: true,
-      text: async () => JSON.stringify({ comment: { _id: 'comm_456' } }),
-    } as any)
-
-    const res = await postZernioComment('post_123', DEFAULT_INSTAGRAM_ACCOUNT_ID, '💬 First comment')
-    expect(res.comment._id).toBe('comm_456')
-    expect(fetchSpy).toHaveBeenCalledWith(
-      'https://zernio.com/api/v1/inbox/comments/post_123',
-      expect.objectContaining({
-        method: 'POST',
-        body: JSON.stringify({
-          accountId: DEFAULT_INSTAGRAM_ACCOUNT_ID,
-          message: '💬 First comment',
-        }),
-      })
+  it('reads the next queue slot from the v2 profile queue', async () => {
+    const slot = '2026-12-12T23:30:00.000Z'
+    const spy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(json({ slot, timezone: 'America/New_York' }, 200))
+    await expect(getNextQueueSlot(QUEUE_IDS.COMEDY_SHORTS)).resolves.toEqual({ nextSlot: slot, timezone: 'America/New_York' })
+    expect(spy.mock.calls[0][0]).toBe(
+      `https://api.zernio.com/v2/profiles/${DEFAULT_PROFILE_ID}/queues/${QUEUE_IDS.COMEDY_SHORTS}/slots/next`,
     )
+  })
+
+  it('honors a retryable rate-limit response with the same post request', async () => {
+    const spy = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(Response.json(
+        { error: { code: 'rate_limited', message: 'Try again', retryable: true } },
+        { status: 429, headers: { 'Retry-After': '0' } },
+      ))
+      .mockResolvedValueOnce(json({ id: 'same-post', status: 'scheduled' }))
+    await expect(createZernioPost({ platforms: [], isDraft: true })).resolves.toMatchObject({ id: 'same-post' })
+    expect(spy.mock.calls[1][1]?.body).toBe(spy.mock.calls[0][1]?.body)
+    expect(new Headers(spy.mock.calls[1][1]?.headers).get('Idempotency-Key'))
+      .toBe(new Headers(spy.mock.calls[0][1]?.headers).get('Idempotency-Key'))
+  })
+
+  it('reports v2 error codes and request IDs without retrying a refused payload', async () => {
+    const spy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(json({
+      error: { code: 'unknown_field', message: 'Unknown field', retryable: false, requestId: 'test-request' },
+    }, 400))
+    await expect(createZernioPost({ platforms: [], isDraft: true })).rejects.toThrow(/unknown_field.*test-request/)
+    expect(spy).toHaveBeenCalledOnce()
   })
 
   it('queues an Instagram post with a deferred first comment and AI disclosure', async () => {
     const mockPost = {
-      _id: 'post_ig_1',
+      id: 'post_ig_1',
       status: 'scheduled',
       scheduledFor: '2026-09-04T17:00:00.000Z',
     }
-    const mockComment = { _id: 'comm_ig_1' }
 
     const fetchSpy = vi
       .spyOn(globalThis, 'fetch')
-      .mockResolvedValueOnce({
-        ok: true,
-        text: async () => JSON.stringify({ post: mockPost }),
-      } as any)
-      .mockResolvedValueOnce({
-        ok: true,
-        text: async () => JSON.stringify({ comment: mockComment }),
-      } as any)
+      .mockResolvedValueOnce(json(mockPost))
 
     const result = await queueInstagramPost({
       mediaUrl: 'https://media.zernio.com/post.png',
@@ -128,17 +134,25 @@ describe('zernio-client', () => {
     expect(result.queueId).toBe(QUEUE_IDS.LEAD_MAGNETS_DAILY)
     expect(fetchSpy).toHaveBeenCalledTimes(1)
     const payload = JSON.parse(fetchSpy.mock.calls[0][1]?.body as string)
-    expect(payload.platforms[0].platformSpecificData).toEqual({ firstComment: 'Comment "GUIDE" for link', isAiGenerated: true })
+    expect(payload.platforms[0].platformOptions).toEqual({ firstComment: 'Comment "GUIDE" for link', isAiGenerated: true })
   })
 
-  it('publishes immediately without queue scheduling fields and preserves failed status', async () => {
-    const spy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({ ok: true, text: async () => JSON.stringify({ post: { _id: 'failed_1', status: 'failed' } }) } as any)
+  it('polls a publish job without queue fields and preserves failed status', async () => {
+    const spy = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(json({ id: 'failed_1', status: 'publishing' }, 202))
+      .mockResolvedValueOnce(json({ status: 'failed', errors: [{ platform: 'instagram', message: 'Account disconnected' }] }, 200))
+      .mockResolvedValueOnce(json({ id: 'failed_1', status: 'failed' }, 200))
     const result = await queueInstagramPost({ mediaUrl: 'https://media.zernio.com/post.png', caption: 'A quiet hour.', publishNow: true })
     const payload = JSON.parse(spy.mock.calls[0][1]?.body as string)
     expect(payload.publishNow).toBe(true)
     expect(payload).not.toHaveProperty('queueId')
     expect(payload).not.toHaveProperty('queuedFromProfile')
     expect(result.status).toBe('failed')
+    expect(spy.mock.calls.map(([url]) => url)).toEqual([
+      'https://api.zernio.com/v2/posts',
+      'https://api.zernio.com/v2/jobs/job_post_failed_1',
+      'https://api.zernio.com/v2/posts/failed_1',
+    ])
   })
 
   it('supports dry-run mode for Instagram posts without making HTTP calls', async () => {
@@ -155,22 +169,15 @@ describe('zernio-client', () => {
     expect(fetchSpy).not.toHaveBeenCalled()
   })
 
-  it('queues an Instagram carousel with multiple slides and chains first comment', async () => {
+  it('queues an Instagram carousel with multiple slides and schedules one first comment', async () => {
     const mockPost = {
-      _id: 'carousel_1',
+      id: 'carousel_1',
       status: 'scheduled',
       scheduledFor: '2026-09-05T17:00:00.000Z',
     }
     const fetchSpy = vi
       .spyOn(globalThis, 'fetch')
-      .mockResolvedValueOnce({
-        ok: true,
-        text: async () => JSON.stringify({ post: mockPost }),
-      } as any)
-      .mockResolvedValueOnce({
-        ok: true,
-        text: async () => JSON.stringify({ comment: { _id: 'comm_c1' } }),
-      } as any)
+      .mockResolvedValueOnce(json(mockPost))
 
     const result = await queueInstagramCarousel({
       mediaUrls: ['https://media.zernio.com/s1.png', 'https://media.zernio.com/s2.png'],
@@ -181,62 +188,38 @@ describe('zernio-client', () => {
 
     expect(result.dryRun).toBe(false)
     expect(result.postId).toBe('carousel_1')
-    expect(result.commentId).toBe('comm_c1')
-    expect(fetchSpy).toHaveBeenCalledTimes(2)
+    expect(result.commentId).toBeNull()
+    expect(fetchSpy).toHaveBeenCalledOnce()
 
     const postPayload = JSON.parse(fetchSpy.mock.calls[0][1]?.body as string)
     expect(postPayload.mediaItems).toHaveLength(2)
     expect(postPayload.mediaItems[0].url).toBe('https://media.zernio.com/s1.png')
+    expect(postPayload.platforms[0].platformOptions.firstComment).toBe('Swipe to see')
   })
 
   it('queues reviewed carousel copy with AI disclosure and one native first comment', async () => {
-    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
-      ok: true,
-      text: async () => JSON.stringify({ post: { _id: 'swipe_lab_1', status: 'scheduled' } }),
-    } as any)
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(json({ id: 'swipe_lab_1', status: 'scheduled' }))
     const result = await queueInstagramCarousel({
       mediaUrls: ['https://media.zernio.com/s1.png', 'https://media.zernio.com/s2.png'],
       caption: 'One task can fit inside a quiet hour.',
       firstComment: 'https://moltology.org/quiz',
       isAiGenerated: true,
-      nativeFirstCommentOnly: true,
     })
     expect(fetchSpy).toHaveBeenCalledTimes(1)
     expect(result.commentId).toBeNull()
     expect(result.status).toBe('scheduled')
     const payload = JSON.parse(fetchSpy.mock.calls[0][1]?.body as string)
-    expect(payload.platforms[0].platformSpecificData).toEqual({
+    expect(payload.platforms[0].platformOptions).toEqual({
       isAiGenerated: true, firstComment: 'https://moltology.org/quiz',
     })
   })
 
-  it('keeps a deferred reel comment pending when the inbox rejects a scheduled post', async () => {
-    vi.spyOn(globalThis, 'fetch')
-      .mockResolvedValueOnce({ ok: true, text: async () => JSON.stringify({ post: { _id: 'scheduled_reel', status: 'scheduled' } }) } as any)
-      .mockResolvedValueOnce({ ok: false, text: async () => JSON.stringify({ message: 'No platform post ID yet' }) } as any)
-    const result = await queueDualReelAndShort({
-      videoUrl: 'https://media.zernio.com/reel.mp4',
-      instagramCaption: 'A quiet hour', youtubeTitle: 'A quiet hour',
-      youtubeDescription: 'Take the audit', firstComment: 'Audit link',
-    })
-    expect(result.postId).toBe('scheduled_reel')
-    expect(result.commentId).toBeNull()
-  })
-
   it('queues a unified dual broadcast for Reel and Short into Reels & Shorts queue', async () => {
-    const mockPost = { _id: 'unified_reel_1', status: 'scheduled', scheduledFor: '2026-09-05T22:30:00.000Z' }
-    const mockComment = { comment: { _id: 'comm_ig_reel_1' } }
+    const mockPost = { id: 'unified_reel_1', status: 'scheduled', scheduledFor: '2026-09-05T22:30:00.000Z' }
 
     const fetchSpy = vi
       .spyOn(globalThis, 'fetch')
-      .mockResolvedValueOnce({
-        ok: true,
-        text: async () => JSON.stringify({ post: mockPost }),
-      } as any)
-      .mockResolvedValueOnce({
-        ok: true,
-        text: async () => JSON.stringify(mockComment),
-      } as any)
+      .mockResolvedValueOnce(json(mockPost))
 
     const result = await queueDualReelAndShort({
       videoUrl: 'https://media.zernio.com/reel.mp4',
@@ -252,8 +235,8 @@ describe('zernio-client', () => {
     expect(result.postId).toBe('unified_reel_1')
     expect(result.instagramPostId).toBe('unified_reel_1')
     expect(result.youtubePostId).toBe('unified_reel_1')
-    expect(result.commentId).toBe('comm_ig_reel_1')
-    expect(fetchSpy).toHaveBeenCalledTimes(2)
+    expect(result.commentId).toBeNull()
+    expect(fetchSpy).toHaveBeenCalledOnce()
 
     const postPayload = JSON.parse(fetchSpy.mock.calls[0][1]?.body as string)
     expect(postPayload.queueId).toBe(QUEUE_IDS.REELS_AND_SHORTS)
@@ -264,19 +247,19 @@ describe('zernio-client', () => {
     // Instagram platform target
     expect(postPayload.platforms[0].platform).toBe('instagram')
     expect(postPayload.platforms[0].customContent).toBe('IG Reel caption')
-    expect(postPayload.platforms[0].platformSpecificData.contentType).toBe('reel')
-    expect(postPayload.platforms[0].platformSpecificData.shareToFeed).toBe(true)
-    expect(postPayload.platforms[0].platformSpecificData.isAiGenerated).toBe(true)
-    expect(postPayload.platforms[0].platformSpecificData.firstComment).toBe('Comment QUIZ')
+    expect(postPayload.platforms[0].platformOptions).not.toHaveProperty('contentType')
+    expect(postPayload.platforms[0].platformOptions.shareToFeed).toBe(true)
+    expect(postPayload.platforms[0].platformOptions.isAiGenerated).toBe(true)
+    expect(postPayload.platforms[0].platformOptions.firstComment).toBe('Comment QUIZ')
 
     // YouTube platform target
     expect(postPayload.platforms[1].platform).toBe('youtube')
     expect(postPayload.platforms[1].customContent).toBe('Full description')
-    expect(postPayload.platforms[1].platformSpecificData.title).toBe('Epic YouTube Title #Shorts')
-    expect(postPayload.platforms[1].platformSpecificData.visibility).toBe('public')
-    expect(postPayload.platforms[1].platformSpecificData.tags).toEqual(['shorts', 'molt'])
-    expect(postPayload.platforms[1].platformSpecificData.firstComment).toBe('Comment QUIZ')
-    expect(postPayload.platforms[1].platformSpecificData.containsSyntheticMedia).toBe(true)
+    expect(postPayload.platforms[1].platformOptions.title).toBe('Epic YouTube Title #Shorts')
+    expect(postPayload.platforms[1].platformOptions.visibility).toBe('public')
+    expect(postPayload.platforms[1].platformOptions.tags).toEqual(['shorts', 'molt'])
+    expect(postPayload.platforms[1].platformOptions.firstComment).toBe('Comment QUIZ')
+    expect(postPayload.platforms[1].platformOptions.containsSyntheticMedia).toBe(true)
   })
 
   it('supports dry-run mode for unified Reel and Short without making HTTP calls', async () => {
@@ -297,11 +280,8 @@ describe('zernio-client', () => {
   })
 
   it('queues a YouTube-only short when platform is youtube', async () => {
-    const mockPost = { _id: 'yt_short_1', status: 'scheduled', scheduledFor: '2026-09-05T22:30:00.000Z' }
-    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
-      ok: true,
-      text: async () => JSON.stringify({ post: mockPost }),
-    } as any)
+    const mockPost = { id: 'yt_short_1', status: 'scheduled', scheduledFor: '2026-09-05T22:30:00.000Z' }
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(json(mockPost))
 
     const result = await queueDualReelAndShort({
       videoUrl: 'https://media.zernio.com/reel.mp4',
@@ -319,6 +299,95 @@ describe('zernio-client', () => {
     const postPayload = JSON.parse(fetchSpy.mock.calls[0][1]?.body as string)
     expect(postPayload.platforms).toHaveLength(1)
     expect(postPayload.platforms[0].platform).toBe('youtube')
-    expect(postPayload.platforms[0].platformSpecificData.title).toBe('YouTube Short Title #Shorts')
+    expect(postPayload.platforms[0].platformOptions.title).toBe('YouTube Short Title #Shorts')
+  })
+
+  it('publishes immediately without queue fields or redundant inbox comment calls', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(json({ id: 'live_dual_1', status: 'publishing' }, 202))
+      .mockResolvedValueOnce(json({ status: 'succeeded' }, 200))
+      .mockResolvedValueOnce(json({ id: 'live_dual_1', status: 'published' }, 200))
+
+    const result = await queueDualReelAndShort({
+      videoUrl: 'https://media.zernio.com/reel.mp4',
+      instagramCaption: 'IG live caption',
+      youtubeTitle: 'YT live Short #Shorts',
+      youtubeDescription: 'Full YT live description',
+      firstComment: 'More crustacean logic: https://moltology.org',
+      queueId: QUEUE_IDS.MOLT_POD_REACTS,
+      publishNow: true,
+    })
+
+    expect(result.postId).toBe('live_dual_1')
+    expect(result.status).toBe('published')
+    expect(result.commentId).toBeNull()
+    expect(fetchSpy.mock.calls.map(([url]) => url)).toEqual([
+      'https://api.zernio.com/v2/posts',
+      'https://api.zernio.com/v2/jobs/job_post_live_dual_1',
+      'https://api.zernio.com/v2/posts/live_dual_1',
+    ])
+
+    const postPayload = JSON.parse(fetchSpy.mock.calls[0][1]?.body as string)
+    expect(postPayload.publishNow).toBe(true)
+    expect(postPayload).not.toHaveProperty('queueId')
+    expect(postPayload).not.toHaveProperty('queuedFromProfile')
+    expect(postPayload).not.toHaveProperty('scheduledFor')
+    expect(postPayload.platforms).toHaveLength(2)
+    expect(postPayload.platforms[0].platformOptions.firstComment).toBe('More crustacean logic: https://moltology.org')
+    expect(postPayload.platforms[1].platformOptions.firstComment).toBe('More crustacean logic: https://moltology.org')
+  })
+
+  it('supports false and independent per-platform AI disclosure flags on dual reels', async () => {
+    const mockPost = { id: 'dual_flags', status: 'scheduled' }
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async () => json(mockPost))
+
+    await queueDualReelAndShort({
+      videoUrl: 'https://media.zernio.com/reel.mp4',
+      instagramCaption: 'IG',
+      youtubeTitle: 'YT',
+      youtubeDescription: 'Desc',
+      isAiGenerated: false,
+    })
+    let payload = JSON.parse(fetchSpy.mock.calls[0][1]?.body as string)
+    expect(payload.platforms[0].platformOptions.isAiGenerated).toBe(false)
+    expect(payload.platforms[1].platformOptions.containsSyntheticMedia).toBe(false)
+
+    await queueDualReelAndShort({
+      videoUrl: 'https://media.zernio.com/reel.mp4',
+      instagramCaption: 'IG',
+      youtubeTitle: 'YT',
+      youtubeDescription: 'Desc',
+      isAiGenerated: true,
+      containsSyntheticMedia: false,
+    })
+    payload = JSON.parse(fetchSpy.mock.calls[1][1]?.body as string)
+    expect(payload.platforms[0].platformOptions.isAiGenerated).toBe(true)
+    expect(payload.platforms[1].platformOptions.containsSyntheticMedia).toBe(false)
+
+    await queueDualReelAndShort({
+      videoUrl: 'https://media.zernio.com/reel.mp4',
+      instagramCaption: 'IG',
+      youtubeTitle: 'YT',
+      youtubeDescription: 'Desc',
+      isAiGenerated: false,
+      containsSyntheticMedia: true,
+    })
+    payload = JSON.parse(fetchSpy.mock.calls[2][1]?.body as string)
+    expect(payload.platforms[0].platformOptions.isAiGenerated).toBe(false)
+    expect(payload.platforms[1].platformOptions.containsSyntheticMedia).toBe(true)
+  })
+})
+
+describe('assertFixedTimeWindow', () => {
+  const now = Date.parse('2026-12-20T15:00:00Z')
+  it('accepts a time inside the seven-day upload lifetime', () => {
+    expect(() => assertFixedTimeWindow('2026-12-25T10:00:00-05:00', now)).not.toThrow()
+  })
+  it('rejects a time too far away, in the past, or unreadable', () => {
+    expect(() => assertFixedTimeWindow('2026-12-31T10:00:00-05:00', now)).toThrow(/seven days/)
+    expect(() => assertFixedTimeWindow('2026-12-19T10:00:00-05:00', now)).toThrow(/future/)
+    expect(() => assertFixedTimeWindow('Christmas', now)).toThrow(/valid/)
   })
 })

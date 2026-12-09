@@ -1,5 +1,7 @@
 import React from 'react'
+import { DashboardProgressHeader, DashboardProgressReadout } from '@/components/hud/dashboard/DashboardProgressHeader'
 import { HudGhostSkeleton, HudGhostCard, HudGhostStatBox } from '@/components/ui/HudGhostLoader'
+import { PendingBar } from '@/components/ui/PendingBar'
 
 /** Card shell overrides so ghost primitives match the live card shape. */
 const GHOST_CARD = 'rounded-card border-line-subtle bg-surface-1 shadow-none'
@@ -91,30 +93,17 @@ export function HudSectionGhost() {
   )
 }
 
-/**
- * Dashboard first paint: the Today strip, then the three people panels.
- */
+/** Dashboard first paint: the page heading, daily stats and community panels. */
 export function DashboardGhost() {
   return (
     <div className="space-y-2 sm:space-y-4 lg:space-y-5 font-sans select-none animate-in fade-in duration-150" data-testid="dashboard-ghost">
-      <div className="rounded-card border border-line-subtle bg-surface-1 overflow-hidden">
-        <div className="relative p-4 sm:p-5 lg:p-6 lg:p-8 min-h-[330px] sm:min-h-[300px] space-y-5">
-          <div className="absolute right-0 top-0 w-2/5 h-full bg-surface-2/40" />
-          <HudGhostSkeleton variant="neutral" preset="text" width={140} height={11} />
-          <HudGhostSkeleton variant="neutral" preset="text" width={180} height={18} />
-          <div className="space-y-3 pt-6">
-            <HudGhostSkeleton variant="cyan" preset="text" width={70} height={11} />
-            <HudGhostSkeleton variant="neutral" preset="heading" width={240} height={36} />
-            <HudGhostSkeleton variant="neutral" preset="text" width={180} height={14} />
-          </div>
-          <HudGhostSkeleton variant="cyan" preset="button" width={200} height={40} />
-        </div>
-        <div className="grid grid-cols-3 gap-2 p-3 border-t border-line-subtle">
-          {Array.from({ length: 3 }).map((_, i) => (
-            <HudGhostStatBox key={i} variant="neutral" className={GHOST_CARD} />
-          ))}
-        </div>
-      </div>
+      <DashboardProgressHeader action={<PendingBar width="100%" className="h-8 rounded-control" label="Loading your next step" />}>
+        {['Stage', 'Streak', 'Alignment'].map((label) => (
+          <DashboardProgressReadout key={label} label={label} detail={<PendingBar width="8ch" />}>
+            <PendingBar width="6ch" />
+          </DashboardProgressReadout>
+        ))}
+      </DashboardProgressHeader>
       <div className="grid grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3 gap-2 sm:gap-4 lg:gap-5">
         {Array.from({ length: 3 }).map((_, i) => (
           <HudGhostCard key={i} variant="neutral" lines={3} className={GHOST_CARD} />

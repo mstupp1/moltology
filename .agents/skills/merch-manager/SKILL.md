@@ -3,7 +3,7 @@ name: merch-manager
 description: >-
   Add, change, price, publish or retire Moltology store items: compose canonical artwork,
   render print files, generate Printful mockups, synchronize products, seed the store,
-  create official product galleries and reference-guided ImageGen lifestyle/model photos,
+  create official product galleries and reference-guided lifestyle/model photos,
   and inspect or recover Stripe-to-Printful orders.
 ---
 
@@ -27,6 +27,11 @@ provider mappings in `content/merch/printful-sync.json`. See [launch state and o
   Diagnose missing setup; never expose API keys, signing secrets, database URLs, or customer data.
 - Use a dedicated Printful Manual order platform/API store, never the Etsy store. The pilot uses
   Stripe test mode and Printful drafts. Never enable paid fulfillment as part of a content run.
+
+- A design can borrow a benefit-page costume ([costumes](../../../content/costumes.md)): a can-label tee,
+  a clinic tote, an arcade patch, a ledger "statement" mug. Use the costume's colours and fonts
+  (`npm run costumes:brief -- --kit <costume>`) and its lockup from the canonical emblem; imitate the
+  industry, never one brand's packaging, and make no health or money claims on the product.
 
 ## Create and publish a private listing
 
@@ -99,7 +104,7 @@ publication states without touching the placeholder catalog. `upload` uses `--ki
 For existing products, read [product photography](references/product-photography.md).
 Use `npm run merch -- gallery --pilot` (or `--only <slug>`) for a separate resumable
 library of official Printful shots, including alternate views. Use inspected official
-photos as product references for the built-in ImageGen tool when stylish models or
+photos as product references for the selected native image provider when stylish models or
 lifestyle scenes are requested. Standardize core product galleries at six images: the official primary, two official
 alternate/detail views, and three square AI lifestyle scenes. Keep the official primary image and distinguish AI
 lifestyle images from provider mockups in the image ledger. Image creation or upload

@@ -142,14 +142,14 @@ export function ConnectedAccounts({ oauthError }: { oauthError?: string }) {
       <div>
         <h3 className="text-xs font-grotesk font-semibold text-ink-body">Sign-in methods</h3>
         <p className="text-xs text-ink-muted font-sans mt-0.5">
-          Use Google or email and password to sign in to this account.
+          Sign in with Google, or with a code we email you.
         </p>
       </div>
 
       <SettingsRows>
         <SettingsRow
           icon={<KeyRound />}
-          label="Email and password"
+          label="Email code"
           status={emailStatus}
           control={
             showVerification && !emailVerified ? (

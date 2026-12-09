@@ -27,6 +27,7 @@ export type StillShot = 'portrait' | 'full' | `gear:${string}`
  * room for a held weapon, and a belt is seen closer than the body camera goes.
  */
 const ICON_VIEW: Record<string, { yaw: number; zoom: number }> = {
+  face: { yaw: 0.25, zoom: 1.05 },
   'claws-1': { yaw: 1.3, zoom: 1.15 },
   'claws-2': { yaw: -1.3, zoom: 1.15 },
   belt: { yaw: 0.35, zoom: 0.75 },

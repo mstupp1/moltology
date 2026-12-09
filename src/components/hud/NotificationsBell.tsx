@@ -7,6 +7,8 @@ import { useAuthSession } from '@/hooks/useAuthSession'
 import { resolveMemberPublicParam } from '@/lib/member-handle'
 import { isForumInboxKind } from '@/lib/notifications'
 import { forumPostAnchorId } from '@/lib/forum-mentions'
+import { NOTIFICATION_KIND_POKE } from '@/lib/pokes'
+import { PokeMenu } from '@/components/hud/member/PokeMenu'
 
 export interface NotificationsBellProps {
   /** `sidebar`: desktop sidebar footer row. `header`: phone top bar icon button. */
@@ -24,7 +26,7 @@ const countBadge =
   'min-w-[18px] h-[18px] px-1 rounded-chip bg-crimson-aggro text-abyss text-2xs font-semibold leading-[18px] text-center tabular-nums'
 
 /**
- * Friend requests, forum replies and mentions. The inbox reads on load and on tab
+ * Friend requests, pokes, forum replies and mentions. The inbox reads on load and on tab
  * focus (see useNotifications); opening the panel asks for a fresh read too.
  */
 export const NotificationsBell: React.FC<NotificationsBellProps> = ({ variant, collapsed = false, className = '' }) => {
@@ -38,6 +40,7 @@ export const NotificationsBell: React.FC<NotificationsBellProps> = ({ variant, c
     markAllRead,
     acceptFriendRequest,
     declineFriendRequest,
+    pokeBack,
   } = useNotifications()
   const [isOpen, setIsOpen] = useState(false)
   const [isMobileScreen, setIsMobileScreen] = useState(false)
@@ -58,6 +61,8 @@ export const NotificationsBell: React.FC<NotificationsBellProps> = ({ variant, c
     if (!isOpen || isMobileScreen) return
     const onMouseDown = (event: MouseEvent) => {
       const target = event.target as Node
+      // The poke list opens in a portal outside the panel; picking from it keeps the panel open.
+      if (target instanceof Element && target.closest('[data-poke-menu]')) return
       if (!panelRef.current?.contains(target) && !islandRef.current?.contains(target)) setIsOpen(false)
     }
     const onKeyDown = (event: KeyboardEvent) => {
@@ -139,7 +144,7 @@ export const NotificationsBell: React.FC<NotificationsBellProps> = ({ variant, c
           <div className="py-6 text-center space-y-1">
             <Bell className="w-5 h-5 text-ink-muted mx-auto" aria-hidden="true" />
             <div className="text-sm font-semibold text-ink">Nothing new</div>
-            <div className="text-xs text-ink-muted">Friend requests, replies, and mentions show up here.</div>
+            <div className="text-xs text-ink-muted">Friend requests, pokes, replies, and mentions show up here.</div>
           </div>
         ))}
 
@@ -151,6 +156,20 @@ export const NotificationsBell: React.FC<NotificationsBellProps> = ({ variant, c
               <li key={n.id} className="p-3 space-y-2">
                 {renderRow(n.title, n.detail, !n.readAt)}
                 <div className="flex flex-wrap gap-1.5 pl-4">
+                  {n.kind === NOTIFICATION_KIND_POKE && n.actorUserId && (
+                    <PokeMenu
+                      onPick={(action) => void pokeBack(n, action)}
+                      trigger={
+                        <button
+                          type="button"
+                          className={`min-h-8 px-2.5 text-2xs font-semibold rounded-control bg-cyan-glow hover:bg-cyan-hover text-abyss transition-colors ${focusRing}`}
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          Poke back
+                        </button>
+                      }
+                    />
+                  )}
                   {n.payload.requestId && (
                     <>
                       <button
@@ -270,7 +289,7 @@ export const NotificationsBell: React.FC<NotificationsBellProps> = ({ variant, c
             e.stopPropagation()
             toggle()
           }}
-          title="Friend requests, replies and mentions"
+          title="Friend requests, pokes, replies and mentions"
           aria-label={countLabel}
           aria-expanded={isOpen}
           aria-haspopup="dialog"
@@ -332,7 +351,7 @@ export const NotificationsBell: React.FC<NotificationsBellProps> = ({ variant, c
           e.stopPropagation()
           toggle()
         }}
-        title="Friend requests, replies and mentions"
+        title="Friend requests, pokes, replies and mentions"
         aria-label={countLabel}
         aria-expanded={isOpen}
         aria-haspopup="dialog"

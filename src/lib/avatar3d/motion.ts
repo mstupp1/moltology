@@ -51,17 +51,61 @@ export const MOODS: Record<AvatarTemperament, Mood> = {
   goofy: { breathRate: 2, breathDepth: 1.1, sway: 0.034, swayRate: 0.9, bounce: 0.006, bounceRate: 3.6, tilt: 0.085, glance: 20, glanceEvery: 2.8, glanceHold: 0.9, blinkEvery: 3.4, snapEvery: 4.2, antennae: 2.6, tail: 3, legs: 2, fidgetEvery: 2.6, tuck: 0, lean: 0.01, arms: 0.04, sink: 0.01, follow: 1 },
 }
 
-export type Reaction = 'poke' | 'snap' | 'equip' | 'celebrate'
+/**
+ * Short reactions played over the pose. The first four are the app's (tapping the character,
+ * gear, saving); the rest are acting beats for scripted animation: a double take, a jaw drop, a
+ * deflating sigh, a laugh, a recoil, a claw to the face and a flat stare into the camera.
+ */
+export const REACTIONS = ['poke', 'snap', 'equip', 'celebrate', 'twirl', 'doubletake', 'jawdrop', 'sigh', 'laugh', 'recoil', 'facepalm', 'stare'] as const
+export type Reaction = (typeof REACTIONS)[number]
 
 /** How long each reaction runs, in seconds. */
-export const REACTION_SECONDS: Record<Reaction, number> = { poke: 0.75, snap: 0.6, equip: 0.9, celebrate: 1.7 }
+export const REACTION_SECONDS: Record<Reaction, number> = {
+  poke: 0.75,
+  snap: 0.6,
+  equip: 0.9,
+  celebrate: 1.7,
+  twirl: 1.55,
+  doubletake: 1.15,
+  jawdrop: 1.6,
+  sigh: 1.9,
+  laugh: 1.5,
+  recoil: 0.95,
+  facepalm: 1.9,
+  stare: 2.2,
+}
+
+/**
+ * How much of a reaction is played at p in 0..1, for the ones that rise, hold and let go: up
+ * over `rise`, held, then eased out over the last `fall` of it.
+ */
+export function holdCurve(p: number, rise: number, fall: number): number {
+  if (p <= 0 || p >= 1) return 0
+  const s = (x: number) => x * x * (3 - 2 * x)
+  if (p < rise) return s(p / rise)
+  if (p > 1 - fall) return s((1 - p) / fall)
+  return 1
+}
 
 /** Talking gestures for scripted animation (character.ts plays them over the pose). */
-export const GESTURES = ['beat', 'open', 'offer', 'tilt', 'nod', 'shift'] as const
+export const GESTURES = ['beat', 'open', 'offer', 'tilt', 'nod', 'shift', 'point', 'jab', 'headshake', 'stop', 'clap', 'wave'] as const
 export type Gesture = (typeof GESTURES)[number]
 
 /** How long each gesture runs, in seconds. */
-export const GESTURE_SECONDS: Record<Gesture, number> = { beat: 0.6, open: 1.1, offer: 1.2, tilt: 1.3, nod: 0.8, shift: 1.6 }
+export const GESTURE_SECONDS: Record<Gesture, number> = {
+  beat: 0.6,
+  open: 1.1,
+  offer: 1.2,
+  tilt: 1.3,
+  nod: 0.8,
+  shift: 1.6,
+  point: 1.3,
+  jab: 0.9,
+  headshake: 1,
+  stop: 1.2,
+  clap: 0.9,
+  wave: 1.5,
+}
 
 /**
  * The shape of a gesture over p in 0..1: a slight pull back the other way, a quick rise to the
@@ -104,3 +148,67 @@ export function legTap(p: number): number {
 export const arc = (p: number) => Math.sin(Math.min(Math.max(p, 0), 1) * Math.PI)
 /** A hop: up and down again `count` times over p in 0..1. */
 export const hops = (p: number, count: number) => Math.abs(Math.sin(Math.min(Math.max(p, 0), 1) * Math.PI * count))
+
+/** One jump's shape, all in leg lengths: how high the hips are, how high the feet are, how far the toes point down (0..1) and how far the chest leans in (0..1). */
+export interface Jump {
+  body: number
+  feet: number
+  toe: number
+  lean: number
+}
+
+const smooth = (x: number) => {
+  const c = Math.min(Math.max(x, 0), 1)
+  return c * c * (3 - 2 * c)
+}
+
+/**
+ * A jump over q in 0..1, the way a body really does one: it sinks into a crouch, drives up
+ * through the knees and rolls off the toes, tucks its feet in the air, lands toes first and
+ * soaks the landing up in the knees before standing tall again. `height` is the rise of the
+ * hips at the top and `squat` how deep the crouch goes, both in leg lengths.
+ */
+export function jump(q: number, height: number, squat = 0.16): Jump {
+  const out: Jump = { body: 0, feet: 0, toe: 0, lean: 0 }
+  if (q <= 0 || q >= 1) return out
+  // The hips rise this far over standing before the feet leave the ground (legs straight, on the toes).
+  const reach = 0.05
+  if (q < 0.22) {
+    const s = smooth(q / 0.22)
+    out.body = -squat * s
+    out.lean = s
+  } else if (q < 0.32) {
+    const s = (q - 0.22) / 0.1
+    out.body = -squat + (squat + reach) * s * s * (2 - s)
+    out.toe = smooth(s)
+    out.lean = 1 - s
+  } else if (q < 0.7) {
+    const t = (q - 0.32) / 0.38
+    out.body = reach + height * 4 * t * (1 - t)
+    // In the air the feet tuck up under the body, and come down again for the landing.
+    out.feet = out.body - reach + 0.6 * squat * Math.sin(t * Math.PI) ** 1.5
+    out.toe = 1 - 0.7 * smooth(t * 1.2)
+  } else {
+    const t = (q - 0.7) / 0.3
+    out.toe = 0.3 * (1 - smooth(t * 4))
+    // Toes first, then the knees give and spring back up with a little overshoot.
+    if (t < 0.28) out.body = reach - (reach + squat * 0.8) * smooth(t / 0.28)
+    else out.body = -squat * 0.8 * (1 - smooth((t - 0.28) / 0.72)) * (1 + 0.15 * Math.sin(((t - 0.28) / 0.72) * Math.PI))
+    out.lean = Math.max(0, -out.body / squat)
+  }
+  return out
+}
+
+/**
+ * Joyous fast-spin jump over p in 0..1: snaps into a quick crouch, launches off the toes with
+ * extended airborne hang-time, and lands softly into bent knees before settling tall.
+ */
+export function twirlJump(p: number, height: number, squat = 0.19): Jump {
+  if (p <= 0 || p >= 0.88) return { body: 0, feet: 0, toe: 0, lean: 0 }
+  let q: number
+  if (p < 0.09) q = (p / 0.09) * 0.22
+  else if (p < 0.16) q = 0.22 + ((p - 0.09) / 0.07) * 0.1
+  else if (p < 0.66) q = 0.32 + ((p - 0.16) / 0.5) * 0.38
+  else q = 0.7 + ((p - 0.66) / 0.22) * 0.3
+  return jump(q, height, squat)
+}

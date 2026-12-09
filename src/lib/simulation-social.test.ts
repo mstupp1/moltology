@@ -43,6 +43,7 @@ import {
   detectCanonCitation,
   inferPostStance,
   selectPairMemory,
+  computeSimulatedSwipeLikeChance,
 } from './simulation-social'
 
 describe('simulation social helpers', () => {
@@ -566,6 +567,26 @@ Mastering the 06:00 Priority Pincer Lock was the turning point. It stabilized my
         }
       )
       expect(target.parentId).toBe('rival-post')
+    })
+  })
+
+  describe('computeSimulatedSwipeLikeChance', () => {
+    it('favors reciprocating and stage-close candidates and stays bounded', () => {
+      const sameStageRecip = computeSimulatedSwipeLikeChance({
+        actorStage: 2,
+        targetStage: 2,
+        affinity: 0.5,
+        isReciprocating: true,
+      })
+      const distantCold = computeSimulatedSwipeLikeChance({
+        actorStage: 1,
+        targetStage: 4,
+        affinity: -0.9,
+        isReciprocating: false,
+      })
+      expect(sameStageRecip).toBeCloseTo(0.92, 4)
+      expect(distantCold).toBeGreaterThanOrEqual(0.15)
+      expect(sameStageRecip).toBeGreaterThan(distantCold)
     })
   })
 })

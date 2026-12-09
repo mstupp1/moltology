@@ -9,7 +9,7 @@ import { AuthModal } from '@/components/AuthModal'
 import { getAuthJWTToken } from '@/lib/jwt'
 import { accountKeys, useAppQueryClient } from '@/lib/query/account'
 import { FRESH } from '@/lib/query/content'
-import { buyGearFn, createCreditCheckoutFn, getChassisLoadoutFn, getMarketFn } from '@/lib/server/api'
+import { buyBundleFn, buyGearFn, createCreditCheckoutFn, getChassisLoadoutFn, getMarketFn } from '@/lib/server/api'
 import type { MoltCreditPack } from '@/lib/molt-credits'
 import {
   clearChassisLoadoutCache,
@@ -21,9 +21,11 @@ import {
 } from '@/lib/chassis-loadout'
 import { equipmentAppearance } from '@/lib/character-appearance'
 import { RARITY_LABELS, RARITY_ORDER } from '@/lib/gear-variants'
+import { GEAR_PIECE_BY_KEY } from '@/lib/gear/catalog'
+import { GEAR_COLLECTIONS, gearCollection } from '@/lib/gear/collections'
 import { LOBSTER_AVATAR_STYLE, type LobsterAvatarConfig } from '@/lib/lobster-avatar'
 import type { MarketPayload, MarketPiece, MarketVariant } from '@/lib/market'
-import { MARKET_BUNDLES, type PieceRef } from '@/lib/market-featured'
+import { MARKET_BUNDLES, type MarketBundle, type PieceRef } from '@/lib/market-featured'
 import { cn } from '@/lib/utils'
 import { HudSectionGhost } from '../HudGhostSkeletons'
 import { MarketCreditsPanel } from './MarketCreditsPanel'
@@ -44,7 +46,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'earn', label: 'Earn gems' },
   { id: 'credits', label: 'Credits' },
 ]
-const SLOTS: EquipmentCategory[] = ['head', 'antennae', 'carapace', 'claws', 'belt', 'legs']
+const SLOTS: EquipmentCategory[] = ['head', 'face', 'antennae', 'carapace', 'claws', 'belt', 'legs']
 export const PAGE_SIZE = 24
 
 type Sort = 'featured' | 'price-asc' | 'price-desc' | 'rarity'
@@ -58,11 +60,13 @@ const SORTS: { value: Sort; label: string }[] = [
 interface GearFilters {
   slot: EquipmentCategory | null
   rarity: EquipmentRarity | null
+  /** Shop collection id (src/lib/gear/collections.ts). */
+  collection: string | null
   sort: Sort
   hideOwned: boolean
   page: number
 }
-const DEFAULT_FILTERS: GearFilters = { slot: null, rarity: null, sort: 'featured', hideOwned: false, page: 1 }
+const DEFAULT_FILTERS: GearFilters = { slot: null, rarity: null, collection: null, sort: 'featured', hideOwned: false, page: 1 }
 
 /** Filters live in the address so a refresh or a shared link keeps them. */
 function readFilters(search: string): GearFilters {
@@ -70,10 +74,12 @@ function readFilters(search: string): GearFilters {
   const slot = q.get('slot') as EquipmentCategory | null
   const rarity = q.get('rarity') as EquipmentRarity | null
   const sort = q.get('sort') as Sort | null
+  const collection = q.get('collection')
   const page = Number(q.get('page'))
   return {
     slot: slot && SLOTS.includes(slot) ? slot : null,
     rarity: rarity && RARITY_ORDER.includes(rarity) ? rarity : null,
+    collection: collection && gearCollection(collection) ? collection : null,
     sort: sort && SORTS.some((s) => s.value === sort) ? sort : 'featured',
     hideOwned: q.get('owned') === 'hide',
     page: Number.isInteger(page) && page > 1 ? page : 1,
@@ -86,6 +92,7 @@ function writeFilters(f: GearFilters) {
   const set = (k: string, v: string | null) => (v ? url.searchParams.set(k, v) : url.searchParams.delete(k))
   set('slot', f.slot)
   set('rarity', f.rarity)
+  set('collection', f.collection)
   set('sort', f.sort === 'featured' ? null : f.sort)
   set('owned', f.hideOwned ? 'hide' : null)
   set('page', f.page > 1 ? String(f.page) : null)
@@ -189,7 +196,7 @@ export function MarketShopPage() {
     window.history.replaceState(window.history.state, '', url.pathname + url.search)
   }
   const [filters, setFilters] = useState<GearFilters>(DEFAULT_FILTERS)
-  const { slot, rarity, sort, hideOwned, page } = filters
+  const { slot, rarity, collection, sort, hideOwned, page } = filters
   const [selected, setSelected] = useState<{ baseKey: string; rarity: EquipmentRarity } | null>(null)
   const [openBundle, setOpenBundle] = useState<string | null>(null)
   const gridTop = useRef<HTMLDivElement>(null)
@@ -284,21 +291,27 @@ export function MarketShopPage() {
     }
   }, [userId, isPending])
 
+  // Collections with something on sale (a timed drop stays out of the filter until it lands).
+  const onSale = useMemo(
+    () => new Set((market?.pieces ?? []).flatMap((p) => GEAR_PIECE_BY_KEY.get(p.baseKey)?.collection ?? [])),
+    [market?.pieces],
+  )
   const matches = useMemo(
     () =>
       sortPieces(
         (market?.pieces ?? []).flatMap((piece) => {
-          const shown = !slot || piece.category === slot ? shownVariant(piece, rarity, hideOwned) : undefined
+          const inCollection = !collection || GEAR_PIECE_BY_KEY.get(piece.baseKey)?.collection === collection
+          const shown = inCollection && (!slot || piece.category === slot) ? shownVariant(piece, rarity, hideOwned) : undefined
           return shown ? [{ piece, shown }] : []
         }),
         sort,
       ),
-    [market, slot, rarity, hideOwned, sort],
+    [market, slot, rarity, collection, hideOwned, sort],
   )
   const pageCount = Math.max(1, Math.ceil(matches.length / PAGE_SIZE))
   const currentPage = Math.min(page, pageCount)
   const pageItems = matches.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE)
-  const unfiltered = !slot && !rarity && !hideOwned && currentPage === 1
+  const unfiltered = !slot && !rarity && !collection && !hideOwned && currentPage === 1
   const bundle = MARKET_BUNDLES.find((b) => b.id === openBundle) ?? null
 
   const selectedPiece = market?.pieces.find((p) => p.baseKey === selected?.baseKey) ?? null
@@ -383,6 +396,33 @@ export function MarketShopPage() {
     }
   }
 
+  const buyBundle = async (target: MarketBundle) => {
+    if (market?.guest) {
+      setAuthOpen(true)
+      return
+    }
+    if (buying) return
+    setBuying(true)
+    try {
+      const token = (await getAuthJWTToken()) ?? undefined
+      const result = await buyBundleFn({ data: { token, bundleId: target.id } })
+      if (result.ok) {
+        clearChassisLoadoutCache()
+        toast?.success(`The ${target.name} pieces are in your inventory. Wear them from Customize.`, {
+          title: market?.addFree ? 'Added to your collection' : 'Bundle unlocked',
+        })
+      } else {
+        toast?.warning(result.error ?? 'That purchase did not go through.')
+      }
+      await load()
+      if (userId) void queryClient.invalidateQueries({ queryKey: accountKeys.wallet(userId) })
+    } catch {
+      toast?.error('That purchase did not go through. Try again.')
+    } finally {
+      setBuying(false)
+    }
+  }
+
   const buyPack = async (pack: MoltCreditPack) => {
     if (buyingPack) return
     setBuyingPack(pack.id)
@@ -402,7 +442,17 @@ export function MarketShopPage() {
   }
 
   const detail = bundle ? (
-    <MarketBundleDetail bundle={bundle} pieces={market.pieces} onOpenPiece={openPiece} />
+    <MarketBundleDetail
+      bundle={bundle}
+      pieces={market.pieces}
+      onOpenPiece={openPiece}
+      balance={market.wallet.balance}
+      credits={market.moltCredits}
+      buying={buying}
+      addFree={market.addFree}
+      guest={market.guest}
+      onBuy={buyBundle}
+    />
   ) : selectedPiece && selectedVariant ? (
       <MarketPieceDetail
         key={selectedPiece.baseKey}
@@ -473,13 +523,20 @@ export function MarketShopPage() {
                   options={[{ value: '', label: 'Any rarity' }, ...RARITY_ORDER.map((r) => ({ value: r, label: RARITY_LABELS[r] }))]}
                 />
                 <HudSelect
+                  aria-label="Collection"
+                  className="min-h-9 text-ui sm:w-44"
+                  value={collection ?? ''}
+                  onChange={(e) => updateFilters({ collection: e.target.value || null })}
+                  options={[{ value: '', label: 'Any collection' }, ...GEAR_COLLECTIONS.filter((c) => onSale.has(c.id)).map((c) => ({ value: c.id, label: c.name }))]}
+                />
+                <HudSelect
                   aria-label="Sort"
                   className="min-h-9 text-ui sm:w-48"
                   value={sort}
                   onChange={(e) => updateFilters({ sort: e.target.value as Sort })}
                   options={SORTS}
                 />
-                <LitTile active={hideOwned} onClick={() => updateFilters({ hideOwned: !hideOwned })} className="col-span-2 sm:col-span-1">
+                <LitTile active={hideOwned} onClick={() => updateFilters({ hideOwned: !hideOwned })}>
                   Hide owned
                 </LitTile>
                 <span className="hidden sm:block ml-auto pr-1 text-xs text-ink-muted tabular-nums" aria-live="polite">
@@ -489,7 +546,7 @@ export function MarketShopPage() {
             </div>
             {matches.length === 0 ? (
               <p className="text-sm text-ink-muted p-4">
-                {hideOwned && !slot && !rarity ? 'You own every piece. Nice.' : 'Nothing matches these filters.'}
+                {hideOwned && !slot && !rarity && !collection ? 'You own every piece. Nice.' : 'Nothing matches these filters.'}
               </p>
             ) : (
               <div className="grid grid-cols-3 sm:grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-2">

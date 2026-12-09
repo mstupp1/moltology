@@ -10,7 +10,7 @@ export const Route = createFileRoute('/store')({
     meta: [
       ...(loaderData?.indexingEnabled ? seo : privatePageSeo)({
         title: 'Store | Moltology',
-        description: 'Shirts, mugs, and stickers. Payment happens on Stripe.',
+        description: 'Browse Moltology apparel, accessories, and desk essentials.',
       }),
     ],
   }),

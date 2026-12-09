@@ -8,7 +8,7 @@ import {
   upsertCartLine,
   type MerchCartLine,
 } from '@/lib/merch'
-import { getStoreAccessFn } from '@/lib/server/merch-api'
+import { useStoreAccess } from '@/hooks/useStoreAccess'
 import { useHiddenPageAccess } from '@/hooks/useHiddenPageAccess'
 import { DeliveryCheckout } from './DeliveryCheckout'
 import { useOptionalToast } from '@/components/ui/ToastProvider'
@@ -56,9 +56,13 @@ export function MerchCartProvider({ children }: { children: React.ReactNode }) {
   const [delivery, setDelivery] = useState<{ items: Array<{ variantId: string; quantity: number }>; clearCart: boolean } | null>(null)
   const checkingOut = delivery !== null
   const consumedResult = useRef<'success' | 'cancel' | undefined>(undefined)
-  const [orderingOpen, setOrderingOpen] = useState<boolean | null>(null)
+  const access = useStoreAccess()
+  const orderingOpen: boolean | null = access.data
+    ? access.data.orderingOpen && !access.data.checkoutPaused
+    : access.isError
+      ? false
+      : null
   const admin = useHiddenPageAccess()
-  useEffect(() => { void getStoreAccessFn().then(a => setOrderingOpen(a.orderingOpen && !a.checkoutPaused)).catch(() => setOrderingOpen(false)) }, [])
   const ordering: StoreOrderingState = orderingOpen === null ? 'loading' : orderingOpen ? 'open' : admin.pending ? 'loading' : admin.canView ? 'testing' : 'closed'
   const canOrder = ordering === 'open' || ordering === 'testing'
 

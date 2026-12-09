@@ -1,7 +1,7 @@
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { storeDeliverySchema } from '../store'
-import { publicMiddleware } from './functions'
+import { loggingOnlyMiddleware, publicMiddleware } from './functions'
 
 const authDataSchema = z.object({
   token: z.string().optional(),
@@ -67,7 +67,7 @@ export const checkStorePromoFn = createServerFn({ method: 'POST' })
   })
 
 export const getStoreAccessFn = createServerFn({ method: 'GET' })
-  .middleware(publicMiddleware)
+  .middleware(loggingOnlyMiddleware)
   .handler(async () => {
     const { readStoreSettings, isStorePublic } = await import('./store')
     const settings = await readStoreSettings()

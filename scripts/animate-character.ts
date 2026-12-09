@@ -13,13 +13,14 @@ import 'dotenv/config'
 import fs from 'node:fs'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
-import { buildTimeline, castLook, castOf, lessonProblems, reelDraftFrom, softenClippingGestures, type Lesson } from './lib/character-animation/lesson'
+import { buildTimeline, castLook, castOf, groundingReport, lessonProblems, reelDraftFrom, resolveLessonSfxCues, softenClippingGestures, type Lesson } from './lib/character-animation/lesson'
 import { rehearse, type FrameClip } from '../src/lib/avatar3d/rehearse'
 import { voiceLesson } from './lib/character-animation/voices'
+import { mixSfxIntoAudio } from './lib/character-animation/sfx'
 import { renderFrames } from './lib/character-animation/render'
-import { defaultBackdrop, headlineOverlays, normaliseBackdrop, OUT_H, OUT_W, renderHeadlineCards, renderOutroText, renderSceneClip } from './lib/character-animation/compose'
+import { defaultBackdrop, headlineOverlays, normaliseBackdrop, OUT_H, OUT_W, renderBrollPlaceholderCard, renderBrollSceneClip, renderForumMonitorCard, renderHeadlineCards, renderMonitorCard, renderMonitorImageCard, renderMonitorVideoScene, renderOutroText, renderSceneClip, renderSourceClipScene, renderStillSceneClip, setFrameSize } from './lib/character-animation/compose'
 import { tokenizeScriptText } from './lib/tts-engine'
-import { setArtFiles, textureUrls } from './lib/character-animation/set-art'
+import { fileDataUrl, sampleBackdropLight, setArtFiles, textureUrls } from './lib/character-animation/set-art'
 import { SHOTS } from '../src/lib/avatar3d/scripted'
 import { finishMouthCheck, mouthCheckLabels, mouthCheckLesson } from './lib/character-animation/mouth-check'
 
@@ -33,6 +34,7 @@ interface Args {
   outDir?: string
   silent: boolean
   voice?: string
+  rate?: string
   scale: number
   framesOnly: boolean
   reuseFrames: boolean
@@ -52,6 +54,7 @@ function parseArgs(argv: string[]): Args {
     else if (a === '--out-dir') args.outDir = argv[++i]
     else if (a === '--silent') args.silent = true
     else if (a === '--voice') args.voice = argv[++i]
+    else if (a === '--rate') args.rate = argv[++i]
     else if (a === '--scale') args.scale = Number(argv[++i])
     else if (a === '--frames-only') args.framesOnly = true
     else if (a === '--reuse-frames') args.reuseFrames = true
@@ -66,6 +69,7 @@ function parseArgs(argv: string[]): Args {
 
   --silent          No voice: estimated word timings, silent audio (cloud tests, layout checks)
   --voice <name>    Narrator's Fish voice (default ${NARRATOR}, same as reels); characters use their cast voice
+  --rate <pct>      Voice pace for every take (default +12%; long-form uses +0%)
   --scale <0..1>    Render the 3D at a fraction of 1080x1920 (0.5 for quick tests)
   --max-seconds <n> Only render the first n seconds (motion tests)
   --frames-only     Stop after rendering frames
@@ -88,10 +92,12 @@ function parseArgs(argv: string[]): Args {
 const even = (n: number) => Math.round(n / 2) * 2
 
 /** Stills of the finished file at the moments the reel rules ask to check. */
-function previewStills(video: string, outDir: string, moments: Record<string, number>) {
+function previewStills(video: string, outDir: string, moments: Record<string, number>, maxSeconds?: number) {
   fs.mkdirSync(outDir, { recursive: true })
+  const ceiling = maxSeconds !== undefined ? Math.max(0, maxSeconds - 0.08) : undefined
   for (const [name, t] of Object.entries(moments)) {
-    execFileSync('ffmpeg', ['-v', 'error', '-y', '-ss', Math.max(0, t).toFixed(3), '-i', video, '-frames:v', '1', '-q:v', '3', path.join(outDir, `${name}.jpg`)])
+    const clamped = ceiling !== undefined ? Math.min(Math.max(0, t), ceiling) : Math.max(0, t)
+    execFileSync('ffmpeg', ['-v', 'error', '-y', '-ss', clamped.toFixed(3), '-i', video, '-frames:v', '1', '-q:v', '3', path.join(outDir, `${name}.jpg`)])
   }
 }
 
@@ -137,12 +143,12 @@ async function mouthCheck(
   voice: Awaited<ReturnType<typeof voiceLesson>>,
   o: { width: number; height: number; outDir: string; maxSeconds?: number; art: boolean },
 ) {
-  const { audio, words, talkBy, mouthBy, emphasisBy, accentBy } = voice
+  const { audio, words, talkBy, mouthBy, emphasisBy, accentBy, clipWindows } = voice
   const dir = path.join(o.outDir, 'mouth-check')
   fs.mkdirSync(dir, { recursive: true })
-  const { timeline } = buildTimeline(mouthCheckLesson(lesson), looks, words, talkBy, { width: o.width, height: o.height, fps: FPS, tail: 0.8, hookLift: 0, mouthBy, emphasisBy, accentBy })
+  const { timeline } = buildTimeline(mouthCheckLesson(lesson), looks, words, talkBy, { width: o.width, height: o.height, fps: FPS, tail: 0.8, hookLift: 0, mouthBy, emphasisBy, accentBy, clipWindows })
   if (o.maxSeconds) timeline.frames = Math.min(timeline.frames, Math.ceil(o.maxSeconds * FPS))
-  const art = o.art ? await setArtFiles(lesson.set) : {}
+  const art = o.art ? await setArtFiles(lesson.set, lesson.setVariant) : {}
   timeline.setArt = textureUrls(art)
   const framesDir = path.join(dir, 'frames')
   fs.rmSync(framesDir, { recursive: true, force: true })
@@ -177,36 +183,114 @@ async function main() {
   const rel = (p: string) => path.resolve(path.dirname(lessonPath), p)
 
   const isSketch = lesson.format === 'sketch'
-  const turnGap = lesson.turnGap ?? (isSketch ? 0.14 : 0.35)
-  const tail = lesson.tail ?? (isSketch ? 0.3 : 0.8)
-  const noOutro = lesson.outro === 'none' || (isSketch && !lesson.outro)
+  const isReaction = lesson.format === 'reaction'
+  const isClip = lesson.format === 'clip'
+  const wide = lesson.aspect === '16:9'
+  if (wide) setFrameSize(1920, 1080)
+  const turnGap = lesson.turnGap ?? (isSketch ? 0.14 : isReaction ? 0.22 : 0.35)
+  const tail = lesson.tail ?? (isSketch ? 0.3 : isReaction ? 0.35 : isClip ? 0.4 : 0.8)
+  const noOutro = isClip || lesson.outro === 'none' || ((isSketch || isReaction) && !lesson.outro)
   const ctaDurationSeconds = noOutro ? 0 : OUTRO_SECONDS
-  const bgVolume = lesson.bgVolume ?? (isSketch ? 0 : undefined)
+  const bgVolume = lesson.bgVolume ?? (isSketch || isReaction ? 0 : undefined)
 
-  const looks = Object.fromEntries(castOf(lesson).map((c) => [c.id, castLook(c.id)]))
+  const looks = Object.fromEntries(castOf(lesson).map((c) => [c.id, castLook(c.id, undefined, c.equipment)]))
   const look = looks[lesson.host]
   const narratorVoice = args.voice || (process.env.FISH_VOICE_REFERENCE_ID ? '' : NARRATOR)
-  const { audio, words, talkBy, mouthBy, emphasisBy, accentBy } = await voiceLesson(lesson, outDir, { silent: args.silent, fps: FPS, narratorVoice, turnGap })
-  const width = even(1080 * args.scale)
-  const height = even(1920 * args.scale)
+  const { audio, words, talkBy, mouthBy, emphasisBy, accentBy, clipWindows } = await voiceLesson(lesson, outDir, {
+    silent: args.silent,
+    fps: FPS,
+    narratorVoice,
+    turnGap,
+    rate: args.rate,
+    lessonDir: path.dirname(lessonPath),
+  })
+  if (clipWindows) {
+    const totalClipSec = Object.values(clipWindows).reduce((sum, w) => sum + (w.end - w.start), 0)
+    const totalDur = Math.max(0.001, (words.at(-1)?.endMs ?? 0) / 1000, ...Object.values(clipWindows).map((w) => w.end)) + tail
+    const ratio = totalClipSec / totalDur
+    console.log(`⚖️  Fair-use check: ${totalClipSec.toFixed(1)}s clipped / ${totalDur.toFixed(1)}s total (${Math.round(ratio * 100)}%)`)
+    if (ratio > 0.38 && !args.force) {
+      throw new Error(`Source clips take ${Math.round(ratio * 100)}% of runtime (max 38%). Trim clips or expand commentary, or pass --force for a test.`)
+    }
+  }
+  const width = even((wide ? 1920 : 1080) * args.scale)
+  const height = even((wide ? 1080 : 1920) * args.scale)
   if (args.mouthCheck) {
-    await mouthCheck(lesson, looks, { audio, words, talkBy, mouthBy, emphasisBy, accentBy }, { width, height, outDir, maxSeconds: args.maxSeconds, art: args.art })
+    await mouthCheck(lesson, looks, { audio, words, talkBy, mouthBy, emphasisBy, accentBy, clipWindows }, { width, height, outDir, maxSeconds: args.maxSeconds, art: args.art })
     return
   }
-  const { timeline, windows, hookEnd } = buildTimeline(lesson, looks, words, talkBy, { width, height, fps: FPS, tail, hookLift: 0.9, mouthBy, emphasisBy, accentBy })
+  const { timeline, windows, hookEnd } = buildTimeline(lesson, looks, words, talkBy, {
+    width,
+    height,
+    fps: FPS,
+    tail,
+    hookLift: isClip ? 0 : 0.9,
+    mouthBy,
+    emphasisBy,
+    accentBy,
+    clipWindows,
+  })
   if (args.maxSeconds) timeline.frames = Math.min(timeline.frames, Math.ceil(args.maxSeconds * FPS))
   const gestures = timeline.cues.filter((c) => c.gesture)
   console.log(`🎭 Acting: ${gestures.length} gestures (${gestures.filter((c) => c.auto).length} automatic)`)
   checkClipping(timeline, castOf(lesson).map((c) => c.id), outDir, args.allowClipping || args.check)
+  const grounding = groundingReport(lesson, looks, timeline, windows)
+  fs.writeFileSync(path.join(outDir, 'grounding.json'), `${JSON.stringify(grounding, null, 2)}\n`)
+  if (grounding.scenes.length) {
+    const summary = grounding.scenes.map((s) => `s${s.scene}:${Math.round(s.footYFrac * 100)}%`).join(' ')
+    console.log(`📐 Grounding: ${summary}${grounding.warnings.length ? ` (${grounding.warnings.length} warning${grounding.warnings.length === 1 ? '' : 's'})` : ' (clean)'}`)
+    for (const w of grounding.warnings) console.log(`⚠️  Grounding: ${w}`)
+  }
+  const cutawayDurations = lesson.scenes.flatMap((scene, i) => {
+    const w = windows[i]
+    if (!w || (!scene.brollVideo && !scene.monitorVideo)) return []
+    const kind = scene.brollVideo ? 'brollVideo' : 'monitorVideo'
+    return [`scene ${i + 1} (${kind}): ${(w.end - w.start).toFixed(1)}s`]
+  })
+  if (cutawayDurations.length) {
+    console.log(`🎬 Cutaway scenes: ${cutawayDurations.join(', ')}`)
+  }
+  const sfxCues = resolveLessonSfxCues(lesson, words, windows)
+  if (sfxCues.length) {
+    console.log(`🔊 SFX: ${sfxCues.length} cue${sfxCues.length === 1 ? '' : 's'} (${sfxCues.map((c) => `${c.sound}@${c.t.toFixed(1)}s`).join(', ')})`)
+  }
   if (args.check) {
     fs.writeFileSync(path.join(outDir, 'timeline.json'), JSON.stringify({ ...timeline, talk: undefined, talkBy: undefined }, null, 2))
     return
   }
   // The set's painted art kit (content/animation/sets/), if it has one: textures go to the 3D set,
   // the plate becomes the default backdrop.
-  const art = args.art ? await setArtFiles(lesson.set) : {}
-  if (Object.keys(art).length) console.log(`🎨 Set art: ${Object.keys(art).join(', ')}`)
-  timeline.setArt = textureUrls(art)
+  const hasCustomBackdrop = Boolean(lesson.backdrop || lesson.scenes.some((s) => s.backdrop))
+  const art = args.art ? await setArtFiles(lesson.set, lesson.setVariant) : {}
+  // A lesson's own backdrop replaces the set's painted plate in 3D too, or the plate card covers it.
+  if (lesson.backdrop) art.plate = rel(lesson.backdrop)
+  // And its own floor tile replaces the set's, so the ground matches the painting.
+  if (lesson.floor) art.floor = rel(lesson.floor)
+  // Custom backdrops without a custom floor use a shadow-catcher-only floor so permanent set floors don't smear over them.
+  if (hasCustomBackdrop && !lesson.floor) {
+    delete art.floor
+    delete art.rug
+  }
+  const scenePlates: Record<string, string> = {}
+  lesson.scenes.forEach((scene, i) => {
+    if (!scene.backdrop) return
+    const file = rel(scene.backdrop)
+    if (!fs.existsSync(file)) throw new Error(`Scene ${i + 1} backdrop not found: ${file}`)
+    scenePlates[`scene-${i}`] = fileDataUrl(file)
+  })
+  if (Object.keys(art).length || Object.keys(scenePlates).length) {
+    console.log(`🎨 Set art: ${[...Object.keys(art), ...Object.keys(scenePlates)].join(', ')}`)
+  }
+  timeline.setArt = {
+    ...textureUrls(art),
+    ...(hasCustomBackdrop && !lesson.floor ? { shadowOnlyFloor: true } : {}),
+    ...(Object.keys(scenePlates).length ? { scenePlates } : {}),
+  }
+  const lightPlate = art.plate ?? (lesson.scenes[0]?.backdrop ? rel(lesson.scenes[0].backdrop) : undefined)
+  if (lightPlate && fs.existsSync(lightPlate)) {
+    timeline.sceneLight = await sampleBackdropLight(lightPlate)
+    console.log(`💡 Scene light: sky ${timeline.sceneLight.sky}, ground ${timeline.sceneLight.ground}, exposure ${timeline.sceneLight.exposure}`)
+  }
   fs.writeFileSync(path.join(outDir, 'timeline.json'), JSON.stringify({ ...timeline, talk: undefined, talkBy: undefined, setArt: Object.keys(timeline.setArt), windows, hookEnd }, null, 2))
   const setBackdrop = () =>
     lesson.backdrop
@@ -263,10 +347,14 @@ async function main() {
   // Scenes: backdrop, character, and the hook headline over the opening.
   console.log('🎞️  Building scene clips...')
   const defaultSet = await setBackdrop()
-  const hookCount = tokenizeScriptText(lesson.hookHeadline).length
-  const cards = renderHeadlineCards(lesson.hookHeadline, path.join(outDir, 'headline'))
+  const hookCount = lesson.hookHeadline ? tokenizeScriptText(lesson.hookHeadline).length : 0
+  const cards = lesson.hookHeadline ? renderHeadlineCards(lesson.hookHeadline, path.join(outDir, 'headline')) : []
   const clips: string[] = []
   const durations: number[] = []
+  const resolveMediaPath = (rawPath: string) => {
+    const fromCwd = path.resolve(process.cwd(), rawPath)
+    return fs.existsSync(fromCwd) ? fromCwd : rel(rawPath)
+  }
   for (let i = 0; i < lesson.scenes.length; i++) {
     const w = windows[i]
     const first = Math.round(w.start * FPS)
@@ -274,18 +362,164 @@ async function main() {
     if (last <= first) break
     const scene = lesson.scenes[i]
     const backdrop = scene.backdrop ? await normaliseBackdrop(rel(scene.backdrop), path.join(outDir, `backdrop-${i + 1}.png`)) : defaultSet
-    clips.push(
-      await renderSceneClip({
-        framesDir,
-        fps: FPS,
-        start: first,
-        count: last - first,
-        backdrop,
-        outPath: path.join(outDir, `scene-${i + 1}.mp4`),
-        overlays: i === 0 ? headlineOverlays(cards, words.slice(0, hookCount), hookEnd) : [],
-      })
-    )
+    const baseOverlays = [
+      ...(i === 0 && cards.length ? headlineOverlays(cards, words.slice(0, hookCount), hookEnd) : []),
+      ...(scene.overlay ? [{ png: rel(scene.overlay), from: 0, to: (last - first) / FPS + 1 }] : []),
+    ]
+    if (scene.sourceClip) {
+      const monPng = renderMonitorCard(scene.sourceClip.attribution, path.join(outDir, `monitor-${i + 1}.png`))
+      const resolvedClip = resolveMediaPath(scene.sourceClip.path)
+      if (fs.existsSync(resolvedClip)) {
+        clips.push(
+          await renderSourceClipScene({
+            framesDir,
+            fps: FPS,
+            start: first,
+            count: last - first,
+            backdrop,
+            outPath: path.join(outDir, `scene-${i + 1}.mp4`),
+            sourceVideo: resolvedClip,
+            clipStart: scene.sourceClip.start,
+            clipDuration: scene.sourceClip.duration,
+            monitorCard: monPng,
+            insetOnly: scene.sourceClip.layout === 'inset-only',
+            overlays: baseOverlays,
+          })
+        )
+      } else if (args.silent) {
+        clips.push(
+          await renderSceneClip({
+            framesDir,
+            fps: FPS,
+            start: first,
+            count: last - first,
+            backdrop,
+            outPath: path.join(outDir, `scene-${i + 1}.mp4`),
+            overlays: [{ png: monPng, from: 0, to: (last - first) / FPS + 1 }, ...baseOverlays],
+          })
+        )
+      } else {
+        throw new Error(`Source clip not found: ${resolvedClip}`)
+      }
+    } else if (scene.brollVideo) {
+      const resolvedBroll = resolveMediaPath(scene.brollVideo.path)
+      const sceneOut = path.join(outDir, `scene-${i + 1}.mp4`)
+      if (fs.existsSync(resolvedBroll)) {
+        clips.push(
+          await renderBrollSceneClip({
+            sourceVideo: resolvedBroll,
+            clipStart: scene.brollVideo.start,
+            loop: scene.brollVideo.loop,
+            fps: FPS,
+            count: last - first,
+            outPath: sceneOut,
+            overlays: baseOverlays,
+          })
+        )
+      } else if (args.silent) {
+        const placeholder = renderBrollPlaceholderCard(
+          i + 1,
+          (last - first) / FPS,
+          scene.description,
+          path.join(outDir, `broll-placeholder-${i + 1}.png`),
+        )
+        clips.push(
+          await renderStillSceneClip({
+            stillPath: placeholder,
+            fps: FPS,
+            count: last - first,
+            outPath: sceneOut,
+            overlays: baseOverlays,
+          })
+        )
+      } else {
+        throw new Error(`B-roll video not found: ${resolvedBroll}`)
+      }
+    } else if (scene.monitorVideo) {
+      const monPng = renderMonitorCard(scene.monitorVideo.label ?? '', path.join(outDir, `monitor-vid-${i + 1}.png`), false)
+      const resolvedVid = resolveMediaPath(scene.monitorVideo.path)
+      const sceneOut = path.join(outDir, `scene-${i + 1}.mp4`)
+      if (fs.existsSync(resolvedVid)) {
+        clips.push(
+          await renderMonitorVideoScene({
+            framesDir,
+            fps: FPS,
+            start: first,
+            count: last - first,
+            backdrop,
+            outPath: sceneOut,
+            sourceVideo: resolvedVid,
+            clipStart: scene.monitorVideo.start,
+            loop: scene.monitorVideo.loop,
+            monitorCard: monPng,
+            overlays: baseOverlays,
+          })
+        )
+      } else if (args.silent) {
+        clips.push(
+          await renderSceneClip({
+            framesDir,
+            fps: FPS,
+            start: first,
+            count: last - first,
+            backdrop,
+            outPath: sceneOut,
+            overlays: [{ png: monPng, from: 0, to: (last - first) / FPS + 1 }, ...baseOverlays],
+          })
+        )
+      } else {
+        throw new Error(`Monitor video not found: ${resolvedVid}`)
+      }
+    } else {
+      let monitorOverlay: { png: string; from: number; to: number }[] = []
+      if (scene.monitorImage) {
+        const resolvedImg = resolveMediaPath(scene.monitorImage.path)
+        const monOut = path.join(outDir, `monitor-img-${i + 1}.png`)
+        if (fs.existsSync(resolvedImg)) {
+          await renderMonitorImageCard(resolvedImg, scene.monitorImage.label, monOut)
+        } else if (args.silent) {
+          renderMonitorCard(scene.monitorImage.label?.trim() || 'Exhibit', monOut, false)
+        } else {
+          throw new Error(`Monitor image not found: ${resolvedImg}`)
+        }
+        monitorOverlay = [{ png: monOut, from: 0, to: (last - first) / FPS + 1 }]
+      } else if (scene.forumCard) {
+        const monOut = path.join(outDir, `monitor-forum-${i + 1}.png`)
+        renderForumMonitorCard(scene.forumCard, monOut)
+        monitorOverlay = [{ png: monOut, from: 0, to: (last - first) / FPS + 1 }]
+      }
+      clips.push(
+        await renderSceneClip({
+          framesDir,
+          fps: FPS,
+          start: first,
+          count: last - first,
+          backdrop,
+          outPath: path.join(outDir, `scene-${i + 1}.mp4`),
+          overlays: [...monitorOverlay, ...baseOverlays],
+        })
+      )
+    }
     durations.push((last - first) / FPS)
+  }
+
+  const mixedAudio =
+    !args.silent && sfxCues.length
+      ? await mixSfxIntoAudio(audio, sfxCues, path.join(outDir, 'voice-with-sfx.mp3'))
+      : audio
+
+  // A long-form clip stops here: the scenes joined with the voice, and where each scene sits,
+  // for create-longform to place in the episode. Captions, music and the outro are its job.
+  if (isClip) {
+    const list = path.join(outDir, 'scenes.txt')
+    fs.writeFileSync(list, clips.map((c) => `file '${c}'`).join('\n'))
+    const clipPath = path.join(outDir, 'clip.mp4')
+    execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', list, '-i', mixedAudio, '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-shortest', clipPath])
+    const sceneStarts: number[] = []
+    durations.reduce((t, d) => (sceneStarts.push(t), t + d), 0)
+    fs.writeFileSync(path.join(outDir, 'clip.json'), JSON.stringify({ clip: clipPath, audio: mixedAudio, fps: FPS, scenes: sceneStarts.map((start, i) => ({ start, seconds: durations[i] })), words }, null, 2))
+    console.log(`✅ Clip: ${path.relative(process.cwd(), clipPath)} (${durations.reduce((a, b) => a + b, 0).toFixed(1)}s, ${clips.length} scenes)`)
+    return
   }
 
   const final = path.join(outDir, 'final.mp4')
@@ -294,7 +528,7 @@ async function main() {
   const result = await compositeReel({
     videoClips: clips,
     clipDurations: durations,
-    voiceoverPath: audio,
+    voiceoverPath: mixedAudio,
     words: words.slice(hookCount),
     outputPath: final,
     colorGrading: 'none',
@@ -305,14 +539,52 @@ async function main() {
     tempDir: path.join(outDir, 'composite'),
   })
   const firstBody = words[hookCount]?.startMs ?? 0
-  previewStills(final, path.join(outDir, 'checks'), {
-    'frame-zero': 0,
-    'mid-hook': hookEnd / 2,
-    'last-hook-word': Math.max(0, hookEnd - 0.1),
-    'first-body-phrase': firstBody / 1000 + 0.2,
-    later: result.durationSeconds * 0.6,
-    outro: noOutro ? Math.max(0, result.durationSeconds - 0.12) : result.durationSeconds - 1,
+  const clipMoments: Record<string, number> = {}
+  const monitorMoments: Record<string, number> = {}
+  const brollMoments: Record<string, number> = {}
+  const sceneMoments: Record<string, number> = {}
+  let clipIndex = 0
+  let monitorIndex = 0
+  let brollIndex = 0
+  lesson.scenes.forEach((scene, i) => {
+    const w = windows[i]
+    if (!w) return
+    const sceneMid = w.start + Math.min(0.6, Math.max(0, (w.end - w.start) * 0.5))
+    if (sceneMid < result.durationSeconds - 0.04) {
+      sceneMoments[`scene-${String(i + 1).padStart(2, '0')}`] = sceneMid
+    }
+    if (scene.sourceClip) {
+      clipIndex++
+      const t = (w.start + w.end) / 2
+      if (t < result.durationSeconds - 0.04) clipMoments[`clip-${clipIndex}`] = t
+    } else if (scene.monitorImage || scene.forumCard || scene.monitorVideo) {
+      monitorIndex++
+      const t = (w.start + w.end) / 2
+      if (t < result.durationSeconds - 0.04) monitorMoments[`monitor-${monitorIndex}`] = t
+    } else if (scene.brollVideo) {
+      brollIndex++
+      const t = (w.start + w.end) / 2
+      if (t < result.durationSeconds - 0.04) brollMoments[`broll-${brollIndex}`] = t
+    }
   })
+  const firstBodySec = firstBody / 1000 + 0.2
+  previewStills(
+    final,
+    path.join(outDir, 'checks'),
+    {
+      'frame-zero': 0,
+      'mid-hook': hookEnd / 2,
+      'last-hook-word': Math.max(0, hookEnd - 0.1),
+      ...(words[hookCount] && firstBodySec < result.durationSeconds - 0.04 ? { 'first-body-phrase': firstBodySec } : {}),
+      ...sceneMoments,
+      ...clipMoments,
+      ...monitorMoments,
+      ...brollMoments,
+      later: result.durationSeconds * 0.6,
+      outro: noOutro ? Math.max(0, result.durationSeconds - 0.12) : result.durationSeconds - 1,
+    },
+    result.durationSeconds,
+  )
   fs.writeFileSync(path.join(outDir, 'draft.json'), JSON.stringify(reelDraftFrom(lesson), null, 2))
   console.log(`\n✅ ${final} (${result.durationSeconds.toFixed(1)}s)\n   checks: ${path.join(outDir, 'checks')}\n   draft:  ${path.join(outDir, 'draft.json')}`)
 }

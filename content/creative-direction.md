@@ -26,8 +26,16 @@ blank page. Keep one-offs to at most one in four pieces.
 | **Shell Check** | A judge rates your habits and you laugh at yourself | Tier list, red flags, rate it, starter pack, myth vs fact, stop doing X | `lobster_vera_drift` as the unimpressed judge, `crab_bo_pebble` keeping score | Type-led, hard flat colour blocks, stamps and scores, high contrast | Crimson |
 | **Ask the Oracle** | One real, recognisable problem, answered calmly and usefully | Steal these lines, cheat sheet, quote deck, reverse tutorial | `crab_moss_tern` answering, `lobster_nell_quill` for anything from the Codex | Warm lamp-lit study at depth, sea-glass glow from the orb as the one light source | Amber |
 | **The Molt Log** | A running workplace story with the same characters, one small win per episode | POV, fake group chat, expectation vs reality, story, before and after | The Log crew (section 2): the same three characters every episode | Illustrated deep-sea office, warm practicals, recurring set (the same desk, the same window, the same plant) | Lavender |
-| **Codex Lessons** | One Codex passage turned into one thing to do today, taught by the same 3D host | Animated lesson shorts ([animated-lessons](../.agents/skills/animated-lessons/SKILL.md)): claim, the passage in plain words, the action, the website invitation | `crab_juno_marsh` (Juno) hosting, `lobster_kit_shallows` (Kit) asking, rendered by the site's 3D character code | Deep-water set or a lamp-lit study at depth, cinematic rim light, the host centre frame | Amber |
-| **Crab Logic** | Pure deadpan crab and lobster micro-comedy with zero productivity tips and a hard cut on the punchline | 12–18s 3D ensemble sketches ([benthic-comedy-shorts](../.agents/skills/benthic-comedy-shorts/SKILL.md)): Surface Confusion, Literal Crab Logic, Reef Breakroom Drama | Rotating 2–3 cast ensembles (`bo`, `vera`, `otto`, `sol`, `nell`, `moss`) rendered by the site's 3D character code | Existing 3D sets or custom 9:16 painted sets per gag; fast cuts into reaction close-ups, no promo outro | Cyan |
+| **Codex Lessons** | One Codex passage turned into a 2-character comedy-conflict short (never a solo host lecture on social) | Animated conflict shorts ([animated-lessons](../.agents/skills/animated-lessons/SKILL.md)): character friction in `codex-study` or `abyssal-court`, the plain rule, punchline cut (`outro: "none"` optional) | `crab_moss_tern` + `lobster_sol_ember`, or `crab_juno_marsh` + `lobster_kit_shallows`, rendered by the site's 3D character code | `codex-study` or `abyssal-court` set, warm lamp light, cast conflict front and centre | Amber |
+| **Crab Logic** | Pure deadpan crab and lobster micro-comedy with zero productivity tips and a hard cut on the punchline | 12–18s 3D ensemble sketches ([benthic-comedy-shorts](../.agents/skills/benthic-comedy-shorts/SKILL.md)): Surface Confusion, Literal Crab Logic, Reef Breakroom Drama | Rotating 2–3 cast ensembles (`bo`, `vera`, `otto`, `sol`, `nell`, `moss`, `kit`, `juno`) rendered by the site's 3D character code | Custom native-image-gen 9:16 backdrops + `scene.overlay` gag props, or permanent comedy sets (`reef-breakroom`, `surface-window`, `abyssal-court`, `reef-office`, `open-water`); fast cuts, no promo outro | Cyan |
+| **Molt Pod** | Highlight clips from a podcast that sounds like two friends who actually do the practice: one honest question, one real answer, a laugh | Podcast highlight clips ([animated-lessons](../.agents/skills/animated-lessons/SKILL.md#molt-pod)): 20–45s cut from "the episode", cold open on the best line, optional 16:9 `scene.monitorImage` native-image-gen exhibit or a guest in a [costume](costumes.md) | `crab_juno_marsh` and `lobster_vera_drift` host at the desk; guests rotate from the cast | The `podcast-studio` set: desk, broadcast mics on boom arms, studio headphones, optional `monitorImage` screen exhibit (`960×540`), warm practicals and lit emblem behind | Amber |
+| **Molt Pod Forum** | Juno and Vera pull real Moltology forum threads and standout member replies onto the studio monitor, drop deadpan advice, and cut to quick visual gags | 20–36s mailbag & community spotlight shorts ([molt-pod-forum](../.agents/skills/molt-pod-forum/SKILL.md)): programmatic `scene.forumCard` (`post`, `reply`, `versus`) + optional 3–4s Gemini Omni 1.2 `brollVideo` / `monitorVideo` cutaway, direct thread URL CTA | `crab_juno_marsh` (`left`) and `lobster_vera_drift` (`right`), optional `center` guest (`moss`, `otto`, `maris`) | `podcast-studio` set with dark-HUD `forumCard` inside the `960×540` studio monitor, cutting full-screen for optional Omni B-roll | Cyan |
+| **Molt Pod Reacts** | Juno and Vera pull up fresh pop-culture YouTube clips at the podcast desk and diagnose surface-human habits deadpan under fair use | 24–36s tight studio reaction shorts ([molt-pod-reacts](../.agents/skills/molt-pod-reacts/SKILL.md)): spoken hook, 1–2 short 1.5–9.5s source clips inside the studio monitor with visible attribution (plus optional `monitorImage` exhibit), sharp debatable verdict | `crab_juno_marsh` (`left`) and `lobster_vera_drift` (`right`) | `podcast-studio` set with 16:9 dark-slate/amber studio monitor card (`960×540`) above the desk | Amber |
+| **MoltMatch** | Retro dating game show where one crustacean on a stool behind a divider wall asks three podium bachelors Moltology-meets-dating questions | 22–34s game-show shorts ([moltmatch-show](../.agents/skills/moltmatch-show/SKILL.md)): cold open question, Rule-of-Three answers ending with #3's spicy curveball, wide divider-wall reveal, host quip, studio SFX (`applause-short`, `ding`, `audience-ooh`, `buzzer`, `match-chime`) | `crab_juno_marsh` (`host`), `lobster_vera_drift` / rotating bachelorette (`stool`), `otto` / `sol` / `bo` (`podium-1..3`), plus gender flips | `moltmatch-stage` set: velvet cocktail stool, gold-framed frosted divider wall, 3 numbered buzzer podiums, overhead `MOLTMATCH` marquee | Crimson |
+| **Abyssal Court** *(3D Format Lab)* | Otto sentences petty modern human habits in an underwater court | 15–22s trial banter ([benthic-format-lab](../.agents/skills/benthic-format-lab/SKILL.md)): hard cut on `"Guilty."` / 1–3 word verdict, optional verdict stamp `scene.overlay` | `crab_otto_basalt` (judge) + 1–2 cast members | `abyssal-court` set, warm brass banker's lamp & arched deep-sea windows | Amber |
+| **Shell Check 3D** *(3D Format Lab)* | Vera and Bo argue over a spicy tier list or red-flag scorecard inside the podcast monitor | 20–30s 3D scorecard debate ([benthic-format-lab](../.agents/skills/benthic-format-lab/SKILL.md)): 16:9 native-image-gen tier card in `scene.monitorImage`, comment-bait disagreement | `lobster_vera_drift` + `crab_bo_pebble` | `podcast-studio` set with 16:9 `monitorImage` scorecard (`960×540`) | Crimson |
+| **3D Field Notes** *(3D Format Lab)* | Off-screen wildlife narrator observes silent crustaceans reacting to human rituals | 18–25s deadpan nature doc ([benthic-format-lab](../.agents/skills/benthic-format-lab/SKILL.md)): `speaker: "narrator"` + silent cast reactions | `lobster_nell_quill` (+ optional `bo` / `sol`) | `surface-window` observation gallery or custom Path A 9:16 plate | Cyan |
+| **Costumed Ad Parody** *(3D Format Lab)* | Cast dropped straight into a commercial archetype, played deadpan with zero reveal | 15–20s spoof ([benthic-format-lab](../.agents/skills/benthic-format-lab/SKILL.md)): Path A+ backdrop from [costumes.md](costumes.md) + optional `scene.overlay` prop | Rotating 2–3 cast ensembles | Costume backdrop (`costumes.md`) + matching set floor light | Coral |
 
 Rules:
 
@@ -42,9 +50,19 @@ Rules:
 - **Rotate series.** Don't run the same series twice in a row on one channel unless it's a
   two-part story. Check the ledger (section 7).
 - **New series.** Propose a new series only with three episode ideas ready. Add it to this
-  table in the same change. Codex Lessons started with: the Daily Shedding Routine (SCR-030),
+  table in the same change. Molt Pod started with: "Is a morning routine just a phone with
+  extra steps?", "The energy drink rep" (a can-costume guest pitches, the hosts talk them down to
+  a noon reset) and "Vera rates Juno's to-do list". Codex Lessons started with: the Daily Shedding Routine (SCR-030),
   the Nightly Molt Audit and the Isolation Protocols. Crab Logic started with: Walking Forward,
-  Six Alarms, and The Cold Box.
+  Six Alarms, and The Cold Box. Molt Pod Forum started with: "Renaming the Draft Instead of Writing" (Advice Desk + Omni cutaway), "The Reply That Ended the Thread" (Top Reply Spotlight), and "5 AM Alarm vs Sleep-First" (Two Replies, One Winner). MoltMatch started with: "2 AM Buzzing Phone Test", "47 Open Tabs Red Flag Check", and "Early Buzzer on Bachelor 2".
+
+### Costumes
+
+Any series can wear one of the benefit-page [costumes](costumes.md) for an episode: a Shell Check
+tier list in the can look, a Molt Pod guest from the seminar, a Field Notes cover set like a
+lookbook. The series tag, cast and callback stay; the type, colours and props change. At most one
+piece in three wears a costume, never the same costume twice in a row, and every costumed piece
+ends in the house look on the real feature. Record `costume` and `benefit` in the draft.
 
 ## 2. Cast
 
@@ -147,7 +165,7 @@ about a third. Sizes are CSS pixels on the 1x 1080-wide canvas the composite ren
   text layer that can auto-fit so the renderer can't shrink it below these minimums. The
   renderer warns when a layer can fall under them.
 - **Exact text goes through the renderer.** Headlines, lists, scripts and numbers are drawn
-  by the composite renderer. ImageGen may draw text that's part of the scene (a sticky note,
+  by the composite renderer. The image generator may draw text that's part of the scene (a sticky note,
   a sign), and that text is decoration, never the message. Check it for gibberish.
 - **One highlight per line.** One word in the accent colour, never a whole sentence.
 - **Safe zones.** Keep text out of the outer 5 percent on feed posts. The profile grid
@@ -200,7 +218,7 @@ same series unless a one-off is justified.
 ## 7. Continuity ledger
 
 `content/social/instagram-post-history.json` and `instagram-reel-history.json` record
-`series`, `episode`, `format`, `cast`, `stopper`, `callback` and `loudness` from the
+`series`, `episode`, `format`, `cast`, `stopper`, `callback`, `loudness`, `costume` and `benefit` from the
 reviewed draft when a piece is queued. Before the brief, run:
 
 ```bash
@@ -212,7 +230,8 @@ characters have been overused, and repeated hooks. Use it to:
 
 - continue the series that is due, with the next episode number;
 - pick a callback from the last episode of that series;
-- avoid repeating a hook, format or lead character from the last three pieces on that channel.
+- avoid repeating a hook, format or lead character from the last three pieces on that channel;
+- keep costumes to one piece in three and rotate them (the report warns).
 
 ## 8. Phone proof
 
@@ -235,10 +254,17 @@ character), then make the sheet again. Save it beside the draft as `phone-proof.
 
 ## 9. What each skill adds
 
+Active automated social distribution runs exclusively on 3D character video (`benthic-comedy-shorts`, `molt-pod-reacts`, `benthic-format-lab`, and `animated-lessons`) paired with native image generation for sets, backdrops, overlays, and `monitorImage` exhibits. Image-only social skills (`benthic-swipe-lab`, `instagram-carousel-creator`, `instagram-post-creator`) and Gemini Omni reels (`reels-and-shorts-creator`) are paused and retained for on-demand use only.
+
 | Skill | Usual series | Notes |
 | --- | --- | --- |
-| [Reels and shorts](../.agents/skills/reels-and-shorts-creator/SKILL.md) | Field Notes, The Molt Log | Six scenes use at least three shot kinds; frame zero is the stopper |
-| [Benthic Swipe Lab](../.agents/skills/benthic-swipe-lab/SKILL.md) | Shell Check, The Molt Log | Meme formats live here; the cover system matters most |
-| [Carousels](../.agents/skills/instagram-carousel-creator/SKILL.md) | Ask the Oracle, Field Notes | Useful decks; the payoff slide follows the type scale strictly |
-| [Single posts](../.agents/skills/instagram-post-creator/SKILL.md) | Any; lead magnets use Ask the Oracle | One frame: stopper, focal point and headline do all the work |
-| [Benthic comedy shorts](../.agents/skills/benthic-comedy-shorts/SKILL.md) | Crab Logic | 12–18s pure 3D comedy; hard cut on the punchline, custom sets allowed, dedicated comedy queue |
+| [Benthic comedy shorts](../.agents/skills/benthic-comedy-shorts/SKILL.md) | Crab Logic | **Active (2×/wk · Tue & Sat 18:30 EST):** 12–18s pure 3D comedy; hard cut on the punchline, custom native-image-gen 9:16 backdrops / `reef-breakroom` / `surface-window` / `abyssal-court`, `scene.overlay` gag props, dedicated comedy queue (`6b00c2052c18af30956c81c9`) |
+| [Molt Pod Reacts](../.agents/skills/molt-pod-reacts/SKILL.md) | Molt Pod Reacts | **Active (2×/wk · Mon & Thu 18:30 EST):** 24–36s tight fair-use YouTube commentary on `podcast-studio` with monitor framing, credit bar, optional `monitorImage`, sharp split verdict, dedicated queue (`6b0a417a494a7f556edd91b9`) |
+| [Molt Pod Forum](../.agents/skills/molt-pod-forum/SKILL.md) | Molt Pod Forum | **Active (Lab / Sun rotation):** 20–36s community mailbag & top-reply spotlight on `podcast-studio` using `npm run anim:forum`, `scene.forumCard` (`post`, `reply`, `versus`), and optional Gemini Omni 1.2 `brollVideo`/`monitorVideo` cutaways |
+| [MoltMatch](../.agents/skills/moltmatch-show/SKILL.md) | MoltMatch | **Active (1×/wk · Wed 18:30 EST):** 22–34s 3D dating game show on `moltmatch-stage` with stool, divider wall, 3 numbered buzzer podiums, `MOLTMATCH` marquee, timed studio SFX, and `/moltmatch` CTA |
+| [Benthic Format Lab](../.agents/skills/benthic-format-lab/SKILL.md) | Abyssal Court, Shell Check 3D, 3D Field Notes, Costumed Ad Parody | **Active (1×/wk · Fri 18:30 EST):** Weekly rotating 3D format experiment using native image gen (`monitorImage`, Path A/A+ plates, `scene.overlay`), dedicated Lab queue (`6b10f0a6904f9044c99cc13c`) |
+| [Animated lessons](../.agents/skills/animated-lessons/SKILL.md) | Molt Pod, Codex Lessons | **Active (1×/wk · Sun 18:30 EST):** Comedy-first `Molt Pod` clips (`podcast-studio` + optional `monitorImage` or costumed guests) or 2-character comedy-conflict Codex shorts (`6a84b7702421e968ac81f5bd`) |
+| [Reels and shorts](../.agents/skills/reels-and-shorts-creator/SKILL.md) | Field Notes, The Molt Log | *Paused / on-demand only* (Omni AI video) |
+| [Benthic Swipe Lab](../.agents/skills/benthic-swipe-lab/SKILL.md) | Shell Check, The Molt Log | *Paused / on-demand only* (image carousels) |
+| [Carousels](../.agents/skills/instagram-carousel-creator/SKILL.md) | Ask the Oracle, Field Notes | *Paused / on-demand only* (image carousels) |
+| [Single posts](../.agents/skills/instagram-post-creator/SKILL.md) | Any; lead magnets use Ask the Oracle | *Paused / on-demand only* (static single images) |

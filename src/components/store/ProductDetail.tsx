@@ -16,7 +16,7 @@ import {
 } from '@/lib/merch'
 import { getMerchCatalogFn, getMerchProductBySlugFn } from '@/lib/server/merch-api'
 import { StorePolicies } from './StorePolicies'
-import { MerchImage } from './MerchImage'
+import { MerchImage, MerchThumbnailFrame } from './MerchImage'
 import { useMerchCart, type StoreOrderingState } from './MerchCartProvider'
 import { merchGalleryAlt, merchGalleryCaption } from '@/lib/merch-gallery'
 import { MERCH_CUTOUTS } from '@/lib/merch-cutouts'
@@ -208,19 +208,30 @@ export function ProductDetail({ slug }: { slug: string }) {
               </fieldset>
             ) : null}
 
-            {sizes.length > 0 ? (
+            {sizes.length === 1 ? (
+              <p className="text-sm text-ink-muted">Size <span className="ml-1 text-ink">{sizes[0]}</span></p>
+            ) : null}
+
+            {sizes.length > 1 ? (
               <fieldset>
                 <div className="flex items-baseline justify-between">
                   <legend className="text-sm text-ink-muted">
                     Size {size ? <span className="text-ink">{size}</span> : null}
                   </legend>
                   {info?.sizeChart ? (
-                    <a href="#size-chart" className={`rounded-control text-sm text-ink-muted underline underline-offset-4 hover:text-ink ${FOCUS}`}>
+                    <a
+                      href="#size-chart"
+                      onClick={() => {
+                        const chart = document.getElementById('size-chart')
+                        if (chart instanceof HTMLDetailsElement) chart.open = true
+                      }}
+                      className={`rounded-control text-sm text-ink-muted underline underline-offset-4 hover:text-ink ${FOCUS}`}
+                    >
                       Size chart
                     </a>
                   ) : null}
                 </div>
-                <div className="mt-3 grid grid-cols-5 gap-2">
+                <div className={`mt-3 grid gap-2 ${sizes.length === 6 ? 'grid-cols-3 sm:grid-cols-6' : 'grid-cols-5'}`}>
                   {sizes.map((name) => {
                     const variant = pool.find((item) => item.size === name)
                     const lowestPrice = Math.min(...pool.map(item => item.priceCents))
@@ -360,12 +371,12 @@ export function ProductDetail({ slug }: { slug: string }) {
               return (
                 <li key={item.id}>
                   <Link to="/store/$slug" params={{ slug: item.slug }} className={`group block rounded-card ${FOCUS}`}>
-                    <div className={`aspect-square overflow-hidden rounded-card ${cutout?.background ?? 'bg-surface-1'}`}>
+                    <MerchThumbnailFrame className="aspect-square rounded-card">
                       <MerchImage
                         src={cutout?.src ?? item.featuredImageUrl}
                         className={`h-full w-full transition duration-500 group-hover:scale-[1.03] ${cutout ? 'object-contain p-5 sm:p-10' : 'object-cover'}`}
                       />
-                    </div>
+                    </MerchThumbnailFrame>
                     <p className="mt-3 font-grotesk text-sm font-medium text-ink group-hover:text-cyan-glow">{item.title}</p>
                     <p className="text-sm text-ink-body">{merchPriceLabel(item)}</p>
                   </Link>
@@ -426,7 +437,7 @@ function Disclosure({
   id?: string
 }) {
   return (
-    <details id={id} open={defaultOpen} className="group/disclosure">
+    <details id={id} open={defaultOpen} className="group/disclosure scroll-mt-28">
       <summary
         className={`flex min-h-12 cursor-pointer list-none items-center justify-between rounded-control text-sm font-medium text-ink [&::-webkit-details-marker]:hidden ${FOCUS}`}
       >

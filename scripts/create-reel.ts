@@ -32,7 +32,7 @@ import {
   DEFAULT_YOUTUBE_ACCOUNT_ID as CANONICAL_YOUTUBE_ACCOUNT_ID,
 } from './lib/zernio-client'
 
-export type CtaGoal = 'quiz' | 'guide' | 'codex' | 'oracle' | 'chassis' | 'routine' | 'forum' | 'demo' | 'homepage'
+export type CtaGoal = 'quiz' | 'guide' | 'codex' | 'oracle' | 'chassis' | 'routine' | 'forum' | 'moltmatch' | 'demo' | 'homepage'
 
 export interface CtaGoalConfig {
   goal: CtaGoal
@@ -48,16 +48,18 @@ export interface CtaGoalConfig {
   endingScriptPhrases: string[]
 }
 
+const MOLTMAX_QUIZ_URL = 'https://moltology.org/moltmax'
+
 export const CTA_GOAL_CONFIGS: Record<CtaGoal, CtaGoalConfig> = {
   quiz: {
     goal: 'quiz',
     keyword: 'QUIZ',
-    url: 'https://moltology.org/quiz',
+    url: MOLTMAX_QUIZ_URL,
     actionText: 'Try the Moltmaxxing Audit',
     headline: 'Submit. Shed. Ascend.',
     subheadline: 'Try the Moltmaxxing Audit',
     captionCta: 'Try the Moltmaxxing Audit.',
-    firstCommentText: 'Try the Moltmaxxing Audit: https://moltology.org/quiz',
+    firstCommentText: `Try the Moltmaxxing Audit: ${MOLTMAX_QUIZ_URL}`,
     defaultTexture: 'basalt',
     mascot: 'crab_stats',
     endingScriptPhrases: ['Try the audit at moltology.org.'],
@@ -139,6 +141,19 @@ export const CTA_GOAL_CONFIGS: Record<CtaGoal, CtaGoalConfig> = {
     defaultTexture: 'basalt',
     mascot: 'lobster_pointing',
     endingScriptPhrases: ['Join the conversation at moltology.org.'],
+  },
+  moltmatch: {
+    goal: 'moltmatch',
+    keyword: 'MATCH',
+    url: 'https://moltology.org/moltmatch',
+    actionText: 'Find your match on Moltmatch',
+    headline: 'Submit. Shed. Ascend.',
+    subheadline: 'Find your match on Moltmatch',
+    captionCta: 'Find your match on Moltmatch.',
+    firstCommentText: 'Find your match on Moltmatch: https://moltology.org/moltmatch',
+    defaultTexture: 'chitin',
+    mascot: 'crab_stats',
+    endingScriptPhrases: ['Find your match at moltology.org/moltmatch.'],
   },
   demo: {
     goal: 'demo',
@@ -371,6 +386,7 @@ export function resolveCtaGoalConfig(
 export interface DailyReelScript {
   title: string
   topic: string
+  format?: string
   holidayOrEvent?: string
   hookHeadline: string
   narrationScript: string
@@ -385,6 +401,8 @@ export interface DailyReelScript {
   characterArc?: string
   ctaGoal?: CtaGoal
   queueId?: string
+  isAiGenerated?: boolean
+  containsSyntheticMedia?: boolean
   commentTriggerKeyword?: string
   commentTriggerUrl?: string
   trialParams?: {
@@ -410,6 +428,8 @@ export interface CreateReelOptions {
   platform?: 'all' | 'instagram' | 'youtube'
   customVideo?: string
   publishNow?: boolean
+  /** Publish at this fixed time (ISO 8601) instead of the next queue slot. */
+  scheduledFor?: string
   scheduleBestTime?: boolean
   dryRun?: boolean
   useVeo?: boolean
@@ -441,13 +461,42 @@ export interface CreateReelOptions {
   colorGrading?: ColorGradingPreset | ColorGradingPreset[] | string
   bgAudioVolume?: number
   bgAudioOffsetSeconds?: number
-  veoModel?: 'gemini-omni-1.1-flash' | 'veo-3.1-lite-generate-preview' | 'veo-3.1-fast-generate-preview' | 'veo-3.1-generate-preview' | string
+  veoModel?: 'gemini-omni-1.2-flash' | 'gemini-omni-1.1-flash' | 'veo-3.1-lite-generate-preview' | 'veo-3.1-fast-generate-preview' | 'veo-3.1-generate-preview' | string
+  /** Override Instagram AI label (and YouTube default unless containsSyntheticMedia is also set). */
+  isAiGenerated?: boolean
+  /** Override YouTube synthetic-media disclosure independently. */
+  containsSyntheticMedia?: boolean
   /** Automatically commit updated continuity ledger to git (default: false, enabled via --commit). */
   commit?: boolean
 }
 
 export type CreateDailyReelOptions = CreateReelOptions
 export type ReelScript = DailyReelScript
+
+export const DETERMINISTIC_3D_REEL_FORMATS = new Set([
+  'animated-lesson',
+  'animated-sketch',
+  'molt-pod-reaction',
+])
+
+/**
+ * Resolve per-platform AI disclosures: deterministic Three.js 3D character formats default to
+ * `false` unless explicitly opted in; generative Omni video reels default to `true`.
+ */
+export function resolveReelDisclosures(
+  options: Pick<CreateReelOptions, 'isAiGenerated' | 'containsSyntheticMedia'>,
+  scriptData: Pick<DailyReelScript, 'format' | 'isAiGenerated' | 'containsSyntheticMedia'>,
+): { isAiGenerated: boolean; containsSyntheticMedia: boolean } {
+  const defaultFlag = !(scriptData.format && DETERMINISTIC_3D_REEL_FORMATS.has(scriptData.format))
+  const isAiGenerated = options.isAiGenerated ?? scriptData.isAiGenerated ?? defaultFlag
+  const containsSyntheticMedia =
+    options.containsSyntheticMedia ??
+    options.isAiGenerated ??
+    scriptData.containsSyntheticMedia ??
+    scriptData.isAiGenerated ??
+    defaultFlag
+  return { isAiGenerated, containsSyntheticMedia }
+}
 
 export function loadReviewedReelScript(filePath: string): DailyReelScript {
   const draft = JSON.parse(fs.readFileSync(filePath, 'utf8'))
@@ -458,6 +507,19 @@ export function loadReviewedReelScript(filePath: string): DailyReelScript {
     throw new Error('Reel draft needs six scene prompts.')
   }
   if (!Array.isArray(draft.hashtags) || draft.hashtags.length > 3) throw new Error('Use at most three hashtags.')
+  if (draft.isAiGenerated !== undefined && typeof draft.isAiGenerated !== 'boolean') {
+    throw new Error('Reel draft isAiGenerated must be a boolean.')
+  }
+  if (draft.containsSyntheticMedia !== undefined && typeof draft.containsSyntheticMedia !== 'boolean') {
+    throw new Error('Reel draft containsSyntheticMedia must be a boolean.')
+  }
+  // Keep old draft links usable without editing the source draft or publishing history.
+  for (const key of ['caption', 'firstComment', 'youtubeDescription'] as const) {
+    draft[key] = draft[key].replace(
+      /(?<![\w./@-])(?:https?:\/\/)?moltology\.org\/quiz\/?(?=$|[\s?#)\]}>.,!'"`:;])/gi,
+      MOLTMAX_QUIZ_URL,
+    )
+  }
   return draft
 }
 
@@ -471,8 +533,8 @@ export function resolveReelSceneFrames(directory: string, sceneCount = 6): (stri
 }
 
 export function checkReelVideoBudget(durations: number[], model: string, budgetUsd = 3.30): number {
-  // Standard 720p rates; Omni duration is a prompt hint, so this is an estimate, not a billing cap.
-  const rate = model.startsWith('gemini-omni-') || model.includes('fast') ? 0.10 : model.includes('lite') ? 0.05 : model.startsWith('veo-') ? 0.40 : undefined
+  // Standard 720p rates (Gemini Omni 1.2 Flash GA: $12.00/M video tokens * 5,792 tokens/s ≈ $0.0695/s).
+  const rate = model.startsWith('gemini-omni-') ? 0.07 : model.includes('fast') ? 0.10 : model.includes('lite') ? 0.05 : model.startsWith('veo-') ? 0.40 : undefined
   if (rate === undefined) throw new Error(`No verified video rate for ${model}.`)
   if (!Number.isFinite(budgetUsd) || budgetUsd <= 0) throw new Error('Video budget must be positive.')
   if (durations.some((seconds) => !Number.isFinite(seconds) || seconds <= 0)) throw new Error('Scene durations must be positive.')
@@ -777,9 +839,13 @@ export async function createDailyReel(options: CreateDailyReelOptions = {}): Pro
     throw new Error('A reviewed script is required: pass --content-json <draft.json> (see the reels-and-shorts-creator skill).')
   }
   const scriptData = loadReviewedReelScript(options.contentJsonPath)
+  const disclosures = resolveReelDisclosures(options, scriptData)
   console.log(`   • Topic: "${scriptData.topic}"`)
   console.log(`   • Hook Headline: "${scriptData.hookHeadline}"`)
   console.log(`   • Narration: "${scriptData.narrationScript}"`)
+  console.log(
+    `   • AI disclosure: Instagram isAiGenerated=${disclosures.isAiGenerated}, YouTube containsSyntheticMedia=${disclosures.containsSyntheticMedia}`
+  )
 
   const ctaConfig = resolveCtaGoalConfig(options.ctaGoal || scriptData.ctaGoal, {
     theme: options.theme,
@@ -881,7 +947,7 @@ export async function createDailyReel(options: CreateDailyReelOptions = {}): Pro
     if (useVeo) {
       const sceneDurations = scenePrompts.map((_, i) => pickVeoClipDuration(beatDurations[i] ?? requiredSpeechDuration / numScenes))
       const veoSeconds = sceneDurations.reduce((a, b) => a + b, 0)
-      const model = options.veoModel || 'gemini-omni-1.1-flash'
+      const model = options.veoModel || DEFAULT_VIDEO_MODEL
       const estimatedCost = checkReelVideoBudget(sceneDurations, model, options.videoBudgetUsd)
       console.log(`   • Estimated 720p video cost: $${estimatedCost.toFixed(2)} (duration-dependent)`)
       console.log(`\n3️⃣ Generating Video Scenes (${scenePrompts.length} scenes, ${veoSeconds}s of Veo footage: ${sceneDurations.join('s, ')}s)...`)
@@ -1078,7 +1144,10 @@ export async function createDailyReel(options: CreateDailyReelOptions = {}): Pro
       youtubeTags: scriptData.youtubeTags || ['Shorts', 'Moltmaxxing', 'BenthicAI', 'Carcinization', 'Tech'],
       firstComment: scriptData.firstComment, queueId: targetQueueId, profileId: DEFAULT_PROFILE_ID,
       instagramAccountId: DEFAULT_INSTAGRAM_ACCOUNT_ID, youtubeAccountId: DEFAULT_YOUTUBE_ACCOUNT_ID,
-      isAiGenerated: true, validateMediaWindow: true, publishNow: !!options.publishNow, platform: platformTarget,
+      isAiGenerated: disclosures.isAiGenerated,
+      containsSyntheticMedia: disclosures.containsSyntheticMedia,
+      validateMediaWindow: true, publishNow: !!options.publishNow, platform: platformTarget,
+      ...(options.scheduledFor ? { scheduledFor: options.scheduledFor } : {}),
     }
     const archived = await publishArchivedSocial({
       kind: 'reel', files: [masterReelPath], metadata: { script: scriptData, durationSeconds, publication },
@@ -1092,7 +1161,7 @@ export async function createDailyReel(options: CreateDailyReelOptions = {}): Pro
       id: `reel-${timestamp}`,
       topic: scriptData.topic,
       hookHeadline: scriptData.hookHeadline,
-      holidayOrEvent: scriptData.holidayOrEvent || null,
+      holidayOrEvent: scriptData.holidayOrEvent || options.holidayOrEvent || null,
       relatedBlogSlug: scriptData.relatedBlogSlug || null,
       characterArc: scriptData.characterArc,
       narrationScript: scriptData.narrationScript,
@@ -1109,7 +1178,8 @@ export async function createDailyReel(options: CreateDailyReelOptions = {}): Pro
       zernioYouTubePostId: queueResult?.youtubePostId || null,
       zernioPostId: queueResult?.postId || null,
       zernioCommentId: queueResult?.commentId || null,
-      isAiGenerated: true,
+      isAiGenerated: disclosures.isAiGenerated,
+      containsSyntheticMedia: disclosures.containsSyntheticMedia,
       firstComment: scriptData.firstComment,
       caption: scriptData.caption,
       hashtags: scriptData.hashtags,
@@ -1146,7 +1216,8 @@ export async function createDailyReel(options: CreateDailyReelOptions = {}): Pro
       profileId: DEFAULT_PROFILE_ID,
       instagramAccountId: DEFAULT_INSTAGRAM_ACCOUNT_ID,
       youtubeAccountId: DEFAULT_YOUTUBE_ACCOUNT_ID,
-      isAiGenerated: true,
+      isAiGenerated: disclosures.isAiGenerated,
+      containsSyntheticMedia: disclosures.containsSyntheticMedia,
       dryRun: true,
       publishNow: options.publishNow,
       platform: platformTarget,
@@ -1185,20 +1256,22 @@ Options:
   --video-budget <usd>     Estimated video budget (default 3.30; excludes other services)
   --render-only           Generate locally for inspection without upload or queueing
   --theme <name>            Optional hint for colour grading and recycled clips
-  --cta-goal <name>         Conversion goal: quiz | guide | codex | demo | homepage
+  --cta-goal <name>         Conversion goal: quiz | guide | codex | forum | moltmatch | demo | homepage
   --mascot <name>           Outro mascot: any key in src/lib/mascots.ts (e.g. lobster_pointing, crab_builder) | random | none
   --topic <string>          Topic hint for the base outro render
   --holiday <string>        Specific holiday or cultural event
   --color-grade <preset>    Cinematic color grading: auto | benthic-cyan | thermal-melt | photonics-matrix | calcified-armor | none
   --publish-now             Publish directly to Instagram immediately (skip draft)
   --schedule-best-time      Schedule for optimal audience engagement time via Zernio
+  --scheduled-for <iso>     Publish at a fixed time (e.g. 2026-12-25T10:00:00-05:00) instead of the next
+                            queue slot; must be within 7 days (Zernio upload lifetime)
   --no-veo                  Skip Google Veo rendering (use local benthic footage)
   --dry-run                 Local test without archiving to Drive or uploading to Zernio
   --recycle-clips           Assemble reel from pre-existing stored video clips without generating new Veo footage
   --voice <name>            Fish Audio catalog voice (default: BOOK RECORD REGULAR, or env FISH_VOICE_REFERENCE_ID; "random" rotates) or Edge TTS voice for fallback (default: en-US-ChristopherNeural). Fish voices: Ethan, Mommy, Just Many, Twilight Sparkle, Young Creative Voice, Friendly Young Woman, Laura, BOOK RECORD REGULAR, Friendly Young Female
   --bg-volume <number>      Background soundtrack volume multiplier (default: 0.14)
   --bg-offset <seconds>     Soundtrack start point in seconds (e.g. 0, 18, 36, 54, 72, 95, 120)
-  --veo-model <name>        Video model ID (default: gemini-omni-1.1-flash; veo-3.1-*-generate-preview until October 22, 2026)
+  --veo-model <name>        Video model ID (default: gemini-omni-1.2-flash)
   --custom-outro <path>     Path to bespoke elevated outro card image (from Antigravity generate_image or user polish)
   --render-base-outro       Render Composite Studio base outro frame to tmp/ and print Antigravity prompt
   --commit                  Automatically commit updated continuity ledger to git
@@ -1208,6 +1281,10 @@ Options:
   --platform <name>         Platform target: all | instagram | youtube (default: all)
   --queue-id <id>           Override target Zernio queue ID (default: script.queueId or Moltology Reels & Shorts)
   --custom-video <path/url> Path or URL to pre-rendered master video to skip generation
+  --ai-label                Set Instagram AI label (and YouTube default unless overridden)
+  --no-ai-label             Disable Instagram AI label (and YouTube default unless overridden)
+  --youtube-synthetic-media / --no-youtube-synthetic-media
+                            Override YouTube containsSyntheticMedia independently
 
 Examples:
   npx tsx scripts/create-reel.ts --content-json tmp/reel-next/draft.json --scene-frames tmp/reel-next/frames --custom-outro tmp/reel-next/outro.png --render-only
@@ -1231,6 +1308,7 @@ Examples:
   let colorGrading: any
   let publishNow = false
   let scheduleBestTime = false
+  let scheduledFor: string | undefined
   let useVeo = true
   let dryRun = false
   let recycleClips = false
@@ -1247,6 +1325,8 @@ Examples:
   let director = true
   let imageModel: string | undefined
   let ctaTexture: any
+  let isAiGenerated: boolean | undefined
+  let containsSyntheticMedia: boolean | undefined
 
   let ctaHeadline: string | undefined
   let ctaSubheadline: string | undefined
@@ -1274,6 +1354,7 @@ Examples:
     else if ((args[i] === '--color-grade' || args[i] === '--visual-preset') && args[i + 1]) colorGrading = args[++i]
     else if (args[i] === '--publish-now') publishNow = true
     else if (args[i] === '--schedule-best-time') scheduleBestTime = true
+    else if (args[i] === '--scheduled-for' && args[i + 1]) scheduledFor = args[++i]
     else if (args[i] === '--no-veo') useVeo = false
     else if (args[i] === '--dry-run') dryRun = true
     else if (args[i] === '--recycle-clips') recycleClips = true
@@ -1289,6 +1370,10 @@ Examples:
     else if (args[i] === '--commit') commit = true
     else if (args[i] === '--no-director') director = false
     else if (args[i] === '--image-model' && args[i + 1]) imageModel = args[++i]
+    else if (args[i] === '--ai-label') isAiGenerated = true
+    else if (args[i] === '--no-ai-label') isAiGenerated = false
+    else if (args[i] === '--youtube-synthetic-media') containsSyntheticMedia = true
+    else if (args[i] === '--no-youtube-synthetic-media') containsSyntheticMedia = false
   }
 
   if (renderBaseOutro) {
@@ -1348,6 +1433,7 @@ Examples:
       holidayOrEvent,
       colorGrading,
       publishNow,
+      scheduledFor,
       scheduleBestTime,
       useVeo,
       dryRun,
@@ -1362,6 +1448,8 @@ Examples:
       aiOutro,
       director,
       imageModel,
+      isAiGenerated,
+      containsSyntheticMedia,
       commit,
     })
   } catch (err: any) {

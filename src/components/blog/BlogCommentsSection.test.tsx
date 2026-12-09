@@ -4,7 +4,11 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { BlogCommentsSection } from './BlogCommentsSection'
 import { ToastProvider } from '@/components/ui/ToastProvider'
 import { authClient } from '@/lib/auth-client'
-import { getBlogCommentsFn, createBlogCommentFn } from '@/lib/server/api'
+import { getBlogCommentsFn, createBlogCommentFn, getUserProfileFn } from '@/lib/server/api'
+import { set3DSupportForTests } from '@/lib/avatar3d-support'
+
+const requestStill3D = vi.hoisted(() => vi.fn(() => new Promise<string | null>(() => {})))
+vi.mock('@/lib/avatar3d-portrait-queue', () => ({ requestStill3D, readyStill3D: () => null }))
 
 vi.mock('@/lib/auth-client', () => ({
   authClient: {
@@ -18,6 +22,7 @@ vi.mock('@tanstack/react-router', () => ({
       {children}
     </a>
   ),
+  useRouter: () => ({ navigate: vi.fn(), preloadRoute: vi.fn(), invalidate: vi.fn() }),
 }))
 
 vi.mock('@/lib/jwt', () => ({
@@ -34,6 +39,7 @@ vi.mock('@/components/TurnstileWidget', () => ({
 }))
 
 vi.mock('@/lib/server/api', () => ({
+  getUserProfileFn: vi.fn().mockResolvedValue(null),
   getBlogCommentsFn: vi.fn(),
   createBlogCommentFn: vi.fn(),
 }))
@@ -41,6 +47,8 @@ vi.mock('@/lib/server/api', () => ({
 describe('BlogCommentsSection', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    set3DSupportForTests(true)
+    vi.mocked(getUserProfileFn).mockResolvedValue(null)
     vi.mocked(getBlogCommentsFn).mockResolvedValue([
       {
         id: 'comment-1',
@@ -155,5 +163,45 @@ describe('BlogCommentsSection', () => {
       expect(screen.getByText('A thrilling bio-silicon perspective!')).toBeInTheDocument()
       expect(screen.getByText('Comment posted.')).toBeInTheDocument()
     })
+  })
+
+  it('shows the member 3D character instead of Google OAuth photo in collapsed and expanded comment composers', async () => {
+    vi.mocked(authClient.useSession).mockReturnValue({
+      data: {
+        user: {
+          id: 'usr-google-1',
+          name: 'Google User',
+          email: 'google@example.com',
+          image: 'https://lh3.googleusercontent.com/a/oauth-photo.jpg',
+        },
+      },
+      isPending: false,
+    } as any)
+
+    vi.mocked(getUserProfileFn).mockResolvedValue({
+      id: 'usr-google-1',
+      handle: 'shell_scribe',
+      larvaId: null,
+      avatarConfig: { style: 'critters', seed: 'scribe-shell', race: 'crab', shellColor: 'jade' },
+    } as any)
+
+    const { container } = render(<ToastProvider><BlogCommentsSection postId="post-100" /></ToastProvider>)
+
+    const collapsedBtn = await screen.findByTestId('blog-comment-open')
+    await waitFor(() => {
+      expect(collapsedBtn.querySelector('[data-renderer="3d"]')).not.toBeNull()
+    })
+    expect(container.querySelector('img[src*="googleusercontent"]')).toBeNull()
+    expect(requestStill3D).toHaveBeenCalledWith(
+      expect.objectContaining({ seed: 'scribe-shell', race: 'crab', shellColor: 'jade' }),
+      128,
+      'portrait',
+      expect.any(AbortSignal),
+    )
+
+    fireEvent.click(collapsedBtn)
+    const form = await screen.findByTestId('blog-comment-form')
+    expect(form.querySelector('[data-renderer="3d"]')).not.toBeNull()
+    expect(container.querySelector('img[src*="googleusercontent"]')).toBeNull()
   })
 })

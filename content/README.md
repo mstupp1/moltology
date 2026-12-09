@@ -8,25 +8,34 @@ Read the shared prerequisites and matching skill before any content pipeline, in
 - Follow [content worktree hygiene](../docs/content-worktree-hygiene.md): record starting Git state, commit all intentional run-owned changes (including ledgers and skill updates), and verify final status. A clean start must finish clean. Preserve and report unrelated or concurrent work. This applies to drafts, chained skills, and partial failures too.
 - Read the [annual content calendar](annual-content-calendar.md) before choosing topics, copy, or artwork. Use the intended publication date and channel timezone; follow seasonal lead-in and expiry. News and release claims still require actual sources and shipped work. Supporting asset skills inherit the campaign brief without changing canonical identities or factual screenshots.
 - For artwork featuring characters, follow [character casting](character-casting.md) before choosing characters or writing image prompts. Match characters to the written story first; use recent usage and randomization to choose among equally strong matches across the full cast. Characters are the 3D content cast in [characters/](characters/README.md), rendered with `npm run cast:render`.
-- Follow [asset workflows](../docs/assets-and-media.md) and the [social archive procedure](../docs/social-archive.md). Archive finished social files in Google Drive before queueing; website/blog media, character sources, and reusable templates stay on Neon S3. Preserve final files after failures.
+- Follow [asset workflows](../docs/assets-and-media.md), including the shared [native image provider order](../docs/assets-and-media.md#native-image-provider), and the [social archive procedure](../docs/social-archive.md). Archive finished social files in Google Drive before queueing; website/blog media, character sources, and reusable templates stay on Neon S3. Preserve final files after failures.
+- When a piece wears a benefit-page costume (a telehealth, energy drink, retreat... look), follow [costumes](costumes.md) and start from `npm run costumes:brief`.
 - Queue and publish through repo CLI scripts only, never Zernio MCP tools. [Publishing storage](../docs/social-publishing-storage.md) explains Zernio uploads and retries.
 
 ## Choose the matching skill
 
-| Task | Required skill / source |
-| --- | --- |
-| Codex scriptures | [codex-sync](../.agents/skills/codex-sync/SKILL.md); sources in [codex/](../codex/README.md) |
-| Academy courses and tracks | [academy-course-creator](../.agents/skills/academy-course-creator/SKILL.md); Markdown in [academy/](academy/README.md), ingested with `npm run academy:ingest` |
-| Single Instagram posts | [instagram-post-creator](../.agents/skills/instagram-post-creator/SKILL.md) |
-| Instagram carousels | [instagram-carousel-creator](../.agents/skills/instagram-carousel-creator/SKILL.md) |
-| Loud, format-led carousels | [benthic-swipe-lab](../.agents/skills/benthic-swipe-lab/SKILL.md) |
-| Reels and Shorts | [reels-and-shorts-creator](../.agents/skills/reels-and-shorts-creator/SKILL.md) |
-| Cast stills, poses and reference sheets | [character-creator](../.agents/skills/character-creator/SKILL.md), `npm run cast:render`; cast in [characters/cast.json](characters/cast.json) |
-| Animated lessons with the 3D characters | [animated-lessons](../.agents/skills/animated-lessons/SKILL.md), `npm run anim:create`; cast in [characters/cast.json](characters/cast.json) |
-| Benthic comedy shorts (Crab Logic) | [benthic-comedy-shorts](../.agents/skills/benthic-comedy-shorts/SKILL.md), `npm run anim:create`; cast in [characters/cast.json](characters/cast.json) |
-| Blog dispatches | [blog-creator](../.agents/skills/blog-creator/SKILL.md) |
-| Long-form YouTube topic validation | [youtube-research](../.agents/skills/youtube-research/SKILL.md) |
-| Composite layouts from references | [composite-reference-library](../.agents/skills/composite-reference-library/SKILL.md), `npm run refs`; JSON specs in [composite-layouts/](composite-layouts/README.md) |
+Active automated social distribution is **100% 3D character video** (`Crab Logic`, `Molt Pod Reacts`, `Molt Pod` / comedy-conflict `Codex Lessons`) paired with native image gen (Codex / Antigravity) for backdrops, overlays, `scene.monitorImage` exhibits, and Monday blog dispatches (`blog-creator`). Image-only social tasks (`instagram-post-creator`, `instagram-carousel-creator`, `benthic-swipe-lab`) and Gemini Omni reels (`reels-and-shorts-creator`) are **paused / on-demand only**.
+
+| Task | Required skill / source | Status / Cadence |
+| --- | --- | --- |
+| Codex scriptures | [codex-sync](../.agents/skills/codex-sync/SKILL.md); sources in [codex/](../codex/README.md) | On demand |
+| Academy courses and tracks | [academy-course-creator](../.agents/skills/academy-course-creator/SKILL.md); Markdown in [academy/](academy/README.md), ingested with `npm run academy:ingest` | On demand |
+| Question of the day batches | [daily-question-creator](../.agents/skills/daily-question-creator/SKILL.md); JSON batches in [daily-questions/](daily-questions/README.md), ingested with `npm run qotd:ingest` | Active · 1×/wk (Sun 19:00) |
+| Benthic comedy shorts (Crab Logic) | [benthic-comedy-shorts](../.agents/skills/benthic-comedy-shorts/SKILL.md), `npm run anim:create`; `Moltology Comedy Shorts` queue (`6b00c2052c18af30956c81c9`) | Active · 2×/wk (Tue & Sat 18:30 EST) |
+| Molt Pod Reacts (YouTube commentary) | [molt-pod-reacts](../.agents/skills/molt-pod-reacts/SKILL.md), `npm run anim:clip` + `npm run anim:create`; `Molt Pod Reacts` queue (`6b0a417a494a7f556edd91b9`) | Active · 2×/wk (Mon & Thu 18:30 EST) |
+| Molt Pod Forum (forum mailbag & reply spotlights) | [molt-pod-forum](../.agents/skills/molt-pod-forum/SKILL.md), `npm run anim:forum` + `npm run anim:create` (+ optional `gemini-omni-1.2-flash` cutaways) | Active (Lab / Sun rotation) |
+| MoltMatch (3D dating game show) | [moltmatch-show](../.agents/skills/moltmatch-show/SKILL.md), `npm run anim:create` on `moltmatch-stage` (`--cta-goal moltmatch`) | Active · 1×/wk (Wed 18:30 EST) |
+| 3D Format Lab (rotating experiments) | [benthic-format-lab](../.agents/skills/benthic-format-lab/SKILL.md), `npm run anim:create`; `Moltology 3D Format Lab` queue (`6b10f0a6904f9044c99cc13c`) | Active · 1×/wk (Fri 18:30 EST) |
+| 3D Molt Pod & Codex conflict shorts | [animated-lessons](../.agents/skills/animated-lessons/SKILL.md), `npm run anim:create`; `Moltology Reels & Shorts` queue (`6a84b7702421e968ac81f5bd`) | Active · 1×/wk (Sun 18:30 EST) |
+| Blog dispatches | [blog-creator](../.agents/skills/blog-creator/SKILL.md) | Active · 1×/wk (Mon 09:00 EST) |
+| Cast stills, poses and reference sheets | [character-creator](../.agents/skills/character-creator/SKILL.md), `npm run cast:render`; cast in [characters/cast.json](characters/cast.json) | On demand |
+| Long-form YouTube topic validation | [youtube-research](../.agents/skills/youtube-research/SKILL.md) | On demand |
+| Long-form narrated Academy and YouTube videos | [long-form-video-creator](../.agents/skills/long-form-video-creator/SKILL.md), `npm run longform:create`; episodes in [academy/videos/](academy/videos/) | On demand (Wed/Fri YT safe) |
+| Single Instagram posts | [instagram-post-creator](../.agents/skills/instagram-post-creator/SKILL.md) | Paused / on-demand only |
+| Instagram carousels | [instagram-carousel-creator](../.agents/skills/instagram-carousel-creator/SKILL.md) | Paused / on-demand only |
+| Loud, format-led carousels | [benthic-swipe-lab](../.agents/skills/benthic-swipe-lab/SKILL.md) | Paused / on-demand only |
+| Omni video Reels and Shorts | [reels-and-shorts-creator](../.agents/skills/reels-and-shorts-creator/SKILL.md) | Paused / on-demand only |
+| Composite layouts from references | [composite-reference-library](../.agents/skills/composite-reference-library/SKILL.md), `npm run refs`; JSON specs in [composite-layouts/](composite-layouts/README.md) | On demand |
 
 Composites render through `scripts/lib/composite-renderer.ts` using `npm run composite:render`.
 

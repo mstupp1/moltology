@@ -176,26 +176,24 @@ page's structure; a title alone does not need its own card.
   retain their purpose-built identity compositions.
 
 `treatment="band"` is the page header band: the title card runs edge to edge across
-the top of the page panel (rounded to the panel's top corners on desktop, flush under
+the top of the page panel (flush with the panel's top edge on desktop, flush under
 the top bar on phones) with a `surface-2` fill and a `line-subtle` bottom divider, so it
 stands apart from the `surface-1` panel. Use it as the first element of every standard page
 (Academy, Certificates, Forum, Shop, Progress, Admin, Logic Atlas, Support, Settings, Search,
-Profile; Character uses `BandHeadingRow` in its own layout). On desktop the band's title row is `--hud-band-h` (4.5rem, twice
+Profile; Character uses the same band chrome with its tabs in the lead row). On desktop the band's title row is `--hud-band-h` (4.5rem, twice
 the 2.25rem row content `--hud-band-row`, padding `--hud-band-pad`) and the floating search pill is
 centred on it, so the title, actions and pill share one centre line. The pill
 and avatar medallion are solid, never see-through. Nothing in the title row may be
 taller than 2.25rem (`HudButton size="sm"`, one-line `BandStat`).
 
-One band, the same rows on every page:
+The standard title-led band uses these rows:
 
 1. The title and page actions share a row level with the desktop pill. Actions such as Forum's
-   New post or a few `BandStat` figures sit on the right. Character shows the same wallet, XP
-   and stage on all three tabs (`CharacterBand`); its Save and Discard sit on the character stage,
-   shown only while there are unsaved changes. `.hud-pill-clear`
+   New post or a few `BandStat` figures sit on the right. `.hud-pill-clear`
    reserves space where the pill reaches into the panel.
 2. Section tabs, when present, sit beneath the title on every screen size. Use `BandSectionNav`
    for sections with URLs and `HudTabs` for in-page state. Keep the area name as the title
-   across sections (Character on Customize, Shop and Progress). The tabs are the band's last row
+   across sections. The tabs are the band's last row
    and sit on its bottom border (the band has no bottom padding then).
 3. Optional description: one short line. `hideDescriptionOnPhone` drops it where the tabs
    and figures already say enough. On a band with section tabs it sits just under the band
@@ -204,9 +202,31 @@ One band, the same rows on every page:
    On a band with section tabs it also sits just under the band, with any `children`.
    Content such as cards, lists or forms always starts below the band.
 
+Character leads with Customize, Shop and Progress and keeps its page heading available to
+assistive technology. Its wallet, XP and stage sit beside the tabs or wrap below when space is
+tight. Save and Discard sit on the character stage while there are unsaved changes.
+
+Dashboard leads with stage, streak and alignment in the header band. Its next action sits
+beside Alignment or below the readouts when space is tight.
+
+Forum leads with the board filter and posting controls. A board uses its breadcrumb row
+to show the current board, and a thread keeps the post title below the breadcrumbs.
+
+Settings uses a shorter band with a compact heading and keeps controls in their sections.
+
+The Academy catalog opens with an illustrated classroom hero and links to certificates from the Courses section.
+The certificates index uses an Academy breadcrumb. Courses, lessons and tracks have their own titles
+and breadcrumbs.
+
+Your Profile leads with your portrait and name, with the section tabs below. The Overview
+keeps the rest of your profile details with its character sheet.
+
+Support leads with Contact support and links to the public changelog. Arcade opens with the
+newest game, its Play action and the member's best score when available.
+
 On phones section tabs scroll sideways when needed. Figures using `actionsBelowOnPhone`
 sit above the tabs.
-Pages that open with their own hero instead of a band (Dashboard, another member's profile)
+Pages that open with their own hero instead of a band (such as another member's profile)
 add `hud-page-hero-top` on the page and `hud-band-hero` on the hero, so the hero is the band:
 it starts at the panel's top edge and runs to its sides (on phones, to the screen edges).
 Codex builds the same band by hand on desktop (title, stage and position, reader actions).
@@ -214,9 +234,9 @@ Codex builds the same band by hand on desktop (title, stage and position, reader
 `actions` holds page-level commands or a short status summary. `toolbar` spans the
 full width below the heading and actions, for navigation or filters. Both wrap on
 small screens; do not force fixed header heights. Keep collection filters near
-their results and editor save actions accessible while scrolling. Admin status figures,
-section tabs and tool links all sit in the Admin band; Atlas filters and Store settings stay
-on solid cards below it.
+their results and editor save actions accessible while scrolling. Admin keeps its section tabs
+and Tools menu in the band. Covenant Watch shows the pending-flags count on its tab and carries
+Sessions and Health below the band. Atlas filters and Store settings stay on solid cards.
 
 Use one page heading. Keep descriptions brief, omit redundant eyebrows, and avoid
 repeating the page title as the first section heading. Oracle, lesson readers,
@@ -228,20 +248,20 @@ additional generic title banner.
 Every standard HUD page (everything except the full-screen Oracle) sits inside one
 see-through page panel drawn by `HudLayout`, so pages never add their own outer frame.
 
-- Desktop: `main` carries a `surface-1/[0.45]` scrim and a fluid side gutter
-  around the panel, `clamp(8px, 1vw, 24px)`. The page column (max 1632px) is the
-  panel: `surface-1/[0.68]`, `line-subtle` border, `rounded-panel`, 15px side
-  padding, so content tops out at 1600px. Every page shares this one width, so the
-  panel edges and pill never move between pages. Laptops are filled; only big
-  monitors get margins.
+- Desktop: the panel runs flush to the icon rail and the window edges, like a
+  tool's workspace (Linear, Vercel): no outer gutter, border, corners, shadow or
+  width cap. `main` carries a `surface-1/[0.45]` scrim and the panel adds
+  `surface-1/[0.68]` with 24px side padding. Every page shares this one width, so
+  the panel edges and pill never move between pages.
 - Page content picks its own width inside the panel. Grids and lists fill it, and
   use `auto-fill`/`minmax` columns (or add a column at `2xl`) rather than a fixed
-  count, so cards never balloon. Reading text (forum posts, Codex, lessons) caps
-  its line length itself; when a reading column sits beside a rail, let the rail
-  grow instead of leaving a gap between them. It grows with its content (`flex-1 shrink-0`), so
-  the frame reaches the bottom of long pages. The top-right pill straddles the
-  panel's top edge and sits in its 54px top padding, so content starts right below
-  the pill instead of under a reserved bar.
+  count, so cards never balloon. Reading pages cap their own column: a forum
+  post and its rail sit in one centred column (max 1240px), Codex caps its paper,
+  lessons cap their text. Wide images under a band cap their height (the forum
+  group photo stops at 540px tall) so the content below stays in view. It grows with its content (`flex-1 shrink-0`), so
+  the frame reaches the bottom of long pages. The top-right pill floats over the
+  panel's top-right corner (a zero-height sticky row) and is centred on the band's
+  title row, so content starts right below it instead of under a reserved bar.
 - Phone: the panel is full width with no inset or corners. Its `surface-1/[0.82]`
   tint sits in the background stack, matching the desktop panel's combined
   darkness (45% scrim under a 68% panel). No blur.

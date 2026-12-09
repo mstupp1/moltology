@@ -3,7 +3,9 @@ import { buildOmniPrompt, buildOmniRequest, extractOmniVideo, isOmniModel, DEFAU
 
 describe('isOmniModel', () => {
   it('routes Veo IDs to the legacy endpoint and everything else to Omni', () => {
+    expect(DEFAULT_VIDEO_MODEL).toBe('gemini-omni-1.2-flash')
     expect(isOmniModel(DEFAULT_VIDEO_MODEL)).toBe(true)
+    expect(isOmniModel('gemini-omni-1.2-flash')).toBe(true)
     expect(isOmniModel('gemini-omni-1.1-flash')).toBe(true)
     expect(isOmniModel('veo-3.1-fast-generate-preview')).toBe(false)
   })
@@ -22,9 +24,9 @@ describe('buildOmniPrompt', () => {
 
 describe('buildOmniRequest', () => {
   it('sends a plain string for text-to-video', () => {
-    const body = buildOmniRequest({ model: 'gemini-omni-1.1-flash', prompt: 'p', aspectRatio: '9:16' })
+    const body = buildOmniRequest({ model: 'gemini-omni-1.2-flash', prompt: 'p', aspectRatio: '9:16' })
     expect(body).toEqual({
-      model: 'gemini-omni-1.1-flash',
+      model: 'gemini-omni-1.2-flash',
       input: 'p',
       response_format: { type: 'video', aspect_ratio: '9:16', resolution: '720p' },
       background: true,
@@ -32,19 +34,26 @@ describe('buildOmniRequest', () => {
     })
   })
 
-  it('puts the start image before the prompt for image-to-video', () => {
+  it('puts the start image before the prompt for image-to-video and formats clamped response_format.duration', () => {
     const body = buildOmniRequest({
-      model: 'gemini-omni-1.1-flash',
+      model: 'gemini-omni-1.2-flash',
       prompt: 'p',
       aspectRatio: '16:9',
       resolution: '1080p',
+      durationSeconds: 4,
       image: { data: 'AAAA', mimeType: 'image/png' },
     })
     expect(body.input).toEqual([
       { type: 'image', data: 'AAAA', mime_type: 'image/png' },
       { type: 'text', text: 'p' },
     ])
-    expect(body.response_format).toEqual({ type: 'video', aspect_ratio: '16:9', resolution: '1080p' })
+    expect(body.response_format).toEqual({ type: 'video', aspect_ratio: '16:9', resolution: '1080p', duration: '4s' })
+
+    const minBody = buildOmniRequest({ model: 'gemini-omni-1.2-flash', prompt: 'p', aspectRatio: '9:16', durationSeconds: 2 })
+    expect((minBody.response_format as { duration?: string }).duration).toBe('3s')
+
+    const maxBody = buildOmniRequest({ model: 'gemini-omni-1.2-flash', prompt: 'p', aspectRatio: '9:16', durationSeconds: 20 })
+    expect((maxBody.response_format as { duration?: string }).duration).toBe('15s')
   })
 
   it('falls back to 9:16 for ratios Omni does not render', () => {

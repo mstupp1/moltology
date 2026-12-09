@@ -37,10 +37,11 @@ function termsOf(coupon: Stripe.Coupon): StoreCouponTerms {
  * Checks a code the shopper typed. Stripe enforces expiry and use limits again at checkout;
  * the store adds its own scope check and the once-per-email rule, since store customers are per order.
  */
-export async function resolveStorePromotion(input: { code: string; email: string; subtotalCents: number }, stripe = storeStripe()): Promise<StorePromotion> {
+export async function resolveStorePromotion(input: { code: string; email: string; subtotalCents: number }, stripe?: Stripe): Promise<StorePromotion> {
+  const client = stripe ?? (await storeStripe())
   const code = normalizeCouponCode(input.code)
   if (!/^[A-Z0-9_-]{3,32}$/.test(code)) throw new Error(STORE_COUPON_INVALID)
-  const { data } = await stripe.promotionCodes.list({ code, active: true, limit: 1, expand: ['data.promotion.coupon'] })
+  const { data } = await client.promotionCodes.list({ code, active: true, limit: 1, expand: ['data.promotion.coupon'] })
   const promotion = data[0]
   const coupon = promotion ? couponOf(promotion) : null
   if (!promotion || !coupon || !coupon.valid || promotion.metadata?.scope !== STORE_COUPON_SCOPE) throw new Error(STORE_COUPON_INVALID)
@@ -79,23 +80,25 @@ function toView(promotion: Stripe.PromotionCode): StoreCouponView | null {
 }
 
 /** Store codes only, newest first. Codes made for anything else in Stripe stay out of this list. */
-export async function listStoreCoupons(stripe = storeStripe()): Promise<StoreCouponView[]> {
-  const { data } = await stripe.promotionCodes.list({ limit: 100, expand: ['data.promotion.coupon'] })
+export async function listStoreCoupons(stripe?: Stripe): Promise<StoreCouponView[]> {
+  const client = stripe ?? (await storeStripe())
+  const { data } = await client.promotionCodes.list({ limit: 100, expand: ['data.promotion.coupon'] })
   return data.filter(p => p.metadata?.scope === STORE_COUPON_SCOPE).map(toView).filter((v): v is StoreCouponView => v !== null)
 }
 
-export async function createStoreCoupon(input: StoreCouponCreate, stripe = storeStripe()): Promise<StoreCouponView> {
-  const { data: taken } = await stripe.promotionCodes.list({ code: input.code, limit: 1 })
+export async function createStoreCoupon(input: StoreCouponCreate, stripe?: Stripe): Promise<StoreCouponView> {
+  const client = stripe ?? (await storeStripe())
+  const { data: taken } = await client.promotionCodes.list({ code: input.code, limit: 1 })
   if (taken.length) throw new Error('That code already exists in Stripe. Pick another.')
   const expiresAt = input.expiresAt ? couponExpiryTimestamp(input.expiresAt) : undefined
   if (expiresAt && expiresAt * 1000 <= Date.now()) throw new Error('Pick an expiry date in the future.')
-  const coupon = await stripe.coupons.create({
+  const coupon = await client.coupons.create({
     name: input.code,
     duration: 'once',
     ...(input.kind === 'percent' ? { percent_off: input.value } : { amount_off: input.value, currency: 'usd' }),
     metadata: { scope: STORE_COUPON_SCOPE },
   })
-  const promotion = await stripe.promotionCodes.create({
+  const promotion = await client.promotionCodes.create({
     promotion: { type: 'coupon', coupon: coupon.id },
     code: input.code,
     ...(expiresAt ? { expires_at: expiresAt } : {}),
@@ -109,8 +112,9 @@ export async function createStoreCoupon(input: StoreCouponCreate, stripe = store
   return view
 }
 
-export async function setStoreCouponActive(id: string, active: boolean, stripe = storeStripe()): Promise<void> {
-  const promotion = await stripe.promotionCodes.retrieve(id)
+export async function setStoreCouponActive(id: string, active: boolean, stripe?: Stripe): Promise<void> {
+  const client = stripe ?? (await storeStripe())
+  const promotion = await client.promotionCodes.retrieve(id)
   if (promotion.metadata?.scope !== STORE_COUPON_SCOPE) throw new Error('That code is not a store code.')
-  await stripe.promotionCodes.update(id, { active })
+  await client.promotionCodes.update(id, { active })
 }

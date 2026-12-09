@@ -22,7 +22,8 @@ Read before writing:
 - The [creative direction](../../../content/creative-direction.md) playbook: the Codex Lessons series, type scale and phone proof.
 - [references/lesson-format.md](references/lesson-format.md): every lesson field, shot, move, pose, reaction and gaze, with direction tips.
 - [The reels skill's production reference](../reels-and-shorts-creator/references/production.md) for the CTA, crop, caption and queue rules, which apply here unchanged.
-- `npm run social:continuity`: avoid the last three topics and hooks.
+- [Annual content calendar](../../../content/annual-content-calendar.md#3d-character-video-adaptations-3-dial-system): seasonal 3-dial rules and cast wardrobe personalities.
+- `npm run social:continuity`: avoid the last three topics and hooks AND read the live **Seasonal & 3D Wardrobe Brief**.
 
 ## 1. Pick the passage and the one idea
 
@@ -36,16 +37,24 @@ Pitch three hooks and shapes for the same idea (for example: claim then steps, m
 
 ## 3. Pick a format and cast
 
+Social slots (`Moltology Reels & Shorts`, Sun 18:30 EST; produced Sat 09:00 EST) perform best when characters argue or demonstrate a concrete workplace clash rather than lecturing solo. **Default to `Molt Pod` clips (`podcast-studio` + optional `monitorImage` or costumed guests) or 2-character comedy-conflict `Codex Lessons` (e.g., `moss` + `sol` friction)**; do not produce solo-host (`juno` alone) lecture shorts for automated social distribution.
+
+Check the **Seasonal & 3D Wardrobe Brief** printed by `npm run social:continuity` for the Sunday slot date:
+- Dress cast in seasonal `cast[].equipment` (`head` + `face` + `carapace`/`belt`) matching their personalities (`podcast-studio` routes studio headphones behind hats automatically).
+- Set `"setVariant"` on `podcast-studio` / `codex-study`, `"holidayOrEvent"`, and `"seasonalTreatment"` in `lesson.json`. If `social:continuity` flags `<set>@<variant>` as **missing**, generate/import/inspect/upload it once with `npm run anim:art -- <prompts|generate|import|upload> --set <set> --variant <variant>` and commit `content/animation/sets/manifest.json`.
+- Lean into timely Codex / Molt Pod themes (e.g., year-end obligations, holiday boundaries, rest amid crowded schedules) when natural, never inventing fake stats or breaking lore.
+
 | Format | Cast | Who speaks |
 | --- | --- | --- |
-| **Host lesson** | `juno` alone | The host, straight to camera |
-| **Ask the host** | `kit` + `juno` | The junior asks or admits the mistake, the host answers, the junior lands the payoff |
+| **Molt Pod clip (default)** | `juno` + `vera` at the desk, optional `center` guest | The hosts, to each other more than to camera; see [Molt Pod](#molt-pod) |
+| **Ask / Clash (Codex conflict)** | Two characters (e.g. `moss` + `sol`, `kit` + `juno`) | One defends the bad habit out loud, the other punctures it with the Codex rule and payoff |
 | **Nature doc** | One or two characters who never speak | `narrator` only: an off-screen voice describes what the characters do, and their poses and reactions carry the scene |
 | **Myth vs fact** | Two characters | One states the myth, the other corrects it; or the narrator calls each one |
+| **Host lesson (Academy / on-demand only)** | `juno` alone | The host, straight to camera (use only when explicitly requested or for Academy lessons) |
 
 Characters, their looks and their fixed Fish voices live in the shared content cast, `content/characters/cast.json` ([overview](../../../content/characters/README.md)); a lesson can name them by key, first name or alias (`juno`, `crab_juno_marsh`, the old `host-crab`). A character always uses its own voice so viewers learn who is who; the narrator (`speaker: "narrator"`) uses the reel narrator. Add a new cast member with the character-creator skill rather than restyling an existing one. Any of the eight can appear; pick by job (see creative direction's cast table). Keep a dialogue to two or three characters.
 
-Pick a set: `codex-study` (bookshelves, lamp, rug: Codex lessons), `reef-office` (round window, desk: work and routines), `open-water` (sea floor, kelp: what Moltology is, moltmaxxing). The set is built in 3D so the characters stand on it and cast shadows, and its painted art kit (see [Set art kits](#set-art-kits)) gives it a painted background and textured floor.
+Pick a set: `podcast-studio` (desk, broadcast mics, headphones: Molt Pod), `codex-study` (bookshelves, lamp, rug: Codex lessons), `reef-office` (round window, desk: work and routines), `open-water` (sea floor, kelp: what Moltology is, moltmaxxing), `reef-breakroom` (vending machine, coffee counter, cork board: office habits), `surface-window` (aquarium observation gallery looking into surface world: human-behavior comparisons), or `abyssal-court` (elevated judge bench: habit verdicts and disputes). Each set is built in 3D so the characters stand on it and cast shadows, and its painted art kit (see [Set art kits](#set-art-kits)) gives it a painted background and textured floor.
 
 ## 4. Write the scenes
 
@@ -57,7 +66,8 @@ A short is six to ten scenes (six for a solo host; a dialogue usually needs eigh
 - **Payoff late.** The doable action lands in scenes 3 to 5. The host demonstrates it with a pose or reaction.
 - **Ending.** Scene 6 gives one website invitation matching the destination, such as "Read the full passage at moltology.org" for a Codex lesson. No save, share, keyword or DM asks.
 - **Acting.** Characters gesture, nod and shift on their own from the voice timing ([Acting](references/lesson-format.md#acting)); don't script every beat. Hand-place a `gesture` only where a specific word needs a specific move, and set `acting: "none"` for a deliberate still moment. Poses and reactions stay hand-written.
-- **Direction.** Use at least four different shots across the six scenes, put a reaction on the word that carries a joke or the payoff, and cut (`"move": "cut"`) on a change of idea. A push-in suits the reveal of the idea; a pull-out suits the ending. Keep the host looking at the camera unless the line is about something else; in a dialogue, characters mostly look at each other (`"look": "other"`) and turn to camera for the line meant for the viewer.
+- **Start in frame.** Characters start **already in frame on their marks** by default (omit `from` on `cast[]`). Reserve off-stage `from` / `walk` entrances strictly for beats where an arrival itself has a clear narrative or comedic reason, and have any arriving character enter silently before speaking—never walk in while already talking.
+- **Direction & eye gaze.** Use at least four different shots across the six scenes, put a reaction on the word that carries a joke or the payoff, and cut (`"move": "cut"`) on a change of idea. A push-in suits the reveal of the idea; a pull-out suits the ending. Keep eye direction intentional (`"camera"`, `"other"`, or `<cast id>`, avoiding `"wander"`): the host looks at the camera unless reacting to something else; in a dialogue, characters look at each other (`"other"` or `<cast id>`) and turn to camera for the line meant for the viewer. Remember `"left"` and `"right"` are viewer-relative.
 
 Save the lesson as `tmp/anim-next/lesson.json` (format in the reference; `content/animation/examples/daily-shedding-routine.json` is a complete solo example and `nightly-molt-audit.json` a complete dialogue). Captions, first comment and YouTube copy follow the reels skill (STYLE_GUIDE section 4.3, at most three hashtags, a direct URL in the first comment).
 
@@ -85,15 +95,15 @@ npm run anim:create -- --lesson tmp/anim-next/lesson.json
 
 This voices each run of lines by one speaker as a take in that speaker's Fish voice (the narrator is `BOOK RECORD REGULAR`, `--voice` to change), joins the takes with a short pause, works out the cartoon mouth shape for every frame of each take with Rhubarb Lip Sync ([Lip sync](references/lesson-format.md#lip-sync); fetched once on first use) so only the speaker's mouth moves, adds the acting, rehearses for clipping (a hand-written clip stops the run), renders every frame at 1080x1920 in Chrome on the Mac's GPU, builds one clip per scene over the backdrop with the hook headline, and finishes with the shared reel compositor (subtitles, ambient music, watermark, outro). Takes are cached by their words and voice, so editing one line re-voices only that take; `--reuse-frames` skips the 3D render when only backdrops or the outro changed.
 
-Backdrops: each set's art kit (below) supplies the backdrop. For a one-off look, such as a moonlit study for a night topic, generate a 9:16 plate with the set's `plate` prompt as a starting point and set `backdrop` in the lesson; a scene can override it too. `--no-art` renders without the kit, for comparison.
+Backdrops: each set's art kit (below) supplies the backdrop. For a one-off look, such as a moonlit study for a night topic, generate a 9:16 plate with the set's `plate` prompt as a starting point (flat back wall parallel to camera, baseboard around 55–60% down, open empty floor in the bottom 40–45%, no narrow corridors or scale-breaking baseboard props) and set `backdrop` in the lesson (or `scene.backdrop` per scene—swapped in 3D). When `lesson.backdrop` or `scene.backdrop` is used without `floor`, the renderer omits the permanent set's floor disc so shadows land cleanly on the painted floor, and samples `'scene'` lighting from the plate. `--no-art` renders without the kit, for comparison.
 
 ## Set art kits
 
-Every set has a painted art kit, made with image generation and reused by every episode on that set so the look stays the same. The prompts live in `content/animation/sets/art.json`, one per image:
+Every set has a painted art kit, reused by every episode on that set so the look stays the same. Use the shared [native image provider order](../../../docs/assets-and-media.md#native-image-provider) for new kits and one-off backdrops. The prompts live in `content/animation/sets/art.json`, one per image:
 
 | Slot | What it is | How the renderer uses it |
 | --- | --- | --- |
-| `plate` | 9:16 painted background, empty floor in the lower third, nothing in the foreground | A card at the back of the 3D scene, so the camera moves past the painting, the floor and the cast together |
+| `plate` | 9:16 painted background, flat parallel back wall, empty floor in the bottom 40–45%, nothing in the foreground | A card at the back of the 3D scene, so the camera moves past the painting, the floor and the cast together |
 | `floor` | Square seamless texture | On the floor disc the cast stands on, fading into the painting |
 | `rug` | Square, a round rug seen from above | On the study rug |
 
@@ -102,7 +112,7 @@ Keep everything that is not a surface the cast touches in the painting. Nothing 
 The same steps work for any agent:
 
 1. `npm run anim:art -- prompts --set <set>` prints each prompt and the path to save it at (`tmp/anim-art/<set>/raw/<slot>.png`).
-2. Make each image and save it as PNG at that path. An agent with its own image generation tool (Codex) generates it directly. Any other agent runs `npm run anim:art -- generate --set <set>`, which asks the Codex CLI to draw each missing image (about 45 seconds each); `--only <slot> --force` redoes one.
+2. Generate and stage each image as a PNG at its printed path. If ChatGPT ImageGen is selected, `npm run anim:art -- generate --set <set>` is also available as a Codex-specific runner. With Antigravity, use its native tool and stage the returned files at the same paths.
 3. `npm run anim:art -- import --set <set>` fits each image to size, makes textures repeat without seams and keeps every image the right size. It writes `tmp/anim-art/<set>/sheet.jpg`.
 4. Look at the sheet. A plate needs an empty, calm floor and no characters or text; textures shown tiled 2×2 must not show a seam. Regenerate what fails, then import again.
 5. Render a short silent test (`--max-seconds 3 --frames-only` is enough to check the first frame) to see the kit with the cast in it. A fresh import in `tmp/anim-art/` is used before the stored kit, so a new kit can be tried first.
@@ -110,18 +120,34 @@ The same steps work for any agent:
 
 To change a set's look, edit its prompts in `art.json`, then repeat the steps. A new set needs prompts there and an entry in `src/lib/avatar3d/sets.ts`.
 
+## Molt Pod
+
+Molt Pod clips are highlights from a podcast that doesn't exist yet: the cast at a desk in the `podcast-studio` set, wearing studio headphones and talking into broadcast mics on boom arms. The set fits a mic to each speaker's mouth and headphones to every head on its own, whatever their size; nothing else to set up. Series rules live in [creative direction](../../../content/creative-direction.md) (Molt Pod row).
+
+- **Cast.** `juno` and `vera` host (marks `left` and `right`); a guest from the cast takes `center` in a three-person episode. Keep the hosts the same every episode so the show feels real.
+- **Shape.** 20 to 45 seconds, cut as if from a longer episode: open mid-conversation on the best line (that line is `hookHeadline`), one honest question, one real answer, a laugh or a turn, and the doable action said plainly. 50 to 90 words. No "welcome to the show" or intro; the cold open is the format.
+- **Show identity.** Never draw a floating top-left corner pill (`tag` is disallowed; the `podcast-studio` desk and mics carry the show identity), and still record `series: "Molt Pod"` with the next `episode` from `npm run social:continuity`.
+- **Shots.** Open on `two` (the desk, both hosts), cut to `close` or `medium` on whoever speaks, back to `two` for the laugh. Hosts mostly `look: "other"`; the line meant for the viewer turns to camera. Keep gestures small (`acting: "calm"` suits the listener), so claws stay above the desk.
+- **Costumed guests, `monitorImage`, `forumCard`, & `brollVideo` cutaways.** A guest can pitch in one of the benefit-page [costumes](../../../content/costumes.md) (the energy drink rep, the ledger advisor, the seminar author): take the pitch from `npm run costumes:brief -- --topic <slug>`, play it straight for two lines, then the hosts talk it back to the real practice. Paint an episode backdrop for the guest only if the joke needs it. Record `costume` and `benefit` in the draft. Costume outfits for the cast come later from the shop collections. When a point hits harder with a visual gag, chart, or illustrated exhibit (from [native image generation](../../../docs/assets-and-media.md#native-image-provider) or a blog dispatch), attach `scene.monitorImage: { path, label? }` on a spoken scene (`i > 0`) to show it inside the `podcast-studio` monitor while Juno and Vera debate underneath it. For forum-based episodes (`Molt Pod Forum`), use [molt-pod-forum](../molt-pod-forum/SKILL.md) with `npm run anim:forum`, `scene.forumCard`, and optional `scene.brollVideo` / `scene.monitorVideo` Gemini Omni 1.2 cutaways.
+- **Ending.** Either land on a crisp punchline/takeaway with `"outro": "none"` (recommended when a hard cut protects watch completion, keeping the URL in `firstComment`) or use a single matched website invitation and the standard outro.
+
+The studio's painted art kit is published in `content/animation/sets/manifest.json` and fetched automatically at render time.
+
 ## 7. Inspect and queue
 
-Before queueing, watch the final file once with sound on at phone size and run the playbook's phone proof on the stills in `checks/` (frame zero, mid-hook, last hook word, first body phrase, a later moment and the outro). Check that the right mouth moves with each voice and its shapes match the sounds (lips shut on M, B and P, a pucker on OO; if a line looks off, run `--mouth-check`, see [Mouth check](references/lesson-format.md#mouth-check)), no claw passes through anyone, the headline never overlaps the face, the subtitles never cover the eyes, and every reaction lands on its word.
+Before queueing, watch the final file once with sound on at phone size, check `tmp/anim-<id>/grounding.json`, and run the playbook's phone proof on the stills in `checks/` (every `scene-*.jpg`, plus `frame-zero`, `mid-hook`, `last-hook-word`, `first-body-phrase`, `later`, and `outro`). Check:
+- **Grounding Gate (every full-body `two`/`wide` scene):** (1) painted floor is clearly visible behind and above every standing character's heels (never feet over walls, doors, or baseboards); (2) crisp dark contact shadow sits directly under each foot; (3) no mismatched 3D floor disc or rug fogging across a custom `backdrop`; (4) cast brightness, exposure, and rim light match the room's color and mood.
+- **Sync, framing, presence & gaze:** cast start already in frame on `frame-zero` (unless a silent arrival is the point of the scene), every character's eyes look cleanly at the intended speaker, `<cast id>`, monitor, or camera across `checks/scene-*.jpg` (never wandering or staring into empty space), the right mouth moves with each voice and its shapes match the sounds (lips shut on M, B and P, a pucker on OO; if a line looks off, run `--mouth-check`, see [Mouth check](references/lesson-format.md#mouth-check)), no claw passes through anyone, the headline never overlaps the face, the subtitles never cover the eyes, and every reaction lands on its word.
 
-Queue the inspected file through the reel CLI, which archives to Google Drive, uploads to Zernio and records the ledgers:
+Queue the inspected file through the reel CLI into `Moltology Reels & Shorts` (`6a84b7702421e968ac81f5bd`, **Sun 18:30 EST**; produced Sat 09:00 EST), which archives to Google Drive, uploads to Zernio and records the ledgers:
 
 ```bash
 npm run reel:create -- --content-json tmp/anim-<id>/draft.json \
-  --custom-video tmp/anim-<id>/final.mp4 --mascot none --cta-goal codex --commit
+  --custom-video tmp/anim-<id>/final.mp4 --mascot none --cta-goal codex \
+  --queue-id 6a84b7702421e968ac81f5bd --commit
 ```
 
-Use the next queue slot; never `--publish-now` without an explicit request. Report the pitches, the final script and word count, the checks, the schedule and the voice cost.
+Use the next queue slot; never `--publish-now` without an explicit request. Deterministic `anim:create` drafts default to Instagram `isAiGenerated: false` and YouTube `containsSyntheticMedia: false` (stylized 3D animation; set those fields in the lesson JSON or pass `--ai-label` / `--youtube-synthetic-media` only if an episode includes photorealistic AI visuals). Report the pitches, the final script and word count, the checks, the schedule and the voice cost.
 
 ## Academy
 
@@ -129,4 +155,4 @@ A lesson that does well can also go on the Academy as a short video lesson: hand
 
 ## Not built yet
 
-Long-form episodes (16:9 chapters that cut into shorts), characters walking between marks, hand props and a branded intro sting. Long form needs a 16:9 compositor; ask before building it.
+Characters walking between marks, hand props and a branded intro sting. Long-form 16:9 videos are built: see [long-form-video-creator](../long-form-video-creator/SKILL.md), which renders cast scenes through `anim:create` as `format: "clip"`, `aspect: "16:9"` (a full Molt Pod episode would use it too).

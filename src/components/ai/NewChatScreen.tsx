@@ -1,7 +1,10 @@
 import React from 'react'
 import { ArrowUpRight, Pin, Shield, UserPlus } from 'lucide-react'
-import { BrandIcon3D } from '@/components/ui/BrandIcon3D'
 import { BenthicCTAButton } from '../hud/BenthicCTAButton'
+
+const LazyBrandIcon3D = React.lazy(() =>
+  import('@/components/ui/BrandIcon3D').then((m) => ({ default: m.BrandIcon3D }))
+)
 import { ORACLE_GUEST_LIMITS } from '@/lib/ai/usage-limits'
 import { LocalTime } from '@/components/ui/LocalTime'
 import { relativeTime } from '@/lib/forum-utils'
@@ -98,7 +101,7 @@ export const NewChatScreen: React.FC<NewChatScreenProps> = ({
   const ideaGroup = moreIdeas[Math.min(ideaTab, moreIdeas.length - 1)]
   const showIdeas = view === 'ideas' && Boolean(ideaGroup)
   // More ideas takes the whole space: recent chats step aside while it shows.
-  const showRecents = !showIdeas && recentChats.length > 0 && Boolean(onOpenChat)
+  const showRecents = recentChats.length > 0 && Boolean(onOpenChat)
   // Narrow panels trim suggestions while recents show, so the empty screen keeps its height.
   const visibleShortcuts = showRecents && !isCentered ? shortcuts.slice(0, 2) : shortcuts
   const focus = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow'
@@ -106,7 +109,9 @@ export const NewChatScreen: React.FC<NewChatScreenProps> = ({
 
   const greeting = (
     <div className={`flex flex-col gap-2 ${isCentered ? 'items-center text-center' : 'items-start'}`}>
-      <BrandIcon3D size={64} glow aria-hidden="true" />
+      <React.Suspense fallback={<div className="w-16 h-16" aria-hidden="true" />}>
+        <LazyBrandIcon3D size={64} glow aria-hidden="true" />
+      </React.Suspense>
       <h2 className="font-grotesk text-lg sm:text-xl font-semibold text-ink tracking-tight">
         Ask the Oracle
       </h2>
@@ -139,8 +144,9 @@ export const NewChatScreen: React.FC<NewChatScreenProps> = ({
     </div>
   )
 
-  const ideas = showIdeas && ideaGroup && (
-    <section aria-label="More ideas" className={`w-full flex flex-col gap-2 text-left ${fadeIn}`} data-testid="oracle-more-ideas">
+  // Every idea group sits in the same grid cell, so switching groups never changes the height.
+  const ideas = ideaGroup && (
+    <section aria-label="More ideas" className="w-full flex flex-col gap-2 text-left" data-testid="oracle-more-ideas">
       <div role="tablist" aria-label="Idea groups" className={`flex gap-1 overflow-x-auto no-scrollbar ${isCentered ? 'justify-center' : ''}`}>
         {moreIdeas.map((g, i) => (
           <button
@@ -157,28 +163,42 @@ export const NewChatScreen: React.FC<NewChatScreenProps> = ({
           </button>
         ))}
       </div>
-      <ul role="tabpanel" aria-label={ideaGroup.label} className="-mx-2 flex flex-col">
-        {ideaGroup.prompts.map((s) => (
-          <li key={s.label}>
-            <button
-              type="button"
-              disabled={disabled}
-              onClick={() => onSubmit({ text: s.prompt })}
-              className={`group w-full flex items-center justify-between gap-2 rounded-control px-2 py-2 text-left text-sm text-ink-body hover:text-ink hover:bg-surface-2 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${focus}`}
+      <div className="grid">
+        {moreIdeas.map((g) => {
+          const active = g.id === ideaGroup.id
+          return (
+            <ul
+              key={g.id}
+              role="tabpanel"
+              aria-label={g.label}
+              aria-hidden={!active || undefined}
+              inert={!active || undefined}
+              className={`[grid-area:1/1] -mx-2 flex flex-col ${active ? fadeIn : 'invisible'}`}
             >
-              <span className="min-w-0">{s.label}</span>
-              <ArrowUpRight className="w-3.5 h-3.5 text-ink-muted group-hover:text-cyan-glow shrink-0 transition-colors" aria-hidden="true" />
-            </button>
-          </li>
-        ))}
-      </ul>
+              {g.prompts.map((s) => (
+                <li key={s.label}>
+                  <button
+                    type="button"
+                    disabled={disabled}
+                    onClick={() => onSubmit({ text: s.prompt })}
+                    className={`group w-full flex items-center justify-between gap-2 rounded-control px-2 py-2 text-left text-sm text-ink-body hover:text-ink hover:bg-surface-2 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${focus}`}
+                  >
+                    <span className="min-w-0">{s.label}</span>
+                    <ArrowUpRight className="w-3.5 h-3.5 text-ink-muted group-hover:text-cyan-glow shrink-0 transition-colors" aria-hidden="true" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )
+        })}
+      </div>
     </section>
   )
 
   const chips = visibleShortcuts.length > 0 && (
     <ul
       aria-label="Suggested questions"
-      className={`${isCentered ? 'flex flex-wrap justify-center gap-2' : 'flex flex-col gap-1.5 w-full'} ${moreIdeas.length > 0 ? fadeIn : ''}`}
+      className={`${isCentered ? 'flex flex-wrap justify-center gap-2' : 'flex flex-col gap-1.5 w-full'}`}
     >
       {visibleShortcuts.map((s) => (
         <li key={s.label} className={isCentered ? '' : 'w-full'}>
@@ -196,22 +216,6 @@ export const NewChatScreen: React.FC<NewChatScreenProps> = ({
         </li>
       ))}
     </ul>
-  )
-
-  const body = ideas || chips
-  const suggestions = (viewSwitch || body) && (
-    <div
-      className="w-full flex flex-col gap-2"
-      onKeyDown={(e) => {
-        if (e.key === 'Escape' && view === 'ideas') {
-          e.stopPropagation()
-          setView('suggested')
-        }
-      }}
-    >
-      {viewSwitch}
-      {body}
-    </div>
   )
 
   const recents = showRecents && (
@@ -254,6 +258,56 @@ export const NewChatScreen: React.FC<NewChatScreenProps> = ({
     </section>
   )
 
+  // Suggested (picks + recent chats) and More ideas share one grid cell, so the spot always
+  // takes the taller view's height and switching never moves the greeting or prompt box.
+  const suggestedView = (
+    <div className={`w-full flex flex-col ${isCentered ? 'gap-6' : 'gap-5'}`}>
+      {isCentered ? (
+        <>
+          {chips}
+          {recents}
+        </>
+      ) : (
+        <>
+          {recents}
+          {chips}
+        </>
+      )}
+    </div>
+  )
+  const hasSuggested = Boolean(chips || recents)
+
+  const suggestions = viewSwitch && ideas ? (
+    <div
+      className="w-full flex flex-col gap-2"
+      onKeyDown={(e) => {
+        if (e.key === 'Escape' && view === 'ideas') {
+          e.stopPropagation()
+          setView('suggested')
+        }
+      }}
+    >
+      {viewSwitch}
+      <div className="grid w-full">
+        {[
+          { id: 'suggested', node: suggestedView, active: !showIdeas },
+          { id: 'ideas', node: ideas, active: showIdeas },
+        ].map(({ id, node, active }) => (
+          <div
+            key={id}
+            aria-hidden={!active || undefined}
+            inert={!active || undefined}
+            className={`[grid-area:1/1] w-full min-w-0 ${active ? fadeIn : 'invisible'}`}
+          >
+            {node}
+          </div>
+        ))}
+      </div>
+    </div>
+  ) : hasSuggested ? (
+    suggestedView
+  ) : null
+
   const guestBanner = isGuest && (
     <div className="p-3 bg-surface-1 hud-sheen border border-line-subtle rounded-card flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 w-full text-left">
       <div className="space-y-0.5">
@@ -272,9 +326,9 @@ export const NewChatScreen: React.FC<NewChatScreenProps> = ({
           onClick={onOpenAuthModal}
           className="shrink-0 w-full sm:w-auto !py-1 !px-3"
         >
-          <span className="eyebrow flex items-center justify-center gap-1.5">
+          <span className="flex items-center justify-center gap-1.5">
             <UserPlus className="w-3.5 h-3.5" />
-            <span>Sign Up</span>
+            <span>Sign up</span>
           </span>
         </BenthicCTAButton>
       )}
@@ -288,7 +342,6 @@ export const NewChatScreen: React.FC<NewChatScreenProps> = ({
           {greeting}
           {composer}
           {suggestions}
-          {recents}
           {guestBanner}
         </div>
       </div>
@@ -300,7 +353,6 @@ export const NewChatScreen: React.FC<NewChatScreenProps> = ({
     <div className={`flex flex-col justify-end min-h-full w-full px-4 pt-6 pb-4 font-sans ${className}`}>
       <div className="w-full flex flex-col gap-5">
         {greeting}
-        {recents}
         {suggestions}
         {guestBanner}
       </div>

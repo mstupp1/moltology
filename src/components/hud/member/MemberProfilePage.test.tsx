@@ -1,6 +1,6 @@
 import React from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemberProfilePage } from './MemberProfilePage'
 
 const mockNavigate = vi.fn()
@@ -21,9 +21,12 @@ vi.mock('@/lib/jwt', () => ({
 const mockGetPublicProfile = vi.fn()
 const mockGetMemberLoadout = vi.fn()
 
+const mockSendPoke = vi.fn()
+
 vi.mock('@/lib/server/api', () => ({
   getPublicProfileFn: (...args: any[]) => mockGetPublicProfile(...args),
   getMemberLoadoutFn: (...args: any[]) => mockGetMemberLoadout(...args),
+  sendPokeFn: (...args: any[]) => mockSendPoke(...args),
 }))
 
 const signedIn = {
@@ -42,6 +45,10 @@ vi.mock('@/hooks/useAuthSession', () => ({
 
 vi.mock('@/components/AuthModal', () => ({
   AuthModal: () => null,
+}))
+
+vi.mock('@/components/ui/ToastProvider', () => ({
+  useToast: () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }),
 }))
 
 vi.mock('./FriendRequestButton', () => ({
@@ -121,6 +128,30 @@ describe('MemberProfilePage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /build your own/i }))
     expect(mockNavigate).toHaveBeenCalledWith({ to: '/character' })
+  })
+
+  it('offers a poke, a poke back on your turn, and rests as Poked while waiting', async () => {
+    mockGetPublicProfile.mockResolvedValue({ ...claimedProfile, poke: { turn: 'none', lastAction: null, count: 0 } })
+    const { unmount } = render(<MemberProfilePage profileId="poke-none" />)
+    expect(await screen.findByRole('button', { name: 'Poke' })).toBeEnabled()
+    unmount()
+
+    mockGetPublicProfile.mockResolvedValue({ ...claimedProfile, poke: { turn: 'yourTurn', lastAction: 'pinch', count: 1 } })
+    const second = render(<MemberProfilePage profileId="poke-turn" />)
+    expect(await screen.findByRole('button', { name: 'Poke back' })).toBeEnabled()
+    second.unmount()
+
+    mockGetPublicProfile.mockResolvedValue({ ...claimedProfile, poke: { turn: 'waiting', lastAction: 'pinch', count: 1 } })
+    render(<MemberProfilePage profileId="poke-wait" />)
+    expect(await screen.findByRole('button', { name: /waiting for claw_lord to poke back/i })).toBeDisabled()
+  })
+
+  it('hides pokes from guests', async () => {
+    mockSession = guest
+    mockGetPublicProfile.mockResolvedValue({ ...claimedProfile, poke: { turn: 'none', lastAction: null, count: 0 } })
+    render(<MemberProfilePage profileId="poke-guest" />)
+    await screen.findByRole('heading', { name: 'claw_lord' })
+    expect(screen.queryByRole('button', { name: 'Poke' })).not.toBeInTheDocument()
   })
 
   it('shows a workspace ghost while the dossier hydrates', () => {
@@ -207,7 +238,8 @@ describe('MemberProfilePage', () => {
     await waitFor(() => {
       expect(screen.getByTestId('lobster-avatar-portrait')).toBeInTheDocument()
     })
-    expect(screen.queryByTestId('lobster-avatar-full-body')).toBeNull()
+    // The whole character sits in its own card beside the stats; the hero keeps the portrait.
+    expect(within(screen.getByTestId('member-character-card')).getByTestId('lobster-avatar-full-body')).toBeInTheDocument()
     expect(screen.getByTestId('lobster-avatar-portrait').querySelector('[data-renderer="3d"]')).not.toBeNull()
   })
 
@@ -224,7 +256,7 @@ describe('MemberProfilePage', () => {
     })
     expect(screen.queryByText(/no avatar/i)).toBeNull()
     await waitFor(() => {
-      expect(screen.getByTestId('lobster-avatar-silhouette')).toBeInTheDocument()
+      expect(within(screen.getByTestId('lobster-avatar-portrait')).getByTestId('lobster-avatar-silhouette')).toBeInTheDocument()
     })
     expect(screen.queryByTestId('lobster-avatar-inline-svg')).toBeNull()
   })

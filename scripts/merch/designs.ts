@@ -22,7 +22,7 @@ export interface MerchLayer {
 export interface MerchDesign {
   key: string
   /** What the mockup generator should call the blank. */
-  blank: 'mug' | 'tee' | 'hat' | 'deskMat' | 'hoodie' | 'tote'
+  blank: 'mug' | 'tee' | 'hat' | 'deskMat' | 'hoodie' | 'tote' | 'notebook' | 'beanie' | 'bottle' | 'crewneck'
   width: number
   height: number
   /** Solid wrap color, or null for a transparent print file. */
@@ -46,6 +46,26 @@ const face = (side: 'left' | 'right', source: MerchLayerSource, scale = 0.72): M
 })
 
 export const MERCH_DESIGNS: MerchDesign[] = [
+  {
+    key: 'beanie-moltology-v1', blank: 'beanie', width: 1500, height: 525, background: null,
+    layers: [{ source: { repo: `${KIT}/parts/icon.svg` }, cx: 0.5, cy: 0.5, maxWidth: 0.30, maxHeight: 0.78 }],
+  },
+  {
+    key: 'bottle-moltology-v1', blank: 'bottle', width: 2557, height: 1582, background: null,
+    layers: [{ source: { repo: `${KIT}/parts/icon.svg` }, cx: 0.5, cy: 0.5, maxWidth: 0.24, maxHeight: 0.36 }],
+  },
+  {
+    key: 'crewneck-moltology-v1', blank: 'crewneck', ...TEE, background: null,
+    // Wearer's left chest. Set vertically within the taller sweatshirt print area.
+    layers: [{ source: { repo: `${KIT}/parts/icon.svg` }, cx: 0.72, cy: 0.185, maxWidth: 0.22, maxHeight: 0.19 }],
+  },
+  {
+    key: 'notebook-moltology-v2', blank: 'notebook', width: 900, height: 1500, background: null,
+    layers: [
+      { source: { repo: `${KIT}/parts/icon.svg` }, cx: 0.5, cy: 0.35, maxWidth: 0.34, maxHeight: 0.22 },
+      { source: { repo: `${KIT}/parts/merch-v2/moltology-stacked-dark.svg` }, cx: 0.5, cy: 0.57, maxWidth: 0.91, maxHeight: 0.18 },
+    ],
+  },
   {
     key: 'hoodie-moltology-front-v1', blank: 'hoodie', width: 3600, height: 3600, background: null,
     // Wearer's left chest, about three inches wide on a twelve-inch print area.

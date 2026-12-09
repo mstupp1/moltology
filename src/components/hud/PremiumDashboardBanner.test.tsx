@@ -1,11 +1,10 @@
 import React from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import { PremiumBanner, PremiumDashboardBanner } from './PremiumDashboardBanner'
 import { useHiddenPageAccess } from '@/hooks/useHiddenPageAccess'
 import { useAuthSession } from '@/hooks/useAuthSession'
-import { getPremiumMembershipFn } from '@/lib/server/premium-api'
-import { getQueryClient } from '@/lib/query/client'
+import { useAccountProfile } from '@/hooks/useAccountProfile'
 
 vi.mock('@/hooks/useHiddenPageAccess', () => ({
   useHiddenPageAccess: vi.fn(),
@@ -15,12 +14,8 @@ vi.mock('@/hooks/useAuthSession', () => ({
   useAuthSession: vi.fn(),
 }))
 
-vi.mock('@/lib/jwt', () => ({
-  getAuthJWTToken: vi.fn().mockResolvedValue('token'),
-}))
-
-vi.mock('@/lib/server/premium-api', () => ({
-  getPremiumMembershipFn: vi.fn(),
+vi.mock('@/hooks/useAccountProfile', () => ({
+  useAccountProfile: vi.fn(),
 }))
 
 describe('Oracle MAX dashboard banner', () => {
@@ -41,38 +36,50 @@ describe('Oracle MAX dashboard banner', () => {
     expect(screen.getByRole('link', { name: 'View Oracle MAX' })).toHaveAttribute('href', '/max')
   })
 
-  it('shows the banner for free and lapsed admins and hides it for current premium', async () => {
+  it('shows the banner for free and lapsed admins and hides it for current premium', () => {
     vi.mocked(useHiddenPageAccess).mockReturnValue({ canView: true, pending: false })
 
-    vi.mocked(getPremiumMembershipFn).mockResolvedValue({ hasPurchasedPremium: false, isPremium: false })
+    vi.mocked(useAccountProfile).mockReturnValue({
+      profile: { hasPurchasedPremium: false, isPremium: false } as any,
+      isLoading: false,
+      refetch: vi.fn(),
+    })
     const free = render(<PremiumDashboardBanner />)
-    expect(await screen.findByTestId('premium-dashboard-banner')).toHaveTextContent(/monthly membership/i)
+    expect(screen.getByTestId('premium-dashboard-banner')).toHaveTextContent(/monthly membership/i)
     free.unmount()
-    getQueryClient().clear()
 
-    vi.mocked(getPremiumMembershipFn).mockResolvedValue({ hasPurchasedPremium: true, isPremium: false })
+    vi.mocked(useAccountProfile).mockReturnValue({
+      profile: { hasPurchasedPremium: true, isPremium: false } as any,
+      isLoading: false,
+      refetch: vi.fn(),
+    })
     const lapsed = render(<PremiumDashboardBanner />)
-    expect(await screen.findByTestId('premium-dashboard-banner')).toHaveTextContent(/not active/i)
+    expect(screen.getByTestId('premium-dashboard-banner')).toHaveTextContent(/not active/i)
     lapsed.unmount()
-    getQueryClient().clear()
 
-    vi.mocked(getPremiumMembershipFn).mockResolvedValue({ hasPurchasedPremium: true, isPremium: true })
+    vi.mocked(useAccountProfile).mockReturnValue({
+      profile: { hasPurchasedPremium: true, isPremium: true } as any,
+      isLoading: false,
+      refetch: vi.fn(),
+    })
     render(<PremiumDashboardBanner />)
-    await waitFor(() => expect(getPremiumMembershipFn).toHaveBeenCalledTimes(3))
     expect(screen.queryByTestId('premium-dashboard-banner')).not.toBeInTheDocument()
   })
 
-  it('hides the soft-launch banner from members', async () => {
+  it('hides the soft-launch banner from members', () => {
     vi.mocked(useHiddenPageAccess).mockReturnValue({ canView: false, pending: false })
     vi.mocked(useAuthSession).mockReturnValue({
       userId: 'member-1',
       user: { id: 'member-1', email: 'member@example.com', role: 'user' },
       isPending: false,
     } as never)
-    render(<PremiumDashboardBanner />)
-    await waitFor(() => {
-      expect(getPremiumMembershipFn).not.toHaveBeenCalled()
+    vi.mocked(useAccountProfile).mockReturnValue({
+      profile: { hasPurchasedPremium: false, isPremium: false } as any,
+      isLoading: false,
+      refetch: vi.fn(),
     })
+    render(<PremiumDashboardBanner />)
+    expect(useAccountProfile).toHaveBeenCalledWith(null)
     expect(screen.queryByTestId('premium-dashboard-banner')).not.toBeInTheDocument()
   })
 })

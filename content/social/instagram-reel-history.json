@@ -2568,6 +2568,652 @@
         "graduationStrategy": "SS_PERFORMANCE"
       },
       "createdAt": "2026-11-20T22:21:19.006Z"
+    },
+    {
+      "id": "reel-1795270281056",
+      "topic": "The Isolation Protocols (Codex SCR-031): close the door before you start instead of trying to ignore pings mid-work",
+      "hookHeadline": "If my phone buzzes while I work, I'll just ignore it.",
+      "holidayOrEvent": null,
+      "relatedBlogSlug": null,
+      "characterArc": "juno, bo (animated 3D cast)",
+      "narrationScript": "If my phone buzzes while I work, I'll just ignore it. That never works. Seeing the ping is already the interruption. What if someone has a real emergency? Pick who gets through before you start. Mute everything else. That's the Isolation Dome: one task, two hours, check pings on the timer. My inbox survives two hours without me? Most of it solves itself. Wait. That actually sounds nice. Read the Isolation Protocols at moltology.org.",
+      "series": "Codex Lessons",
+      "episode": 3,
+      "format": "animated-lesson",
+      "cast": [
+        "juno",
+        "bo"
+      ],
+      "loudness": 3,
+      "archivePath": "Social Archive/2026/11/reel-fe891148c6e0a814c5284327",
+      "zernioMediaUrls": [
+        "https://media.zernio.com/temp/1795270282317_3801d8d7a44ed3b3_01.mp4"
+      ],
+      "thumbnailUrl": null,
+      "s3ThumbKey": null,
+      "durationSeconds": 33.833333,
+      "status": "queued",
+      "scheduledFor": "2026-11-26T23:30:00.000Z",
+      "queueId": "6a84b7702421e968ac81f5bd",
+      "zernioInstagramPostId": "6b01a68d002593e7944ea5ba",
+      "zernioYouTubePostId": "6b01a68d002593e7944ea5ba",
+      "zernioPostId": "6b01a68d002593e7944ea5ba",
+      "zernioCommentId": null,
+      "isAiGenerated": true,
+      "firstComment": "The full passage: https://moltology.org/codex/scr-031",
+      "caption": "If your phone buzzes while you work, you will not just ignore it.\n\nSeeing the ping is already the interruption. Pick who gets through for real emergencies before you start, mute everything else, hold one task for two hours, and check the rest on the timer. Most of it solves itself.\n\nRead the Isolation Protocols at moltology.org.",
+      "hashtags": [
+        "#deepwork",
+        "#focus",
+        "#productivity"
+      ],
+      "ctaGoal": "codex",
+      "commentTriggerKeyword": "CODEX",
+      "commentTriggerUrl": "https://moltology.org/codex",
+      "trialParams": {
+        "graduationStrategy": "SS_PERFORMANCE"
+      },
+      "createdAt": "2026-11-21T14:11:27.392Z"
+    },
+    {
+      "id": "reel-1795722094118",
+      "topic": "Thanksgiving 2026 greeting: Bo wears the turkey suit so nobody eats him, won't share the pie because he's shellfish, then the cast waves Happy Thanksgiving. Shows the Harvest Table gear.",
+      "hookHeadline": "Bo came dressed as the turkey so nobody would eat him.",
+      "holidayOrEvent": null,
+      "relatedBlogSlug": null,
+      "characterArc": "juno, bo (animated 3D cast)",
+      "narrationScript": "Bo came dressed as the turkey so nobody would eat him. Nobody carves the guy in the costume. Basic strategy. Bo, you've been holding that pie for an hour. Can't share it. I'm shellfish. Every single year. Happy Thanksgiving from the whole reef!",
+      "series": "Holiday greetings",
+      "episode": 1,
+      "format": "animated-sketch",
+      "cast": [
+        "juno",
+        "bo"
+      ],
+      "loudness": 4,
+      "archivePath": "Social Archive/2026/11/reel-eef12caa7d744a4d854659df",
+      "zernioMediaUrls": [
+        "https://media.zernio.com/temp/1795722094518_60ffbeca74fbe7e8_01.mp4"
+      ],
+      "thumbnailUrl": null,
+      "s3ThumbKey": null,
+      "durationSeconds": 16.8,
+      "status": "published",
+      "scheduledFor": "2026-11-26T19:41:36.542Z",
+      "queueId": "6b00c2052c18af30956c81c9",
+      "zernioInstagramPostId": "6b088b706f112065b4c7b182",
+      "zernioYouTubePostId": "6b088b706f112065b4c7b182",
+      "zernioPostId": "6b088b706f112065b4c7b182",
+      "zernioCommentId": null,
+      "isAiGenerated": true,
+      "firstComment": "The Harvest Table gear is in the shop: https://moltology.org",
+      "caption": "Bo has a plan every year. It is always the turkey suit.\n\nHappy Thanksgiving from all of us.\n\n#Thanksgiving #CrabLogic #Moltology",
+      "hashtags": [
+        "#Thanksgiving",
+        "#CrabLogic",
+        "#Moltology"
+      ],
+      "ctaGoal": "homepage",
+      "commentTriggerKeyword": "INITIATE",
+      "commentTriggerUrl": "https://moltology.org",
+      "trialParams": {
+        "graduationStrategy": "SS_PERFORMANCE"
+      },
+      "createdAt": "2026-11-26T19:41:39.754Z"
+    },
+    {
+      "id": "reel-1795788750555",
+      "topic": "Crab Logic Ep. 2: Kit watches a human open the cold box three times; Nell explains lowering standards and Otto delivers the verdict",
+      "hookHeadline": "A human opened the cold box twice in ten seconds.",
+      "holidayOrEvent": null,
+      "relatedBlogSlug": null,
+      "characterArc": "nell, kit, otto (animated 3D cast)",
+      "narrationScript": "A human opened the cold box twice in ten seconds. Standard behavior. The first check is for food. Then what is the second check for? Lowering their standards until pickles count as dinner. Wait. He just opened it a third time. Shredded cheese. Respect.",
+      "series": "Crab Logic",
+      "episode": 2,
+      "format": "animated-sketch",
+      "cast": [
+        "nell",
+        "kit",
+        "otto"
+      ],
+      "stopper": "Glowing 2 a.m. open refrigerator behind three deadpan crustaceans as Kit reports the second check.",
+      "callback": "Continues Crab Logic's surface-human field observations after Ep. 1 (walking straight forward).",
+      "loudness": 4,
+      "archivePath": "Social Archive/2026/11/reel-ed14f41ece71038086300603",
+      "zernioMediaUrls": [
+        "https://media.zernio.com/temp/1795788751700_40d1575fd3d27d80_01.mp4"
+      ],
+      "thumbnailUrl": null,
+      "s3ThumbKey": null,
+      "durationSeconds": 16.3,
+      "status": "queued",
+      "scheduledFor": "2026-11-28T17:00:00.000Z",
+      "queueId": "6b00c2052c18af30956c81c9",
+      "zernioInstagramPostId": "6b098fd1baf2aac9a5456df1",
+      "zernioYouTubePostId": "6b098fd1baf2aac9a5456df1",
+      "zernioPostId": "6b098fd1baf2aac9a5456df1",
+      "zernioCommentId": null,
+      "isAiGenerated": true,
+      "firstComment": "More crustacean logic: https://moltology.org",
+      "caption": "The first check is for food. The third check is between you and the shredded cheese.\n\n#CrabLogic #CrustaceanHumor #Moltology",
+      "hashtags": [
+        "#CrabLogic",
+        "#CrustaceanHumor",
+        "#Moltology"
+      ],
+      "ctaGoal": "homepage",
+      "commentTriggerKeyword": "INITIATE",
+      "commentTriggerUrl": "https://moltology.org",
+      "trialParams": {
+        "graduationStrategy": "SS_PERFORMANCE"
+      },
+      "createdAt": "2026-11-27T14:12:35.015Z"
+    },
+    {
+      "id": "reel-1795837347941",
+      "topic": "Molt Pod Reacts Ep. 1: Juno and Vera react to Bryan Johnson's 110-degree heated eyelid protocol for screen use",
+      "hookHeadline": "This billionaire heats his eyelids to 110 degrees to keep scrolling.",
+      "holidayOrEvent": null,
+      "relatedBlogSlug": null,
+      "characterArc": "juno, vera (animated 3D cast)",
+      "narrationScript": "This billionaire heats his eyelids to 110 degrees to keep scrolling. One hundred and thirteen degrees. That is basically slow-poaching your face. To be fair, Vera, he says screens are ruining everyone's tear film. So his big protocol is putting the phone down? I have eyestalks, no eyelids, and negligible aging. Even I leave my phone in another room. Skip the 110-degree eye mask. Charge your phone in the kitchen tonight.",
+      "series": "Molt Pod Reacts",
+      "episode": 1,
+      "format": "molt-pod-reaction",
+      "cast": [
+        "juno",
+        "vera"
+      ],
+      "loudness": 4,
+      "archivePath": "Social Archive/2026/11/reel-62401c0533077a3076f0a630",
+      "zernioMediaUrls": [
+        "https://media.zernio.com/temp/1795837348283_8860d85bfa62a9f6_01.mp4"
+      ],
+      "thumbnailUrl": null,
+      "s3ThumbKey": null,
+      "durationSeconds": 45.533333,
+      "status": "published",
+      "scheduledFor": "2026-11-28T03:42:29.882Z",
+      "queueId": "6b0a417a494a7f556edd91b9",
+      "zernioInstagramPostId": "6b0a4da57d14a57f9a6aaec3",
+      "zernioYouTubePostId": "6b0a4da57d14a57f9a6aaec3",
+      "zernioPostId": "6b0a4da57d14a57f9a6aaec3",
+      "zernioCommentId": null,
+      "isAiGenerated": true,
+      "firstComment": "More crustacean logic: https://moltology.org",
+      "caption": "Slow-poaching your eyelids at 113 degrees instead of putting the phone in another room.\n\nJuno and Vera break down Bryan Johnson's recent screen-habit protocol.\n\n#MoltPod #ScreenTime #Moltology",
+      "hashtags": [
+        "#MoltPod",
+        "#ScreenTime",
+        "#Moltology"
+      ],
+      "ctaGoal": "homepage",
+      "commentTriggerKeyword": "INITIATE",
+      "commentTriggerUrl": "https://moltology.org",
+      "trialParams": {
+        "graduationStrategy": "SS_PERFORMANCE"
+      },
+      "createdAt": "2026-11-28T03:42:32.742Z"
+    },
+    {
+      "id": "reel-1795875087820",
+      "topic": "The Law of Ecdysis (Codex SCR-010): drop the stale obligation you most recently defended out loud before adding anything new",
+      "hookHeadline": "I'm adding three routines and dropping zero.",
+      "holidayOrEvent": null,
+      "relatedBlogSlug": null,
+      "characterArc": "moss, sol (animated 3D cast)",
+      "narrationScript": "I'm adding three routines and dropping zero. A crab does not renovate, Sol. Shells don't stretch. Even my side project from eleven months ago? Especially that one. Drop one old obligation before you add a new one. Fine. How do I even pick one? Pick the one you most recently defended out loud. Cancel it cleanly. Oh no. I defended that project yesterday. Read the Law of Ecdysis at moltology.org.",
+      "series": "Codex Lessons",
+      "episode": 4,
+      "format": "animated-lesson",
+      "cast": [
+        "moss",
+        "sol"
+      ],
+      "stopper": "Sol flexing proudly under a 7-word claim in the lamp-lit Codex study while elder Moss watches deadpan.",
+      "callback": "Continues Codex Lessons in codex-study after Ep. 3 (Isolation Protocols); shifts from ignoring pings to hoarding dead obligations.",
+      "loudness": 3,
+      "archivePath": "Social Archive/2026/11/reel-911083abbc9deeb9f9a6a05a",
+      "zernioMediaUrls": [
+        "https://media.zernio.com/temp/1795875089014_240f4fc906d87246_01.mp4"
+      ],
+      "thumbnailUrl": null,
+      "s3ThumbKey": null,
+      "durationSeconds": 35.466667,
+      "status": "queued",
+      "scheduledFor": "2026-11-29T23:30:00.000Z",
+      "queueId": "6a84b7702421e968ac81f5bd",
+      "zernioInstagramPostId": "6b0ae112a7d89c14e6b3cf72",
+      "zernioYouTubePostId": "6b0ae112a7d89c14e6b3cf72",
+      "zernioPostId": "6b0ae112a7d89c14e6b3cf72",
+      "zernioCommentId": null,
+      "isAiGenerated": true,
+      "firstComment": "The full passage: https://moltology.org/codex/scr-010",
+      "caption": "Adding three routines and dropping zero never works.\n\nA crab does not renovate. Before you pile on one more goal, pick the stale obligation or dead project you most recently defended out loud and cancel it cleanly.\n\nRead the Law of Ecdysis at moltology.org.",
+      "hashtags": [
+        "#habits",
+        "#focus",
+        "#productivity"
+      ],
+      "ctaGoal": "codex",
+      "commentTriggerKeyword": "CODEX",
+      "commentTriggerUrl": "https://moltology.org/codex",
+      "trialParams": {
+        "graduationStrategy": "SS_PERFORMANCE"
+      },
+      "createdAt": "2026-11-28T14:11:33.011Z"
+    },
+    {
+      "id": "reel-1796066506936",
+      "topic": "Molt Pod Reacts Ep. 2: Juno and Vera react to Andrew Huberman's light-meter phone app and 'socially appropriate skin' morning sunlight protocol on The Diary Of A CEO",
+      "hookHeadline": "Humans now use a phone app to measure if they went outside.",
+      "holidayOrEvent": null,
+      "relatedBlogSlug": null,
+      "characterArc": "juno, vera (animated 3D cast)",
+      "narrationScript": "Humans now use a phone app to measure if they went outside. A light meter app. Surface humans turned stepping onto a porch into homework. Last week it was heated eyelids, Vera. At least this one gets them off the couch. Wait. Listen to how far his sunlight protocol actually goes. We live four thousand meters down in pitch black and still wake up on time. Keep your shell on in the driveway. Delete the light meter. Drink your coffee by an open door and leave the phone inside.",
+      "series": "Molt Pod Reacts",
+      "episode": 2,
+      "format": "molt-pod-reaction",
+      "cast": [
+        "juno",
+        "vera"
+      ],
+      "stopper": "Juno and Vera at the podcast desk under a 12-word callout about using a phone app to measure going outside.",
+      "callback": "Juno directly references Episode 1's 110-degree heated eyelids ('Last week it was heated eyelids, Vera').",
+      "loudness": 4,
+      "archivePath": "Social Archive/2026/11/reel-03b75332763c9c6c8cde6f68",
+      "zernioMediaUrls": [
+        "https://media.zernio.com/temp/1796066508210_948297c38aa1f46f_01.mp4"
+      ],
+      "thumbnailUrl": null,
+      "s3ThumbKey": null,
+      "durationSeconds": 45.833333,
+      "status": "queued",
+      "scheduledFor": "2026-12-01T23:30:00.000Z",
+      "queueId": "6b0a417a494a7f556edd91b9",
+      "zernioInstagramPostId": "6b0dcccd8711f6422452f883",
+      "zernioYouTubePostId": "6b0dcccd8711f6422452f883",
+      "zernioPostId": "6b0dcccd8711f6422452f883",
+      "zernioCommentId": null,
+      "isAiGenerated": true,
+      "firstComment": "More crustacean logic: https://moltology.org",
+      "caption": "Surface humans brought a phone app outside to grade the morning sun.\n\nJuno and Vera break down Andrew Huberman's light-meter and sunlight protocol from The Diary Of A CEO.\n\n#MoltPod #MorningRoutine #Moltology",
+      "hashtags": [
+        "#MoltPod",
+        "#MorningRoutine",
+        "#Moltology"
+      ],
+      "ctaGoal": "homepage",
+      "commentTriggerKeyword": "INITIATE",
+      "commentTriggerUrl": "https://moltology.org",
+      "trialParams": {
+        "graduationStrategy": "SS_PERFORMANCE"
+      },
+      "createdAt": "2026-11-30T19:21:51.853Z"
+    },
+    {
+      "id": "reel-1796231832433",
+      "topic": "Tag a Christmas gift with the recipient's name before putting it away",
+      "hookHeadline": "Your gift bag has entered witness protection.",
+      "holidayOrEvent": null,
+      "relatedBlogSlug": null,
+      "characterArc": "Nell identifies a mystery gift",
+      "narrationScript": "Your gift bag has entered witness protection. The human tucks one Christmas gift into the closet. Three identical bags are already inside. By December, the candle has an alias and nobody remembers who it's for. Nell ties the recipient's name to the handle before the bag goes away. Case closed. Try the audit at moltology.org.",
+      "series": "Field Notes",
+      "episode": 2,
+      "format": "nature-documentary",
+      "loudness": 3,
+      "archivePath": "Social Archive/2026/12/reel-45740410adba02c8065768a2",
+      "zernioMediaUrls": [
+        "https://media.zernio.com/media/1796231833513_2346f9b08e354c62_01.mp4"
+      ],
+      "thumbnailUrl": null,
+      "s3ThumbKey": null,
+      "durationSeconds": 25.733008,
+      "status": "queued",
+      "scheduledFor": "2026-12-03T23:30:00.000Z",
+      "queueId": "6a84b7702421e968ac81f5bd",
+      "zernioInstagramPostId": "6b10529bc1140b07fa60a0af",
+      "zernioYouTubePostId": "6b10529bc1140b07fa60a0af",
+      "zernioPostId": "6b10529bc1140b07fa60a0af",
+      "zernioCommentId": null,
+      "isAiGenerated": true,
+      "firstComment": "https://moltology.org/quiz",
+      "caption": "Your gift bag has entered witness protection.\n\nFour identical bags. One missing name. Tie the recipient's name to the handle before you put the gift away.\n\nTry the audit at moltology.org.",
+      "hashtags": [
+        "#Moltology",
+        "#FieldNotes"
+      ],
+      "ctaGoal": "quiz",
+      "commentTriggerKeyword": "QUIZ",
+      "commentTriggerUrl": "https://moltology.org/quiz",
+      "trialParams": {
+        "graduationStrategy": "SS_PERFORMANCE"
+      },
+      "createdAt": "2026-12-02T17:17:17.327Z"
+    },
+    {
+      "id": "reel-1796325439776",
+      "topic": "Abyssal Court Ep. 1: Cora prosecutes a human for replying to a text inside their head and disappearing for four days; Bo defends nodding at the phone as a draft; Judge Otto rules guilty",
+      "hookHeadline": "The defendant replied to a text inside their head.",
+      "holidayOrEvent": null,
+      "relatedBlogSlug": null,
+      "characterArc": "otto, cora, bo (animated 3D cast)",
+      "narrationScript": "The defendant replied to a text inside their head. Then left their friend on read for four days. Your Honor, the reply was heartfelt. They just never pressed send. They did not even open the keyboard, Bo. Okay, but they nodded at the phone. That counts as a draft. Guilty. Maximum depth.",
+      "series": "Abyssal Court",
+      "episode": 1,
+      "format": "animated-sketch",
+      "cast": [
+        "otto",
+        "cora",
+        "bo"
+      ],
+      "stopper": "Judge Otto presiding center in Abyssal Court flanked by Cora and Bo under a 9-word courtroom charge, capped with a distressed crimson GUILTY. stamp overlay",
+      "loudness": 4,
+      "archivePath": "Social Archive/2026/12/reel-60063b1bc070b2d069ab7476",
+      "zernioMediaUrls": [
+        "https://media.zernio.com/temp/1796325441063_8e2e1cd3eb6de803_01.mp4"
+      ],
+      "thumbnailUrl": null,
+      "s3ThumbKey": null,
+      "durationSeconds": 17.166667,
+      "status": "queued",
+      "scheduledFor": "2026-12-04T23:30:00.000Z",
+      "queueId": "6b10f0a6904f9044c99cc13c",
+      "zernioInstagramPostId": "6b11c042944c0583ee144252",
+      "zernioYouTubePostId": "6b11c042944c0583ee144252",
+      "zernioPostId": "6b11c042944c0583ee144252",
+      "zernioCommentId": null,
+      "isAiGenerated": true,
+      "firstComment": "More crustacean logic: https://moltology.org",
+      "caption": "Replying to a text in your head does not count as sending it.\n\nBo insists nodding at the screen is a legal draft. Judge Otto disagreed. Guilty or innocent?\n\n#AbyssalCourt #CrabLogic #Moltology",
+      "hashtags": [
+        "#AbyssalCourt",
+        "#CrabLogic",
+        "#Moltology"
+      ],
+      "ctaGoal": "homepage",
+      "commentTriggerKeyword": "INITIATE",
+      "commentTriggerUrl": "https://moltology.org",
+      "trialParams": {
+        "graduationStrategy": "SS_PERFORMANCE"
+      },
+      "createdAt": "2026-12-03T19:17:23.979Z"
+    },
+    {
+      "id": "reel-1796411905288",
+      "topic": "Crab Logic Ep. 3: Sol throws away his whole skeleton after waving back at the wrong person; Maris validates it and both are horrified humans keep the same bones for eighty years",
+      "hookHeadline": "I threw away my whole skeleton.",
+      "holidayOrEvent": null,
+      "relatedBlogSlug": null,
+      "characterArc": "maris, sol (animated 3D cast)",
+      "narrationScript": "I threw away my whole skeleton. Tough week? No. Someone waved at the guy behind me, and I waved back. Fair. You cannot keep living in those bones. Surface humans keep the exact same skeleton for eighty years. With all the memories still inside it? Deeply unsettling.",
+      "series": "Crab Logic",
+      "episode": 3,
+      "format": "animated-sketch",
+      "cast": [
+        "maris",
+        "sol"
+      ],
+      "stopper": "Sol striding in empty-handed under 'I threw away my whole skeleton.' while hollow pale-orange shell plates sit in the hallway trash bin behind him.",
+      "callback": "Continues Crab Logic's deadpan surface-vs-crustacean comparisons after Ep. 1 (walking forward) and Ep. 2 (the cold box).",
+      "loudness": 4,
+      "archivePath": "Social Archive/2026/12/reel-7ff896ff2f481afac6413756",
+      "zernioMediaUrls": [
+        "https://media.zernio.com/temp/1796411906306_c1d539fbda907be0_01.mp4"
+      ],
+      "thumbnailUrl": null,
+      "s3ThumbKey": null,
+      "durationSeconds": 17.566667,
+      "status": "queued",
+      "scheduledFor": "2026-12-05T23:30:00.000Z",
+      "queueId": "6b00c2052c18af30956c81c9",
+      "zernioInstagramPostId": "6b131203dc15735e84211b83",
+      "zernioYouTubePostId": "6b131203dc15735e84211b83",
+      "zernioPostId": "6b131203dc15735e84211b83",
+      "zernioCommentId": null,
+      "isAiGenerated": true,
+      "firstComment": "More crustacean logic: https://moltology.org",
+      "caption": "You waved back at the guy behind you. The skeleton has to go.\n\nKeeping the same bones for eighty years is wild.\n\n#CrabLogic #CrustaceanHumor #Moltology",
+      "hashtags": [
+        "#CrabLogic",
+        "#CrustaceanHumor",
+        "#Moltology"
+      ],
+      "ctaGoal": "homepage",
+      "commentTriggerKeyword": "INITIATE",
+      "commentTriggerUrl": "https://moltology.org",
+      "trialParams": {
+        "graduationStrategy": "SS_PERFORMANCE"
+      },
+      "createdAt": "2026-12-04T19:18:30.116Z"
+    },
+    {
+      "id": "reel-1796479839899",
+      "topic": "Molt Pod Ep. 1: Vera puts Juno's chaotic 'Quick Morning List' on the studio monitor and breaks down Codex SCR-031 (Hold One Objective)",
+      "hookHeadline": "Vera put my to-do list on the studio monitor without asking.",
+      "holidayOrEvent": null,
+      "relatedBlogSlug": null,
+      "characterArc": "juno, vera (animated 3D cast)",
+      "narrationScript": "Vera put my to-do list on the studio monitor without asking. Number two says fix entire life. Number five is reorganize cables. They are in order! Everything on that pad is priority one. Juggling five jobs behind a closed door is still just noise. The Codex rule is simple. Pick one clear job for two hours. The rest waits. Fine. I am crossing off learn cello. You do not even own a cello.",
+      "series": "Molt Pod",
+      "episode": 1,
+      "format": "animated-lesson",
+      "cast": [
+        "juno",
+        "vera"
+      ],
+      "stopper": "Angry Juno and smug Vera at the podcast desk under a 12-word monitor-betrayal hook, followed immediately by a handwritten legal-pad exhibit ('2. FIX ENTIRE LIFE', '4. Learn cello??', 'ALL PRIORITY 1!!')",
+      "callback": "Launches the flagship Molt Pod series (Ep. 1) using the same Juno & Vera studio desk dynamic established in Molt Pod Reacts Ep. 1–2",
+      "loudness": 4,
+      "archivePath": "Social Archive/2026/12/reel-f81e5b500261a919972ab3e0",
+      "zernioMediaUrls": [
+        "https://media.zernio.com/temp/1796479841116_541167886c6d0dfc_01.mp4"
+      ],
+      "thumbnailUrl": null,
+      "s3ThumbKey": null,
+      "durationSeconds": 28.966667,
+      "status": "queued",
+      "scheduledFor": "2026-12-06T23:30:00.000Z",
+      "queueId": "6a84b7702421e968ac81f5bd",
+      "zernioInstagramPostId": "6b141b6296a47ee2f446a1f4",
+      "zernioYouTubePostId": "6b141b6296a47ee2f446a1f4",
+      "zernioPostId": "6b141b6296a47ee2f446a1f4",
+      "zernioCommentId": null,
+      "isAiGenerated": true,
+      "firstComment": "Read The Isolation Protocols (SCR-031): https://moltology.org/codex/scr-031",
+      "caption": "Vera put my to-do list on the studio monitor without asking.\n\nIf five things are priority one, nothing is. Pick one clear job for two hours and let the rest wait outside the door.\n\nRead The Isolation Protocols at moltology.org.",
+      "hashtags": [
+        "#MoltPod",
+        "#DeepWork",
+        "#Moltology"
+      ],
+      "ctaGoal": "codex",
+      "commentTriggerKeyword": "CODEX",
+      "commentTriggerUrl": "https://moltology.org/codex",
+      "trialParams": {
+        "graduationStrategy": "SS_PERFORMANCE"
+      },
+      "createdAt": "2026-12-05T14:10:45.110Z"
+    },
+    {
+      "id": "reel-1796585106517",
+      "topic": "Molt Pod Reacts Ep. 3: Juno and Vera react to Snazzy Labs recommending the $199 Tuneshine album-art display in his 2026 holiday gift guide",
+      "hookHeadline": "Humans pay $200 for album art screens.",
+      "holidayOrEvent": "Christmas (restrained)",
+      "relatedBlogSlug": null,
+      "characterArc": "juno, vera (animated 3D cast)",
+      "narrationScript": "Humans pay $200 for album art screens. Two hundred bucks to copy a picture already on your phone. Wait. Hear his verdict after trying it. He proved it's useless and kept it anyway. Half my shelf is shiny rocks. Let people buy pointless joy. Rocks are free. Two hundred bucks for a Spotify coaster is a crime.",
+      "series": "Molt Pod Reacts",
+      "episode": 3,
+      "format": "molt-pod-reaction",
+      "cast": [
+        "juno",
+        "vera"
+      ],
+      "loudness": 4,
+      "seasonalTreatment": "restrained",
+      "setVariant": "christmas",
+      "wardrobe": [
+        "dark-sunglasses",
+        "holly-scarf",
+        "santa-hat",
+        "snow-pom-beanie",
+        "snowflake-sweater",
+        "wire-reading-glasses"
+      ],
+      "archivePath": "Social Archive/2026/12/reel-9e7460808a96d5ba52712500",
+      "zernioMediaUrls": [
+        "https://media.zernio.com/temp/1796585107781_458ae9746ff35a4f_01.mp4"
+      ],
+      "thumbnailUrl": null,
+      "s3ThumbKey": null,
+      "durationSeconds": 33.866667,
+      "status": "queued",
+      "scheduledFor": "2026-12-07T23:30:00.000Z",
+      "queueId": "6b0a417a494a7f556edd91b9",
+      "zernioInstagramPostId": "6b15b6958c7518741879b466",
+      "zernioYouTubePostId": "6b15b6958c7518741879b466",
+      "zernioPostId": "6b15b6958c7518741879b466",
+      "zernioCommentId": null,
+      "isAiGenerated": false,
+      "containsSyntheticMedia": false,
+      "firstComment": "More crustacean logic: https://moltology.org",
+      "caption": "A $200 desk screen whose only job is showing the album cover already on your phone.\n\nJuno says let people buy pointless joy. Vera calls it a $200 Spotify coaster. Whose side are you on?\n\n#MoltPod #TechGifts #Moltology",
+      "hashtags": [
+        "#MoltPod",
+        "#TechGifts",
+        "#Moltology"
+      ],
+      "ctaGoal": "homepage",
+      "commentTriggerKeyword": "INITIATE",
+      "commentTriggerUrl": "https://moltology.org",
+      "trialParams": {
+        "graduationStrategy": "SS_PERFORMANCE"
+      },
+      "createdAt": "2026-12-06T19:25:12.845Z"
+    },
+    {
+      "id": "reel-1796671123374",
+      "topic": "Crab Logic Ep. 4: Kit reports humans dragging a dead tree indoors and wrapping it in electricity; Bo asks if they worship it and Moss delivers the verdict",
+      "hookHeadline": "Humans dragged a dead tree into their house.",
+      "holidayOrEvent": "Christmas (restrained)",
+      "relatedBlogSlug": null,
+      "characterArc": "moss, kit, bo (animated 3D cast)",
+      "narrationScript": "Humans dragged a dead tree into their house. For shelter? No. They gave it water so it dies slower. Then they wrapped the wet tree in electricity. Wait. Do they worship it? Until January second. Then they dump it on the curb. And they call us cold-blooded.",
+      "series": "Crab Logic",
+      "episode": 4,
+      "format": "animated-sketch",
+      "cast": [
+        "moss",
+        "kit",
+        "bo"
+      ],
+      "stopper": "Kit rushing into a festive underwater observation room beneath a glowing living-room pine tree while snowman-costumed Bo and bespectacled Moss stare on.",
+      "callback": "Continues Crab Logic's surface-human field observations after Ep. 2 (the cold box) and Ep. 3 (throwing away a skeleton).",
+      "loudness": 4,
+      "seasonalTreatment": "restrained",
+      "wardrobe": [
+        "brass-reading-glasses",
+        "cable-knit-sweater",
+        "holly-scarf",
+        "navy-pom-beanie",
+        "red-mittens",
+        "snow-pom-beanie",
+        "snowflake-sweater",
+        "snowman-suit",
+        "snowman-top-hat",
+        "wire-reading-glasses"
+      ],
+      "archivePath": "Social Archive/2026/12/reel-b3f8c4a0594aacc98a17358b",
+      "zernioMediaUrls": [
+        "https://media.zernio.com/temp/1796671124743_44f3aefb0c9d3062_01.mp4"
+      ],
+      "thumbnailUrl": null,
+      "s3ThumbKey": null,
+      "durationSeconds": 17.466667,
+      "status": "queued",
+      "scheduledFor": "2026-12-08T23:30:00.000Z",
+      "queueId": "6b00c2052c18af30956c81c9",
+      "zernioInstagramPostId": "6b170698a0ff3c61f411ce4d",
+      "zernioYouTubePostId": "6b170698a0ff3c61f411ce4d",
+      "zernioPostId": "6b170698a0ff3c61f411ce4d",
+      "zernioCommentId": null,
+      "isAiGenerated": false,
+      "containsSyntheticMedia": false,
+      "firstComment": "More crustacean logic: https://moltology.org",
+      "caption": "Watering a dead pine tree so it dies slower, then wrapping it in electricity.\n\nAnd surface humans call crabs weird.\n\n#CrabLogic #ChristmasHumor #Moltology",
+      "hashtags": [
+        "#CrabLogic",
+        "#ChristmasHumor",
+        "#Moltology"
+      ],
+      "ctaGoal": "homepage",
+      "commentTriggerKeyword": "INITIATE",
+      "commentTriggerUrl": "https://moltology.org",
+      "trialParams": {
+        "graduationStrategy": "SS_PERFORMANCE"
+      },
+      "createdAt": "2026-12-07T19:18:51.040Z"
+    },
+    {
+      "id": "reel-1796843691498",
+      "topic": "Molt Pod Reacts Ep. 4: Juno and Vera react to Technology Connections roasting blue LED Christmas lights as 'eye-searing monstrosities' that illuminate rooms 'like an underwater scene'",
+      "hookHeadline": "Humans are at war over blue Christmas lights.",
+      "holidayOrEvent": "Christmas (restrained)",
+      "relatedBlogSlug": null,
+      "characterArc": "juno, vera (animated 3D cast)",
+      "narrationScript": "Humans are at war over blue Christmas lights. He's right. Blue Christmas lights look like a dentist's office. Wait. Hear what he compares them to. An underwater scene? That's our living room. Blue is cozy. That's why I wore shades. Warm amber lights, or nothing. Hard pass. Team glowing aquarium all December.",
+      "series": "Molt Pod Reacts",
+      "episode": 4,
+      "format": "molt-pod-reaction",
+      "cast": [
+        "juno",
+        "vera"
+      ],
+      "loudness": 4,
+      "seasonalTreatment": "restrained",
+      "setVariant": "christmas",
+      "wardrobe": [
+        "berry-scarf",
+        "cable-knit-sweater",
+        "dark-sunglasses",
+        "evergreen-cape",
+        "navy-pom-beanie",
+        "santa-hat",
+        "wire-reading-glasses"
+      ],
+      "archivePath": "Social Archive/2026/12/reel-92bb336de451f23fd628514a",
+      "zernioMediaUrls": [
+        "https://media.zernio.com/temp/1796843692681_f524634d1b410174_01.mp4"
+      ],
+      "thumbnailUrl": null,
+      "s3ThumbKey": null,
+      "durationSeconds": 35.766667,
+      "status": "queued",
+      "scheduledFor": "2026-12-10T23:30:00.000Z",
+      "queueId": "6b0a417a494a7f556edd91b9",
+      "zernioInstagramPostId": "6b19a8ae48d477bd4eba5add",
+      "zernioYouTubePostId": "6b19a8ae48d477bd4eba5add",
+      "zernioPostId": "6b19a8ae48d477bd4eba5add",
+      "zernioCommentId": null,
+      "isAiGenerated": false,
+      "containsSyntheticMedia": false,
+      "firstComment": "More crustacean logic: https://moltology.org",
+      "caption": "Calling blue LED Christmas lights an underwater scene in front of two crustaceans.\n\nVera says warm amber or nothing. Juno is team glowing aquarium all December. Whose side are you on?\n\n#MoltPod #ChristmasLights #Moltology",
+      "hashtags": [
+        "#MoltPod",
+        "#ChristmasLights",
+        "#Moltology"
+      ],
+      "ctaGoal": "homepage",
+      "commentTriggerKeyword": "INITIATE",
+      "commentTriggerUrl": "https://moltology.org",
+      "trialParams": {
+        "graduationStrategy": "SS_PERFORMANCE"
+      },
+      "createdAt": "2026-12-09T19:14:57.149Z"
     }
   ]
 }

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import React, { Suspense, lazy, useState, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { useModalPanelFocus } from '@/hooks/useModalPanelFocus'
 import { useNavigate, useLocation, useRouter } from '@tanstack/react-router'
@@ -9,6 +9,7 @@ import {
   Scroll,
   Shell,
   MessagesSquare,
+  Gamepad2,
   LifeBuoy,
   Sparkles,
   ChevronRight,
@@ -23,8 +24,11 @@ import { useAccountProfile } from '@/hooks/useAccountProfile'
 import { parseLobsterAvatarConfig } from '@/lib/lobster-avatar'
 import { useAuthSession } from '@/hooks/useAuthSession'
 import { usePendingFriendRequests } from '@/hooks/usePendingFriendRequests'
-import { AuthModal } from '../AuthModal'
 import { usePremiumMembership } from '@/hooks/usePremiumMembership'
+
+const LazyAuthModal = lazy(() =>
+  import('../AuthModal').then((m) => ({ default: m.AuthModal }))
+)
 import { ChromaElement, HeaderBrand } from '../ui'
 import { getEffectiveRole, isAdmin } from '../../lib/permissions'
 import { isHiddenPagePath } from '../../lib/hidden-pages'
@@ -47,7 +51,7 @@ import { SUPPORT_PAGE_COPY } from '@/lib/support-tickets'
  * The Oracle is not a page tab: it sits in the middle of the bar as the synaptic core.
  */
 const MOBILE_TAB_IDS = ['hub', 'character', 'forum']
-const MOBILE_MORE_IDS = ['codex', 'academy']
+const MOBILE_MORE_IDS = ['codex', 'academy', 'arcade']
 
 const GUEST_LOCKED_PATHS = new Set(['/member', '/profile'])
 
@@ -245,6 +249,7 @@ export const HUDSidebar: React.FC<HUDSidebarProps> = ({
         { id: 'codex', label: 'Codex', shortLabel: 'Codex', icon: Scroll, path: '/codex' },
         { id: 'academy', label: 'Academy', shortLabel: 'Academy', icon: BookOpen, path: '/academy' },
         { id: 'forum', label: 'Forum', shortLabel: 'Forum', icon: MessagesSquare, path: '/forum' },
+        { id: 'arcade', label: 'Arcade', shortLabel: 'Arcade', icon: Gamepad2, path: '/arcade' },
       ],
     },
   ]
@@ -570,11 +575,15 @@ export const HUDSidebar: React.FC<HUDSidebarProps> = ({
 
   return (
     <>
-      <AuthModal
-        isOpen={isAuthModalOpen}
-        onClose={() => setIsAuthModalOpen(false)}
-        onSuccess={() => navigate({ to: '/dashboard' })}
-      />
+      {isAuthModalOpen && (
+        <Suspense fallback={null}>
+          <LazyAuthModal
+            isOpen={isAuthModalOpen}
+            onClose={() => setIsAuthModalOpen(false)}
+            onSuccess={() => navigate({ to: '/dashboard' })}
+          />
+        </Suspense>
+      )}
 
       {/* Main Desktop Sidebar Container / Mobile Trigger Bar */}
       <aside

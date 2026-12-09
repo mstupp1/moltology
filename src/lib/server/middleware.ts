@@ -121,13 +121,15 @@ export const authMiddleware = createMiddleware().server(async ({ request, next, 
  * Injects user payload if a valid JWT is present; otherwise uses the default owner db.
  */
 export const optionalAuthMiddleware = createMiddleware().server(async ({ request, next, data }: any) => {
+  const { getDb } = await import('../../db')
+  const clientIp = extractClientIp(request)
+  if (data?.publicOnly === true) {
+    return next({ context: { user: null, token: null, db: getDb(), clientIp } })
+  }
   const headerToken = extractAuthToken(request)
   const dataToken = typeof data?.token === 'string' && looksLikeJwt(data.token) ? data.token : null
   const token = headerToken || dataToken
-  const { getDb } = await import('../../db')
   let ctx: { user: any; token: string | null; db: any; clientIp: string | null }
-
-  const clientIp = extractClientIp(request)
 
   const sessionUser = () =>
     hasBetterAuthSessionCookie(request) ? resolveSessionUser(request) : Promise.resolve(null)

@@ -61,9 +61,10 @@ export async function generatePrintfulMockups(client: PrintfulClient, products: 
       const back = key.endsWith('-back.jpg')
       const result = results.find(item => item.variant_ids.includes(blank.id) && (back ? item.placement === 'back' : item.placement !== 'back'))
       if (!result) throw new Error(`No Printful mockup for ${product.slug}: ${variant.title}.`)
-      const url = product.category === 'Mugs' && index === 0
-        ? result.extra?.find(extra => extra.title === 'Handle on Left')?.url ?? result.mockup_url
-        : result.mockup_url
+      // Some Flat mockups return a back photo first even when the print placement is front.
+      const view = product.category === 'Mugs' ? (index === 0 ? 'Handle on Left' : undefined) : back ? 'Back' : 'Front'
+      const alternate = view ? result.extra?.find(extra => extra.title === view || extra.option === view) : undefined
+      const url = alternate?.url ?? result.mockup_url
       const response = await fetch(url, { signal: AbortSignal.timeout(30_000) })
       if (!response.ok) throw new Error(`Printful mockup download failed (${response.status}); task record preserved.`)
       const target = path.join(mockupDir, path.basename(key))

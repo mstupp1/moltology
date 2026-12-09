@@ -14,6 +14,7 @@ import { installShowcase, showcaseNow, SHOWCASE_USER_ID } from './lib/mockup-sho
 import { createCanvas, loadImage } from '@napi-rs/canvas'
 import { ORACLE_CORE_INTRO_KEY } from '../src/lib/ai/oracle-core-intro'
 import { needsEmailRefresh } from './build-email-feature-images.mjs'
+import { signInWithDevPassword } from './lib/dev-password-sign-in'
 
 const PORT = 3019
 const BASE_URL = `http://127.0.0.1:${PORT}`
@@ -197,13 +198,8 @@ async function main() {
         const page = await context.newPage()
         if (credentials) {
           await context.addInitScript((id) => localStorage.setItem(`moltology:welcomed:${id}`, '1'), credentials.userId)
-          await page.goto(new URL('/login', baseUrl).href, { waitUntil: 'domcontentloaded' })
-          await page.getByLabel('Email Address', { exact: true }).fill(credentials.email)
-          await page.getByLabel('Password', { exact: true }).fill(credentials.password)
-          const signIn = page.waitForResponse((response) => response.url().includes('/api/auth/sign-in/email'))
-          await page.locator('form button[type="submit"]').click()
-          const response = await signIn
-          if (!response.ok() || (await response.json()).user?.id !== credentials.userId) throw new Error('Development sign-in failed or returned the wrong account.')
+          const response = await signInWithDevPassword(page, baseUrl, credentials)
+          if (!response.ok || response.user?.id !== credentials.userId) throw new Error('Development sign-in failed or returned the wrong account.')
         }
         // Restricted environments can't reach third-party image hosts (old seed avatars). Failing
         // those fast lets components show their own fallback instead of a broken image.

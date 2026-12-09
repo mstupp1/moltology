@@ -23,14 +23,17 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three'
-import type { Object3D } from 'three'
+import type { Material, MeshStandardMaterial, Object3D, Texture } from 'three'
 import type { AvatarPose } from '../avatar/traits'
 import { buildCharacter, type Character3D } from './character'
-import { bakedLightTexture } from './stage-light'
+import { bakedLightTexture, KEY_WITH_PANELS, type SceneLightHint, type StageLighting } from './stage-light'
 import type { BakeOptions } from './bake'
 import { lookChange, type Avatar3DLook } from './look'
 import { withLoftDetail } from './loft'
-import type { Reaction } from './motion'
+import { REACTION_SECONDS, type Reaction } from './motion'
+import { createSpinFx, type SpinFx } from './spin-fx'
+import { createSpinTracker, NORMAL_DECAY, SPIN_JOY_DECAY, spinJoyVelocity } from './spin-physics'
+import { playSpinWhoosh, unlockSpinSound } from './spin-sound'
 
 export interface StageOptions {
   /** Hold still: no breathing, blinking or drift. */
@@ -51,9 +54,12 @@ export interface StageOptions {
   /**
    * `studio` (default) is even, soft light for stills. `cinematic` is for the live full-body view:
    * a darker fill, a cyan rim on one edge and a pink kicker on the other (the glass portrait's
-   * colours), and a faint glowing ring on the floor. All but the key light are baked (stage-light.ts).
+   * colours), and a faint glowing ring on the floor. `scene` matches scripted backdrop scenes.
+   * All but the key light are baked (stage-light.ts).
    */
-  lighting?: 'studio' | 'cinematic'
+  lighting?: StageLighting
+  /** Optional backdrop-sampled lighting hint used when `lighting` is `'scene'`. */
+  sceneLight?: SceneLightHint
   /**
    * `low` is for phones and weaker machines: a lower pixel ratio, no cast shadow on a live stage
    * (stills keep a small one), a quicker bake and coarser meshes. Either way the stage lowers its own resolution if frames run slow.
@@ -84,6 +90,20 @@ export interface Stage {
   focus: (slot: string | null, zoom?: number) => void
   /** Play a short reaction (a flinch, a claw snap, trying on gear, a celebration). */
   react: (kind: Reaction, side?: 1 | -1) => void
+  /** Swim in place over the current pose (Character3D.setSwim), and take one stroke. */
+  setSwim: (on: boolean) => void
+  stroke: () => void
+  /** Run, duck, leap, land and tumble over the current pose (Character3D.setRun and friends). */
+  setRun: (on: boolean, pace?: number) => void
+  setDuck: (on: boolean) => void
+  leap: () => void
+  land: () => void
+  tumble: () => void
+  /** Bounce off something and flail while falling (Character3D.bounce and setFall). */
+  bounce: (strength?: number) => void
+  setFall: (on: boolean) => void
+  /** Hit something overhead (Character3D.bonk). */
+  bonk: () => void
   /** Zoom (1 is the whole figure) and tilt back to where they started. */
   resetView: () => void
   /**
@@ -105,6 +125,14 @@ export interface Stage {
   member: (index: number) => Character3D | null
   /** Turn one cast member (radians, 0 faces the viewer). */
   setMemberYaw: (index: number, yaw: number) => void
+  /** Move one cast member along the floor (world units), as when it walks to a new mark. */
+  setMemberPosition: (index: number, x: number, z: number) => void
+  /**
+   * Camera life for scripted animation: `handheld` is a slow drift so a held shot never looks
+   * locked off (0 none, 1 subtle); `shake` jolts the camera by that much and it dies away in
+   * about half a second (1 a punchline hit, 2 a crash).
+   */
+  setCameraLife: (life: { handheld?: number; shake?: number }) => void
   /** Set dressing for scripted animation: replaces the last props (which are freed). Null clears. */
   setProps: (props: Object3D | null) => void
   /** Switch a manual stage between the whole figure and the head-and-shoulders framing. */
@@ -171,10 +199,48 @@ function contactShadowTexture(): CanvasTexture {
   return new CanvasTexture(canvas)
 }
 
+function footShadowTexture(): CanvasTexture {
+  const size = 128
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = size
+  const ctx = canvas.getContext('2d')!
+  const g = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2)
+  g.addColorStop(0, 'rgba(0,0,0,0.85)')
+  g.addColorStop(0.32, 'rgba(0,0,0,0.58)')
+  g.addColorStop(0.65, 'rgba(0,0,0,0.18)')
+  g.addColorStop(1, 'rgba(0,0,0,0)')
+  ctx.fillStyle = g
+  ctx.fillRect(0, 0, size, size)
+  return new CanvasTexture(canvas)
+}
+
+/** Shared home camera math so the stage and automated grounding checks stay in lockstep. */
+export function homeFraming(characterHeight: number, aspect: number, fovDeg = 26) {
+  const tall = characterHeight + 0.62
+  const wide = 2.3
+  const vfov = (fovDeg * Math.PI) / 180
+  const distTall = tall / 2 / Math.tan(vfov / 2)
+  const distWide = wide / 2 / (Math.tan(vfov / 2) * Math.max(aspect, 1e-4))
+  const dist = Math.max(distTall, distWide) * 1.06
+  const centre = tall / 2 - 0.06
+  return { dist, centre, positionY: centre + 0.18, lookY: centre }
+}
+
 const ZOOM_MAX = 2.4
 const TILT_MIN = -0.12
 const TILT_MAX = 0.6
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x))
+
+/**
+ * Dither every material under `root`: a few levels of noise below one 8-bit step, so the dark
+ * gradients (floor glow, halo, shaded coats) do not show bands. Must run before first draw.
+ */
+function dither(root: Object3D): void {
+  root.traverse((node) => {
+    const material = (node as Mesh).material as Material | Material[] | undefined
+    for (const m of Array.isArray(material) ? material : material ? [material] : []) m.dithering = true
+  })
+}
 
 export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {}): Stage {
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: options.preserveDrawingBuffer })
@@ -186,45 +252,114 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   renderer.toneMappingExposure = 1.05
   // A live character on a phone goes without the cast shadow: the baked creases and the soft
   // blob under its feet carry the depth, and the shadow map was the heaviest part of a frame.
-  renderer.shadowMap.enabled = options.shadows ?? !(low && !options.manual)
+  const shadowsEnabled = options.shadows ?? !(low && !options.manual)
+  renderer.shadowMap.enabled = shadowsEnabled
   renderer.shadowMap.type = VSMShadowMap
   renderer.setClearColor(0x000000, 0)
 
   const scene = new Scene()
-  const cinematic = options.lighting === 'cinematic'
+  const lighting = options.lighting ?? 'studio'
+  const cinematic = lighting === 'cinematic'
+  const sceneMode = lighting === 'scene'
   // The soft lights (sky and floor bounce, fill, rim and kicker) are baked into one environment
   // picture (stage-light.ts), so only the key light is worked out live.
   const pmrem = new PMREMGenerator(renderer)
-  const baked = bakedLightTexture(cinematic ? 'cinematic' : 'studio')
+  const baked = bakedLightTexture(lighting, options.sceneLight)
   const env = pmrem.fromEquirectangular(baked)
   baked.dispose()
   pmrem.dispose()
   scene.environment = env.texture
+  if (sceneMode) renderer.toneMappingExposure = options.sceneLight?.exposure ?? 0.96
 
   const camera = new PerspectiveCamera(26, 1, 0.1, 50)
 
-  const key = new DirectionalLight(0xfff4e8, cinematic ? 3 : 3.2)
+  const key = new DirectionalLight(
+    sceneMode ? (options.sceneLight?.key ?? 0xfff5ea) : 0xfff4e8,
+    (sceneMode ? 2.65 : cinematic ? 3 : 3.2) * KEY_WITH_PANELS,
+  )
   key.position.set(2.2, 3.4, 4.4)
   key.castShadow = true
-  key.shadow.mapSize.set(low ? 512 : 1024, low ? 512 : 1024)
-  key.shadow.camera.left = key.shadow.camera.bottom = -1.7
-  key.shadow.camera.right = key.shadow.camera.top = 1.7
+  const shadowSize = low ? 512 : options.manual ? 2048 : 1024
+  key.shadow.mapSize.set(shadowSize, shadowSize)
+  key.shadow.camera.left = key.shadow.camera.bottom = -3.0
+  key.shadow.camera.right = key.shadow.camera.top = 3.0
   key.shadow.camera.near = 1
   key.shadow.camera.far = 12
   key.shadow.bias = -0.0004
   key.shadow.normalBias = 0.012
-  key.shadow.radius = 7
+  key.shadow.radius = 4.5
   key.shadow.blurSamples = low ? 8 : 16
   key.target.position.set(0, 1, 0)
   scene.add(key, key.target)
 
-  const ground = new Mesh(new PlaneGeometry(8, 8), new ShadowMaterial({ opacity: 0.26 }))
+  const groundMaterial = new ShadowMaterial({ opacity: 0.44 })
+  groundMaterial.depthWrite = false
+  const ground = new Mesh(new PlaneGeometry(8, 8), groundMaterial)
   ground.rotation.x = -Math.PI / 2
+  ground.position.y = 0.0015
+  ground.renderOrder = -1
   ground.receiveShadow = true
   const blobTexture = contactShadowTexture()
-  const blob = new Mesh(new PlaneGeometry(1.9, 1.3), new MeshBasicMaterial({ map: blobTexture, transparent: true, depthWrite: false, opacity: 0.7 }))
+  const blobBaseOpacity = shadowsEnabled ? 0.42 : 0.7
+  const blob = new Mesh(
+    new PlaneGeometry(1.9, 1.3),
+    new MeshBasicMaterial({ map: blobTexture, transparent: true, depthWrite: false, opacity: blobBaseOpacity }),
+  )
   blob.rotation.x = -Math.PI / 2
   blob.position.y = 0.002
+  const footShadowTex = footShadowTexture()
+  const makeFootShadows = (): [Mesh, Mesh] => {
+    const makeOne = () => {
+      const mesh = new Mesh(
+        new PlaneGeometry(0.52, 0.46),
+        new MeshBasicMaterial({ map: footShadowTex, transparent: true, depthWrite: false, opacity: 0.72 }),
+      )
+      mesh.rotation.x = -Math.PI / 2
+      mesh.position.y = 0.0025
+      mesh.renderOrder = -1
+      mesh.visible = false
+      scene.add(mesh)
+      return mesh
+    }
+    return [makeOne(), makeOne()]
+  }
+  const primaryFeet = makeFootShadows()
+  const solePos = new Vector3()
+  const updateFootShadows = (char: Character3D | null, seatY: number, bodyBlob: Mesh, footMeshes: [Mesh, Mesh]) => {
+    if (!char || Math.abs(seatY) > 0.05) {
+      footMeshes[0].visible = false
+      footMeshes[1].visible = false
+      bodyBlob.visible = false
+      return
+    }
+    bodyBlob.visible = true
+    char.root.updateMatrixWorld(true)
+    const leg = char.rig.wear?.leg ?? { ankle: 0.12, footLength: 0.35 }
+    const tags = ['footL', 'footR'] as const
+    let minLift = Infinity
+    for (let i = 0; i < 2; i++) {
+      const bone = char.rig.bones.get(tags[i])
+      const mesh = footMeshes[i]
+      if (!bone) {
+        mesh.visible = false
+        continue
+      }
+      solePos.set(0, -leg.ankle, leg.footLength * 0.14).applyMatrix4(bone.matrixWorld)
+      const lift = Math.max(0, solePos.y)
+      if (lift < minLift) minLift = lift
+      if (shadowsEnabled) {
+        mesh.visible = lift < 1.2
+        mesh.position.set(solePos.x, 0.0025, solePos.z)
+        mesh.scale.setScalar(1 + lift * 1.5)
+        ;(mesh.material as MeshBasicMaterial).opacity = 0.74 / (1 + lift * 4.5)
+      } else {
+        mesh.visible = false
+      }
+    }
+    const airLift = Number.isFinite(minLift) ? minLift : 0
+    bodyBlob.scale.setScalar(1 / (1 + airLift * 0.55))
+    ;(bodyBlob.material as MeshBasicMaterial).opacity = blobBaseOpacity / (1 + airLift * 1.4)
+  }
   scene.add(ground, blob)
   const ringTexture = cinematic ? floorRingTexture() : null
   const ring = ringTexture
@@ -242,6 +377,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   halo.renderOrder = -1
   halo.visible = false
   scene.add(halo)
+  dither(scene)
   let glowing = false
   const lightHalo = (look: Avatar3DLook, height: number) => {
     glowing = look.finish === 'glow'
@@ -256,16 +392,19 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   // any set dressing.
   let primaryX = 0
   let primaryZ = 0
-  let extras: { character: Character3D; x: number; z: number; yaw: number; blob: Mesh }[] = []
+  let extras: { character: Character3D; x: number; z: number; yaw: number; blob: Mesh; feet: [Mesh, Mesh] }[] = []
   let props: Object3D | null = null
   const freeProps = (node: Object3D) => {
     node.removeFromParent()
     node.traverse((child) => {
+      const extraTex = child.userData?.extraTextures as Texture[] | undefined
+      if (Array.isArray(extraTex)) for (const t of extraTex) t.dispose()
       const mesh = child as Mesh
       mesh.geometry?.dispose()
-      const material = mesh.material as MeshBasicMaterial | MeshBasicMaterial[] | undefined
+      const material = mesh.material as MeshStandardMaterial | MeshBasicMaterial | (MeshStandardMaterial | MeshBasicMaterial)[] | undefined
       for (const m of Array.isArray(material) ? material : material ? [material] : []) {
         m.map?.dispose()
+        if ('alphaMap' in m) m.alphaMap?.dispose()
         m.dispose()
       }
     })
@@ -276,6 +415,11 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       e.blob.removeFromParent()
       e.blob.geometry.dispose()
       ;(e.blob.material as MeshBasicMaterial).dispose()
+      for (const f of e.feet) {
+        f.removeFromParent()
+        f.geometry.dispose()
+        ;(f.material as MeshBasicMaterial).dispose()
+      }
     }
     extras = []
   }
@@ -297,7 +441,10 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     camera.lookAt(aim)
   }
   const wantPosition = new Vector3()
+  const lookShift = new Vector3()
   const wantLook = new Vector3()
+  const UP = new Vector3(0, 1, 0)
+  const closeAt = new Vector3()
   /** Where the camera wants to be this frame: home, or close on the focused slot as it turns. */
   const target = () => {
     const close = focused && character ? character.focusOf(focused) : null
@@ -307,13 +454,14 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       // Zooming in closes on the head and shoulders rather than the middle of the body.
       const near = clamp((zoom - 1) / (ZOOM_MAX - 1), 0, 1)
       wantLook.copy(home.look)
-      // Close shots aim at the head of whoever the shot is on (a cast member may be shorter).
+      // Close shots aim at the head of whoever the shot is on (a cast member may be shorter or seated).
       const on = subject > 0 ? (extras[subject - 1]?.character ?? character) : character
-      wantLook.y += ((on?.height ?? 1.8) * 0.8 - home.look.y) * near
+      const seatY = (on?.root.userData.seatY as number | undefined) ?? 0
+      wantLook.y += ((on?.height ?? 1.8) * 0.8 + seatY - home.look.y) * near
       dist = (home.position.z - home.look.z) / zoom
       rise = (home.position.y - home.look.y) / zoom
     } else {
-      const at = close.at.clone().applyAxisAngle(new Vector3(0, 1, 0), yaw)
+      const at = closeAt.copy(close.at).applyAxisAngle(UP, yaw)
       const vfov = (camera.fov * Math.PI) / 180
       const size = close.size * focusZoom
       dist = ((size / 2 / Math.tan(vfov / 2) / Math.min(camera.aspect, 1)) * 1.08) / zoom
@@ -331,11 +479,12 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   let pan = 0
   let lift = 0
   let glideRate = 6
+  let handheld = 0
+  let shake = 0
   let framing = options.framing ?? 'full'
   let spin = 0
   let velocity = 0
   let dragging = false
-  let lastX = 0
   let lastY = 0
   let disposed = false
   let raf = 0
@@ -352,6 +501,11 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   // The eyes follow the pointer anywhere on the page, for a while after it last moved.
   const follow = Boolean(options.interactive) && !options.reducedMotion
   let seen: { x: number; y: number; at: number } | null = null
+  let canvasRect: DOMRect | null = null
+  let canvasRectDirty = true
+  const markCanvasRectDirty = () => {
+    canvasRectDirty = true
+  }
   const onSeen = (e: PointerEvent) => {
     seen = { x: e.clientX, y: e.clientY, at: performance.now() }
   }
@@ -370,15 +524,9 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       return
     }
     // Fit the whole figure, antennae and claws included, whatever the canvas shape.
-    const tall = (character?.height ?? 1.8) + 0.62
-    const wide = 2.3
-    const vfov = (camera.fov * Math.PI) / 180
-    const distTall = tall / 2 / Math.tan(vfov / 2)
-    const distWide = wide / 2 / (Math.tan(vfov / 2) * camera.aspect)
-    const dist = Math.max(distTall, distWide) * 1.06
-    const centre = tall / 2 - 0.06
-    home.position.set(0, centre + 0.18, dist)
-    home.look.set(0, centre, 0)
+    const framed = homeFraming(character?.height ?? 1.8, camera.aspect, camera.fov)
+    home.position.set(0, framed.positionY, framed.dist)
+    home.look.set(0, framed.lookY, 0)
     camera.updateProjectionMatrix()
     if (!started) place(home.position, home.look)
   }
@@ -388,6 +536,8 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     const w = canvas.clientWidth || canvas.width
     const h = canvas.clientHeight || canvas.height
     if (w && h) renderer.setSize(w, h, false)
+    canvasRect = canvas.getBoundingClientRect()
+    canvasRectDirty = false
     frame()
   }
 
@@ -399,18 +549,33 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       eye.lerp(wantPosition, k)
       aim.lerp(wantLook, k)
       camera.position.copy(eye)
-      camera.lookAt(aim)
+      shake *= Math.exp(-dt * 7)
+      if (handheld || shake > 1e-3) {
+        // A slow handheld drift (sums of slow waves, so a re-render moves the same way) and a jolt
+        // that dies away, both scaled to how far off the camera is so close shots move as much.
+        const d = eye.distanceTo(aim)
+        const t = time
+        const driftX = Math.sin(t * 0.71) + 0.6 * Math.sin(t * 1.37 + 1.1)
+        const driftY = Math.sin(t * 0.53 + 2.3) + 0.5 * Math.sin(t * 1.19 + 0.4)
+        const jolt = (a: number, b: number) => (Math.sin(t * a) + Math.sin(t * b + 1.7)) * 0.5
+        camera.position.x += d * (0.0035 * handheld * driftX + 0.018 * shake * jolt(53, 37))
+        camera.position.y += d * (0.0025 * handheld * driftY + 0.014 * shake * jolt(47, 29))
+        lookShift.set(d * (0.002 * handheld * driftY + 0.008 * shake * jolt(41, 59)), d * 0.0015 * handheld * driftX, 0)
+        camera.lookAt(lookShift.add(aim))
+      } else camera.lookAt(aim)
       started = true
     }
+    const primarySeatY = (character?.root.userData.seatY as number | undefined) ?? 0
     if (character) {
       character.root.rotation.y = yaw
-      character.root.position.set(primaryX, 0, primaryZ)
+      character.root.position.set(primaryX, primarySeatY, primaryZ)
       character.update(dt, time, !options.reducedMotion)
     }
     blob.position.set(primaryX, 0.002, primaryZ)
     for (const e of extras) {
       e.character.root.rotation.y = e.yaw
-      e.character.root.position.set(e.x, 0, e.z)
+      e.character.root.position.set(e.x, (e.character.root.userData.seatY as number | undefined) ?? 0, e.z)
+      e.blob.position.set(e.x, 0.002, e.z)
       e.character.update(dt, time, !options.reducedMotion)
     }
     // With a cast, everyone has moved now: settle claws that swung into a neighbour (scripted only).
@@ -418,6 +583,11 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       character?.settleContacts()
       for (const e of extras) e.character.settleContacts()
     }
+    updateFootShadows(character, primarySeatY, blob, primaryFeet)
+    for (const e of extras) {
+      updateFootShadows(e.character, (e.character.root.userData.seatY as number | undefined) ?? 0, e.blob, e.feet)
+    }
+    spinFx?.update(dt)
     // A close portrait would be all halo, so only the whole figure wears it.
     halo.visible = glowing && framing === 'full'
     if (!render) return
@@ -447,7 +617,11 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     }
     if (character && follow) {
       if (seen && now - seen.at < 4000) {
-        const box = canvas.getBoundingClientRect()
+        if (!canvasRect || canvasRectDirty) {
+          canvasRect = canvas.getBoundingClientRect()
+          canvasRectDirty = false
+        }
+        const box = canvasRect
         character.lookAt({
           x: clamp((seen.x - box.left - box.width / 2) / (box.width / 2), -2, 2),
           y: clamp(-(seen.y - box.top - box.height / 2) / (box.height / 2), -2, 2),
@@ -461,7 +635,8 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
         yaw += options.reducedMotion ? delta : delta * (1 - Math.exp(-dt * 6))
         if (!focused && Math.abs(delta) < 1e-3) focusYaw = null
       } else yaw += (spin + velocity) * dt
-      velocity *= Math.exp(-dt * 3)
+      const decay = clock < spinJoyUntil ? SPIN_JOY_DECAY : NORMAL_DECAY
+      velocity *= Math.exp(-dt * decay)
     }
     if (options.reducedMotion) {
       const moving = eye.distanceToSquared(wantPosition) > 1e-6 || aim.distanceToSquared(wantLook) > 1e-6
@@ -495,9 +670,35 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     else character.react('poke')
     wake()
   }
+  let spinFx: SpinFx | null = null
+  const ensureSpinFx = () => {
+    if (!spinFx) spinFx = createSpinFx(scene, { low })
+    return spinFx
+  }
+  const spinTracker = createSpinTracker()
+  let spinJoyUntil = 0
+  let spinJoyStartedAt = -Infinity
+  let spinJoyDir: 1 | -1 = 1
+  let spinJoyTriggeredThisDrag = false
+
+  const triggerSpinJoy = (dir: 1 | -1, rawSpeed: number, boostVelocity: boolean) => {
+    if (!character || options.reducedMotion || !options.interactive || focused) return
+    const intensity = clamp(rawSpeed / 16, 0.85, 1.35)
+    character.react('twirl', dir)
+    ensureSpinFx().burst(character.height, dir, intensity, { x: primaryX, z: primaryZ })
+    playSpinWhoosh(intensity)
+    spinJoyStartedAt = clock
+    spinJoyUntil = clock + REACTION_SECONDS.twirl
+    spinJoyDir = dir
+    spinJoyTriggeredThisDrag = true
+    if (boostVelocity) velocity = spinJoyVelocity(yaw, dir, rawSpeed)
+    wake()
+  }
+
   const onDown = (e: PointerEvent) => {
     touches.set(e.pointerId, { x: e.clientX, y: e.clientY })
     canvas.setPointerCapture(e.pointerId)
+    if (!options.reducedMotion) unlockSpinSound()
     if (touches.size === 2) {
       // Two fingers: pinch to zoom.
       pinch = { span: span() || 1, zoom }
@@ -509,9 +710,10 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     press = { x: e.clientX, y: e.clientY, at: performance.now(), moved: 0 }
     // The visitor takes over the turn; the close-up stays.
     focusYaw = null
-    lastX = e.clientX
     lastY = e.clientY
     velocity = 0
+    spinJoyTriggeredThisDrag = false
+    spinTracker.begin(e.clientX, performance.now())
   }
   const onMove = (e: PointerEvent) => {
     const touch = touches.get(e.pointerId)
@@ -524,15 +726,18 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       return
     }
     if (!dragging) return
-    const dx = e.clientX - lastX
     const dy = e.clientY - lastY
-    lastX = e.clientX
     lastY = e.clientY
-    if (press) press.moved += Math.abs(dx) + Math.abs(dy)
-    yaw += dx * 0.01
-    velocity = dx * 0.6
+    const now = performance.now()
+    const sample = spinTracker.move(e.clientX, now)
+    if (press) press.moved += Math.abs(sample.dx) + Math.abs(dy)
+    yaw += sample.dx * 0.01
+    velocity = sample.velocity
     // A mouse can also tilt the view; on a touch screen an up and down drag scrolls the page.
     if (e.pointerType === 'mouse') tilt = clamp(tilt + dy * 0.005, TILT_MIN, TILT_MAX)
+    if (sample.triggerMidDrag && !spinJoyTriggeredThisDrag && clock >= spinJoyUntil - 0.15 && !focused) {
+      triggerSpinJoy(sample.dir, Math.abs(sample.velocity), false)
+    }
   }
   const onUp = (e: PointerEvent) => {
     touches.delete(e.pointerId)
@@ -540,7 +745,12 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     if (!dragging) return
     dragging = false
     const now = performance.now()
-    if (e.type === 'pointerup' && press && press.moved < 6 && now - press.at < 350) {
+    if (e.type === 'pointercancel') {
+      velocity *= 0.5
+      press = null
+      return
+    }
+    if (press && press.moved < 6 && now - press.at < 350) {
       if (now - lastTap < 320) {
         // Double tap: in close, or back out.
         zoom = zoom > 1.3 ? 1 : 1.9
@@ -550,6 +760,17 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       } else {
         lastTap = now
         tap(e)
+      }
+    } else {
+      const released = spinTracker.end(now)
+      velocity = released.velocity
+      if (spinJoyTriggeredThisDrag && clock - spinJoyStartedAt < 0.45 && !focused) {
+        const dir = Math.abs(released.velocity) >= 2 ? released.dir : spinJoyDir
+        const rawSpeed = Math.max(Math.abs(released.velocity), 14)
+        velocity = spinJoyVelocity(yaw, dir, rawSpeed)
+        wake()
+      } else if (released.triggerRelease && clock >= spinJoyUntil - 0.15 && !focused) {
+        triggerSpinJoy(released.dir, Math.abs(released.velocity), true)
       }
     }
     press = null
@@ -570,7 +791,10 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     canvas.style.touchAction = 'pan-y'
     canvas.style.cursor = 'grab'
   }
-  if (follow) window.addEventListener('pointermove', onSeen, { passive: true })
+  if (follow) {
+    window.addEventListener('pointermove', onSeen, { passive: true })
+    window.addEventListener('scroll', markCanvasRectDirty, { passive: true })
+  }
 
   const onLost = (e: Event) => {
     e.preventDefault()
@@ -602,6 +826,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       retired?.root.removeFromParent()
       // A live character on a phone is built from slightly coarser meshes; stills choose their own detail.
       character = low && !options.manual ? withLoftDetail(0.8, () => buildCharacter(look)) : buildCharacter(look)
+      dither(character.root)
       scene.add(character.root)
       // Bake its creases once, in the pose it stands in. Phones look from fewer directions.
       character.bake(renderer, options.bake ?? (low && !options.manual ? { directions: 24, size: 384 } : undefined))
@@ -635,6 +860,49 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     react(kind, side) {
       if (options.reducedMotion) return
       character?.react(kind, side)
+      if (kind === 'twirl' && options.interactive && character) {
+        ensureSpinFx().burst(character.height, side ?? 1, 1, { x: primaryX, z: primaryZ })
+      }
+      wake()
+    },
+    setSwim(on) {
+      character?.setSwim(on)
+      wake()
+    },
+    stroke() {
+      character?.stroke()
+      wake()
+    },
+    setRun(on, pace) {
+      character?.setRun(on, pace)
+      wake()
+    },
+    setDuck(on) {
+      character?.setDuck(on)
+      wake()
+    },
+    leap() {
+      character?.leap()
+      wake()
+    },
+    land() {
+      character?.land()
+      wake()
+    },
+    tumble() {
+      character?.tumble()
+      wake()
+    },
+    bounce(strength) {
+      character?.bounce(strength)
+      wake()
+    },
+    setFall(on) {
+      character?.setFall(on)
+      wake()
+    },
+    bonk() {
+      character?.bonk()
       wake()
     },
     resetView() {
@@ -645,7 +913,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       wake()
     },
     setCamera(next) {
-      if (next.zoom !== undefined) zoom = clamp(next.zoom, 0.45, 3)
+      if (next.zoom !== undefined) zoom = clamp(next.zoom, 0.25, 3)
       if (next.tilt !== undefined) tilt = clamp(next.tilt, TILT_MIN, TILT_MAX)
       if (next.pan !== undefined) pan = next.pan
       if (next.lift !== undefined) lift = next.lift
@@ -696,15 +964,19 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       yaw = first.yaw ?? 0
       for (const m of rest) {
         const built = buildCharacter(m.look)
+        dither(built.root)
         scene.add(built.root)
-        const shadow = new Mesh(blob.geometry.clone(), (blob.material as MeshBasicMaterial).clone())
+        built.bake(renderer, options.bake ?? (low && !options.manual ? { directions: 24, size: 384 } : undefined))
+        const shadowMat = (blob.material as MeshBasicMaterial).clone()
+        shadowMat.opacity = blobBaseOpacity
+        const shadow = new Mesh(blob.geometry.clone(), shadowMat)
         shadow.rotation.x = -Math.PI / 2
         shadow.position.set(m.x, 0.002, m.z ?? 0)
         scene.add(shadow)
-        extras.push({ character: built, x: m.x, z: m.z ?? 0, yaw: m.yaw ?? 0, blob: shadow })
+        extras.push({ character: built, x: m.x, z: m.z ?? 0, yaw: m.yaw ?? 0, blob: shadow, feet: makeFootShadows() })
       }
       // Widen the sun's shadow to take in everyone.
-      const reach = Math.max(1.7, ...members.map((m) => Math.abs(m.x) + 1.2))
+      const reach = Math.max(2.0, ...members.map((m) => Math.abs(m.x) + 1.4))
       key.shadow.camera.left = key.shadow.camera.bottom = -reach
       key.shadow.camera.right = key.shadow.camera.top = reach
       key.shadow.camera.updateProjectionMatrix()
@@ -716,10 +988,28 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       else if (extras[index - 1]) extras[index - 1].yaw = value
       wake()
     },
+    setMemberPosition(index, x, z) {
+      if (index === 0) {
+        primaryX = x
+        primaryZ = z
+      } else if (extras[index - 1]) {
+        extras[index - 1].x = x
+        extras[index - 1].z = z
+      }
+      wake()
+    },
+    setCameraLife(life) {
+      if (life.handheld !== undefined) handheld = Math.max(0, life.handheld)
+      if (life.shake) shake = Math.max(shake, life.shake)
+      wake()
+    },
     setProps(next) {
       if (props) freeProps(props)
       props = next
-      if (props) scene.add(props)
+      if (props) {
+        dither(props)
+        scene.add(props)
+      }
       // A set has its own floor: the studio's glowing ring would float on it.
       if (ring) ring.visible = !props
       wake()
@@ -735,13 +1025,16 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       canvas.removeEventListener('pointercancel', onUp)
       canvas.removeEventListener('wheel', onWheel)
       window.removeEventListener('pointermove', onSeen)
+      window.removeEventListener('scroll', markCanvasRectDirty)
       canvas.removeEventListener('webglcontextlost', onLost)
       retired?.dispose()
       character?.dispose()
       clearExtras()
       if (props) freeProps(props)
+      spinFx?.dispose()
       env.dispose()
       blobTexture.dispose()
+      footShadowTex.dispose()
       glowTexture.dispose()
       halo.material.dispose()
       ringTexture?.dispose()
@@ -751,6 +1044,10 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       ;(ground.material as ShadowMaterial).dispose()
       blob.geometry.dispose()
       ;(blob.material as MeshBasicMaterial).dispose()
+      for (const f of primaryFeet) {
+        f.geometry.dispose()
+        ;(f.material as MeshBasicMaterial).dispose()
+      }
       renderer.dispose()
     },
   }

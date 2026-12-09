@@ -191,6 +191,7 @@ describe('signup screen decisions', () => {
 
   it('screens new email and Google accounts and skips later sign-ins', () => {
     expect(shouldScreenSignup({ action: 'create-user', method: 'email-password' })).toBe(true)
+    expect(shouldScreenSignup({ action: 'create-user', method: 'email-otp' })).toBe(true)
     expect(shouldScreenSignup({ action: 'create-user', method: 'oauth', oauth: { providerId: 'google' } })).toBe(true)
     expect(shouldScreenSignup({ action: 'sign-in', method: 'oauth', oauth: { providerId: 'google' } })).toBe(false)
     expect(shouldScreenSignup({ action: 'link-account', method: 'oauth', oauth: { providerId: 'google' } })).toBe(false)

@@ -156,7 +156,8 @@ export const signupAuthAfterHook = createAuthMiddleware(async (ctx) => {
         if (withheld) return withheld
       }
     }
-    if (path.endsWith('/sign-up/email') && readSignupTelemetry()?.marketingError) {
+    const createsAccount = path.endsWith('/sign-up/email') || path.endsWith('/sign-in/email-otp')
+    if (createsAccount && readSignupTelemetry()?.marketingError) {
       const returned = hookCtx.context.returned
       if (returned && typeof returned === 'object') return { ...returned, emailPreferenceError: true }
     }

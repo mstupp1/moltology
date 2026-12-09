@@ -2,7 +2,6 @@ import React, { useEffect, useRef, useState } from 'react'
 import { Mail, Radio } from 'lucide-react'
 import { useToast } from '@/components/ui/ToastProvider'
 import { useAuthSession } from '@/hooks/useAuthSession'
-import { HudTitlePanel } from '@/components/hud/HudTitlePanel'
 import { HudButton } from '@/components/ui/HudButton'
 import { HudSwitch } from '@/components/ui/HudSwitch'
 import { HubSurfaceControls } from '@/components/hud/HubSurfaceControls'
@@ -19,6 +18,8 @@ import { PremiumSettingsSection } from './PremiumSettingsSection'
 import { OracleChatSettingsForm } from '@/components/ai/OracleChatSettings'
 import { SettingsCard, SettingsRow, SettingsRows } from './settings-ui'
 import { PracticeDaysCard } from './PracticeDaysCard'
+
+const PAGE_LAYOUT = 'space-y-2 sm:space-y-3 font-sans relative'
 
 export const SettingsPage: React.FC<{ oauthError?: string }> = ({ oauthError }) => {
   const session = useAuthSession()
@@ -108,10 +109,16 @@ export const SettingsPage: React.FC<{ oauthError?: string }> = ({ oauthError }) 
     }
   }
 
+  const heading = (
+    <header className="hud-title-band hud-title-band-compact hud-band-with-pill-space flex items-center border-b border-line-subtle bg-surface-2">
+      <h1 className="font-grotesk text-base font-medium text-ink">Settings</h1>
+    </header>
+  )
+
   if (loading) {
     return (
-      <div className="space-y-2 sm:space-y-4 lg:space-y-5 font-sans relative">
-        <HudTitlePanel treatment="band" title="Settings" />
+      <div className={PAGE_LAYOUT}>
+        {heading}
         <div className="grid grid-cols-1 md:grid-cols-2 items-start gap-2 sm:gap-4 lg:gap-5">
           <div className="rounded-card border border-line-subtle bg-surface-1 hud-sheen shadow-sheen-inset animate-pulse motion-reduce:animate-none h-64" />
           <div className="rounded-card border border-line-subtle bg-surface-1 hud-sheen shadow-sheen-inset animate-pulse motion-reduce:animate-none h-40" />
@@ -121,8 +128,8 @@ export const SettingsPage: React.FC<{ oauthError?: string }> = ({ oauthError }) 
   }
 
   return (
-    <div className="space-y-2 sm:space-y-4 lg:space-y-5 font-sans relative">
-      <HudTitlePanel treatment="band" title="Settings" />
+    <div className={PAGE_LAYOUT}>
+      {heading}
       <div className="grid grid-cols-1 md:grid-cols-2 items-start gap-2 sm:gap-4 lg:gap-5">
         <div className="space-y-2 sm:space-y-4 lg:space-y-5">
           <SettingsCard

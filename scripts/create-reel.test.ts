@@ -13,13 +13,14 @@ import {
   checkReelVideoBudget,
   resolveReelSceneFrames,
   loadReviewedReelScript,
+  resolveReelDisclosures,
 } from './create-reel'
 import { getImageMimeType } from './generate-video'
 
 describe('Reviewed reel production inputs', () => {
   it('allows a longer Omni plan inside the budget and stops an expensive plan', () => {
-    expect(checkReelVideoBudget([4, 6, 4, 6, 4, 6], 'gemini-omni-1.1-flash')).toBe(3)
-    expect(() => checkReelVideoBudget([6, 6, 6, 6, 6, 6], 'gemini-omni-1.1-flash')).toThrow('exceeds')
+    expect(checkReelVideoBudget([4, 6, 4, 6, 4, 6], 'gemini-omni-1.2-flash')).toBe(2.1)
+    expect(() => checkReelVideoBudget([8, 8, 8, 8, 8, 8], 'gemini-omni-1.2-flash')).toThrow('exceeds')
     expect(() => checkReelVideoBudget([4, 4, 4, 4, 4, 4], 'unknown-model')).toThrow('verified video rate')
   })
 
@@ -33,13 +34,59 @@ describe('Reviewed reel production inputs', () => {
       expect(frames[3]).toBe(path.join(directory, 'scene-4.png'))
       const draft = { title: 'A quiet hour', topic: 'A quiet hour', hookHeadline: 'One more meeting?', narrationScript: 'Close one tab. Finish the task you chose.', caption: 'Let the surface wait.', firstComment: 'Take the audit.', youtubeTitle: 'One more meeting?', youtubeDescription: 'Take the audit.', scenePrompts: Array(6).fill('A concrete shot'), hashtags: ['#Moltology'] }
       const file = path.join(directory, 'draft.json')
-      fs.writeFileSync(file, JSON.stringify(draft))
-      expect(loadReviewedReelScript(file).narrationScript).toBe(draft.narrationScript)
+      const legacyDraft = {
+        ...draft,
+        caption: 'Try the audit at moltology.org/quiz.',
+        firstComment: 'https://moltology.org/quiz/?utm_source=instagram',
+        youtubeDescription: 'Try https://moltology.org/quiz#start or visit https://moltology.org/forum.',
+      }
+      fs.writeFileSync(file, JSON.stringify(legacyDraft))
+      expect(loadReviewedReelScript(file)).toMatchObject({
+        narrationScript: draft.narrationScript,
+        caption: 'Try the audit at https://moltology.org/moltmax.',
+        firstComment: 'https://moltology.org/moltmax?utm_source=instagram',
+        youtubeDescription: 'Try https://moltology.org/moltmax#start or visit https://moltology.org/forum.',
+      })
+      expect(CTA_GOAL_CONFIGS.quiz.url).toBe('https://moltology.org/moltmax')
+      expect(CTA_GOAL_CONFIGS.moltmatch.url).toBe('https://moltology.org/moltmatch')
+      expect(CTA_GOAL_CONFIGS.moltmatch.firstCommentText).toContain('https://moltology.org/moltmatch')
+      expect(CTA_GOAL_CONFIGS.quiz.firstCommentText).toContain(CTA_GOAL_CONFIGS.quiz.url)
+      expect(JSON.parse(fs.readFileSync(file, 'utf8'))).toEqual(legacyDraft)
       fs.writeFileSync(file, JSON.stringify({ ...draft, scenePrompts: [] }))
       expect(() => loadReviewedReelScript(file)).toThrow('six scene prompts')
+      fs.writeFileSync(file, JSON.stringify({ ...draft, isAiGenerated: 'true' }))
+      expect(() => loadReviewedReelScript(file)).toThrow('isAiGenerated')
+      fs.writeFileSync(file, JSON.stringify({ ...draft, containsSyntheticMedia: 1 }))
+      expect(() => loadReviewedReelScript(file)).toThrow('containsSyntheticMedia')
     } finally {
       fs.rmSync(directory, { recursive: true, force: true })
     }
+  })
+
+  it('resolves AI disclosure defaults and overrides per platform without tying to customVideo', () => {
+    expect(resolveReelDisclosures({}, {})).toEqual({ isAiGenerated: true, containsSyntheticMedia: true })
+
+    for (const format of ['animated-lesson', 'animated-sketch', 'molt-pod-reaction']) {
+      expect(resolveReelDisclosures({}, { format })).toEqual({ isAiGenerated: false, containsSyntheticMedia: false })
+    }
+
+    expect(
+      resolveReelDisclosures({}, { format: 'animated-sketch', isAiGenerated: true, containsSyntheticMedia: false }),
+    ).toEqual({ isAiGenerated: true, containsSyntheticMedia: false })
+
+    expect(
+      resolveReelDisclosures(
+        { isAiGenerated: true, containsSyntheticMedia: false },
+        { format: 'animated-lesson', isAiGenerated: false, containsSyntheticMedia: true },
+      ),
+    ).toEqual({ isAiGenerated: true, containsSyntheticMedia: false })
+
+    expect(
+      resolveReelDisclosures(
+        { containsSyntheticMedia: false },
+        { isAiGenerated: true, containsSyntheticMedia: true },
+      ),
+    ).toEqual({ isAiGenerated: true, containsSyntheticMedia: false })
   })
 })
 
