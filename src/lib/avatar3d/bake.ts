@@ -250,13 +250,18 @@ export function bakeOcclusion(renderer: WebGLRenderer, root: Object3D, bones: Ma
       world.set([v.x, v.y, v.z], (base + i) * 3)
       groupOf[base + i] = bake ? bake.getY(i) : skinned ? groupOfBone(dominantBone(mesh as SkinnedMesh, i)) : fixed
     }
-    const index = geo.getIndex()
-    const triCount = index ? index.count / 3 : pos.count / 3
-    for (let t = 0; t < triCount; t++) {
-      const a = index ? index.getX(t * 3) : t * 3
-      const b = index ? index.getX(t * 3 + 1) : t * 3 + 1
-      const c = index ? index.getX(t * 3 + 2) : t * 3 + 2
-      tris[groupOf[base + a]].push(base + a, base + b, base + c)
+    const mat = mesh.material
+    // Clear low-opacity glass (visors, reading lenses, porthole panes) lets light through cleanly.
+    const occludes = !(!Array.isArray(mat) && mat.transparent && mat.opacity < 0.7)
+    if (occludes) {
+      const index = geo.getIndex()
+      const triCount = index ? index.count / 3 : pos.count / 3
+      for (let t = 0; t < triCount; t++) {
+        const a = index ? index.getX(t * 3) : t * 3
+        const b = index ? index.getX(t * 3 + 1) : t * 3 + 1
+        const c = index ? index.getX(t * 3 + 2) : t * 3 + 2
+        tris[groupOf[base + a]].push(base + a, base + b, base + c)
+      }
     }
     if (bake && readsBake(mesh.material)) {
       receivers.push({ mesh, start: texels })

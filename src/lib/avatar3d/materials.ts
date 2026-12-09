@@ -899,3 +899,94 @@ export function repaintMaterials(materials: Record<MaterialSlot, Material>, look
 export function disposeMaterials(materials: Record<string, Material>): void {
   for (const m of Object.values(materials)) m.dispose()
 }
+
+/**
+ * Optical polycarbonate shield lens: crystal clear straight-on so the eyes read sharply, with
+ * physical Fresnel grazing sheen, compound-curved studio softbox reflections, subtle top-brow
+ * anti-glare tint, and bright internal-reflection perimeter catchlights.
+ */
+export function visorGlassMaterial(tintHex: string): MeshPhysicalMaterial {
+  const tint = new Color(tintHex)
+  const material = new MeshPhysicalMaterial({
+    color: tint.clone().lerp(WHITE, 0.35),
+    roughness: 0.05,
+    metalness: 0.02,
+    ior: 1.52,
+    reflectivity: 0.9,
+    clearcoat: 0.85,
+    clearcoatRoughness: 0.065,
+    iridescence: 0.5,
+    iridescenceIOR: 1.38,
+    iridescenceThicknessRange: [180, 420],
+    envMapIntensity: 1.15,
+    transparent: true,
+    opacity: 0.25,
+    side: 2,
+    depthWrite: false,
+  })
+  const uniforms = {
+    uTint: { value: tint },
+  }
+  material.userData.visorUniforms = uniforms
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms)
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vVisorUv;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvVisorUv = uv;')
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vVisorUv;\nuniform vec3 uTint;')
+      .replace(
+        '#include <opaque_fragment>',
+        `{
+          vec3 a3V = normalize(vViewPosition);
+          vec3 a3N = normalize(normal);
+          float a3NdotV = saturate(abs(dot(a3N, a3V)));
+          float a3Fr = pow(1.0 - a3NdotV, 2.6);
+          // Reflected ray in world space, so curved studio highlights glide smoothly as the character turns.
+          vec3 a3Refl = normalize(inverseTransformDirection(reflect(-a3V, a3N), viewMatrix));
+          // Diagonal studio softbox reflections sweeping across the curved wings rather than pooling over the bridge.
+          float a3Sweep = (vVisorUv.x - 0.5) * 2.0 + (vVisorUv.y - 0.5) * 0.85 + a3Refl.x * 0.65 + a3Refl.y * 0.35;
+          float a3StreakA = exp(-pow((a3Sweep - 0.44) / 0.11, 2.0)) * smoothstep(0.10, 0.92, vVisorUv.y);
+          float a3StreakB = exp(-pow((a3Sweep + 0.66) / 0.18, 2.0)) * smoothstep(0.15, 0.88, vVisorUv.y);
+          vec3 a3KeyDir = normalize(vec3(0.56, 0.52, 0.64));
+          float a3KeySpec = pow(max(dot(a3Refl, a3KeyDir), 0.0), 64.0);
+          vec3 a3RimDir = normalize(vec3(-0.76, 0.28, -0.36));
+          float a3RimSpec = pow(max(dot(a3Refl, a3RimDir), 0.0), 20.0);
+          float a3TopGrad = smoothstep(0.68, 1.0, vVisorUv.y);
+          float a3Edge = smoothstep(0.08, 0.0, vVisorUv.y) * 0.65 + smoothstep(0.055, 0.0, min(vVisorUv.x, 1.0 - vVisorUv.x)) * 0.5;
+          vec3 a3Glint = vec3(1.0, 0.99, 0.97) * (a3KeySpec * 0.52 + a3StreakA * 0.34 + a3StreakB * 0.18)
+            + mix(uTint, vec3(0.85, 0.96, 1.0), 0.62) * (a3RimSpec * 0.48 + a3Fr * 0.44 + a3Edge * 0.30);
+          outgoingLight += a3Glint;
+          vec3 a3Spec = totalSpecular + a3Glint;
+          #ifdef USE_CLEARCOAT
+          a3Spec += (clearcoatSpecularDirect + clearcoatSpecularIndirect) * material.clearcoat;
+          #endif
+          float a3SpecLuma = max(a3Spec.r, max(a3Spec.g, a3Spec.b));
+          float a3BaseA = mix(0.08, 0.38, a3Fr) + a3TopGrad * 0.08 + a3Edge * 0.12;
+          diffuseColor.a = clamp(a3BaseA + a3SpecLuma * 0.22, 0.0, 0.62);
+        }
+        #include <opaque_fragment>`,
+      )
+  }
+  material.customProgramCacheKey = () => 'avatar3d-visor-glass-3'
+  return material
+}
+
+/** Polished beveled cut edge of an optical shield lens: catches studio light via internal reflection. */
+export function visorEdgeMaterial(tintHex: string): MeshPhysicalMaterial {
+  const tint = new Color(tintHex)
+  return new MeshPhysicalMaterial({
+    color: tint.clone().lerp(WHITE, 0.45),
+    emissive: tint,
+    emissiveIntensity: 0.25,
+    roughness: 0.04,
+    metalness: 0.04,
+    ior: 1.52,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.02,
+    envMapIntensity: 2.4,
+    transparent: true,
+    opacity: 0.6,
+    depthWrite: false,
+  })
+}

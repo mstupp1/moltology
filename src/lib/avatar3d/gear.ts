@@ -6,7 +6,7 @@ import { BoxGeometry, BufferAttribute, BufferGeometry, CatmullRomCurve3, CircleG
 import type { AvatarAccessory } from '../avatar/traits'
 import type { HeadWear } from '../gear/types'
 import type { Rig, SocketInfo } from './rig'
-import { workedSurface } from './materials'
+import { visorEdgeMaterial, visorGlassMaterial, workedSurface } from './materials'
 
 export interface GearItem {
   dispose: () => void
@@ -118,6 +118,194 @@ function visorFit(rig: Rig): VisorFit | null {
     if (k > 0.05 && p.z > cz) b = Math.max(b, (p.z - cz) / Math.sqrt(k))
   }
   return { y, h, cz, a, b: b + gap }
+}
+
+interface VisorLayout {
+  y: number
+  halfH: number
+  cz: number
+  a: number
+  b: number
+  sweep: number
+  faceAt?: Vector3
+  radius?: number
+  head?: NonNullable<Rig['wear']>['head']
+  isCrab: boolean
+}
+
+const VISOR_LAYOUT_FALLBACK: VisorLayout = { y: 0.02, halfH: 0.34, cz: -0.98, a: 1.04, b: 1.08, sweep: 1.04, isCrab: false }
+
+interface SweepFrame {
+  pos: Vector3
+  right: Vector3
+  up: Vector3
+  sx?: number
+  sy?: number
+}
+
+/**
+ * Sweep a 2D closed profile (CCW in `(right, up)`) along a chain of frames. Splits vertices per
+ * profile facet so curves shade smoothly along the spine while chamfers stay crisp around it.
+ */
+function sweepProfile(frames: SweepFrame[], profile: readonly [number, number][], closedEndCaps = true): BufferGeometry {
+  const n = frames.length
+  const k = profile.length
+  const verts: number[] = []
+  const index: number[] = []
+
+  // Orient each frame's `up` perpendicular to `forward` so `(up x right) . forward > 0`.
+  const oriented = frames.map((f, i) => {
+    const prev = frames[Math.max(0, i - 1)].pos
+    const next = frames[Math.min(n - 1, i + 1)].pos
+    const fwd = next.clone().sub(prev).normalize()
+    const right = f.right.clone().addScaledVector(fwd, -f.right.dot(fwd)).normalize()
+    const up = new Vector3().crossVectors(right, fwd).normalize()
+    if (up.dot(f.up) < 0) up.negate()
+    const flip = new Vector3().crossVectors(up, right).dot(fwd) < 0
+    return { pos: f.pos, right, up, sx: f.sx ?? 1, sy: f.sy ?? 1, fwd, flip }
+  })
+
+  for (let seg = 0; seg < k; seg++) {
+    const [ax, ay] = profile[seg]
+    const [bx, by] = profile[(seg + 1) % k]
+    const base = verts.length / 3
+    for (let i = 0; i < n; i++) {
+      const f = oriented[i]
+      const pa = f.pos.clone().addScaledVector(f.right, ax * f.sx).addScaledVector(f.up, ay * f.sy)
+      const pb = f.pos.clone().addScaledVector(f.right, bx * f.sx).addScaledVector(f.up, by * f.sy)
+      verts.push(pa.x, pa.y, pa.z, pb.x, pb.y, pb.z)
+    }
+    for (let i = 0; i < n - 1; i++) {
+      const a0 = base + i * 2
+      const b0 = a0 + 1
+      const a1 = a0 + 2
+      const b1 = a0 + 3
+      if (oriented[i].flip) index.push(a0, b0, a1, b0, b1, a1)
+      else index.push(a0, a1, b0, b0, a1, b1)
+    }
+  }
+
+  if (closedEndCaps && n >= 2) {
+    const addCap = (f: (typeof oriented)[number], atStart: boolean) => {
+      const base = verts.length / 3
+      for (const [px, py] of profile) {
+        const p = f.pos.clone().addScaledVector(f.right, px * f.sx).addScaledVector(f.up, py * f.sy)
+        verts.push(p.x, p.y, p.z)
+      }
+      const swapCap = atStart ? f.flip : !f.flip
+      for (let i = 1; i < k - 1; i++) {
+        if (swapCap) index.push(base, base + i + 1, base + i)
+        else index.push(base, base + i, base + i + 1)
+      }
+    }
+    addCap(oriented[0], true)
+    addCap(oriented[n - 1], false)
+  }
+
+  const geo = new BufferGeometry()
+  geo.setAttribute('position', new BufferAttribute(new Float32Array(verts), 3))
+  geo.setIndex(index)
+  geo.computeVertexNormals()
+  return geo
+}
+
+/**
+ * Fit the contoured shield visor tightly around both eyes (using true oriented eyelid bounds so
+ * wide eyes don't inflate Z depth), clear of the mouth on every crab and lobster head shape.
+ */
+function visorLayout(rig?: Rig): VisorLayout {
+  const face = rig?.sockets.get('face')
+  const head = rig?.wear?.head
+  if (!rig || !face?.at || !head) return VISOR_LAYOUT_FALLBACK
+  const r = face.radius
+  const local = (p: Vector3) => p.clone().sub(face.at!).divideScalar(r)
+
+  const eyePts: Vector3[] = []
+  let eyeSumY = 0
+  let eyeCount = 0
+  let eyeMinY = Infinity
+  let eyeMaxY = -Infinity
+  let eyeOuterX = 0
+
+  for (const tag of ['L', 'R'] as const) {
+    const socket = rig.bones.get(`eyeSocket${tag}`)
+    if (!socket || !rig.bones.has(`eye${tag}`)) continue
+    const centre = local(rig.restWorldOf(`eye${tag}`).position)
+    const q = rig.restWorldOf(`eyeSocket${tag}`).quaternion
+    const eyelidR = (head.eyeRadius * 1.18) / r
+    const rx = eyelidR * socket.scale.x
+    const ry = eyelidR * socket.scale.y
+    const rz = eyelidR * socket.scale.z
+    eyeSumY += centre.y
+    eyeCount++
+    for (let j = 0; j <= 6; j++) {
+      const phi = (j / 6) * (Math.PI * 0.65)
+      const sp = Math.sin(phi)
+      const cp = Math.cos(phi)
+      for (let i = 0; i < 16; i++) {
+        const th = (i / 16) * Math.PI * 2
+        const pt = new Vector3(Math.cos(th) * sp * rx, Math.sin(th) * sp * ry, cp * rz).applyQuaternion(q).add(centre)
+        eyePts.push(pt)
+        eyeMinY = Math.min(eyeMinY, pt.y)
+        eyeMaxY = Math.max(eyeMaxY, pt.y)
+        eyeOuterX = Math.max(eyeOuterX, Math.abs(pt.x))
+      }
+    }
+  }
+  if (!eyeCount) return VISOR_LAYOUT_FALLBACK
+
+  const y = eyeSumY / eyeCount
+  const eyeHalfSpanY = (eyeMaxY - eyeMinY) / 2
+  const mouthLocalY = (head.mouthY - face.at.y) / r
+  const maxHalfH = Math.max(0.24, y - mouthLocalY - 0.13)
+  const halfH = Math.min(eyeHalfSpanY * 0.84, maxHalfH)
+
+  const atHeight = (dy: number) => head.loft.sAt(face.at!.y + (y + dy) * r)
+  const mid = atHeight(0)
+  const cz = (local(head.loft.point(mid, 0)).z + local(head.loft.point(mid, Math.PI)).z) / 2
+
+  const shellPts: Vector3[] = []
+  let headHalfX = 0
+  for (const dy of [-halfH, -halfH * 0.5, 0, halfH * 0.5, halfH]) {
+    const s = atHeight(dy)
+    for (let i = 0; i <= 32; i++) {
+      const p = local(head.loft.point(s, (i / 32) * Math.PI))
+      shellPts.push(p)
+      headHalfX = Math.max(headHalfX, Math.abs(p.x))
+    }
+  }
+
+  const gap = 0.055
+  const a = Math.max(headHalfX, eyeOuterX) + gap
+  const eyeTargetX = eyeOuterX + Math.min(0.2, halfH * 0.45)
+  const sweep = Math.min(1.12, Math.max(0.76, Math.asin(Math.min(0.94, eyeTargetX / a))))
+  const maxX = a * Math.sin(sweep) + 0.05
+
+  let b = 0
+  const camberAt = (py: number) => {
+    const v = Math.max(-1, Math.min(1, (py - y) / Math.max(halfH, 1e-4)))
+    return halfH * 0.14 * (1 - v * v) + halfH * 0.07 * v
+  }
+  for (const p of [...eyePts, ...shellPts]) {
+    if (Math.abs(p.x) > maxX) continue
+    const k = 1 - (p.x / a) ** 2
+    if (k > 0.06 && p.z > cz) {
+      b = Math.max(b, (p.z + gap - camberAt(p.y) - cz) / Math.sqrt(k))
+    }
+  }
+
+  return {
+    y,
+    halfH,
+    cz,
+    a,
+    b: Math.max(b, 0.55),
+    sweep,
+    faceAt: face.at,
+    radius: r,
+    head,
+    isCrab: rig.wear?.race === 'crab',
+  }
 }
 
 /**
@@ -392,31 +580,300 @@ const HEAD_GEAR: Record<HeadWear, (socket?: SocketInfo, c?: GearColours, rig?: R
     }),
   visor: (_s, c, rig) =>
     item('face', (add) => {
-      const glass = new MeshPhysicalMaterial({ color: new Color(c?.accent ?? '#22d3ee'), emissive: new Color(c ? darker(c.accent, 0.35) : '#0b8fa6'), emissiveIntensity: 0.9, roughness: 0.1, transparent: true, opacity: 0.55, side: 2, depthWrite: false })
-      const frameMat = gloss(c ? darker(c.material, 0.35) : '#1c2430')
-      const fit = (rig && visorFit(rig)) || VISOR_FALLBACK
-      // A wraparound lens on an ellipse round the head, clear of the eyes and the shell.
-      const sweep = 1.05
-      const band = new CylinderGeometry(1, 1, fit.h, 48, 1, true, -sweep, sweep * 2)
-      band.scale(fit.a, 1, fit.b)
-      band.translate(0, fit.y, fit.cz)
-      add(band, glass).castShadow = false
-      const rim = (y: number) => {
-        const pts: Vector3[] = []
-        for (let i = 0; i <= 32; i++) {
-          const t = -sweep + (i / 32) * sweep * 2
-          pts.push(new Vector3(Math.sin(t) * fit.a, y, fit.cz + Math.cos(t) * fit.b))
-        }
-        return new TubeGeometry(new CatmullRomCurve3(pts), 64, 0.045, 8, false)
+      const accentHex = c?.accent ?? '#32ddf2'
+      const glassMat = visorGlassMaterial(accentHex)
+      const edgeMat = visorEdgeMaterial(accentHex)
+      const frameMat = new MeshPhysicalMaterial({
+        color: new Color(c ? darker(c.material, 0.28) : '#1f2733'),
+        metalness: 0.35,
+        roughness: 0.34,
+        clearcoat: 0.35,
+        clearcoatRoughness: 0.26,
+      })
+      const trimMat = new MeshPhysicalMaterial({
+        color: new Color(c?.trim ?? '#92b6cc'),
+        metalness: 0.88,
+        roughness: 0.18,
+        clearcoat: 0.45,
+        clearcoatRoughness: 0.15,
+      })
+      const padMat = new MeshPhysicalMaterial({ color: new Color('#141820'), roughness: 0.88, metalness: 0 })
+      const ledMat = new MeshPhysicalMaterial({ color: new Color(accentHex), emissive: new Color(accentHex), emissiveIntensity: 0.85, roughness: 0.25 })
+
+      const layout = visorLayout(rig)
+      const uScale = Math.min(1.08, Math.max(0.75, layout.halfH / 0.36))
+
+      const topY = (u: number) => {
+        const au = Math.abs(u)
+        return layout.y + layout.halfH * (1 - 0.14 * au * au - 0.12 * Math.pow(au, 4))
       }
-      add(rim(fit.y + fit.h / 2), frameMat)
-      add(rim(fit.y - fit.h / 2), frameMat)
-      // Strap stubs where the lens ends, running back along the sides.
-      for (const side of [-1, 1]) {
-        const end = new SphereGeometry(0.07, 12, 10)
-        end.scale(0.8, fit.h * 6, 1)
-        end.translate(side * Math.sin(sweep) * fit.a, fit.y, fit.cz + Math.cos(sweep) * fit.b)
-        add(end, frameMat)
+      const botY = (u: number) => {
+        const au = Math.abs(u)
+        return layout.y - layout.halfH * (1 - 0.18 * Math.exp(-Math.pow(au / 0.24, 2)) - 0.28 * Math.pow(au, 3))
+      }
+      const camber = (v: number) => layout.halfH * 0.14 * (1 - v * v) + layout.halfH * 0.07 * v
+      const shieldPos = (u: number, v: number) => {
+        const t = u * layout.sweep
+        const py = botY(u) + ((v + 1) / 2) * (topY(u) - botY(u))
+        return new Vector3(Math.sin(t) * layout.a, py, layout.cz + Math.cos(t) * layout.b + camber(v))
+      }
+      const shieldOut = (u: number) => {
+        const t = u * layout.sweep
+        return new Vector3(layout.b * Math.sin(t), 0, layout.a * Math.cos(t)).normalize()
+      }
+
+      // 1. Compound-curved contoured clear shield lens.
+      const cols = 64
+      const rows = 20
+      const verts: number[] = []
+      const uvs: number[] = []
+      const indices: number[] = []
+      for (let j = 0; j <= rows; j++) {
+        const v = -1 + (2 * j) / rows
+        for (let i = 0; i <= cols; i++) {
+          const u = -1 + (2 * i) / cols
+          const p = shieldPos(u, v)
+          verts.push(p.x, p.y, p.z)
+          uvs.push(i / cols, j / rows)
+        }
+      }
+      for (let j = 0; j < rows; j++) {
+        for (let i = 0; i < cols; i++) {
+          const a = j * (cols + 1) + i
+          const b = a + 1
+          const cIdx = a + cols + 1
+          const d = cIdx + 1
+          indices.push(a, b, cIdx, b, d, cIdx)
+        }
+      }
+      const lensGeo = new BufferGeometry()
+      lensGeo.setAttribute('position', new BufferAttribute(new Float32Array(verts), 3))
+      lensGeo.setAttribute('uv', new BufferAttribute(new Float32Array(uvs), 2))
+      lensGeo.setIndex(indices)
+      lensGeo.computeVertexNormals()
+      const lensMesh = add(lensGeo, glassMat)
+      lensMesh.castShadow = false
+      lensMesh.receiveShadow = false
+      lensMesh.renderOrder = 2
+
+      // 2. Polished chamfered lower cut-glass edge rim catching internal reflections.
+      const edgeFrames: SweepFrame[] = []
+      for (let i = 0; i <= 48; i++) {
+        const u = -1 + (2 * i) / 48
+        edgeFrames.push({ pos: shieldPos(u, -1), right: shieldOut(u), up: new Vector3(0, 1, 0), sx: uScale, sy: uScale })
+      }
+      const edgeGeo = sweepProfile(edgeFrames, [
+        [0.02, -0.008],
+        [0.02, 0.008],
+        [0.004, 0.018],
+        [-0.018, 0.012],
+        [-0.018, -0.012],
+        [0.004, -0.018],
+      ])
+      const edgeMesh = add(edgeGeo, edgeMat)
+      edgeMesh.castShadow = false
+      edgeMesh.receiveShadow = false
+      edgeMesh.renderOrder = 1
+
+      // 3. Sculpted chamfered brow chassis, inner forehead cushion, metallic trim inlay and clasp.
+      const browFrames = (u0: number, u1: number, steps: number, syAt: (u: number) => number): SweepFrame[] => {
+        const out: SweepFrame[] = []
+        for (let i = 0; i <= steps; i++) {
+          const u = u0 + ((u1 - u0) * i) / steps
+          out.push({ pos: shieldPos(u, 1), right: shieldOut(u), up: new Vector3(0, 1, 0), sx: uScale, sy: uScale * syAt(u) })
+        }
+        return out
+      }
+      add(
+        sweepProfile(
+          browFrames(-1.005, 1.005, 44, (u) => 1 + 0.14 * Math.exp(-Math.pow(u / 0.16, 2)) - 0.1 * Math.pow(Math.abs(u), 3)),
+          [
+            [0.042, -0.016],
+            [0.042, 0.026],
+            [0.02, 0.056],
+            [-0.024, 0.056],
+            [-0.046, 0.032],
+            [-0.046, -0.022],
+            [-0.018, -0.026],
+            [0.024, -0.024],
+          ],
+        ),
+        frameMat,
+      )
+      add(
+        sweepProfile(browFrames(-0.88, 0.88, 32, () => 1), [
+          [-0.04, -0.016],
+          [-0.04, 0.026],
+          [-0.056, 0.028],
+          [-0.068, 0.012],
+          [-0.068, -0.01],
+          [-0.054, -0.02],
+        ]),
+        padMat,
+      )
+      add(
+        sweepProfile(browFrames(-0.95, 0.95, 40, () => 1), [
+          [0.047, 0.018],
+          [0.047, 0.03],
+          [0.024, 0.054],
+          [0.012, 0.046],
+          [0.034, 0.022],
+        ]),
+        trimMat,
+      )
+      add(
+        sweepProfile(
+          browFrames(-0.14, 0.14, 10, (u) => 1 + 0.25 * Math.cos((u / 0.14) * (Math.PI / 2))),
+          [
+            [0.052, -0.02],
+            [0.052, 0.028],
+            [0.026, 0.06],
+            [-0.016, 0.06],
+            [-0.026, 0.042],
+            [0.028, -0.022],
+          ],
+        ),
+        trimMat,
+      )
+
+      // 4 & 5. Temple pods, hinge barrels, micro-optic slits and shell-hugging temple arms.
+      for (const side of [-1, 1] as const) {
+        const t = side * layout.sweep
+        const out = shieldOut(side)
+        const toRear = new Vector3(side * layout.a * Math.cos(t), 0, -side * layout.b * Math.sin(t)).normalize()
+        const podFrames = (vStart: number, vEnd: number, steps: number, scale: (s: number) => [number, number]): SweepFrame[] => {
+          const list: SweepFrame[] = []
+          for (let i = 0; i <= steps; i++) {
+            const frac = i / steps
+            const v = vStart + (vEnd - vStart) * frac
+            const vc = Math.max(-1, Math.min(1, v))
+            const pos = shieldPos(side, vc)
+            if (v !== vc) pos.y += (v - vc) * layout.halfH * 0.45
+            const [sx, sy] = scale(frac)
+            list.push({ pos, right: out, up: toRear, sx: uScale * sx, sy: uScale * sy })
+          }
+          return list
+        }
+        add(
+          sweepProfile(
+            podFrames(-0.98, 1.04, 8, (s) => [0.84 + 0.16 * Math.sin(s * Math.PI), 0.72 + 0.28 * Math.sin(s * Math.PI)]),
+            [
+              [0.056, -0.025],
+              [0.056, 0.092],
+              [0.032, 0.125],
+              [-0.03, 0.125],
+              [-0.048, 0.095],
+              [-0.048, -0.045],
+              [-0.018, -0.055],
+              [0.034, -0.046],
+            ],
+          ),
+          frameMat,
+        )
+        add(
+          sweepProfile(
+            podFrames(-0.55, 0.72, 6, () => [1, 1]),
+            [
+              [0.032, 0.104],
+              [0.032, 0.136],
+              [0.012, 0.152],
+              [-0.012, 0.152],
+              [-0.028, 0.136],
+              [-0.028, 0.104],
+              [0.002, 0.096],
+            ],
+          ),
+          trimMat,
+        )
+        const podMid = shieldPos(side, 0.14)
+        const ledMesh = add(
+          sweepProfile(
+            [
+              { pos: podMid.clone().addScaledVector(toRear, 0.01 * uScale), right: out, up: new Vector3(0, 1, 0), sx: uScale, sy: uScale },
+              { pos: podMid.clone().addScaledVector(toRear, 0.08 * uScale), right: out, up: new Vector3(0, 1, 0), sx: uScale, sy: uScale },
+            ],
+            [
+              [0.061, -0.011],
+              [0.061, 0.011],
+              [0.046, 0.013],
+              [0.046, -0.013],
+            ],
+          ),
+          ledMat,
+        )
+        ledMesh.castShadow = false
+
+        const podRear = shieldPos(side, 0.18).addScaledVector(toRear, 0.12 * uScale)
+        const armFrames: SweepFrame[] = []
+        if (layout.head && layout.faceAt && layout.radius) {
+          const r = layout.radius
+          const faceAt = layout.faceAt
+          const head = layout.head
+          const local = (p: Vector3) => p.clone().sub(faceAt).divideScalar(r)
+          const thetaPod = Math.atan2(podRear.z - layout.cz, Math.abs(podRear.x))
+          const thetaEnd = layout.isCrab ? Math.max(0.41, thetaPod - 0.24) : -0.34
+          const thetaStart = Math.max(thetaEnd + 0.06, thetaPod - 0.05)
+          const drop = (layout.isCrab ? 0.08 : 0.16) * layout.halfH
+          const shellAt = (u: number, offset: number) => {
+            const th0 = thetaStart + (thetaEnd - thetaStart) * u
+            const th = side === 1 ? th0 : Math.PI - th0
+            const armY = podRear.y - u * drop
+            const s = head.loft.sAt(faceAt.y + armY * r)
+            const pt = local(head.loft.point(s, th))
+            const n = head.loft.normal(s, th)
+            const nOut = new Vector3(n.x, 0, n.z).normalize()
+            return { pos: pt.addScaledVector(nOut, offset), out: nOut }
+          }
+          const delta = podRear.clone().sub(shellAt(0, 0.024 * uScale).pos)
+          for (let i = 0; i <= 16; i++) {
+            const u = i / 16
+            const { pos, out: nOut } = shellAt(u, (0.024 - 0.006 * u) * uScale)
+            pos.addScaledVector(delta, Math.pow(1 - u, 2.2))
+            armFrames.push({ pos, right: nOut, up: new Vector3(0, 1, 0), sx: uScale * (1 - 0.15 * u), sy: uScale * (1 - 0.34 * u) })
+          }
+        } else {
+          for (let i = 0; i <= 10; i++) {
+            const u = i / 10
+            const ang = t + side * u * 0.45
+            const pos = new Vector3(Math.sin(ang) * layout.a, podRear.y - u * 0.08 * layout.halfH, layout.cz + Math.cos(ang) * layout.b)
+            if (i === 0) pos.copy(podRear)
+            const nOut = new Vector3(layout.b * Math.sin(ang), 0, layout.a * Math.cos(ang)).normalize()
+            armFrames.push({ pos, right: nOut, up: new Vector3(0, 1, 0), sx: uScale * (1 - 0.15 * u), sy: uScale * (1 - 0.34 * u) })
+          }
+        }
+        add(
+          sweepProfile(armFrames, [
+            [0.022, -0.044],
+            [0.022, 0.044],
+            [0.006, 0.054],
+            [-0.018, 0.044],
+            [-0.018, -0.044],
+            [0.006, -0.054],
+          ]),
+          frameMat,
+        )
+        if (armFrames.length >= 9) {
+          add(
+            sweepProfile(armFrames.slice(1, 9), [
+              [0.027, -0.015],
+              [0.027, 0.015],
+              [0.015, 0.02],
+              [0.015, -0.02],
+            ]),
+            trimMat,
+          )
+          add(
+            sweepProfile(armFrames.slice(Math.max(1, armFrames.length - 7)), [
+              [0.026, -0.046],
+              [0.026, 0.046],
+              [0.006, 0.058],
+              [-0.022, 0.044],
+              [-0.022, -0.044],
+              [0.006, -0.058],
+            ]),
+            padMat,
+          )
+        }
       }
     }),
   reading_glasses: (_s, c, rig) => glasses(rig, c, 'wire'),
