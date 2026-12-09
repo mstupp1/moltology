@@ -226,6 +226,19 @@ rules:
       - file: src/lib/avatar3d/character.ts
         symbol: buildCharacter
     tests: [src/lib/character-appearance.test.ts, src/lib/avatar3d/character.test.ts, src/components/hud/chassis/ChassisStatusPage.test.tsx]
+  - id: economy.daily-question-gems
+    title: Question of the day Gem bonus
+    kind: threshold
+    statement: Answering today's Question of the Day correctly earns 5 Chitin Gems once per date through the Gem ledger.
+    dependsOn: [economy.gem-ledger, economy.red-line]
+    anchors:
+      - file: src/lib/gems.ts
+        symbol: GEM_DAILY_QUESTION_CORRECT
+      - file: src/lib/daily-question.ts
+        symbol: dailyQuestionRewards
+      - file: src/lib/server/daily-question.ts
+        symbol: submitDailyQuestionHandler
+    tests: [src/lib/daily-question.test.ts, src/lib/server/daily-question.test.ts]
 
 ---
 

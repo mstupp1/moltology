@@ -7,6 +7,12 @@ import {
   type AcademyProgressStatus,
   type AcademyVideoProvider,
 } from './academy-types'
+import {
+  gradeQuiz,
+  type QuizAnswerReview,
+  type QuizGradeQuestion,
+  type QuizGradeResult,
+} from './quiz'
 
 export {
   ACADEMY_LEVELS,
@@ -19,6 +25,13 @@ export {
   type AcademyPublishStatus,
   type AcademyVideoProvider,
 } from './academy-types'
+
+export {
+  gradeQuiz,
+  type QuizAnswerReview,
+  type QuizGradeQuestion,
+  type QuizGradeResult,
+}
 
 export const ACADEMY_COPY = {
   comingSoonTitle: 'The first courses are on the way',
@@ -349,28 +362,6 @@ export interface AcademyLessonDetail {
   nextSlug: string | null
 }
 
-export interface QuizGradeQuestion {
-  id: string
-  correctIndex: number
-  explanation?: string
-}
-
-export interface QuizAnswerReview {
-  id: string
-  selectedIndex: number | null
-  correctIndex: number
-  correct: boolean
-  explanation: string
-}
-
-export interface QuizGradeResult {
-  scorePercent: number
-  correctCount: number
-  total: number
-  passed: boolean
-  results: QuizAnswerReview[]
-}
-
 export interface OrderedLessonRef {
   id: string
   slug: string
@@ -476,43 +467,6 @@ export function filterCourseCards(
       .toLowerCase()
     return haystack.includes(q)
   })
-}
-
-export function gradeQuiz(
-  questions: QuizGradeQuestion[],
-  answers: Record<string, number>,
-  passingScore = ACADEMY_QUIZ_PASS_PERCENT,
-): QuizGradeResult {
-  const total = questions.length
-  if (total === 0) {
-    return {
-      scorePercent: 0,
-      correctCount: 0,
-      total: 0,
-      passed: false,
-      results: [],
-    }
-  }
-  const results = questions.map((question) => {
-    const selectedIndex = Number.isInteger(answers[question.id]) ? answers[question.id] : null
-    const correct = selectedIndex === question.correctIndex
-    return {
-      id: question.id,
-      selectedIndex,
-      correctIndex: question.correctIndex,
-      correct,
-      explanation: question.explanation ?? '',
-    }
-  })
-  const correctCount = results.filter((result) => result.correct).length
-  const scorePercent = Math.round((correctCount / total) * 100)
-  return {
-    scorePercent,
-    correctCount,
-    total,
-    passed: scorePercent >= passingScore,
-    results,
-  }
 }
 
 export function planCredentialAwards(input: {

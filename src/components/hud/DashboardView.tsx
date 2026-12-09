@@ -4,6 +4,7 @@ import { ConnectionsHubCard } from '@/components/hud/ConnectionsHubCard'
 import { ActivityStreamPanel } from '@/components/hud/ActivityStreamPanel'
 import { PremiumDashboardBanner } from '@/components/hud/PremiumDashboardBanner'
 import { DashboardTodayStrip } from '@/components/hud/dashboard/DashboardTodayStrip'
+import { DailyQuestionCard } from '@/components/quiz/DailyQuestionCard'
 import { DashboardPromoBanner } from '@/components/hud/dashboard/DashboardPromoBanner'
 import { DashboardStorePanel } from '@/components/hud/dashboard/DashboardStorePanel'
 import { DashboardNewsPanel } from '@/components/hud/dashboard/DashboardNewsPanel'
@@ -24,6 +25,10 @@ export default function DashboardView() {
   return (
     <div className="space-y-2 sm:space-y-4 lg:space-y-5 font-sans">
       <DashboardTodayStrip />
+
+      <div className="empty:hidden">
+        <DailyQuestionCard surface="dashboard" />
+      </div>
 
       <div
         className={`grid grid-cols-1 lg:grid-cols-2 2xl:grid-cols-[minmax(0,1fr)_380px] ${GAP} items-stretch 2xl:items-start`}

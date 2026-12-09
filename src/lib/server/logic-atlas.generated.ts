@@ -7,18 +7,18 @@ import type { LogicAtlas } from '../logic-atlas/types'
 
 export const LOGIC_ATLAS: LogicAtlas = {
   "version": 1,
-  "syncedAt": "2026-12-05",
+  "syncedAt": "2026-12-08",
   "repoUrl": "https://github.com/mstupp1/moltology",
   "stats": {
     "domains": 12,
-    "rules": 140,
+    "rules": 142,
     "decisions": 67,
-    "anchors": 291,
-    "drifted": 24,
+    "anchors": 297,
+    "drifted": 26,
     "flagged": 8
   },
   "canvas": {
-    "width": 7334,
+    "width": 7501,
     "height": 3248
   },
   "domains": [
@@ -31,7 +31,7 @@ export const LOGIC_ATLAS: LogicAtlas = {
       "box": {
         "x": 0,
         "y": 0,
-        "width": 2137,
+        "width": 2244,
         "height": 996
       },
       "ruleIds": [
@@ -50,7 +50,8 @@ export const LOGIC_ATLAS: LogicAtlas = {
         "economy.look-slots",
         "economy.starter-looks",
         "economy.character-starter-equipment",
-        "economy.character-equipment-visuals"
+        "economy.character-equipment-visuals",
+        "economy.daily-question-gems"
       ]
     },
     {
@@ -60,9 +61,9 @@ export const LOGIC_ATLAS: LogicAtlas = {
       "summary": "Daily liturgies earn XP into an append-only ledger. Stage and clearance are derived from lifetime XP, never set directly.",
       "overviewHtml": "<p>Progression is the earned half of the economy. The XP ledger is the source of truth, and <code>profiles.xp</code> and <code>profiles.stage</code> are caches rebuilt from it after every change.</p>",
       "box": {
-        "x": 2233,
+        "x": 2340,
         "y": 0,
-        "width": 1586,
+        "width": 1646,
         "height": 988
       },
       "ruleIds": [
@@ -77,7 +78,8 @@ export const LOGIC_ATLAS: LogicAtlas = {
         "progression.clearance-thresholds",
         "progression.legacy-stage",
         "progression.vector-stats",
-        "progression.referral-rewards"
+        "progression.referral-rewards",
+        "progression.daily-question-xp"
       ]
     },
     {
@@ -87,7 +89,7 @@ export const LOGIC_ATLAS: LogicAtlas = {
       "summary": "Two roles, user and admin. Server functions verify the caller's JWT, then check the role before any staff action.",
       "overviewHtml": "<p>Access has two layers. The UI hides staff tools from everyone else, and each server function checks the role again, because the client can be skipped.</p>",
       "box": {
-        "x": 3915,
+        "x": 4082,
         "y": 0,
         "width": 1196,
         "height": 676
@@ -111,7 +113,7 @@ export const LOGIC_ATLAS: LogicAtlas = {
       "summary": "Self-hosted Better Auth with email and password plus Google. Sessions are cookie-cached, and writes use short-lived JWTs.",
       "overviewHtml": "<p>Auth moved off Managed Neon Auth because its background polling kept Neon compute awake and blew the compute budget. Identity for writes is always a verified JWT, never a client-supplied id.</p>",
       "box": {
-        "x": 5207,
+        "x": 5374,
         "y": 0,
         "width": 2127,
         "height": 548
@@ -386,7 +388,7 @@ export const LOGIC_ATLAS: LogicAtlas = {
       "flag": null,
       "flow": null,
       "position": {
-        "x": 1716,
+        "x": 78,
         "y": 76
       },
       "drift": "ok"
@@ -418,9 +420,11 @@ export const LOGIC_ATLAS: LogicAtlas = {
         "economy.cosmetics-no-stats",
         "economy.character-starter-equipment",
         "economy.character-equipment-visuals",
+        "economy.daily-question-gems",
         "progression.silent-synchronization",
         "progression.stage-from-xp",
         "progression.referral-rewards",
+        "progression.daily-question-xp",
         "premium.no-standing",
         "oracle.usage-allowance",
         "oracle.model-routing",
@@ -434,7 +438,7 @@ export const LOGIC_ATLAS: LogicAtlas = {
       "flag": null,
       "flow": null,
       "position": {
-        "x": 605,
+        "x": 227,
         "y": 240
       },
       "drift": "ok"
@@ -467,7 +471,7 @@ export const LOGIC_ATLAS: LogicAtlas = {
       "flag": null,
       "flow": null,
       "position": {
-        "x": 1518,
+        "x": 1952,
         "y": 240
       },
       "drift": "ok"
@@ -522,7 +526,7 @@ export const LOGIC_ATLAS: LogicAtlas = {
       "flag": null,
       "flow": null,
       "position": {
-        "x": 1233,
+        "x": 1518,
         "y": 396
       },
       "drift": "ok"
@@ -565,7 +569,8 @@ export const LOGIC_ATLAS: LogicAtlas = {
         "economy.starting-balances",
         "economy.gem-earning",
         "economy.market-purchases",
-        "economy.simulated-gem-grants"
+        "economy.simulated-gem-grants",
+        "economy.daily-question-gems"
       ],
       "decisions": [
         "earned-gem-ledger"
@@ -573,7 +578,7 @@ export const LOGIC_ATLAS: LogicAtlas = {
       "flag": null,
       "flow": null,
       "position": {
-        "x": 1810,
+        "x": 1660,
         "y": 240
       },
       "drift": "ok"
@@ -597,34 +602,34 @@ export const LOGIC_ATLAS: LogicAtlas = {
         {
           "file": "src/lib/gems.ts",
           "symbol": "GEM_STREAK_MILESTONES",
-          "line": 17,
+          "line": 20,
           "value": "[ { days: 3, gems: 25 }, { days: 7, gems: 60 }, { days: 14, gems: 120 }, { days: 30, gems: 250 }, { days: 60, gems: 400 }, { days: 90, gems: 600 }, { days: 180…",
           "drift": "ok",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/gems.ts#L17"
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/gems.ts#L20"
         },
         {
           "file": "src/lib/gems.ts",
           "symbol": "GEM_STAGE_REWARDS",
-          "line": 28,
+          "line": 31,
           "value": "[ { stage: 2, gems: 150 }, { stage: 3, gems: 300 }, { stage: 4, gems: 600 }, ]",
           "drift": "ok",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/gems.ts#L28"
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/gems.ts#L31"
         },
         {
           "file": "src/lib/gems.ts",
           "symbol": "GEM_FIRSTS",
-          "line": 40,
+          "line": 43,
           "value": "[ { id: 'handle', title: 'Claim your name', gems: 25 }, { id: 'moltmax', title: 'Finish the Moltmax quiz', gems: 50 }, { id: 'forum', title: 'Post in the forum…",
           "drift": "ok",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/gems.ts#L40"
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/gems.ts#L43"
         },
         {
           "file": "src/lib/gems.ts",
           "symbol": "GEM_PER_REFERRAL",
-          "line": 35,
+          "line": 38,
           "value": "100",
           "drift": "ok",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/gems.ts#L35"
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/gems.ts#L38"
         }
       ],
       "tests": [
@@ -646,7 +651,7 @@ export const LOGIC_ATLAS: LogicAtlas = {
       "flag": null,
       "flow": null,
       "position": {
-        "x": 1747,
+        "x": 1803,
         "y": 396
       },
       "drift": "ok"
@@ -700,7 +705,7 @@ export const LOGIC_ATLAS: LogicAtlas = {
       "flag": null,
       "flow": null,
       "position": {
-        "x": 1331,
+        "x": 985,
         "y": 552
       },
       "drift": "ok"
@@ -874,7 +879,7 @@ export const LOGIC_ATLAS: LogicAtlas = {
         "height": 416
       },
       "position": {
-        "x": 1560,
+        "x": 1029,
         "y": 708
       },
       "drift": "changed"
@@ -941,7 +946,7 @@ export const LOGIC_ATLAS: LogicAtlas = {
       },
       "flow": null,
       "position": {
-        "x": 941,
+        "x": 28,
         "y": 396
       },
       "drift": "ok"
@@ -994,7 +999,7 @@ export const LOGIC_ATLAS: LogicAtlas = {
       "flag": null,
       "flow": null,
       "position": {
-        "x": 1472,
+        "x": 214,
         "y": 864
       },
       "drift": "ok"
@@ -1049,7 +1054,7 @@ export const LOGIC_ATLAS: LogicAtlas = {
       "flag": null,
       "flow": null,
       "position": {
-        "x": 1845,
+        "x": 1117,
         "y": 864
       },
       "drift": "changed"
@@ -1099,7 +1104,7 @@ export const LOGIC_ATLAS: LogicAtlas = {
       "flag": null,
       "flow": null,
       "position": {
-        "x": 320,
+        "x": 357,
         "y": 396
       },
       "drift": "ok"
@@ -1146,7 +1151,7 @@ export const LOGIC_ATLAS: LogicAtlas = {
       "flag": null,
       "flow": null,
       "position": {
-        "x": 72,
+        "x": 313,
         "y": 552
       },
       "drift": "ok"
@@ -1193,7 +1198,7 @@ export const LOGIC_ATLAS: LogicAtlas = {
       "flag": null,
       "flow": null,
       "position": {
-        "x": 364,
+        "x": 605,
         "y": 552
       },
       "drift": "ok"
@@ -1254,7 +1259,7 @@ export const LOGIC_ATLAS: LogicAtlas = {
       "flag": null,
       "flow": null,
       "position": {
-        "x": 649,
+        "x": 941,
         "y": 396
       },
       "drift": "ok"
@@ -1278,10 +1283,10 @@ export const LOGIC_ATLAS: LogicAtlas = {
         {
           "file": "src/lib/avatar3d/character.ts",
           "symbol": "buildCharacter",
-          "line": 376,
+          "line": 371,
           "value": "buildCharacter(look)",
           "drift": "changed",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/avatar3d/character.ts#L376"
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/avatar3d/character.ts#L371"
         }
       ],
       "tests": [
@@ -1308,10 +1313,67 @@ export const LOGIC_ATLAS: LogicAtlas = {
       "flag": null,
       "flow": null,
       "position": {
-        "x": 28,
+        "x": 649,
         "y": 396
       },
       "drift": "changed"
+    },
+    {
+      "id": "economy.daily-question-gems",
+      "domain": "economy",
+      "title": "Question of the day Gem bonus",
+      "kind": "threshold",
+      "status": "active",
+      "statement": "Answering today's Question of the Day correctly earns 5 Chitin Gems once per date through the Gem ledger.",
+      "anchors": [
+        {
+          "file": "src/lib/gems.ts",
+          "symbol": "GEM_DAILY_QUESTION_CORRECT",
+          "line": 17,
+          "value": "5",
+          "drift": "ok",
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/gems.ts#L17"
+        },
+        {
+          "file": "src/lib/daily-question.ts",
+          "symbol": "dailyQuestionRewards",
+          "line": 10,
+          "value": "dailyQuestionRewards(correct)",
+          "drift": "ok",
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/daily-question.ts#L10"
+        },
+        {
+          "file": "src/lib/server/daily-question.ts",
+          "symbol": "submitDailyQuestionHandler",
+          "line": 106,
+          "value": "submitDailyQuestionHandler(args)",
+          "drift": "ok",
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/daily-question.ts#L106"
+        }
+      ],
+      "tests": [
+        {
+          "file": "src/lib/daily-question.test.ts",
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/daily-question.test.ts"
+        },
+        {
+          "file": "src/lib/server/daily-question.test.ts",
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/daily-question.test.ts"
+        }
+      ],
+      "dependsOn": [
+        "economy.gem-ledger",
+        "economy.red-line"
+      ],
+      "usedBy": [],
+      "decisions": [],
+      "flag": null,
+      "flow": null,
+      "position": {
+        "x": 1233,
+        "y": 396
+      },
+      "drift": "ok"
     },
     {
       "id": "progression.daily-liturgies",
@@ -1340,13 +1402,14 @@ export const LOGIC_ATLAS: LogicAtlas = {
       "usedBy": [
         "progression.silent-synchronization",
         "progression.xp-rewards",
-        "progression.practice-days"
+        "progression.practice-days",
+        "progression.daily-question-xp"
       ],
       "decisions": [],
       "flag": null,
       "flow": null,
       "position": {
-        "x": 1272,
+        "x": 379,
         "y": 76
       },
       "drift": "ok"
@@ -1362,18 +1425,18 @@ export const LOGIC_ATLAS: LogicAtlas = {
         {
           "file": "src/components/hud/SilentSynchronizationDialog.tsx",
           "symbol": "SilentSynchronizationDialog",
-          "line": 72,
-          "value": "SilentSynchronizationDialog({ open, onClose, onComplete, avatarUrl, avatarName = 'Your profile', practice = 'silent', })",
+          "line": 75,
+          "value": "SilentSynchronizationDialog({ open, onClose, onComplete, avatarConfig, avatarPending = false, avatarUrl, avatarName = 'Your profile', practice = 'silent', })",
           "drift": "changed",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/components/hud/SilentSynchronizationDialog.tsx#L72"
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/components/hud/SilentSynchronizationDialog.tsx#L75"
         },
         {
           "file": "src/hooks/useDailyAlignment.tsx",
           "symbol": "AlignmentProvider",
-          "line": 151,
+          "line": 150,
           "value": "AlignmentProvider({ children, reuseRecentSync = false })",
           "drift": "changed",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/hooks/useDailyAlignment.tsx#L151"
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/hooks/useDailyAlignment.tsx#L150"
         }
       ],
       "tests": [
@@ -1398,7 +1461,7 @@ export const LOGIC_ATLAS: LogicAtlas = {
       "flag": null,
       "flow": null,
       "position": {
-        "x": 1196,
+        "x": 397,
         "y": 544
       },
       "drift": "changed"
@@ -1438,7 +1501,7 @@ export const LOGIC_ATLAS: LogicAtlas = {
       "flag": null,
       "flow": null,
       "position": {
-        "x": 878,
+        "x": 682,
         "y": 232
       },
       "drift": "ok"
@@ -1462,10 +1525,10 @@ export const LOGIC_ATLAS: LogicAtlas = {
         {
           "file": "src/lib/server/db-services.ts",
           "symbol": "toggleDailyAlignmentTaskHandler",
-          "line": 3724,
+          "line": 3728,
           "value": "toggleDailyAlignmentTaskHandler({ data, context, })",
           "drift": "ok",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/db-services.ts#L3724"
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/db-services.ts#L3728"
         }
       ],
       "tests": [
@@ -1483,6 +1546,7 @@ export const LOGIC_ATLAS: LogicAtlas = {
         "progression.client-date",
         "progression.stage-from-xp",
         "progression.referral-rewards",
+        "progression.daily-question-xp",
         "signup.guest-progress-claim"
       ],
       "decisions": [
@@ -1492,7 +1556,7 @@ export const LOGIC_ATLAS: LogicAtlas = {
       "flag": null,
       "flow": null,
       "position": {
-        "x": 878,
+        "x": 682,
         "y": 388
       },
       "drift": "ok"
@@ -1516,10 +1580,10 @@ export const LOGIC_ATLAS: LogicAtlas = {
         {
           "file": "src/lib/server/db-services.ts",
           "symbol": "toggleDailyAlignmentTaskHandler",
-          "line": 3724,
+          "line": 3728,
           "value": "toggleDailyAlignmentTaskHandler({ data, context, })",
           "drift": "ok",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/db-services.ts#L3724"
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/db-services.ts#L3728"
         }
       ],
       "tests": [
@@ -1532,7 +1596,8 @@ export const LOGIC_ATLAS: LogicAtlas = {
         "progression.xp-ledger"
       ],
       "usedBy": [
-        "progression.practice-days"
+        "progression.practice-days",
+        "progression.daily-question-xp"
       ],
       "decisions": [
         "clamp-alignment-dates"
@@ -1540,7 +1605,7 @@ export const LOGIC_ATLAS: LogicAtlas = {
       "flag": null,
       "flow": null,
       "position": {
-        "x": 904,
+        "x": 974,
         "y": 544
       },
       "drift": "ok"
@@ -1588,10 +1653,10 @@ export const LOGIC_ATLAS: LogicAtlas = {
         {
           "file": "src/lib/server/db-services.ts",
           "symbol": "setPracticeDaysHandler",
-          "line": 3936,
+          "line": 3940,
           "value": "setPracticeDaysHandler({ data, context, })",
           "drift": "ok",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/db-services.ts#L3936"
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/db-services.ts#L3940"
         }
       ],
       "tests": [
@@ -1615,7 +1680,7 @@ export const LOGIC_ATLAS: LogicAtlas = {
       "flag": null,
       "flow": null,
       "position": {
-        "x": 1294,
+        "x": 1062,
         "y": 700
       },
       "drift": "ok"
@@ -1631,10 +1696,10 @@ export const LOGIC_ATLAS: LogicAtlas = {
         {
           "file": "src/lib/server/db-services.ts",
           "symbol": "syncUserProgression",
-          "line": 3482,
+          "line": 3486,
           "value": "syncUserProgression(dbClient, userId)",
           "drift": "ok",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/db-services.ts#L3482"
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/db-services.ts#L3486"
         },
         {
           "file": "src/lib/progression.ts",
@@ -1665,7 +1730,7 @@ export const LOGIC_ATLAS: LogicAtlas = {
       "flag": null,
       "flow": null,
       "position": {
-        "x": 612,
+        "x": 1310,
         "y": 544
       },
       "drift": "ok"
@@ -1706,7 +1771,7 @@ export const LOGIC_ATLAS: LogicAtlas = {
       "flag": null,
       "flow": null,
       "position": {
-        "x": 656,
+        "x": 1354,
         "y": 700
       },
       "drift": "ok"
@@ -1753,7 +1818,7 @@ export const LOGIC_ATLAS: LogicAtlas = {
       "flag": null,
       "flow": null,
       "position": {
-        "x": 656,
+        "x": 1354,
         "y": 856
       },
       "drift": "ok"
@@ -1769,10 +1834,10 @@ export const LOGIC_ATLAS: LogicAtlas = {
         {
           "file": "src/lib/server/db-services.ts",
           "symbol": "syncUserProgression",
-          "line": 3482,
+          "line": 3486,
           "value": "syncUserProgression(dbClient, userId)",
           "drift": "ok",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/db-services.ts#L3482"
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/db-services.ts#L3486"
         }
       ],
       "tests": [],
@@ -1786,7 +1851,7 @@ export const LOGIC_ATLAS: LogicAtlas = {
       "flag": null,
       "flow": null,
       "position": {
-        "x": 364,
+        "x": 770,
         "y": 700
       },
       "drift": "ok"
@@ -1895,8 +1960,67 @@ export const LOGIC_ATLAS: LogicAtlas = {
       "flag": null,
       "flow": null,
       "position": {
-        "x": 320,
+        "x": 682,
         "y": 544
+      },
+      "drift": "ok"
+    },
+    {
+      "id": "progression.daily-question-xp",
+      "domain": "progression",
+      "title": "Question of the day XP and hard task",
+      "kind": "threshold",
+      "status": "active",
+      "statement": "Members get one attempt per day within the alignment date window. Submitting any answer earns 10 XP and ticks Learn something hard; a correct answer adds 10 bonus XP.",
+      "anchors": [
+        {
+          "file": "src/lib/daily-question.ts",
+          "symbol": "DAILY_QUESTION_ANSWER_XP",
+          "line": 4,
+          "value": "10",
+          "drift": "ok",
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/daily-question.ts#L4"
+        },
+        {
+          "file": "src/lib/daily-question.ts",
+          "symbol": "DAILY_QUESTION_CORRECT_BONUS_XP",
+          "line": 6,
+          "value": "10",
+          "drift": "ok",
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/daily-question.ts#L6"
+        },
+        {
+          "file": "src/lib/server/daily-question.ts",
+          "symbol": "submitDailyQuestionHandler",
+          "line": 106,
+          "value": "submitDailyQuestionHandler(args)",
+          "drift": "ok",
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/daily-question.ts#L106"
+        }
+      ],
+      "tests": [
+        {
+          "file": "src/lib/daily-question.test.ts",
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/daily-question.test.ts"
+        },
+        {
+          "file": "src/lib/server/daily-question.test.ts",
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/daily-question.test.ts"
+        }
+      ],
+      "dependsOn": [
+        "progression.xp-ledger",
+        "progression.client-date",
+        "progression.daily-liturgies",
+        "economy.red-line"
+      ],
+      "usedBy": [],
+      "decisions": [],
+      "flag": null,
+      "flow": null,
+      "position": {
+        "x": 320,
+        "y": 700
       },
       "drift": "ok"
     },
@@ -3592,10 +3716,10 @@ export const LOGIC_ATLAS: LogicAtlas = {
         {
           "file": "src/lib/server/db-services.ts",
           "symbol": "submitLeadHandler",
-          "line": 3298,
+          "line": 3302,
           "value": "submitLeadHandler(args)",
           "drift": "ok",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/db-services.ts#L3298"
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/db-services.ts#L3302"
         },
         {
           "file": "src/lib/server/db-services.ts",
@@ -4192,10 +4316,10 @@ export const LOGIC_ATLAS: LogicAtlas = {
         {
           "file": "src/db/enable-rls.ts",
           "symbol": "applyPremiumColumnGuard",
-          "line": 825,
+          "line": 841,
           "value": "applyPremiumColumnGuard()",
           "drift": "ok",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/db/enable-rls.ts#L825"
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/db/enable-rls.ts#L841"
         }
       ],
       "tests": [],
@@ -5054,7 +5178,7 @@ export const LOGIC_ATLAS: LogicAtlas = {
           "symbol": "createForumPostHandler",
           "line": 1931,
           "value": "createForumPostHandler({ data, context })",
-          "drift": "ok",
+          "drift": "changed",
           "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/db-services.ts#L1931"
         }
       ],
@@ -5077,7 +5201,7 @@ export const LOGIC_ATLAS: LogicAtlas = {
         "x": 612,
         "y": 520
       },
-      "drift": "ok"
+      "drift": "changed"
     },
     {
       "id": "forum.peer-flags",
@@ -5142,26 +5266,26 @@ export const LOGIC_ATLAS: LogicAtlas = {
         {
           "file": "src/lib/server/db-services.ts",
           "symbol": "assertCovenantSteward",
-          "line": 2577,
+          "line": 2581,
           "value": "assertCovenantSteward(dbClient, userId, payload)",
           "drift": "ok",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/db-services.ts#L2577"
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/db-services.ts#L2581"
         },
         {
           "file": "src/lib/server/db-services.ts",
           "symbol": "reviewForumReportHandler",
-          "line": 2884,
+          "line": 2888,
           "value": "reviewForumReportHandler({ data, context, })",
           "drift": "ok",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/db-services.ts#L2884"
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/db-services.ts#L2888"
         },
         {
           "file": "src/lib/server/db-services.ts",
           "symbol": "removeForumReportTargetHandler",
-          "line": 2954,
+          "line": 2958,
           "value": "removeForumReportTargetHandler({ data, context, })",
           "drift": "ok",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/db-services.ts#L2954"
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/db-services.ts#L2958"
         }
       ],
       "tests": [
@@ -6682,18 +6806,18 @@ export const LOGIC_ATLAS: LogicAtlas = {
         {
           "file": "src/lib/server/db-services.ts",
           "symbol": "getPublicProfileHandler",
-          "line": 4535,
+          "line": 4539,
           "value": "getPublicProfileHandler({ data, context, })",
           "drift": "changed",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/db-services.ts#L4535"
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/db-services.ts#L4539"
         },
         {
           "file": "src/lib/server/db-services.ts",
           "symbol": "getMemberLoadoutHandler",
-          "line": 4675,
+          "line": 4679,
           "value": "getMemberLoadoutHandler({ data, context, })",
           "drift": "ok",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/db-services.ts#L4675"
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/db-services.ts#L4679"
         }
       ],
       "tests": [
@@ -7286,10 +7410,10 @@ export const LOGIC_ATLAS: LogicAtlas = {
         {
           "file": "src/lib/server/db-services.ts",
           "symbol": "saveCharacterHandler",
-          "line": 4166,
+          "line": 4170,
           "value": "saveCharacterHandler({ data, context })",
           "drift": "ok",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/db-services.ts#L4166"
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/db-services.ts#L4170"
         },
         {
           "file": "src/lib/character-appearance.ts",
@@ -7354,10 +7478,10 @@ export const LOGIC_ATLAS: LogicAtlas = {
         {
           "file": "src/components/forum/ForumAvatar.tsx",
           "symbol": "ForumAvatar",
-          "line": 59,
-          "value": "React.memo(({ src, authorName, authorHandle, userId, avatarConfig, size = 'md', className, alt, loading = 'lazy', }) => { const [imageError, setImageError] = u…",
-          "drift": "ok",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/components/forum/ForumAvatar.tsx#L59"
+          "line": 61,
+          "value": "React.memo(({ src, authorName, authorHandle, userId, avatarConfig, size = 'md', className, alt, loading = 'lazy', pending = false, }) => { const [imageError, s…",
+          "drift": "changed",
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/components/forum/ForumAvatar.tsx#L61"
         }
       ],
       "tests": [
@@ -11496,6 +11620,18 @@ export const LOGIC_ATLAS: LogicAtlas = {
       "crossDomain": false
     },
     {
+      "id": "economy.gem-ledger->economy.daily-question-gems",
+      "source": "economy.gem-ledger",
+      "target": "economy.daily-question-gems",
+      "crossDomain": false
+    },
+    {
+      "id": "economy.red-line->economy.daily-question-gems",
+      "source": "economy.red-line",
+      "target": "economy.daily-question-gems",
+      "crossDomain": false
+    },
+    {
       "id": "progression.daily-liturgies->progression.silent-synchronization",
       "source": "progression.daily-liturgies",
       "target": "progression.silent-synchronization",
@@ -11589,6 +11725,30 @@ export const LOGIC_ATLAS: LogicAtlas = {
       "id": "economy.red-line->progression.referral-rewards",
       "source": "economy.red-line",
       "target": "progression.referral-rewards",
+      "crossDomain": true
+    },
+    {
+      "id": "progression.xp-ledger->progression.daily-question-xp",
+      "source": "progression.xp-ledger",
+      "target": "progression.daily-question-xp",
+      "crossDomain": false
+    },
+    {
+      "id": "progression.client-date->progression.daily-question-xp",
+      "source": "progression.client-date",
+      "target": "progression.daily-question-xp",
+      "crossDomain": false
+    },
+    {
+      "id": "progression.daily-liturgies->progression.daily-question-xp",
+      "source": "progression.daily-liturgies",
+      "target": "progression.daily-question-xp",
+      "crossDomain": false
+    },
+    {
+      "id": "economy.red-line->progression.daily-question-xp",
+      "source": "economy.red-line",
+      "target": "progression.daily-question-xp",
       "crossDomain": true
     },
     {

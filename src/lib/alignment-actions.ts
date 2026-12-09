@@ -45,7 +45,7 @@ export const ALIGNMENT_TASK_ACTIONS: Record<string, AlignmentTaskAction> = {
     kind: 'link',
     to: '/academy',
     label: 'Open Academy',
-    hint: 'Finish a lesson or pass a quiz and this checks off.',
+    hint: 'Answer the daily question, finish a lesson, or pass a quiz and this checks off.',
   },
   'nutritional-efficiency-break': {
     kind: 'break',

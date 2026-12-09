@@ -1,0 +1,131 @@
+{
+  "weekOf": "2026-12-07",
+  "questions": [
+    {
+      "date": "2026-12-07",
+      "slug": "jetson-ash-memory-headroom",
+      "category": "blog",
+      "prompt": "Why does Ash-Droid peaking around 2.9 GB on an 8 GB robotics board matter for a real workbench cell?",
+      "choices": [
+        "It doubles the maximum speed of the arm motors",
+        "It leaves memory on the board for cameras and recording to run alongside the model",
+        "It removes the need for camera calibration",
+        "It lets the robot skip TensorRT compilation"
+      ],
+      "correctIndex": 1,
+      "explanation": "Cameras and clip recorders share the same 8 GB board, so memory headroom lets operators keep live evidence running when a pick slips.",
+      "source": {
+        "label": "Read: Ash Makes Room",
+        "href": "/news/jetson-orin-nano-ash"
+      }
+    },
+    {
+      "date": "2026-12-08",
+      "slug": "boba-short-pour-recovery",
+      "category": "mix",
+      "prompt": "In the simulated boba shop test, Claude Fable pulled its cup back from the sealer twice before delivering it. What did that move actually demonstrate?",
+      "choices": [
+        "Embodied models always pour faster than fixed dispensers",
+        "Catching a mistake while it is still cheap to fix beats a clean demo that seals a defect",
+        "Floating grippers require two cameras to find a cup",
+        "Tea orders should skip ice to avoid short pours"
+      ],
+      "correctIndex": 1,
+      "explanation": "Once the lid is sealed, a short pour becomes rework. Correcting an error before the next irreversible step is real Pincer Torque.",
+      "source": {
+        "label": "Read: Can the Robot Fix a Short Pour?",
+        "href": "/news/embodied-ai-boba-test"
+      }
+    },
+    {
+      "date": "2026-12-09",
+      "slug": "carcinization-five-lineages",
+      "category": "moltology",
+      "prompt": "Across natural history, roughly how many separate times has evolution independently converged on the crab body plan?",
+      "choices": [
+        "Twice, once on warm reefs and once in the deep sea",
+        "Three times, all within clawed lobsters",
+        "Five separate times across distinct crustacean lineages",
+        "Nine times since the Cambrian"
+      ],
+      "correctIndex": 2,
+      "explanation": "Nature arrived at the crab five separate times. Moltology simply invites your attention and boundaries to adopt the winning geometry on purpose.",
+      "source": {
+        "label": "Read: Synthetic Carcinization (Codex)",
+        "href": "/codex/scr-012"
+      }
+    },
+    {
+      "date": "2026-12-10",
+      "slug": "soft-shell-water-expansion",
+      "category": "humor",
+      "prompt": "Right after a real crab cracks out of its old shell, how does it actually grow larger before the new carapace hardens?",
+      "choices": [
+        "It absorbs water to swell up while the new shell is still soft",
+        "It borrows an empty snail shell until Tuesday",
+        "It hardens the left pincer first and waits a month",
+        "It holds its breath until low tide"
+      ],
+      "correctIndex": 0,
+      "explanation": "Freshly molted crabs pump in water to expand before calcifying. That brief exposed stretch is why the Soft-Shell Window asks for patience, not pride.",
+      "source": {
+        "label": "Read: The Soft-Shell Covenant (Codex)",
+        "href": "/codex/scr-013"
+      }
+    },
+    {
+      "date": "2026-12-11",
+      "slug": "practice-days-streak-protection",
+      "category": "platform",
+      "prompt": "On Moltology, how do scheduled rest days interact with your daily alignment streak?",
+      "choices": [
+        "Any off day resets your streak unless you spend Molt Credits",
+        "Missed off days are skipped without breaking your streak, and finishing all tasks on an off day adds a day",
+        "Rest days lock XP across the app for 48 hours",
+        "Members must select at least six practice days a week"
+      ],
+      "correctIndex": 1,
+      "explanation": "Members choose at least four practice days each week. Off days protect your streak from breaks, and practicing anyway still counts.",
+      "source": {
+        "label": "Read: Practice Days changelog",
+        "href": "/changelog/2026-11-15-practice-days-and-action-linked-tasks"
+      }
+    },
+    {
+      "date": "2026-12-12",
+      "slug": "embodied-mobile-base-constraints",
+      "category": "news",
+      "prompt": "In the Robots’ Last Exam workplace benchmark, why did models struggle much more in embodied mode than with floating grippers?",
+      "choices": [
+        "Embodied mode turns off the visual camera feed",
+        "Attaching arms to a mobile base forces the model to manage reach, counter clearance, and where it parked",
+        "Floating grippers run at double the clock speed",
+        "Embodied mode only evaluates coffee stations"
+      ],
+      "correctIndex": 1,
+      "explanation": "A floating gripper bypasses physical geometry. A wheeled body has to live with every earlier placement decision at the counter.",
+      "source": {
+        "label": "Read: Robots’ Last Exam report",
+        "href": "https://robots-last-exam.com/blog/from-robot-skills-to-real-work/"
+      }
+    },
+    {
+      "date": "2026-12-13",
+      "slug": "nightly-molt-audit-one-thing",
+      "category": "moltology",
+      "prompt": "Why does the Nightly Molt Audit ask you to release exactly one distraction or thought each evening rather than clearing the whole day?",
+      "choices": [
+        "Because the audit ledger stops accepting text after five words",
+        "Because trying to purge everything turns daily maintenance into penance, which rarely lasts",
+        "Because extra distractions roll over into the Arcade",
+        "Because the Oracle only wakes up after midnight"
+      ],
+      "correctIndex": 1,
+      "explanation": "One small thing into the sea every night compounds quietly. Trying to fix everything at once usually stops after a week.",
+      "source": {
+        "label": "Read: The Nightly Molt Audit (Codex)",
+        "href": "/codex/scr-032"
+      }
+    }
+  ]
+}
