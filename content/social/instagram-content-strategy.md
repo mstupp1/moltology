@@ -37,7 +37,7 @@ the time for one task. Close with “Save this before planning Monday.”
 
 Carousels contain **five to eight slides depending on the story**. Plan the full deck;
 the CLI's three seed scaffolds are not the final length. Author the remaining slides
-with matching layouts or built-in ImageGen, and place the payoff/CTA on the final slide.
+with matching layouts or native image generation, and place the payoff/CTA on the final slide.
 
 ### Quote decks
 
@@ -93,14 +93,13 @@ keep/retest/drop with evidence. A single result does not establish a universal r
 
 ## Artwork workflow
 
-Both skills default to the built-in `image_gen.imagegen` tool for generation and edits.
+Both skills follow the shared [native image provider order](../../docs/assets-and-media.md#native-image-provider).
 Inspect local scaffolds and real character references, supply them as image inputs,
 and specify exact approved text. Generate separate full-frame images for each carousel
 slide. Inspect exact typography, reading order, mobile readability, margins and mascot
 identity before ingestion. Preserve full 3:4 frames; no silent crop to 4:5.
 
-Google Flow is an explicitly requested alternative. Legacy CLI prompts mentioning Flow
-or Antigravity do not override the default. Use reviewed `--content-json` for both post
+Google Flow is an explicitly requested alternative. Use reviewed `--content-json` for both post
 and carousel queueing so campaign presets cannot replace the approved caption and first
 comment. Ingestion requires reviewed JSON; the copy readers block retired keyword/DM
 copy before uploads, and carousel ingestion enforces five to eight final slides. Inspect

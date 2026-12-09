@@ -1,8 +1,8 @@
 ---
 name: benefit-landing-pages
 description: >-
-  Build, add, restyle or review Moltology's benefit landing pages (/benefits/<slug>): SEO pages
-  that each target one benefit angle (Libido, Focus, Energy drinks, Investing...) dressed in the
+  Build, add, restyle or review Moltology's SEO landing pages under /benefits/.
+  Each targets one benefit angle (Libido, Focus, Energy drinks, Investing...) dressed in the
   look of the industry that usually sells it, then shed into the normal Moltology look for the
   sign-up. Use whenever the user asks for a new benefit page, a new costume (archetype kit), copy
   or image changes on one, or the benefits QA checks.
@@ -99,7 +99,7 @@ Design calls stay with Claude; filling pages inside a finished kit can go to Cod
      prompt box that goes nowhere. Make it a real link or drop the affordance.
    - Grids fill every row at 390, 768 and 1440 (8 items: 2 or 4 columns; 6 items: 2 or 3).
    - On wide heroes with text over the image, cap the copy column (about 540 to 600px from 1024px
-     up) and ask Codex to keep the character in the right 45% of the frame.
+     up) and ask the generator to keep the character in the right 45% of the frame.
    - Small text meets WCAG AA (4.5:1) against its ground. Industry palettes love pale greys and
      bright greens on white; darken them. `benefits:shots` measures this.
    - Use `<figure>`/`<figcaption>` for mock UI (cards, phones) instead of `aria-label` on a div.
@@ -166,18 +166,13 @@ Design calls stay with Claude; filling pages inside a finished kit can go to Cod
 | Forum boards (General Discussion, Moltmaxxing & Biometrics, Sacred Doctrine & AI…) | `src/lib/forum-seed-data.ts` |
 | Cast characters for sample posts and images | `content/characters/cast.json` |
 
-## Images (Codex on Myles's Mac)
+## Images
 
-Images always go to Codex on the Mac, never generated in the cloud:
-
-```bash
-codex exec -m gpt-6-luna -c model_reasoning_effort="low" -s workspace-write --skip-git-repo-check \
-  "<prompt> Save the image as a PNG at output/benefits/<slug>-<name>.png." </dev/null
-```
+Generate the artwork from Myles's Mac using the shared [native image provider order](../../../docs/assets-and-media.md#native-image-provider). Stage the raw output under `output/benefits/<slug>-<name>.png`.
 
 One image per call. Use the 3D cast as the reference so characters stay on-model: render sheets
-with `npm run cast:render -- --who <ids> --shot sheet` (paths print under `tmp/cast/`), attach one
-with `-i <sheet.png>` and use `medium` effort. Start every prompt with: "Use the attached reference
+with `npm run cast:render -- --who <ids> --shot sheet` (paths print under `tmp/cast/`) and
+attach the sheet as the identity reference. Start every prompt with "Use the attached reference
 sheet for the character's exact look (species, colors, eyes, shell shape) and keep its glossy
 stylized 3D render style. No text, no letters, no numbers, no logos, no real brand names anywhere in
 the image." Then describe the shot in the industry's photography style. For wide heroes with

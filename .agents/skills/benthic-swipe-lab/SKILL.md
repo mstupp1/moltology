@@ -4,7 +4,7 @@ description: >-
   Make loud, funny, swipeable Moltology Instagram posts by riffing on proven formats:
   memes (POV, starter pack, tier list, red flags, fake group chats), hot takes (unpopular
   opinion, myth vs fact, stop doing X), interactive decks (this or that, which one are you)
-  and the saved inspiration formats, with boredom scoring, ImageGen artwork, exact
+  and the saved inspiration formats, with boredom scoring, native image artwork, exact
   composite type and deterministic Zernio queueing. Use for Benthic Swipe Lab or requests for engaging,
   meme-style or save-worthy carousels. Ordinary blog companion carousels, daily lead
   magnets and standard reels stay with their existing creator skills.
@@ -22,7 +22,7 @@ Complete the workflow through ingestion and Zernio queueing after inspecting the
 
 Read `STYLE_GUIDE.md`, `BRAND_BIBLE.md` and the [creative direction](../../../content/creative-direction.md) playbook before writing, then run `npm run social:continuity`. Use it to avoid repeating a recent format, topic, hook shape or overused character, and to find the next episode of the series you're making. Video adaptations read the same report.
 
-Use a recognizable canonical 3D Moltology crab or lobster on the cover and every finished frame, including type-led and costume decks. Character-free artwork requires an explicit user request. Follow [character casting](../../../content/character-casting.md) for story fit, rotation and identity. Use the [carousel artwork workflow](../instagram-carousel-creator/SKILL.md#artwork-and-polish-built-in-imagegen-by-default) to integrate the cast into the generated scenes.
+Use a recognizable canonical 3D Moltology crab or lobster on the cover and every finished frame, including type-led and costume decks. Character-free artwork requires an explicit user request. Follow [character casting](../../../content/character-casting.md) for story fit, rotation and identity. Use the [carousel artwork workflow](../instagram-carousel-creator/SKILL.md#artwork-and-polish) to integrate the cast into the generated scenes.
 
 ## 1. Pitch three, build one
 
@@ -106,25 +106,25 @@ npm run composite:render -- --spec tmp/swipe-lab/<slug>/slide-01.json --out tmp/
 
 Use 3:4 portrait, 1080×1440, with 2x scaffolds by default; preserve the finished full frame. Use the Space Grotesk hierarchy, the brand colours plus the series accent, the series cover system and the Order emblem. One category pill at most. Each frame has one focal point. Follow the creative-direction type scale and set `minSize` on every auto-fit text layer; treat renderer type-size warnings as fixes to make, not notes.
 
-Use built-in ImageGen on every finished frame by default, either for its scene artwork or for a polish pass over a reviewed scaffold. Use the renderer for final exact copy, structured information and the official emblem. Allow for them in the scaffold and image prompt. A type-led format does not waive image production. Only skip ImageGen when the user explicitly requests a purely typographic or code-rendered treatment.
+Use native image generation on every finished frame, either for its scene artwork or for a polish pass over a reviewed scaffold. Use the renderer for final exact copy, structured information and the official emblem. Allow for them in the scaffold and image prompt. A type-led format does not waive image production. Only skip image generation when the user explicitly requests a purely typographic or code-rendered treatment.
 
 Pick the treatment from the format:
 
-- **Type-led** (most meme, hot take and interactive formats: tier lists, red flags, myth vs fact, stop doing X, alignment charts, fake chats, fake notifications, this or that, rate it). Keep exact text and structured information in the composite renderer, but use ImageGen to supply a distinctive scene, comic prop, purposeful reaction or finished scaffold polish. Flat navy backgrounds with repeated text panels are unfinished scaffolds, not final artwork. Original in-world chat and notification skins only; never a real app's UI or marks.
-- **Scene-led** (POV, expectation vs reality, starter pack, spot the difference, day in the life, cinematic field kits, depth maps, story). ImageGen makes the finished frames or their key artwork, and the renderer adds exact text.
+- **Type-led** (most meme, hot take and interactive formats: tier lists, red flags, myth vs fact, stop doing X, alignment charts, fake chats, fake notifications, this or that, rate it). Keep exact text and structured information in the composite renderer, but use the generator to supply a distinctive scene, comic prop, purposeful reaction or finished scaffold polish. Flat navy backgrounds with repeated text panels are unfinished scaffolds, not final artwork. Original in-world chat and notification skins only; never a real app's UI or marks.
+- **Scene-led** (POV, expectation vs reality, starter pack, spot the difference, day in the life, cinematic field kits, depth maps, story). The generator makes the finished frames or their key artwork, and the renderer adds exact text.
 - **Mixed.** A scene-led cover with type-led interior frames is often the strongest combination.
 
-### ImageGen
+### Image generation
 
-Read the available imagegen `SKILL.md` before generating. Use the built-in tool by default and follow that skill's fallback rules if it is unavailable; Google Flow is an alternative only when the user selects it. Set one treatment for the piece (scene language, palette, lighting, materials, motif) and carry it through every prompt, using an inspected successful frame as a style reference where it helps. Favor a funny concrete visual (a lobster buried in sticky notes, a calendar covered in actual barnacles) over generic glow.
+Follow the shared [native image provider order](../../../docs/assets-and-media.md#native-image-provider). Keep Google Flow available when the user selects it. Set one treatment for the piece (scene language, palette, lighting, materials, motif) and carry it through every prompt, using an inspected successful frame as a style reference where it helps. Favor a funny concrete visual (a lobster buried in sticky notes, a calendar covered in actual barnacles) over generic glow.
 
 Make a complete cover scaffold with the reviewed type, cast placement and room for the visual joke. Generate and inspect that finished cover at 390px wide before producing the rest. Use it as the deck's style reference. Plan distinct shots and blocking across the deck, with consistent lighting, materials and grade. Keep the text and main action close enough to read together at phone size.
 
-Inspect the local scaffold and still with `view_image`. Pass the scaffold as the layout reference and the posed canonical 3D still as the identity reference for each frame. Generate one full 3:4 scene at a time. Have ImageGen render the character into the scene with matching perspective, contact shadows, ambient light and prop interactions. When exact copy will be overlaid, keep its reserved area clear and omit generated lettering. Batch custom scaffold captures through `openCompositeSession()` when useful.
+Inspect the local scaffold and still with `view_image`. Pass the scaffold as the layout reference and the posed canonical 3D still as the identity reference for each frame. Generate one full 3:4 scene at a time. Have the generator render the character into the scene with matching perspective, contact shadows, ambient light and prop interactions. When exact copy will be overlaid, keep its reserved area clear and omit generated lettering. Batch custom scaffold captures through `openCompositeSession()` when useful.
 
 ### Logo and characters
 
-Use the exact official logo assets, never an ImageGen approximation, invented wordmark, decorative shell substitute or altered emblem. Inspect `public/images/order_emblem.svg` (or its official raster twin) and the composite `brand` layer before production. Reserve clean branding space and composite the supplied asset afterward; scale and perspective may fit the surface, but preserve the geometry and approved colors. Check every final frame for invented or distorted marks.
+Use the exact official logo assets, never a generated approximation, invented wordmark, decorative shell substitute or altered emblem. Inspect `public/images/order_emblem.svg` (or its official raster twin) and the composite `brand` layer before production. Reserve clean branding space and composite the supplied asset afterward; scale and perspective may fit the surface, but preserve the geometry and approved colors. Check every final frame for invented or distorted marks.
 
 Start from the series cast in creative direction. Keep a consistent lead and give it a job on each slide, such as judging the evidence, trying the habit or demonstrating the fix. Stage a legible action or expression, with the character large enough to recognize at phone size. Render the pose and mood with `npm run cast:render -- --who <name> --pose <pose> --mood <mood>`. Add the canonical reference sheet (`--shot sheet`) when the angle or pose needs it. Preserve the cast member's face, markings, colours, proportions and gear. Use the chosen canonical lead key as `mascot` in the draft and pass it explicitly on CLI commands that accept `--mascot`, including ingest and retries.
 
@@ -141,7 +141,7 @@ Lay the finished frames out in order (a contact sheet is enough) and answer hone
 - Is the cast recognizable and actively doing something on every frame? Regenerate any frame with identity drift, a character lost at phone size, or lighting and contact that make it look pasted in.
 - Is the artwork carrying the premise at phone size, with enough space to see it? Do not bury a generated scene under the same scaffold panels.
 
-Then run the creative-direction phone proof: a contact sheet with every frame 390px wide, saved as `phone-proof.png`. Fix any "no" from either check with a targeted change (rewrite the line, cut words, enlarge the type, cut a frame, swap the reaction) before queueing. Then check spelling, margins, order, legibility, claims, character identity and logo integrity. Save each final ImageGen prompt and its input roles beside the draft. Copy selected built-in outputs from their returned save paths into `tmp/swipe-lab/<slug>/` and record the final artifact paths; don't leave deliverables only in the tool's default output directory. Generated media stays in workspace `tmp/` until publication; finished social media and reviewed metadata go to the Google Drive social archive through the social CLI, with publishing media uploaded directly to Zernio, never tracked `public/`. Website and character source assets remain on S3.
+Then run the creative-direction phone proof: a contact sheet with every frame 390px wide, saved as `phone-proof.png`. Fix any "no" from either check with a targeted change (rewrite the line, cut words, enlarge the type, cut a frame, swap the reaction) before queueing. Then check spelling, margins, order, legibility, claims, character identity and logo integrity. Save each final image prompt and its input roles beside the draft. Copy selected outputs from their returned save paths into `tmp/swipe-lab/<slug>/` and record the final artifact paths; don't leave deliverables only in the tool's default output directory. Generated media stays in workspace `tmp/` until publication; finished social media and reviewed metadata go to the Google Drive social archive through the social CLI, with publishing media uploaded directly to Zernio, never tracked `public/`. Website and character source assets remain on S3.
 
 ## 7. Ingest, queue and verify
 

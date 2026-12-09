@@ -2,7 +2,7 @@
 name: instagram-post-creator
 description: >-
   Create Moltology single-image Instagram posts and lead magnets using high-DPI composite scaffolds,
-  built-in ImageGen polish or a user-selected Google Flow handoff, and deterministic Google Drive archiving and
+  native image polish or a user-selected Google Flow handoff, and deterministic Google Drive archiving and
   Zernio publishing. Use for creating, drafting, illustrating, queueing or publishing a single social post.
   For multi-slide decks, use instagram-carousel-creator.
 ---
@@ -11,7 +11,7 @@ description: >-
 
 Before starting, read and follow [content worktree hygiene](../../../docs/content-worktree-hygiene.md). Completion includes committing all intentional run-owned changes and checking final Git status; a clean start must finish clean. Preserve and report unrelated work. Apply this to drafts, chained skills, and partial failures too.
 
-Create a finished single-image Moltology post featuring at least one clearly visible member of the official 3D cast, with reviewed copy, full-frame artwork, and a verified queue or publication result. Read `BRAND_BIBLE.md`, `STYLE_GUIDE.md`, [the Instagram content strategy](../../../content/social/instagram-content-strategy.md) and the [creative direction](../../../content/creative-direction.md) playbook, and run `npm run social:continuity` before choosing a campaign. Pick the series (lead magnets usually sit in Ask the Oracle) and fill the playbook's creative brief: with one frame, the stopper, focal point and headline carry everything. Resume a pending draft rather than duplicating it. Write with the [writing playbook](../../../content/writing-playbook.md): set a loudness (usually 2–3), pitch three lines or concepts, and run its boredom check before any artwork. The October 9, 2026 strategy and built-in ImageGen defaults supersede legacy campaign and Antigravity image instructions.
+Create a finished single-image Moltology post featuring at least one clearly visible member of the official 3D cast, with reviewed copy, full-frame artwork, and a verified queue or publication result. Read `BRAND_BIBLE.md`, `STYLE_GUIDE.md`, [the Instagram content strategy](../../../content/social/instagram-content-strategy.md) and the [creative direction](../../../content/creative-direction.md) playbook, and run `npm run social:continuity` before choosing a campaign. Pick the series (lead magnets usually sit in Ask the Oracle) and fill the playbook's creative brief: with one frame, the stopper, focal point and headline carry everything. Resume a pending draft rather than duplicating it. Write with the [writing playbook](../../../content/writing-playbook.md): set a loudness (usually 2–3), pitch three lines or concepts, and run its boredom check before any artwork.
 
 For each post, follow [character casting](../../../content/character-casting.md) before choosing the cast or writing prompts. Match the cast to the written story first; use recent usage and randomization among equally strong matches, then preserve the reviewed identities within the piece. User-requested identities and controlled comparisons take precedence. A post can also wear one of the benefit-page [costumes](../../../content/costumes.md): start from `content/composite-layouts/costume-<costume>-*.json`, take the copy angle and safety line from `npm run costumes:brief -- --topic <slug>`, and keep the shed in the frame (the costume's lockup plus one line naming the real feature) or in the caption's first line. Record `costume` and `benefit` in the content JSON. Lead magnets on a benefit topic link the benefit page once it is live.
 
@@ -67,21 +67,21 @@ For custom layout copy or native 3:4 scaffolds, use `scripts/render-composite.ts
 
 For a look the built-in templates don't cover, render a layout spec instead: `npm run composite:render -- --spec content/composite-layouts/<name>.json --aspect 3:4`. Layouts recreated from references live there; see the `composite-reference-library` skill. When a layout came from a reference, attach the reference preview to the polish pass as a style reference.
 
-Characters are the 3D content cast ([content/characters/README.md](../../../content/characters/README.md)). Start from the series cast in creative direction, apply the shared recent-usage rotation among equally strong matches, and pass the selected key explicitly; specify `--mascot` during experiments. `--mascot <key>:<pose>` (for example `juno:point`) picks the pose. Use the scaffold for layout and typography. Render the selected character in the pose and mood the beat needs, then pass that render to ImageGen as the identity reference for the finished scene.
+Characters are the 3D content cast ([content/characters/README.md](../../../content/characters/README.md)). Start from the series cast in creative direction, apply the shared recent-usage rotation among equally strong matches, and pass the selected key explicitly; specify `--mascot` during experiments. `--mascot <key>:<pose>` (for example `juno:point`) picks the pose. Use the scaffold for layout and typography. Render the selected character in the pose and mood the beat needs, then pass that render to the generator as the identity reference for the finished scene.
 
-## Visual polish: built-in ImageGen by default
+## Visual polish
 
-Use the built-in **`image_gen.imagegen`** tool by default (`tools.image_gen__imagegen` in code mode). Apply an imagegen skill if one is available; the tool remains the default when no separate imagegen skill is installed. Generate or edit with this tool directly; no Antigravity image tool, external image API, CLI image generator or obligatory Google Flow handoff. This path does not require an API key.
+Follow the shared [native image provider order](../../../docs/assets-and-media.md#native-image-provider).
 
 1. Inspect the local scaffold with `view_image` before editing.
-2. Give ImageGen the scaffold or background plate as the edit target and the official posed 3D render as the character identity reference. Generate the character directly into the finished scene with shared lighting, natural contact shadows and a pose that fits the action. Preserve the cast member’s proportions, colors, markings, facial features and gear. Specify the exact approved text and use a full-frame opaque output. Save the reference render and prompt with the draft.
+2. Give the generator the scaffold or background plate as the edit target and the official posed 3D render as the character identity reference. Generate the character directly into the finished scene with shared lighting, natural contact shadows and a pose that fits the action. Preserve the cast member’s proportions, colors, markings, facial features and gear. Specify the exact approved text and use a full-frame opaque output. Save the reference render and prompt with the draft.
 3. Explicitly remove template artifacts that violate the style guide: certification seals, fake review stars, excess badges, decorative glyphs, dead widgets, emoji garnish, unsupported stats and unverified DM promises.
 4. Run the creative-direction phone proof (the image at 390px wide) and inspect it at that size against the type scale: recognizable situation, exact readable claim, useful payoff, spelling, margins and one appropriate CTA. Compare the generated character with the saved 3D reference. Check identity, silhouette, contact shadows, lighting and clearance from text. Regenerate if the character drifts or looks pasted on. The caption must not be needed to explain the image. Iterate if necessary.
-5. Copy the selected image from the tool's returned generated-image location into workspace `tmp/` before ingestion. Save the final prompt beside the draft. Do not assume a destination-path argument or switch silently to an API/CLI fallback.
+5. Stage the inspected result as `tmp/post_polished.png` before ingestion and save the final prompt beside the draft.
 
 ### Google Flow alternative
 
-When the user requests Google Flow, present the scaffold path, a ready-to-copy prompt containing the same polish/text constraints, and the expected polished-image drop-in path. Resume once the user supplies the plate. Provide the official 3D render as an identity reference and inspect the returned scene against it before ingestion. If built-in ImageGen fails or is unavailable, report that limitation and offer a concrete alternative; do not silently switch providers or treat printed legacy Flow instructions as a user preference.
+When the user requests Google Flow, present the scaffold path, a ready-to-copy prompt containing the same polish/text constraints, and the expected polished-image drop-in path. Resume once the user supplies the plate. Provide the official 3D render as an identity reference and inspect the returned scene against it before ingestion.
 
 ## Ingest, queue or publish
 
