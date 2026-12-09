@@ -1,4 +1,5 @@
 import React, { Suspense, lazy, useEffect, useState } from 'react'
+import './benefits.css'
 import { useNavigate } from '@tanstack/react-router'
 import { MainFooter } from '@/components/MainFooter'
 import { AuthModal } from '@/components/AuthModal'

@@ -247,10 +247,10 @@ describe('Forum report handlers', () => {
         ]),
       )
       .mockImplementationOnce(() =>
-        selectWhere([{ id: '10000000-0000-0000-0000-000000000001', slug: 'general-discussion' }]),
+        selectWhere([{ id: reporterId, handle: 'claw_lord', larvaId: 'LARVA UNIT #1' }]),
       )
       .mockImplementationOnce(() =>
-        selectWhere([{ id: reporterId, handle: 'claw_lord', larvaId: 'LARVA UNIT #1' }]),
+        selectWhere([{ id: '10000000-0000-0000-0000-000000000001', slug: 'general-discussion' }]),
       )
       .mockImplementationOnce(() => selectWhere([]))
 
@@ -519,10 +519,10 @@ describe('Forum report handlers', () => {
         ]),
       )
       .mockImplementationOnce(() =>
-        selectWhere([{ id: '10000000-0000-0000-0000-000000000001', slug: 'general-discussion' }]),
+        selectWhere([{ id: reporterId, handle: 'sentinel', larvaId: 'LARVA #9' }]),
       )
       .mockImplementationOnce(() =>
-        selectWhere([{ id: reporterId, handle: 'sentinel', larvaId: 'LARVA #9' }]),
+        selectWhere([{ id: '10000000-0000-0000-0000-000000000001', slug: 'general-discussion' }]),
       )
       .mockImplementationOnce(() => selectWhere([]))
 

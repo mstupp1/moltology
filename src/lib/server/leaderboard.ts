@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, inArray, lt, notInArray, sql } from 'drizzle-orm'
+import { and, desc, eq, gt, gte, inArray, lt, notInArray, or, sql } from 'drizzle-orm'
 import { getDb } from '../../db'
 import { profiles, xpTransactions } from '../../db/schema'
 import {
@@ -108,17 +108,87 @@ function honorsFrom(totals: WeeklyTotal[], now: Date): RankHonors {
   }
 }
 
+const RANK_HONORS_TTL_MS = 60 * 60 * 1000
+let rankHonorsCache: { key: string; value: RankHonors; expiresAt: number } | null = null
+let rankHonorsInFlight: { key: string; promise: Promise<RankHonors> } | null = null
+
+export function invalidateRankHonorsCache(): void {
+  rankHonorsCache = null
+}
+
 /** Who wears a crest this week, and everyone's lasting record. */
 export async function getRankHonors(options: { db?: Db; now?: Date } = {}): Promise<RankHonors> {
   const now = options.now ?? new Date()
   const db = options.db ?? getDb()
-  const { currentStart } = leaderboardWeeks(now)
-  try {
-    return honorsFrom(await weeklyTotals(db, currentStart), now)
-  } catch (err) {
-    console.warn('[leaderboard] honors read failed:', err)
-    return { crestWeekStart: leaderboardWeeks(now).crestWeekStart.toISOString(), holders: [], records: {} }
+  const { currentStart, crestWeekStart } = leaderboardWeeks(now)
+  const cacheKey = currentStart.toISOString()
+  const bypassCache = Boolean(process.env.VITEST) || Boolean(options.db) || Boolean(options.now)
+
+  if (!bypassCache && rankHonorsCache && rankHonorsCache.key === cacheKey && Date.now() < rankHonorsCache.expiresAt) {
+    return rankHonorsCache.value
   }
+
+  if (!bypassCache && rankHonorsInFlight && rankHonorsInFlight.key === cacheKey) {
+    return rankHonorsInFlight.promise
+  }
+
+  const run = async (): Promise<RankHonors> => {
+    try {
+      const value = honorsFrom(await weeklyTotals(db, currentStart), now)
+      if (!bypassCache) {
+        rankHonorsCache = { key: cacheKey, value, expiresAt: Date.now() + RANK_HONORS_TTL_MS }
+      }
+      return value
+    } catch (err) {
+      console.warn('[leaderboard] honors read failed:', err)
+      return { crestWeekStart: crestWeekStart.toISOString(), holders: [], records: {} }
+    }
+  }
+
+  if (bypassCache) return run()
+
+  const promise = run().finally(() => {
+    if (rankHonorsInFlight?.promise === promise) rankHonorsInFlight = null
+  })
+  rankHonorsInFlight = { key: cacheKey, promise }
+  return promise
+}
+
+async function currentWeekTotals(db: Db, from: Date, to: Date, stage: number | null) {
+  const baseWhere = and(
+    notInArray(xpTransactions.source, [...LEADERBOARD_EXCLUDED_SOURCES]),
+    gte(xpTransactions.createdAt, from),
+    lt(xpTransactions.createdAt, to),
+  )
+  const rows = stage !== null
+    ? await db
+        .select({
+          userId: xpTransactions.userId,
+          xp: sql<number>`COALESCE(SUM(${xpTransactions.amount}), 0)::int`,
+          lastAt: sql<string>`to_char(MAX(${xpTransactions.createdAt}), 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`,
+        })
+        .from(xpTransactions)
+        .innerJoin(profiles, eq(xpTransactions.userId, profiles.id))
+        .where(and(baseWhere, eq(profiles.stage, stage)))
+        .groupBy(xpTransactions.userId)
+    : await db
+        .select({
+          userId: xpTransactions.userId,
+          xp: sql<number>`COALESCE(SUM(${xpTransactions.amount}), 0)::int`,
+          lastAt: sql<string>`to_char(MAX(${xpTransactions.createdAt}), 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`,
+        })
+        .from(xpTransactions)
+        .where(baseWhere)
+        .groupBy(xpTransactions.userId)
+
+  return rows
+    .map((r) => ({
+      userId: r.userId,
+      xp: Number(r.xp) || 0,
+      lastAt: r.lastAt || new Date(0).toISOString(),
+    }))
+    .filter((r) => r.xp > 0)
+    .sort(compareTotals)
 }
 
 async function loadMembers(db: Db, ids: string[]) {
@@ -173,40 +243,75 @@ export async function getLeaderboard(input: {
   }
 
   try {
-    const totals = await weeklyTotals(db, currentEnd)
-    const honors = honorsFrom(totals, now)
+    const honors = await getRankHonors({ db: input.db, now: input.now })
     const crestOf = new Map(honors.holders.map((h) => [h.userId, h.rank]))
 
-    // Ranked ids with their score, best first.
-    let ranked: { userId: string; xp: number }[]
+    let page: { userId: string; xp: number }[]
+    let total: number
+    let hasMore: boolean
+    let viewerBelow: { userId: string; xp: number; rank: number } | null = null
+
     if (input.window === 'week') {
-      const thisWeek = currentStart.toISOString()
-      ranked = totals
-        .filter((t) => t.weekStart === thisWeek && t.xp > 0)
-        .sort(compareTotals)
-        .map((t) => ({ userId: t.userId, xp: t.xp }))
-      if (stage !== null && ranked.length > 0) {
-        const rows = await db
-          .select({ id: profiles.id })
-          .from(profiles)
-          .where(and(inArray(profiles.id, ranked.map((r) => r.userId)), eq(profiles.stage, stage)))
-        const keep = new Set(rows.map((r) => r.id))
-        ranked = ranked.filter((r) => keep.has(r.userId))
+      const ranked = await currentWeekTotals(db, currentStart, currentEnd, stage)
+      total = ranked.length
+      page = ranked.slice(offset, offset + limit).map(({ userId, xp }) => ({ userId, xp }))
+      hasMore = total > offset + limit
+      const viewerIndex = input.viewerId ? ranked.findIndex((r) => r.userId === input.viewerId) : -1
+      if (viewerIndex >= offset + limit) {
+        const hit = ranked[viewerIndex]
+        viewerBelow = { userId: hit.userId, xp: hit.xp, rank: viewerIndex + 1 }
       }
     } else {
-      const rows = await db
-        .select({ userId: profiles.id, xp: profiles.xp })
-        .from(profiles)
-        .where(and(gt(profiles.xp, 0), stage !== null ? eq(profiles.stage, stage) : undefined))
-        .orderBy(desc(profiles.xp), profiles.createdAt, profiles.id)
-      ranked = rows.map((r) => ({ userId: r.userId, xp: r.xp }))
-    }
+      const baseCondition = and(gt(profiles.xp, 0), stage !== null ? eq(profiles.stage, stage) : undefined)
+      const [rows, countRows] = await Promise.all([
+        db
+          .select({ userId: profiles.id, xp: profiles.xp })
+          .from(profiles)
+          .where(baseCondition)
+          .orderBy(desc(profiles.xp), profiles.createdAt, profiles.id)
+          .limit(limit + 1)
+          .offset(offset),
+        db
+          .select({ count: sql<number>`count(*)::int` })
+          .from(profiles)
+          .where(baseCondition),
+      ])
+      hasMore = rows.length > limit
+      page = rows.slice(0, limit).map((r) => ({ userId: r.userId, xp: r.xp }))
+      total = Number(countRows[0]?.count ?? 0)
 
-    const page = ranked.slice(offset, offset + limit)
-    const hasMore = ranked.length > offset + limit
-    const viewerIndex = input.viewerId ? ranked.findIndex((r) => r.userId === input.viewerId) : -1
-    // The viewer's own row, when it sits below everything loaded so far.
-    const viewerBelow = viewerIndex >= offset + limit ? ranked[viewerIndex] : null
+      if (input.viewerId && !page.some((r) => r.userId === input.viewerId)) {
+        const [viewerProfile] = await db
+          .select({ id: profiles.id, xp: profiles.xp, stage: profiles.stage, createdAt: profiles.createdAt })
+          .from(profiles)
+          .where(and(eq(profiles.id, input.viewerId), baseCondition))
+          .limit(1)
+        if (viewerProfile) {
+          const [{ ahead }] = await db
+            .select({ ahead: sql<number>`count(*)::int` })
+            .from(profiles)
+            .where(
+              and(
+                baseCondition,
+                or(
+                  gt(profiles.xp, viewerProfile.xp),
+                  and(
+                    eq(profiles.xp, viewerProfile.xp),
+                    or(
+                      lt(profiles.createdAt, viewerProfile.createdAt),
+                      and(eq(profiles.createdAt, viewerProfile.createdAt), lt(profiles.id, viewerProfile.id)),
+                    ),
+                  ),
+                ),
+              ),
+            )
+          const rank = Number(ahead ?? 0) + 1
+          if (rank > offset + limit) {
+            viewerBelow = { userId: viewerProfile.id, xp: viewerProfile.xp, rank }
+          }
+        }
+      }
+    }
 
     const ids = new Set<string>([...page.map((r) => r.userId), ...(offset === 0 ? honors.holders.map((h) => h.userId) : [])])
     if (viewerBelow) ids.add(viewerBelow.userId)
@@ -226,9 +331,9 @@ export async function getLeaderboard(input: {
       offset === 0
         ? honors.holders.map((h) => toEntry(h.userId, h.xp, h.rank)).filter((e): e is LeaderboardEntry => e !== null)
         : []
-    const viewer = viewerBelow ? toEntry(viewerBelow.userId, viewerBelow.xp, viewerIndex + 1) : null
+    const viewer = viewerBelow ? toEntry(viewerBelow.userId, viewerBelow.xp, viewerBelow.rank) : null
 
-    return { ...base, ...honors, total: ranked.length, hasMore, entries, podium, viewer }
+    return { ...base, ...honors, total, hasMore, entries, podium, viewer }
   } catch (err) {
     console.warn('[leaderboard] read failed:', err)
     return { ...base, crestWeekStart: leaderboardWeeks(now).crestWeekStart.toISOString(), holders: [], records: {}, total: 0, hasMore: false, entries: [], podium: [], viewer: null }

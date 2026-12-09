@@ -13,6 +13,7 @@ import { HudButton } from "@/components/ui/HudButton";
 import { HudWorkspaceGhost } from "@/components/hud/HudGhostSkeletons";
 import { useOptionalToast } from "@/components/ui/ToastProvider";
 import { getAuthJWTToken } from "@/lib/jwt";
+import { useAppQueryClient } from "@/lib/query/account";
 import {
   PREMIUM_PAGE_COPY,
   parsePremiumCheckoutSearch,
@@ -429,6 +430,7 @@ function OperatorPremiumView({
   const [checkout, setCheckout] = useState<"success" | "cancel" | undefined>(
     checkoutProp,
   );
+  const queryClient = useAppQueryClient();
   const toast = useOptionalToast();
   const toastRef = useRef(toast);
   toastRef.current = toast;
@@ -481,6 +483,9 @@ function OperatorPremiumView({
         data: { token: token ?? undefined, action },
       });
       setOffer((current) => (current ? { ...current, ...next } : current));
+      void queryClient.invalidateQueries({
+        predicate: (q) => q.queryKey[0] === "account" && q.queryKey[2] === "profile",
+      });
       toast?.toast.success(
         action === "grant"
           ? PREMIUM_PAGE_COPY.activated

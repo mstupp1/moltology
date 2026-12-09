@@ -1,6 +1,8 @@
+import { xRobotsNoindexHeaders } from './seo'
+
 /**
- * Guest-identical public documents whose SSR loaders hit Postgres.
- * CDN-cache these in production so crawlers do not wake Neon on every fetch.
+ * Guest-identical public documents whose SSR loaders hit Postgres or run SSR rendering.
+ * CDN-cache these in production so crawlers do not keep Neon compute or Vercel functions busy.
  * Session chrome stays client-side (same pattern as the landing page).
  */
 export const PUBLIC_DOCUMENT_CACHE_CONTROL =
@@ -20,11 +22,41 @@ export function publicDocumentCacheHeaders(): Record<string, string> {
   }
 }
 
+export function notFoundCacheHeaders(): Record<string, string> {
+  return {
+    ...xRobotsNoindexHeaders(),
+    'Cache-Control': 'public, max-age=0, must-revalidate, s-maxage=60, stale-while-revalidate=300',
+    'Vercel-CDN-Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300',
+  }
+}
+
+const PUBLIC_DOCUMENT_PREFIXES = [
+  '/news',
+  '/changelog',
+  '/forum',
+  '/academy',
+  '/benefits',
+  '/codex',
+  '/what-is-moltology',
+  '/moltmax',
+  '/moltmaxxing',
+  '/org',
+  '/guide',
+  '/privacy',
+  '/terms',
+  '/support',
+  '/member',
+  '/store',
+] as const
+
 export function isPublicDocumentCachePath(pathname?: string | null): boolean {
   if (!pathname) return false
-  if (pathname === '/') return true
-  if (pathname === '/news' || pathname.startsWith('/news/')) return true
-  if (pathname === '/changelog' || pathname.startsWith('/changelog/')) return true
-  if (pathname === '/forum' || pathname.startsWith('/forum/')) return true
-  return false
+  const clean = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname
+  if (clean === '/') return true
+  if (clean === '/store/status' || clean.startsWith('/store/status/')) return false
+  if (clean === '/academy/certificates') return true
+  if (clean.startsWith('/academy/certificates/')) return false
+  return PUBLIC_DOCUMENT_PREFIXES.some(
+    (prefix) => clean === prefix || clean.startsWith(`${prefix}/`),
+  )
 }

@@ -14,6 +14,8 @@ export const QUERY_CACHE_STORAGE_KEY = 'moltology:query-cache:v1'
 const QUERY_CACHE_BUSTER = '1'
 /** Drop a saved cache older than this; the member will see loading placeholders instead. */
 export const QUERY_CACHE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000
+/** Ephemeral queries (forum lists, search, leaderboards) drop from heap after 10 minutes idle. */
+const EPHEMERAL_GC_TIME_MS = 10 * 60 * 1000
 const PERSIST_THROTTLE_MS = 1_000
 
 type PersistedCache = {
@@ -25,18 +27,20 @@ type PersistedCache = {
 let browserClient: QueryClient | null = null
 
 function createClient(): QueryClient {
-  return new QueryClient({
+  const client = new QueryClient({
     defaultOptions: {
       queries: {
         // Account data changes through this app, which invalidates what it changes.
         staleTime: 60_000,
-        // Keep persisted entries in memory long enough to be written back.
-        gcTime: QUERY_CACHE_MAX_AGE_MS,
+        gcTime: EPHEMERAL_GC_TIME_MS,
         retry: 1,
         refetchOnWindowFocus: false,
       },
     },
   })
+  // Account queries keep the full retention window so persisted entries survive to flush.
+  client.setQueryDefaults(['account'], { gcTime: QUERY_CACHE_MAX_AGE_MS })
+  return client
 }
 
 function shouldPersist(query: Query): boolean {

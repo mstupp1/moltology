@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest'
 import React from 'react'
 import { render, screen, fireEvent, act, waitFor } from '@testing-library/react'
 import { SynapticOracleWidget } from './SynapticOracleWidget'
@@ -18,6 +18,7 @@ const mockNavigate = vi.fn()
 vi.mock('@tanstack/react-router', () => ({
   useLocation: () => ({ pathname: '/dashboard' }),
   useNavigate: () => mockNavigate,
+  useRouter: () => ({ navigate: mockNavigate }),
 }))
 
 // Mock authClient
@@ -46,12 +47,20 @@ vi.mock('@/lib/ai/stream-oracle-chat-client', () => ({
 }))
 
 describe('SynapticOracleWidget', () => {
+  beforeAll(async () => {
+    await import('../ai/AIChatPanel')
+  })
+
   beforeEach(() => {
     vi.clearAllMocks()
     localStorage.clear()
     // Set window dimensions
     window.innerWidth = 1200
     window.innerHeight = 800
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
   })
 
   it('uses the larger default size, preserves custom sizes, and clamps on short screens', () => {
@@ -72,17 +81,16 @@ describe('SynapticOracleWidget', () => {
     expect(custom.container.querySelector('.fixed.rounded-card')).toHaveStyle({ width: '480px', height: '418px' })
   })
 
-  it('closes immediately in state while retaining an inert popup for its exit', () => {
+  it('closes immediately in state while retaining an inert popup for its exit', async () => {
     vi.useFakeTimers()
     const { container } = render(<SynapticOracleWidget />)
     fireEvent.click(screen.getByRole('button', { name: /Open Oracle AI Popout/i }))
-    act(() => vi.advanceTimersByTime(20))
+    await act(async () => { await vi.advanceTimersByTimeAsync(20) })
     fireEvent.click(screen.getByRole('button', { name: 'Close' }))
     expect(container.querySelector('.fixed.rounded-card')).toHaveAttribute('inert')
-    act(() => vi.advanceTimersByTime(200))
+    await act(async () => { await vi.advanceTimersByTimeAsync(200) })
     expect(container.querySelector('.fixed.rounded-card')).toBeNull()
     expect(screen.getByRole('button', { name: /Open Oracle AI Popout/i })).toHaveFocus()
-    vi.useRealTimers()
   })
 
   it('renders the floating launcher button initially', () => {
@@ -113,7 +121,7 @@ describe('SynapticOracleWidget', () => {
     expect(document.querySelector('.fixed.rounded-card')).toBeNull()
   })
 
-  it('opens popout window on click and keeps it bottom-right', () => {
+  it('opens popout window on click and keeps it bottom-right', async () => {
     localStorage.setItem(STORAGE_KEY_ORACLE_LAST_MODE, 'popout')
     const { container } = render(
       <OracleProvider>
@@ -123,7 +131,7 @@ describe('SynapticOracleWidget', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Open Oracle AI Popout/i }))
 
-    expect(screen.getByRole('button', { name: 'Open chats' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Open chats' })).toBeInTheDocument()
     expect(screen.queryByTitle(/Drag header to move chat window/i)).not.toBeInTheDocument()
 
     const popout = container.querySelector('.fixed.rounded-card')
@@ -133,7 +141,7 @@ describe('SynapticOracleWidget', () => {
     expect(localStorage.getItem('moltology:oracle_popout_pos')).toBeNull()
   })
 
-  it('opens popout on click even if the pointer moved during the press', () => {
+  it('opens popout on click even if the pointer moved during the press', async () => {
     localStorage.setItem(STORAGE_KEY_ORACLE_LAST_MODE, 'popout')
     render(
       <OracleProvider>
@@ -146,7 +154,7 @@ describe('SynapticOracleWidget', () => {
     fireEvent.pointerMove(btn, { clientX: 550, clientY: 550, pointerId: 1 })
     fireEvent.click(btn)
 
-    expect(screen.getByRole('button', { name: 'Open chats' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Open chats' })).toBeInTheDocument()
     expect(localStorage.getItem('moltology:oracle_button_pos')).toBeNull()
     expect(localStorage.getItem('moltology:oracle_popout_pos')).toBeNull()
   })
@@ -165,7 +173,7 @@ describe('SynapticOracleWidget', () => {
     expect(localStorage.getItem('moltology:oracle_popout_pos')).toBeNull()
   })
 
-  it('reopens the popout at the same bottom-right location after minimize', () => {
+  it('reopens the popout at the same bottom-right location after minimize', async () => {
     vi.useFakeTimers()
     localStorage.setItem(STORAGE_KEY_ORACLE_LAST_MODE, 'popout')
 
@@ -176,16 +184,16 @@ describe('SynapticOracleWidget', () => {
     )
 
     fireEvent.click(screen.getByRole('button', { name: /Open Oracle AI Popout/i }))
-    act(() => { vi.advanceTimersByTime(50) })
+    await act(async () => { await vi.advanceTimersByTimeAsync(50) })
 
     const firstPopout = container.querySelector('.fixed.rounded-card')
     expect(firstPopout).toHaveClass('right-6', 'bottom-4')
 
     fireEvent.click(screen.getByTitle('Close Panel'))
-    act(() => { vi.advanceTimersByTime(350) })
+    await act(async () => { await vi.advanceTimersByTimeAsync(350) })
 
     fireEvent.click(screen.getByRole('button', { name: /Open Oracle AI Popout/i }))
-    act(() => { vi.advanceTimersByTime(50) })
+    await act(async () => { await vi.advanceTimersByTimeAsync(50) })
 
     const reopened = container.querySelector('.fixed.rounded-card')
     expect(reopened).toHaveClass('right-6', 'bottom-4')
@@ -269,7 +277,7 @@ describe('SynapticOracleWidget', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Open Oracle AI Popout/i }))
 
-    const chatsBtn = screen.getByRole('button', { name: /(Open|Collapse) chats/i })
+    const chatsBtn = await screen.findByRole('button', { name: /(Open|Collapse) chats/i })
     expect(chatsBtn).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /(Open|Collapse) chats/i }))
 

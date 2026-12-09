@@ -47,15 +47,21 @@ describe('HUD Welcome Splash (Guest Demo & User First Visit)', () => {
     vi.useRealTimers()
   })
 
-  it('triggers welcome popup for guest demo mode on first visit', () => {
+  it('triggers welcome popup for guest demo mode on first visit', async () => {
     renderHud()
+    await act(async () => {
+      await vi.dynamicImportSettled()
+    })
 
     expect(screen.getByText('Welcome to Moltology')).toBeInTheDocument()
     expect(screen.getByRole('dialog', { name: 'Welcome to Moltology' })).toBeInTheDocument()
   })
 
-  it('sits outside the hub layout and makes it inert, so the phone bottom bar cannot cover or steal taps', () => {
+  it('sits outside the hub layout and makes it inert, so the phone bottom bar cannot cover or steal taps', async () => {
     renderHud()
+    await act(async () => {
+      await vi.dynamicImportSettled()
+    })
 
     const flow = screen.getByTestId('onboarding-flow')
     const layout = screen.getByTestId('hud-main-layout')
@@ -71,8 +77,11 @@ describe('HUD Welcome Splash (Guest Demo & User First Visit)', () => {
     expect(screen.getByTestId('hud-main-layout')).not.toHaveAttribute('inert')
   })
 
-  it('dismisses welcome popup for guest demo mode and sets localStorage key', () => {
+  it('dismisses welcome popup for guest demo mode and sets localStorage key', async () => {
     renderHud()
+    await act(async () => {
+      await vi.dynamicImportSettled()
+    })
 
     expect(screen.getByText('Welcome to Moltology')).toBeInTheDocument()
 
@@ -108,7 +117,7 @@ describe('HUD Welcome Splash (Guest Demo & User First Visit)', () => {
     expect(localStorage.getItem('moltology:welcomed:guest')).toBeNull()
   })
 
-  it('still shows the guest welcome popup after a forum visit once they open the dashboard', () => {
+  it('still shows the guest welcome popup after a forum visit once they open the dashboard', async () => {
     mockPathname = '/forum'
     const forumVisit = renderHud()
     expect(screen.queryByText('Welcome to Moltology')).not.toBeInTheDocument()
@@ -116,27 +125,34 @@ describe('HUD Welcome Splash (Guest Demo & User First Visit)', () => {
 
     mockPathname = '/dashboard'
     renderHud()
+    await act(async () => {
+      await vi.dynamicImportSettled()
+    })
     expect(screen.getByText('Welcome to Moltology')).toBeInTheDocument()
   })
 
-  it('still opens the guest welcome from the manual relaunch on a forum page', () => {
+  it('still opens the guest welcome from the manual relaunch on a forum page', async () => {
     mockPathname = '/forum/general-discussion/some-topic'
     renderHud()
     expect(screen.queryByText('Welcome to Moltology')).not.toBeInTheDocument()
 
-    act(() => {
+    await act(async () => {
       window.dispatchEvent(new CustomEvent('launch-welcome-splash'))
+      await vi.dynamicImportSettled()
     })
 
     expect(screen.getByText('Welcome to Moltology')).toBeInTheDocument()
   })
 
-  it('triggers welcome popup with user name for logged-in user on first visit', () => {
+  it('triggers welcome popup with user name for logged-in user on first visit', async () => {
     vi.mocked(authClient.useSession).mockReturnValue({
       data: { user: { id: 'user-789', name: 'Commander Crustacean' } },
     } as any)
 
     renderHud()
+    await act(async () => {
+      await vi.dynamicImportSettled()
+    })
 
     expect(screen.getByText('Welcome to Moltology, Commander')).toBeInTheDocument()
 
@@ -149,13 +165,16 @@ describe('HUD Welcome Splash (Guest Demo & User First Visit)', () => {
     expect(localStorage.getItem('moltology:welcomed:user-789')).toBe('1')
   })
 
-  it('still shows the member welcome popup on a first visit to a forum link', () => {
+  it('still shows the member welcome popup on a first visit to a forum link', async () => {
     mockPathname = '/forum/rules-announcements/welcome-to-community-core-directives'
     vi.mocked(authClient.useSession).mockReturnValue({
       data: { user: { id: 'user-789', name: 'Commander Crustacean' } },
     } as any)
 
     renderHud()
+    await act(async () => {
+      await vi.dynamicImportSettled()
+    })
 
     expect(screen.getByText('Welcome to Moltology, Commander')).toBeInTheDocument()
   })

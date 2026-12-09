@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import './benefits.css'
 import { Link } from '@tanstack/react-router'
 import { ArrowRight } from 'lucide-react'
 import { PublicHeader } from '@/components/PublicHeader'

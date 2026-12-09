@@ -443,6 +443,8 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   const wantPosition = new Vector3()
   const lookShift = new Vector3()
   const wantLook = new Vector3()
+  const UP = new Vector3(0, 1, 0)
+  const closeAt = new Vector3()
   /** Where the camera wants to be this frame: home, or close on the focused slot as it turns. */
   const target = () => {
     const close = focused && character ? character.focusOf(focused) : null
@@ -459,7 +461,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       dist = (home.position.z - home.look.z) / zoom
       rise = (home.position.y - home.look.y) / zoom
     } else {
-      const at = close.at.clone().applyAxisAngle(new Vector3(0, 1, 0), yaw)
+      const at = closeAt.copy(close.at).applyAxisAngle(UP, yaw)
       const vfov = (camera.fov * Math.PI) / 180
       const size = close.size * focusZoom
       dist = ((size / 2 / Math.tan(vfov / 2) / Math.min(camera.aspect, 1)) * 1.08) / zoom
@@ -499,6 +501,11 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   // The eyes follow the pointer anywhere on the page, for a while after it last moved.
   const follow = Boolean(options.interactive) && !options.reducedMotion
   let seen: { x: number; y: number; at: number } | null = null
+  let canvasRect: DOMRect | null = null
+  let canvasRectDirty = true
+  const markCanvasRectDirty = () => {
+    canvasRectDirty = true
+  }
   const onSeen = (e: PointerEvent) => {
     seen = { x: e.clientX, y: e.clientY, at: performance.now() }
   }
@@ -529,6 +536,8 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     const w = canvas.clientWidth || canvas.width
     const h = canvas.clientHeight || canvas.height
     if (w && h) renderer.setSize(w, h, false)
+    canvasRect = canvas.getBoundingClientRect()
+    canvasRectDirty = false
     frame()
   }
 
@@ -608,7 +617,11 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     }
     if (character && follow) {
       if (seen && now - seen.at < 4000) {
-        const box = canvas.getBoundingClientRect()
+        if (!canvasRect || canvasRectDirty) {
+          canvasRect = canvas.getBoundingClientRect()
+          canvasRectDirty = false
+        }
+        const box = canvasRect
         character.lookAt({
           x: clamp((seen.x - box.left - box.width / 2) / (box.width / 2), -2, 2),
           y: clamp(-(seen.y - box.top - box.height / 2) / (box.height / 2), -2, 2),
@@ -778,7 +791,10 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     canvas.style.touchAction = 'pan-y'
     canvas.style.cursor = 'grab'
   }
-  if (follow) window.addEventListener('pointermove', onSeen, { passive: true })
+  if (follow) {
+    window.addEventListener('pointermove', onSeen, { passive: true })
+    window.addEventListener('scroll', markCanvasRectDirty, { passive: true })
+  }
 
   const onLost = (e: Event) => {
     e.preventDefault()
@@ -1009,6 +1025,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       canvas.removeEventListener('pointercancel', onUp)
       canvas.removeEventListener('wheel', onWheel)
       window.removeEventListener('pointermove', onSeen)
+      window.removeEventListener('scroll', markCanvasRectDirty)
       canvas.removeEventListener('webglcontextlost', onLost)
       retired?.dispose()
       character?.dispose()

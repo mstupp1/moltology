@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import React, { Suspense, lazy, useState, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { useModalPanelFocus } from '@/hooks/useModalPanelFocus'
 import { useNavigate, useLocation, useRouter } from '@tanstack/react-router'
@@ -24,8 +24,11 @@ import { useAccountProfile } from '@/hooks/useAccountProfile'
 import { parseLobsterAvatarConfig } from '@/lib/lobster-avatar'
 import { useAuthSession } from '@/hooks/useAuthSession'
 import { usePendingFriendRequests } from '@/hooks/usePendingFriendRequests'
-import { AuthModal } from '../AuthModal'
 import { usePremiumMembership } from '@/hooks/usePremiumMembership'
+
+const LazyAuthModal = lazy(() =>
+  import('../AuthModal').then((m) => ({ default: m.AuthModal }))
+)
 import { ChromaElement, HeaderBrand } from '../ui'
 import { getEffectiveRole, isAdmin } from '../../lib/permissions'
 import { isHiddenPagePath } from '../../lib/hidden-pages'
@@ -572,11 +575,15 @@ export const HUDSidebar: React.FC<HUDSidebarProps> = ({
 
   return (
     <>
-      <AuthModal
-        isOpen={isAuthModalOpen}
-        onClose={() => setIsAuthModalOpen(false)}
-        onSuccess={() => navigate({ to: '/dashboard' })}
-      />
+      {isAuthModalOpen && (
+        <Suspense fallback={null}>
+          <LazyAuthModal
+            isOpen={isAuthModalOpen}
+            onClose={() => setIsAuthModalOpen(false)}
+            onSuccess={() => navigate({ to: '/dashboard' })}
+          />
+        </Suspense>
+      )}
 
       {/* Main Desktop Sidebar Container / Mobile Trigger Bar */}
       <aside

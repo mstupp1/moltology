@@ -24,18 +24,19 @@ const DAY_MS = 24 * 60 * 60 * 1000
  * Self-votes don't count.
  */
 export async function countUpvotesReceived(dbClient: Db, userId: string): Promise<number> {
-  const [row] = await dbClient
-    .select({ count: sql<number>`count(*)::int` })
-    .from(forumVotes)
-    .leftJoin(forumTopics, eq(forumVotes.topicId, forumTopics.id))
-    .leftJoin(forumPosts, eq(forumVotes.postId, forumPosts.id))
-    .where(
-      and(
-        ne(forumVotes.userId, userId),
-        or(eq(forumTopics.userId, userId), eq(forumPosts.userId, userId)),
-      ),
-    )
-  return Number(row?.count ?? 0)
+  const [[topicRow], [postRow]] = await Promise.all([
+    dbClient
+      .select({ count: sql<number>`count(*)::int` })
+      .from(forumVotes)
+      .innerJoin(forumTopics, eq(forumVotes.topicId, forumTopics.id))
+      .where(and(eq(forumTopics.userId, userId), ne(forumVotes.userId, userId))),
+    dbClient
+      .select({ count: sql<number>`count(*)::int` })
+      .from(forumVotes)
+      .innerJoin(forumPosts, eq(forumVotes.postId, forumPosts.id))
+      .where(and(eq(forumPosts.userId, userId), ne(forumVotes.userId, userId))),
+  ])
+  return Number(topicRow?.count ?? 0) + Number(postRow?.count ?? 0)
 }
 
 export async function computeMemberStanding(dbClient: Db, userId: string): Promise<number> {

@@ -1,7 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { AIChatPanel } from '../ai/AIChatPanel'
 import { usePanelPresence } from '@/hooks/usePanelPresence'
 import { useModalPanelFocus } from '@/hooks/useModalPanelFocus'
+
+const LazyAIChatPanel = React.lazy(() =>
+  import('../ai/AIChatPanel').then((m) => ({ default: m.AIChatPanel }))
+)
 
 const SLIDE_MS = 320
 /** A swipe has to start this close to the top (the panel header) to drag the overlay down. */
@@ -96,13 +99,15 @@ export function PhoneOracleOverlay({ isOpen, onClose, userId }: PhoneOracleOverl
       }}
       className="sm:hidden fixed inset-x-0 top-0 bottom-[calc(var(--hud-tabbar-height)+env(safe-area-inset-bottom,0px))] z-[99980] flex flex-col bg-surface-1 pt-[env(safe-area-inset-top,0px)] font-sans text-ink shadow-menu transition-transform ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
     >
-      <AIChatPanel
-        allowEntityMode
-        userId={userId}
-        onClose={onClose}
-        closeOnEscape
-        className="flex-1 min-h-0 h-full w-full border-none shadow-none bg-transparent"
-      />
+      <React.Suspense fallback={<div className="flex-1 min-h-0 h-full w-full bg-surface-1 animate-pulse" />}>
+        <LazyAIChatPanel
+          allowEntityMode
+          userId={userId}
+          onClose={onClose}
+          closeOnEscape
+          className="flex-1 min-h-0 h-full w-full border-none shadow-none bg-transparent"
+        />
+      </React.Suspense>
     </div>
   )
 }

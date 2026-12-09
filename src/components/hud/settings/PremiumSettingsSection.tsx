@@ -6,6 +6,7 @@ import { SettingsCard } from './settings-ui'
 import { useHiddenPageAccess } from '@/hooks/useHiddenPageAccess'
 import { useHudPersist } from '@/hooks/useHudPersist'
 import { getAuthJWTToken } from '@/lib/jwt'
+import { useAppQueryClient } from '@/lib/query/account'
 import { PREMIUM_PAGE_COPY, premiumStatusMessage } from '@/lib/premium-membership'
 import { getPremiumMembershipFn, setPremiumAccessFn } from '@/lib/server/premium-api'
 
@@ -15,6 +16,7 @@ type Membership = {
 }
 
 export function PremiumSettingsSection() {
+  const queryClient = useAppQueryClient()
   const persist = useHudPersist()
   const access = useHiddenPageAccess('premium')
   const toast = useOptionalToast()
@@ -51,6 +53,9 @@ export function PremiumSettingsSection() {
         const token = await getAuthJWTToken().catch(() => null)
         const next = await setPremiumAccessFn({ data: { token: token ?? undefined, action } })
         setMembership(next)
+      })
+      void queryClient.invalidateQueries({
+        predicate: (q) => q.queryKey[0] === 'account' && q.queryKey[2] === 'profile',
       })
       toast?.toast.success(action === 'grant' ? PREMIUM_PAGE_COPY.activated : PREMIUM_PAGE_COPY.canceled)
     } catch (error) {

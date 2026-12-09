@@ -2,11 +2,16 @@ import React, { useState, useEffect, useRef, useCallback } from 'react'
 import { OracleCoreGlyph } from '../ai/OracleCoreGlyph'
 import { OracleCoreTip } from '../ai/OracleCoreTip'
 import { markOracleCoreIntroSeen, useOracleCoreIntro } from '@/lib/ai/oracle-core-intro'
-import { PhoneOracleOverlay } from './PhoneOracleOverlay'
 import { DEFAULT_ORACLE_PLACEHOLDER } from '@/lib/ai/oracle-models'
-import { AIChatPanel } from '../ai/AIChatPanel'
 import { usePanelPresence } from '@/hooks/usePanelPresence'
 import { useSafeOracle } from './OracleContext'
+
+const LazyAIChatPanel = React.lazy(() =>
+  import('../ai/AIChatPanel').then((m) => ({ default: m.AIChatPanel }))
+)
+const LazyPhoneOracleOverlay = React.lazy(() =>
+  import('./PhoneOracleOverlay').then((m) => ({ default: m.PhoneOracleOverlay }))
+)
 
 export interface SynapticOracleWidgetProps {
   userId?: string | null
@@ -43,6 +48,11 @@ export const SynapticOracleWidget: React.FC<SynapticOracleWidgetProps> = ({ user
 
   const [isMounted, setIsMounted] = useState(false)
   const [isMobile, setIsMobile] = useState(false)
+  const [phoneOverlayReady, setPhoneOverlayReady] = useState(false)
+
+  useEffect(() => {
+    if (isMobile && isPopoutActive) setPhoneOverlayReady(true)
+  }, [isMobile, isPopoutActive])
 
   const [popoutSize, setPopoutSize] = useState<{ width: number; height: number }>({
     width: DEFAULT_WIDTH,
@@ -261,7 +271,11 @@ export const SynapticOracleWidget: React.FC<SynapticOracleWidgetProps> = ({ user
   return (
     <>
       {/* Phones: the bottom bar's core opens the Oracle as a slide-up overlay over the current page. */}
-      {isMobile && <PhoneOracleOverlay isOpen={isPopoutActive} onClose={handleClose} userId={userId} />}
+      {isMobile && (phoneOverlayReady || isPopoutActive) && (
+        <React.Suspense fallback={null}>
+          <LazyPhoneOracleOverlay isOpen={isPopoutActive} onClose={handleClose} userId={userId} />
+        </React.Suspense>
+      )}
 
       {/* ── Desktop: the synaptic core launcher; hovering slides out the prompt ── */}
       {!isMobile && !isPopoutActive && !isRendered && (
@@ -334,14 +348,16 @@ export const SynapticOracleWidget: React.FC<SynapticOracleWidgetProps> = ({ user
             className="absolute bottom-0 left-0 w-3.5 h-3.5 cursor-sw-resize z-40"
           />
 
-          <AIChatPanel
-            allowEntityMode
-            userId={userId}
-            isCompact={true}
-            onClose={handleClose}
-            closeOnEscape
-            className="h-full w-full border-none shadow-none"
-          />
+          <React.Suspense fallback={<div className="h-full w-full bg-surface-1 animate-pulse" />}>
+            <LazyAIChatPanel
+              allowEntityMode
+              userId={userId}
+              isCompact={true}
+              onClose={handleClose}
+              closeOnEscape
+              className="h-full w-full border-none shadow-none"
+            />
+          </React.Suspense>
         </div>
       )}
     </>

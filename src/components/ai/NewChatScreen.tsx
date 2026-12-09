@@ -1,7 +1,10 @@
 import React from 'react'
 import { ArrowUpRight, Pin, Shield, UserPlus } from 'lucide-react'
-import { BrandIcon3D } from '@/components/ui/BrandIcon3D'
 import { BenthicCTAButton } from '../hud/BenthicCTAButton'
+
+const LazyBrandIcon3D = React.lazy(() =>
+  import('@/components/ui/BrandIcon3D').then((m) => ({ default: m.BrandIcon3D }))
+)
 import { ORACLE_GUEST_LIMITS } from '@/lib/ai/usage-limits'
 import { LocalTime } from '@/components/ui/LocalTime'
 import { relativeTime } from '@/lib/forum-utils'
@@ -106,7 +109,9 @@ export const NewChatScreen: React.FC<NewChatScreenProps> = ({
 
   const greeting = (
     <div className={`flex flex-col gap-2 ${isCentered ? 'items-center text-center' : 'items-start'}`}>
-      <BrandIcon3D size={64} glow aria-hidden="true" />
+      <React.Suspense fallback={<div className="w-16 h-16" aria-hidden="true" />}>
+        <LazyBrandIcon3D size={64} glow aria-hidden="true" />
+      </React.Suspense>
       <h2 className="font-grotesk text-lg sm:text-xl font-semibold text-ink tracking-tight">
         Ask the Oracle
       </h2>

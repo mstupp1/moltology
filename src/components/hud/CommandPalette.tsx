@@ -46,8 +46,12 @@ function runCatalogCommand(
   close()
 }
 
-export const CommandPalette: React.FC = () => {
-  const [isOpen, setIsOpen] = useState(false)
+export interface CommandPaletteProps {
+  initialOpen?: boolean
+}
+
+export const CommandPalette: React.FC<CommandPaletteProps> = ({ initialOpen = false }) => {
+  const [isOpen, setIsOpen] = useState(initialOpen)
   const [query, setQuery] = useState('')
   const [selectedIndex, setSelectedIndex] = useState(0)
   const navigate = useNavigate()

@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react'
-import { getStoreAccessFn } from '@/lib/server/merch-api'
+import React from 'react'
+import { useStoreAccess } from '@/hooks/useStoreAccess'
 import { Outlet, useNavigate, useLocation } from '@tanstack/react-router'
 import { HiddenPageGuard } from '@/components/hud/HiddenPageGuard'
 import { MainFooter } from '@/components/MainFooter'
@@ -23,8 +23,8 @@ function StoreBody() {
 export function StoreShell() {
   const navigate = useNavigate()
   const path = useLocation({ select: l => l.pathname })
-  const [publicEnabled, setPublicEnabled] = useState(false)
-  useEffect(() => { void getStoreAccessFn().then(a => setPublicEnabled(a.publicEnabled)).catch(() => undefined) }, [])
+  const { data } = useStoreAccess()
+  const publicEnabled = Boolean(data?.publicEnabled)
   return (
     <div className="min-h-screen bg-abyss text-ink">
       <PublicHeader activePage="store" onOpenAuth={(mode) => { void navigate({ to: '/auth', search: { mode, redirect: '/store' } }) }} />

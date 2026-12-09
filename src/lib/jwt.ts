@@ -1,7 +1,7 @@
 import { createRemoteJWKSet, jwtVerify } from 'jose'
 import { authClient } from './auth-client'
 import { getAuthJwksUrl } from './auth-config'
-import { peekCachedJwt, setCachedJwt } from './jwt-cache'
+import { clearCachedJwt, getJwtCacheGeneration, peekCachedJwt, setCachedJwt } from './jwt-cache'
 
 export { clearCachedJwt } from './jwt-cache'
 
@@ -78,6 +78,15 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T | null> {
  * Verify a JWT issued by self-hosted Better Auth using the local JWKS endpoint.
  */
 export async function verifyAuthJWT(token: string) {
+  if (typeof window === 'undefined' && process.env?.DATABASE_URL && !process.env?.VITEST) {
+    try {
+      const { verifyAuthJWTLocal } = await import('./server/jwks-local')
+      const localResult = await verifyAuthJWTLocal(token)
+      if (localResult !== null) return localResult
+    } catch {
+      // Fall through to remote JWKS verification
+    }
+  }
   try {
     const { payload } = await jwtVerify(token, getJwks())
     return { valid: true, payload, error: null }
@@ -148,24 +157,42 @@ function rememberJwt(token: string, now = Date.now()): string {
  * A hung mint is treated as a miss (null), not a sign-out. A still-valid
  * cached JWT is reused so HUD polls keep working while auth is slow.
  */
+let inFlightJwt: { promise: Promise<string | null>; generation: number } | null = null
+
 export async function getAuthJWTToken(): Promise<string | null> {
-  try {
-    const now = Date.now()
-    const cached = peekCachedJwt()
-    if (cached && cached.expMs - JWT_CACHE_SKEW_MS > now) {
-      return cached.token
-    }
-
-    const jwt = await withTimeout(fetchJwtFromClient(), JWT_FETCH_TIMEOUT_MS)
-    if (looksLikeJwt(jwt)) return rememberJwt(jwt as string, now)
-
-    if (cached && cached.expMs > now) return cached.token
-    return null
-  } catch (err) {
-    console.error('Error fetching JWT token from Better Auth:', err)
-    const now = Date.now()
-    const cached = peekCachedJwt()
-    if (cached && cached.expMs > now) return cached.token
-    return null
+  const now = Date.now()
+  const cached = peekCachedJwt()
+  if (cached && cached.expMs - JWT_CACHE_SKEW_MS > now) {
+    return cached.token
   }
+
+  const currentGeneration = getJwtCacheGeneration()
+  if (inFlightJwt && inFlightJwt.generation === currentGeneration) {
+    return inFlightJwt.promise
+  }
+
+  const promise = (async () => {
+    try {
+      const jwt = await withTimeout(fetchJwtFromClient(), JWT_FETCH_TIMEOUT_MS)
+      if (getJwtCacheGeneration() !== currentGeneration) return null
+      if (looksLikeJwt(jwt)) return rememberJwt(jwt as string, Date.now())
+
+      const latestCached = peekCachedJwt()
+      if (latestCached && latestCached.expMs > Date.now()) return latestCached.token
+      return null
+    } catch (err) {
+      console.error('Error fetching JWT token from Better Auth:', err)
+      if (getJwtCacheGeneration() !== currentGeneration) return null
+      const latestCached = peekCachedJwt()
+      if (latestCached && latestCached.expMs > Date.now()) return latestCached.token
+      return null
+    }
+  })().finally(() => {
+    if (inFlightJwt?.generation === currentGeneration) {
+      inFlightJwt = null
+    }
+  })
+
+  inFlightJwt = { promise, generation: currentGeneration }
+  return promise
 }
