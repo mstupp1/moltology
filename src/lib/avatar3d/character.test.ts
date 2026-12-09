@@ -14,6 +14,7 @@ import { baselineLook, lookChange, lookFromConfig } from './look'
 import { REACTION_SECONDS } from './motion'
 import { POSES } from './poses'
 import { keySampler } from './loft'
+import { EYE_STRETCH } from './species'
 
 type Built = ReturnType<typeof buildCharacter>
 
@@ -610,4 +611,58 @@ describe('avatar3d', () => {
       big.dispose()
     }
   })
+
+  it('fits clear visors over every species, head shape, and eye shape without covering the mouth', () => {
+    const eyeShapes = Object.keys(EYE_STRETCH) as (keyof typeof EYE_STRETCH)[]
+    for (const visualKey of ['soft-shell-visor', 'holo-glass-visor'] as const) {
+      for (const race of AVATAR_RACES) {
+        const base = baselineLook(race)
+        const configs = [
+          ...AVATAR_HEAD_SHAPES.map((headShape, i) => ({ ...base, headShape, build: AVATAR_BUILDS[i % AVATAR_BUILDS.length] })),
+          ...eyeShapes.map((eyeShape) => ({ ...base, eyeShape })),
+        ]
+        for (const look of configs) {
+          const character = buildCharacter({ ...look, equipment: { face: { visualKey, rarity: 'rare' } } })
+          character.root.updateMatrixWorld(true)
+          const faceSocket = character.rig.sockets.get('face')!
+          const meshes = gearMeshes(character.root)
+          expect(meshes.length, `${visualKey} ${race} ${look.headShape} ${look.eyeShape}`).toBeGreaterThanOrEqual(6)
+
+          const eyeMid = character.rig
+            .bone('eyeL')
+            .getWorldPosition(new Vector3())
+            .add(character.rig.bone('eyeR').getWorldPosition(new Vector3()))
+            .multiplyScalar(0.5)
+          const mouthY = character.rig.wear!.head.mouthY
+          const glassMesh = meshes.find((m) => !Array.isArray(m.material) && m.material.transparent && m.material.opacity < 0.5)!
+          expect(glassMesh).toBeDefined()
+
+          let minVisorY = Infinity
+          let maxGlassZ = -Infinity
+          const pt = new Vector3()
+          for (const mesh of meshes) {
+            const pos = mesh.geometry.getAttribute('position')
+            expect(pos.count).toBeGreaterThan(0)
+            for (let i = 0; i < pos.count; i++) {
+              pt.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld)
+              expect(Number.isFinite(pt.x) && Number.isFinite(pt.y) && Number.isFinite(pt.z)).toBe(true)
+              if (mesh.parent?.parent === faceSocket.node) minVisorY = Math.min(minVisorY, pt.y)
+              if (mesh === glassMesh) maxGlassZ = Math.max(maxGlassZ, pt.z)
+            }
+            if (!Array.isArray(mesh.material) && mesh.material.userData.workUniforms) {
+              const work = mesh.geometry.getAttribute('workPos')
+              expect(work?.count).toBe(pos.count)
+            }
+          }
+
+          expect(Number.isFinite(minVisorY)).toBe(true)
+          expect(maxGlassZ, `${visualKey} ${race} ${look.headShape} ${look.eyeShape} z`).toBeGreaterThan(eyeMid.z)
+          expect(minVisorY, `${visualKey} ${race} ${look.headShape} ${look.eyeShape} mouth clearance`).toBeGreaterThan(mouthY + 0.02)
+
+          character.dispose()
+          expect(gearMeshes(character.root)).toHaveLength(0)
+        }
+      }
+    }
+  }, 60_000)
 })
