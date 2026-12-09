@@ -38,4 +38,11 @@ describe('reviewed product galleries', () => {
     expect(tee.galleryImageUrls.some(key => /on-hanger|ghost-1/.test(key))).toBe(false)
     expect(tee.galleryImageUrls).toHaveLength(6)
   })
+  it('keeps three official views followed by three lifestyle images for the new essentials', () => {
+    for (const slug of ['moltology-beanie', 'moltology-water-bottle', 'moltology-crewneck']) {
+      const product = products.find(item => item.slug === slug)!
+      expect(product.galleryImageUrls).toHaveLength(6)
+      expect(product.galleryImageUrls.map(key => key.includes('/lifestyle/'))).toEqual([false, false, false, true, true, true])
+    }
+  })
 })

@@ -4,6 +4,7 @@ const square = `${root}/square-v2`
 const expanded = 'images/merch/library/2026-11-01'
 const additions = 'images/merch/library/2026-11-04'
 const fieldIssue = 'images/merch/library/2026-12-08'
+const essentials = 'images/merch/library/2026-12-09'
 
 /** Reviewed product galleries, led by the official primary photo. */
 export const MERCH_PRODUCT_GALLERIES: Record<string, string[]> = {
@@ -63,14 +64,26 @@ export const MERCH_PRODUCT_GALLERIES: Record<string, string[]> = {
   'moltology-beanie': [
     'images/merch/moltology-beanie-v1-black.jpg',
     `${fieldIssue}/beanie-cuff-v1.jpg`,
+    `${essentials}/beanie-on-model.jpg`,
+    `${essentials}/lifestyle/beanie-walk.jpg`,
+    `${essentials}/lifestyle/beanie-cafe.jpg`,
+    `${essentials}/lifestyle/beanie-entryway.jpg`,
   ],
   'moltology-water-bottle': [
     'images/merch/moltology-water-bottle-v1-black.jpg',
     `${fieldIssue}/water-bottle-side-v1.jpg`,
+    `${essentials}/bottle-cap.jpg`,
+    `${essentials}/lifestyle/bottle-desk.jpg`,
+    `${essentials}/lifestyle/bottle-carry.jpg`,
+    `${essentials}/lifestyle/bottle-bench.jpg`,
   ],
   'moltology-crewneck': [
     'images/merch/moltology-crewneck-v1-heather-grey.jpg',
     `${fieldIssue}/crewneck-back-v1.jpg`,
+    `${essentials}/crewneck-fold.jpg`,
+    `${essentials}/lifestyle/crewneck-studio.jpg`,
+    `${essentials}/lifestyle/crewneck-window.jpg`,
+    `${essentials}/lifestyle/crewneck-folded.jpg`,
   ],
 }
 // Primary images still belong to the normal mockup workflow.
@@ -86,10 +99,22 @@ const teeModel = (scene: string): ImageDescription => ({ caption: 'Black tee', a
 export const MERCH_IMAGE_DESCRIPTIONS: Record<string, ImageDescription> = {
   'images/merch/moltology-beanie-v1-black.jpg': { caption: 'Black beanie · front', alt: 'Black knit beanie with the red Moltology emblem embroidered on the cuff' },
   [`${fieldIssue}/beanie-cuff-v1.jpg`]: { caption: 'Folded cuff', alt: 'Angled view of the black knit beanie and its embroidered red cuff emblem' },
+  [`${essentials}/beanie-on-model.jpg`]: { caption: 'Black beanie on a model', alt: 'Side angle of a person wearing the black cuffed beanie with red embroidery' },
+  [`${essentials}/lifestyle/beanie-walk.jpg`]: { caption: 'Black beanie by the water', alt: 'Woman wearing the black Moltology beanie and a dark coat on a waterfront path' },
+  [`${essentials}/lifestyle/beanie-cafe.jpg`]: { caption: 'Black beanie by a window', alt: 'Man wearing the black cuffed Moltology beanie beside a café window' },
+  [`${essentials}/lifestyle/beanie-entryway.jpg`]: { caption: 'Black beanie on an oak bench', alt: 'Black knit beanie with a red emblem on an oak bench next to gloves' },
   'images/merch/moltology-water-bottle-v1-black.jpg': { caption: '17 oz bottle · front', alt: 'Black stainless steel bottle with a silver cap and one red Moltology emblem' },
   [`${fieldIssue}/water-bottle-side-v1.jpg`]: { caption: '17 oz bottle · side', alt: 'Side view of the black stainless steel bottle and silver screw cap' },
+  [`${essentials}/bottle-cap.jpg`]: { caption: 'Screw cap and opening', alt: 'Close view of the silver screw cap beside the open black bottle' },
+  [`${essentials}/lifestyle/bottle-desk.jpg`]: { caption: '17 oz bottle on a desk', alt: 'Black Moltology bottle with its red emblem facing forward on a walnut desk' },
+  [`${essentials}/lifestyle/bottle-carry.jpg`]: { caption: '17 oz bottle in hand', alt: 'Person carrying the black steel Moltology bottle by the neck' },
+  [`${essentials}/lifestyle/bottle-bench.jpg`]: { caption: '17 oz bottle outdoors', alt: 'Black Moltology bottle standing on a stone bench near the coast' },
   'images/merch/moltology-crewneck-v1-heather-grey.jpg': { caption: 'Heather gray crewneck · front', alt: 'Light heather gray sweatshirt with a red Moltology emblem on the left chest' },
   [`${fieldIssue}/crewneck-back-v1.jpg`]: { caption: 'Heather gray crewneck · back', alt: 'Back of the heather gray crewneck sweatshirt' },
+  [`${essentials}/crewneck-fold.jpg`]: { caption: 'Collar, cuff, and chest print', alt: 'Close view of the folded crewneck showing the ribbed collar, a cuff, and the red chest emblem' },
+  [`${essentials}/lifestyle/crewneck-studio.jpg`]: { caption: 'Heather gray crewneck in a studio', alt: 'Man wearing the heather gray Moltology crewneck in a daylit studio' },
+  [`${essentials}/lifestyle/crewneck-window.jpg`]: { caption: 'Heather gray crewneck by a window', alt: 'Woman wearing the heather gray crewneck with a red chest emblem beside a café window' },
+  [`${essentials}/lifestyle/crewneck-folded.jpg`]: { caption: 'Heather gray crewneck on an oak bench', alt: 'Folded heather gray Moltology crewneck on an oak bench in sunlight' },
   'images/merch/moltology-notebook-v2.jpg': { caption: 'Moltology Notebook · cover', alt: 'Black hardcover with the red Moltology emblem and white wordmark' },
   [`${fieldIssue}/notebook-lined-pages.jpg`]: { caption: 'Lined pages and ribbon marker', alt: 'Open notebook showing lined cream pages and a black ribbon marker' },
   [`${fieldIssue}/notebook-inside-pocket.jpg`]: { caption: 'Inside back pocket', alt: 'Open notebook showing its expandable pocket inside the back cover' },
