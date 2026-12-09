@@ -69,8 +69,9 @@ Prune previews deletions unless `--apply` is present. It freshly checks all pagi
 Zernio posts, production database asset references (`PROD_DATABASE_URL` required), current
 source/content references, local hashes, and S3 ETag/size/modification time. Deletes are
 conditional on the inventoried ETag. Pass `--allow-published-references` only when historical Zernio preview/source URLs may
-stop working. This ignores fully published, non-recycling posts; active and partially
-published posts remain protected.
+stop working. This skips the references of fully published posts after a v1
+read confirms recycling is disabled. The v2 inventory omits recycling state.
+Active, partially published, and unverified references remain protected.
 
 `--allow-unmatched` permits verified legacy objects without a ledger match to be
 removed after all runtime checks pass. Use only when cleanup of those copies is authorized.

@@ -807,7 +807,7 @@ export async function createInstagramCarousel(options: CreateCarouselOptions = {
         caption: copy.caption, firstComment: copy.firstComment,
         queueId: DEFAULT_CAROUSEL_QUEUE_ID, profileId: DEFAULT_PROFILE_ID,
         accountId: DEFAULT_INSTAGRAM_ACCOUNT_ID, isAiGenerated: true,
-        nativeFirstCommentOnly: !!options.contentJson, validateMediaWindow: true, publishNow: !!options.publishNow,
+        validateMediaWindow: true, publishNow: !!options.publishNow,
       }
       const archived = await publishArchivedSocial({
         kind: 'carousel', files: slidePaths,
@@ -852,7 +852,6 @@ export async function createInstagramCarousel(options: CreateCarouselOptions = {
         accountId: DEFAULT_INSTAGRAM_ACCOUNT_ID,
         isAiGenerated: true,
         dryRun: true,
-        nativeFirstCommentOnly: !!options.contentJson,
         publishNow: options.publishNow,
       })
     }

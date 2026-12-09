@@ -14,7 +14,7 @@
 import 'dotenv/config'
 import fs from 'node:fs'
 import path from 'node:path'
-import { DEFAULT_YOUTUBE_ACCOUNT_ID, createZernioPost, uploadZernioMedia } from './lib/zernio-client'
+import { DEFAULT_YOUTUBE_ACCOUNT_ID, createZernioPost } from './lib/zernio-client'
 import { publishArchivedSocial } from './lib/social-archive'
 
 interface Package {
@@ -75,30 +75,31 @@ async function main() {
   const { archive, result } = await publishArchivedSocial(
     { kind: 'video', files: [video, thumbnail, captions], metadata: { episode: ep.id, ...pkg, visibility, containsSyntheticMedia } },
     async ([videoFile, thumbFile]) => {
-      const thumbUrl = await uploadZernioMedia({ type: 'image', url: 'https://local.social.invalid/thumbnail.jpg' }, thumbFile)
+      const videoUrl = 'https://local.social.invalid/video'
+      const thumbnailUrl = 'https://local.social.invalid/thumbnail.jpg'
       const post = await createZernioPost(
         {
           content: pkg.description,
           title: pkg.title,
           tags: pkg.tags,
-          mediaItems: [{ type: 'video', url: 'https://local.social.invalid/video', thumbnail: thumbUrl }],
+          mediaItems: [{ type: 'video', url: videoUrl, thumbnail: thumbnailUrl }],
           platforms: [
             {
               platform: 'youtube',
               accountId: DEFAULT_YOUTUBE_ACCOUNT_ID,
               customContent: pkg.description,
-              platformSpecificData: { title: pkg.title, visibility, categoryId: '27', madeForKids: false, containsSyntheticMedia },
+              platformOptions: { title: pkg.title, visibility, categoryId: '27', madeForKids: false, containsSyntheticMedia },
             },
           ],
           publishNow: true,
         },
-        { 'https://local.social.invalid/video': videoFile },
+        { [videoUrl]: videoFile, [thumbnailUrl]: thumbFile },
       )
-      return { postId: post._id, status: post.status, visibility, platforms: post.platforms }
+      return { postId: post.id, status: post.status, visibility, platforms: post.platforms }
     },
   )
-  console.log(`✅ Zernio post ${result.postId} (${result.status}), archived at ${archive.relativePath}`)
-  console.log('   Next in YouTube Studio: upload captions.srt, pin the comment from youtube.md, then make it public.')
+  console.log(`Zernio post ${result.postId} (${result.status}), archived at ${archive.relativePath}`)
+  if (result.status === 'published') console.log('   Next in YouTube Studio: upload captions.srt, pin the comment from youtube.md, then make it public.')
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname)) {
