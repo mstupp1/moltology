@@ -92,21 +92,76 @@ interface Ranked {
 }
 
 /** Each member's best finished run in [from, to), best first; ties go to whoever got there first. */
-async function rankedBests(db: Db, game: ArcadeGameId, from: Date | null, to: Date | null): Promise<Ranked[]> {
+async function rankedBests(
+  db: Db,
+  game: ArcadeGameId,
+  from: Date | null,
+  to: Date | null,
+  options: { limit?: number; minScore?: number } = {},
+): Promise<Ranked[]> {
+  const minScore = options.minScore ?? 1
   const result = await db.execute(sql`
-    SELECT DISTINCT ON ("userId") "userId", "score", to_char("finishedAt", 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "finishedAt"
-    FROM arcade_runs
-    WHERE "game" = ${game}
-      AND "score" > 0
-      AND "finishedAt" IS NOT NULL
-      ${from ? sql`AND "finishedAt" >= ${from.toISOString()}` : sql``}
-      ${to ? sql`AND "finishedAt" < ${to.toISOString()}` : sql``}
-    ORDER BY "userId", "score" DESC, "finishedAt" ASC
+    SELECT "userId", "score", "finishedAt"
+    FROM (
+      SELECT DISTINCT ON ("userId") "userId", "score", to_char("finishedAt", 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "finishedAt"
+      FROM arcade_runs
+      WHERE "game" = ${game}
+        AND "score" >= ${minScore}
+        AND "finishedAt" IS NOT NULL
+        ${from ? sql`AND "finishedAt" >= ${from.toISOString()}` : sql``}
+        ${to ? sql`AND "finishedAt" < ${to.toISOString()}` : sql``}
+      ORDER BY "userId", "score" DESC, "finishedAt" ASC
+    ) bests
+    ORDER BY "score" DESC, "finishedAt" ASC, "userId" ASC
+    ${options.limit ? sql`LIMIT ${options.limit}` : sql``}
   `)
   const rows = (result as unknown as { rows: { userId: string; score: number; finishedAt: string }[] }).rows ?? []
-  return rows
+  const sorted = rows
+    .filter((r) => (Number(r.score) || 0) >= minScore)
     .map((r) => ({ userId: r.userId, score: Number(r.score) || 0, finishedAt: r.finishedAt }))
     .sort((a, b) => b.score - a.score || a.finishedAt.localeCompare(b.finishedAt) || (a.userId < b.userId ? -1 : 1))
+  return options.limit ? sorted.slice(0, options.limit) : sorted
+}
+
+/** Rank (1-based) and best score for a single viewer in [from, to) without loading all players. */
+async function viewerBoardPosition(
+  db: Db,
+  game: ArcadeGameId,
+  from: Date | null,
+  to: Date | null,
+  viewerId: string,
+): Promise<{ rank: number; score: number; finishedAt: string } | null> {
+  const result = await db.execute(sql`
+    WITH bests AS (
+      SELECT DISTINCT ON ("userId") "userId", "score", to_char("finishedAt", 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "finishedAt"
+      FROM arcade_runs
+      WHERE "game" = ${game}
+        AND "score" > 0
+        AND "finishedAt" IS NOT NULL
+        ${from ? sql`AND "finishedAt" >= ${from.toISOString()}` : sql``}
+        ${to ? sql`AND "finishedAt" < ${to.toISOString()}` : sql``}
+      ORDER BY "userId", "score" DESC, "finishedAt" ASC
+    ),
+    viewer AS (
+      SELECT "userId", "score", "finishedAt" FROM bests WHERE "userId" = ${viewerId} LIMIT 1
+    )
+    SELECT
+      viewer."score",
+      viewer."finishedAt",
+      (
+        SELECT count(*)::int + 1
+        FROM bests
+        WHERE bests."score" > viewer."score"
+          OR (bests."score" = viewer."score" AND (
+            bests."finishedAt" < viewer."finishedAt"
+            OR (bests."finishedAt" = viewer."finishedAt" AND bests."userId" < viewer."userId")
+          ))
+      ) AS "rank"
+    FROM viewer
+  `)
+  const row = (result as unknown as { rows?: { score: number; finishedAt: string; rank: number }[] }).rows?.[0]
+  if (!row) return null
+  return { rank: Number(row.rank) || 1, score: Number(row.score) || 0, finishedAt: row.finishedAt }
 }
 
 const publicAvatarConfig = sql<LobsterAvatarConfig | null>`CASE WHEN ${profiles.avatarConfig} IS NULL THEN NULL ELSE (${profiles.avatarConfig} - 'accessory' - 'claws' - 'equipment') || jsonb_build_object('equipment', CASE WHEN ${profiles.equipmentVersion} = 1 THEN ${profiles.equippedAppearance} ELSE '{}'::jsonb END) END`
@@ -138,9 +193,11 @@ export async function settleArcadeWeek(db: Db, game: ArcadeGameId, weekStart: Da
   const weekKey = weekStart.toISOString().slice(0, 10)
   const memo = `${game}:${weekKey}`
   if (settledWeeks.has(memo)) return 0
-  const ranked = (await rankedBests(db, game, weekStart, addWeeks(weekStart, 1)))
-    .filter((r) => r.score >= ARCADE_GAMES[game].minRewardScore)
-    .slice(0, ARCADE_BOARD_SIZE)
+  const minScore = ARCADE_GAMES[game].minRewardScore
+  const ranked = await rankedBests(db, game, weekStart, addWeeks(weekStart, 1), {
+    limit: ARCADE_BOARD_SIZE,
+    minScore,
+  })
   const title = ARCADE_GAMES[game].title
   const label = new Date(`${weekKey}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
   for (const [i, r] of ranked.entries()) {
@@ -175,12 +232,13 @@ export async function getArcadeBoard(input: {
   } catch (err) {
     console.warn('[arcade] weekly prize settle failed:', err)
   }
-  const ranked =
-    input.window === 'week' ? await rankedBests(db, input.game, weekStart, weekEnd) : await rankedBests(db, input.game, null, null)
-  const top = ranked.slice(0, ARCADE_BOARD_SIZE)
-  const viewerIndex = input.viewerId ? ranked.findIndex((r) => r.userId === input.viewerId) : -1
+  const from = input.window === 'week' ? weekStart : null
+  const to = input.window === 'week' ? weekEnd : null
+  const top = await rankedBests(db, input.game, from, to, { limit: ARCADE_BOARD_SIZE })
+  const topIndex = input.viewerId ? top.findIndex((r) => r.userId === input.viewerId) : -1
+  const viewerPos = input.viewerId && topIndex < 0 ? await viewerBoardPosition(db, input.game, from, to, input.viewerId) : null
   const ids = top.map((r) => r.userId)
-  if (viewerIndex >= ARCADE_BOARD_SIZE) ids.push(ranked[viewerIndex].userId)
+  if (viewerPos && input.viewerId) ids.push(input.viewerId)
   const members = await loadMembers(db, ids)
   const toEntry = (r: Ranked, index: number): ArcadeBoardEntry => {
     const m = members.get(r.userId)
@@ -200,8 +258,10 @@ export async function getArcadeBoard(input: {
     weekStart: weekStart.toISOString(),
     weekEnd: weekEnd.toISOString(),
     entries: top.map(toEntry),
-    viewer: viewerIndex >= ARCADE_BOARD_SIZE ? toEntry(ranked[viewerIndex], viewerIndex) : null,
-    viewerBest: viewerIndex >= 0 ? ranked[viewerIndex].score : null,
+    viewer: viewerPos && input.viewerId
+      ? toEntry({ userId: input.viewerId, score: viewerPos.score, finishedAt: viewerPos.finishedAt }, viewerPos.rank - 1)
+      : null,
+    viewerBest: topIndex >= 0 ? top[topIndex].score : viewerPos?.score ?? null,
   }
 }
 
@@ -268,9 +328,8 @@ export async function finishArcadeRun(
   let weekRank: number | null = null
   if (fair && input.score > 0) {
     const weekStart = weekStartUtc(now)
-    const ranked = await rankedBests(db, input.game, weekStart, addWeeks(weekStart, 1))
-    const index = ranked.findIndex((r) => r.userId === userId)
-    weekRank = index >= 0 ? index + 1 : null
+    const viewerPos = await viewerBoardPosition(db, input.game, weekStart, addWeeks(weekStart, 1), userId)
+    weekRank = viewerPos?.rank ?? null
   }
 
   return {

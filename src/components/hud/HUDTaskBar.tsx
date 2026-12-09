@@ -73,14 +73,42 @@ export const HUDTaskBar: React.FC<HUDTaskBarProps> = ({
     setMounted(true)
   }, [])
 
-  // Timer ticker loop (runs once per second globally)
+  const showsLiveClock = variant !== 'sidebar' && variant !== 'header'
+
+  // Timer ticker loop (only runs when a live clock is rendered and the tab is visible)
   useEffect(() => {
     if (!mounted) return
-    const timer = setInterval(() => {
-      setTime(new Date())
-    }, 1000)
-    return () => clearInterval(timer)
-  }, [mounted])
+    if (!showsLiveClock) {
+      if (isScheduleOpen) setTime(new Date())
+      return
+    }
+    let timer: ReturnType<typeof setInterval> | null = null
+    const start = () => {
+      if (timer || document.hidden) return
+      timer = setInterval(() => {
+        setTime(new Date())
+      }, 1000)
+    }
+    const stop = () => {
+      if (!timer) return
+      clearInterval(timer)
+      timer = null
+    }
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        stop()
+      } else {
+        setTime(new Date())
+        start()
+      }
+    }
+    start()
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    return () => {
+      stop()
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+    }
+  }, [mounted, showsLiveClock, isScheduleOpen])
 
   // Click outside and escape key listener to close the desktop dropdown.
   // The phone sheet is portalled outside these refs and closes from its own backdrop and Escape.

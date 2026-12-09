@@ -125,7 +125,29 @@ function mapModule(row: typeof academyModules.$inferSelect): AcademyModuleRow {
   }
 }
 
-function mapLesson(row: typeof academyLessons.$inferSelect): AcademyLessonRow {
+const lessonSummaryColumns = {
+  id: academyLessons.id,
+  courseId: academyLessons.courseId,
+  moduleId: academyLessons.moduleId,
+  slug: academyLessons.slug,
+  title: academyLessons.title,
+  summary: academyLessons.summary,
+  kind: academyLessons.kind,
+  durationSeconds: academyLessons.durationSeconds,
+  videoUrl: academyLessons.videoUrl,
+  videoProvider: academyLessons.videoProvider,
+  posterUrl: academyLessons.posterUrl,
+  isPreview: academyLessons.isPreview,
+  passingScore: academyLessons.passingScore,
+  sortOrder: academyLessons.sortOrder,
+}
+
+type LessonSummaryRow = Pick<
+  typeof academyLessons.$inferSelect,
+  keyof typeof lessonSummaryColumns
+> & { body?: string | null }
+
+function mapLesson(row: LessonSummaryRow): AcademyLessonRow {
   return {
     id: row.id,
     courseId: row.courseId,
@@ -138,7 +160,7 @@ function mapLesson(row: typeof academyLessons.$inferSelect): AcademyLessonRow {
     videoUrl: row.videoUrl,
     videoProvider: (row.videoProvider as AcademyVideoProvider | null) ?? null,
     posterUrl: row.posterUrl,
-    body: row.body,
+    body: row.body ?? null,
     isPreview: row.isPreview,
     passingScore: row.passingScore,
     sortOrder: row.sortOrder,
@@ -206,7 +228,7 @@ async function publishedCatalog(db: ReturnType<typeof getDb>) {
     db.select().from(academyCourses).where(inArray(academyCourses.status, LISTED_STATUSES)).orderBy(asc(academyCourses.sortOrder)),
     db.select().from(academyTrackCourses).orderBy(asc(academyTrackCourses.sortOrder)),
     db.select().from(academyModules).orderBy(asc(academyModules.sortOrder)),
-    db.select().from(academyLessons).orderBy(asc(academyLessons.sortOrder)),
+    db.select(lessonSummaryColumns).from(academyLessons).orderBy(asc(academyLessons.sortOrder)),
     db.select().from(academyCertificates),
   ])
   // Coming-soon courses are listed (and sit on tracks) but carry no lessons or certificate.
@@ -289,7 +311,7 @@ export async function getAcademyCourseHandler(args: {
   const userId = readerId(args.context)
   const [modules, lessons, links, certificates, enrollmentRows, progressRows, awardRows] = await Promise.all([
     db.select().from(academyModules).where(eq(academyModules.courseId, course.id)).orderBy(asc(academyModules.sortOrder)),
-    db.select().from(academyLessons).where(eq(academyLessons.courseId, course.id)).orderBy(asc(academyLessons.sortOrder)),
+    db.select(lessonSummaryColumns).from(academyLessons).where(eq(academyLessons.courseId, course.id)).orderBy(asc(academyLessons.sortOrder)),
     db.select().from(academyTrackCourses).where(eq(academyTrackCourses.courseId, course.id)),
     db.select().from(academyCertificates).where(eq(academyCertificates.courseId, course.id)),
     userId
@@ -345,7 +367,7 @@ export async function getAcademyTrackHandler(args: {
       ? db.select().from(academyCourses).where(and(inArray(academyCourses.id, courseIds), inArray(academyCourses.status, LISTED_STATUSES)))
       : Promise.resolve([]),
     courseIds.length
-      ? db.select().from(academyLessons).where(inArray(academyLessons.courseId, courseIds))
+      ? db.select(lessonSummaryColumns).from(academyLessons).where(inArray(academyLessons.courseId, courseIds))
       : Promise.resolve([]),
     db.select().from(academyCertificates).where(eq(academyCertificates.trackId, track.id)),
   ])
@@ -385,7 +407,7 @@ export async function getAcademyLessonHandler(args: {
   const userId = readerId(args.context)
   const [modules, lessons, questions, enrollmentRows, progressRows] = await Promise.all([
     db.select().from(academyModules).where(eq(academyModules.courseId, course.id)),
-    db.select().from(academyLessons).where(eq(academyLessons.courseId, course.id)),
+    db.select(lessonSummaryColumns).from(academyLessons).where(eq(academyLessons.courseId, course.id)),
     db.select().from(academyQuizQuestions).where(eq(academyQuizQuestions.lessonId, lesson.id)),
     userId
       ? db.select().from(academyEnrollments).where(and(eq(academyEnrollments.userId, userId), eq(academyEnrollments.courseId, course.id)))
@@ -403,6 +425,42 @@ export async function getAcademyLessonHandler(args: {
     enrolled: enrollmentRows.length > 0,
     progressRows: progressRows.map(mapProgress),
   })
+}
+
+export async function getAcademySitemapData(db: ReturnType<typeof getDb> = getDb()): Promise<{
+  trackSlugs: string[]
+  courses: Array<{ slug: string; previewLessonSlugs: string[] }>
+}> {
+  const [tracks, courses, previewLessons] = await Promise.all([
+    db
+      .select({ slug: academyTracks.slug })
+      .from(academyTracks)
+      .where(eq(academyTracks.status, 'published'))
+      .orderBy(asc(academyTracks.sortOrder)),
+    db
+      .select({ id: academyCourses.id, slug: academyCourses.slug })
+      .from(academyCourses)
+      .where(inArray(academyCourses.status, LISTED_STATUSES))
+      .orderBy(asc(academyCourses.sortOrder)),
+    db
+      .select({ courseId: academyLessons.courseId, slug: academyLessons.slug })
+      .from(academyLessons)
+      .where(eq(academyLessons.isPreview, true))
+      .orderBy(asc(academyLessons.sortOrder)),
+  ])
+  const previewsByCourse = new Map<string, string[]>()
+  for (const row of previewLessons) {
+    if (!row.slug) continue
+    const list = previewsByCourse.get(row.courseId) ?? []
+    list.push(row.slug)
+    previewsByCourse.set(row.courseId, list)
+  }
+  return {
+    trackSlugs: tracks.map((t) => t.slug).filter(Boolean),
+    courses: courses
+      .filter((c) => Boolean(c.slug))
+      .map((c) => ({ slug: c.slug, previewLessonSlugs: previewsByCourse.get(c.id) ?? [] })),
+  }
 }
 
 export async function getAcademyCertificateHandler(args: {

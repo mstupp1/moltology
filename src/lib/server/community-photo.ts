@@ -71,28 +71,58 @@ async function loadPhoto(db: Db) {
   return row ?? null
 }
 
+const COMMUNITY_PHOTO_TTL_MS = 60_000
+let communityPhotoCache: { value: CommunityPhotoState; expiresAt: number } | null = null
+let communityPhotoInFlight: Promise<CommunityPhotoState> | null = null
+
+export function invalidateCommunityPhotoCache(): void {
+  communityPhotoCache = null
+}
+
 /** The stored photo, with names on its faces, and whether this visitor should retake it. */
-export async function getCommunityPhotoHandler(_args?: unknown, db: Db = getDb()): Promise<CommunityPhotoState> {
-  const [cast, row] = await Promise.all([loadCast(db), loadPhoto(db)])
-  const hash = castHash(cast)
-  const due = cast.length > 0 && photoDue(row, hash)
-  const members = new Map(cast.map((m) => [m.id, m]))
-  const photo = row
-    ? {
-        url: `/media/${row.imageKey}`,
-        // Photos drawn at the current size have a half size copy stored beside them.
-        ...(row.width === PHOTO_WIDTH && row.imageKey === photoKey(row.castHash) ? { smallUrl: `/media/${photoSmallKey(row.castHash)}` } : {}),
-        width: row.width,
-        height: row.height,
-        takenAt: row.takenAt.toISOString(),
-        // A member who has left, or removed their character, is no longer named or linked.
-        spots: row.spots.flatMap((spot) => {
-          const member = members.get(spot.id)
-          return member ? [{ ...spot, name: member.name, profile: member.profile }] : []
-        }),
-      }
-    : null
-  return { photo, due, castHash: hash, cast: due ? cast : undefined }
+export async function getCommunityPhotoHandler(_args?: unknown, db?: Db): Promise<CommunityPhotoState> {
+  const bypassCache = Boolean(process.env.VITEST) || Boolean(db)
+  if (!bypassCache && communityPhotoCache && Date.now() < communityPhotoCache.expiresAt) {
+    return communityPhotoCache.value
+  }
+  if (!bypassCache && communityPhotoInFlight) {
+    return communityPhotoInFlight
+  }
+
+  const run = async (): Promise<CommunityPhotoState> => {
+    const targetDb = db ?? getDb()
+    const [cast, row] = await Promise.all([loadCast(targetDb), loadPhoto(targetDb)])
+    const hash = castHash(cast)
+    const due = cast.length > 0 && photoDue(row, hash)
+    const members = new Map(cast.map((m) => [m.id, m]))
+    const photo = row
+      ? {
+          url: `/media/${row.imageKey}`,
+          // Photos drawn at the current size have a half size copy stored beside them.
+          ...(row.width === PHOTO_WIDTH && row.imageKey === photoKey(row.castHash) ? { smallUrl: `/media/${photoSmallKey(row.castHash)}` } : {}),
+          width: row.width,
+          height: row.height,
+          takenAt: row.takenAt.toISOString(),
+          // A member who has left, or removed their character, is no longer named or linked.
+          spots: row.spots.flatMap((spot) => {
+            const member = members.get(spot.id)
+            return member ? [{ ...spot, name: member.name, profile: member.profile }] : []
+          }),
+        }
+      : null
+    const value = { photo, due, castHash: hash, cast: due ? cast : undefined }
+    if (!bypassCache) {
+      communityPhotoCache = { value, expiresAt: Date.now() + COMMUNITY_PHOTO_TTL_MS }
+    }
+    return value
+  }
+
+  if (bypassCache) return run()
+  const promise = run().finally(() => {
+    if (communityPhotoInFlight === promise) communityPhotoInFlight = null
+  })
+  communityPhotoInFlight = promise
+  return promise
 }
 
 export interface SaveCommunityPhotoInput {
@@ -169,5 +199,6 @@ export async function saveCommunityPhotoHandler(
     .insert(communityPhotos)
     .values({ id: COMMUNITY_PHOTO_ID, ...values })
     .onConflictDoUpdate({ target: communityPhotos.id, set: values })
+  invalidateCommunityPhotoCache()
   return { saved: true }
 }

@@ -300,16 +300,18 @@ export async function handleOracleChatRequest(request: Request): Promise<Respons
   let isNewThread = !activeThreadId
   let storedTurns: OracleChatMessageInput[] = []
   if (activeThreadId) {
-    const owned = await getOwnedAIThread(userId, activeThreadId)
+    // Read ownership and recent turns in parallel before queuing the new user message.
+    const [owned, turns] = await Promise.all([
+      getOwnedAIThread(userId, activeThreadId),
+      getRecentAIThreadTurns(activeThreadId, ORACLE_MAX_HISTORY_MESSAGES).catch((err) => {
+        console.warn('[handleOracleChatRequest] History read warning:', err)
+        return [] as OracleChatMessageInput[]
+      }),
+    ])
     if (!owned) {
       return Response.json({ error: 'Thread not found.' }, { status: 403 })
     }
-    // Read before this turn is queued for saving so it is not counted twice.
-    try {
-      storedTurns = await getRecentAIThreadTurns(activeThreadId, ORACLE_MAX_HISTORY_MESSAGES)
-    } catch (err) {
-      console.warn('[handleOracleChatRequest] History read warning:', err)
-    }
+    storedTurns = turns
   } else {
     activeThreadId = crypto.randomUUID()
     isNewThread = true
@@ -339,14 +341,22 @@ export async function handleOracleChatRequest(request: Request): Promise<Respons
     return Response.json({ error: lengthError }, { status: 400 })
   }
 
+  let skillPlan: OracleSkillPlan
+  let chatSettings: OracleChatSettings | null
   if (isNewThread) {
     try {
-      await createAIThread({
-        id: activeThreadId,
-        userId,
-        title: initialThreadTitle,
-        persona: 'oracle',
-      })
+      const [, loadedSkillPlan, loadedChatSettings] = await Promise.all([
+        createAIThread({
+          id: activeThreadId,
+          userId,
+          title: initialThreadTitle,
+          persona: 'oracle',
+        }),
+        prefetchedSkillPlan ?? resolveOracleSkillPlan(userId, typeof body.skillId === 'string' ? body.skillId : null),
+        hasPrefetchedChatSettings ? prefetchedChatSettings : loadOracleChatSettingsForChat(userId),
+      ])
+      skillPlan = loadedSkillPlan
+      chatSettings = loadedChatSettings
     } catch (error) {
       await releaseOracleChatUsage(usageEventId)
       if (isChatLimitError(error)) {
@@ -358,12 +368,12 @@ export async function handleOracleChatRequest(request: Request): Promise<Respons
         { status: 503 },
       )
     }
+  } else {
+    ;[skillPlan, chatSettings] = await Promise.all([
+      prefetchedSkillPlan ?? resolveOracleSkillPlan(userId, typeof body.skillId === 'string' ? body.skillId : null),
+      hasPrefetchedChatSettings ? prefetchedChatSettings : loadOracleChatSettingsForChat(userId),
+    ])
   }
-
-  const [skillPlan, chatSettings] = await Promise.all([
-    prefetchedSkillPlan ?? resolveOracleSkillPlan(userId, typeof body.skillId === 'string' ? body.skillId : null),
-    hasPrefetchedChatSettings ? prefetchedChatSettings : loadOracleChatSettingsForChat(userId),
-  ])
   // Order: fixed prompt (plus the fixed site-reading guidance when tools are on), then the
   // member's preferences (same on every message, so the cached prefix holds), then the
   // per-message scripture lookup, then any skill playbook, then the page they have open.

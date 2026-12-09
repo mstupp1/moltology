@@ -155,14 +155,14 @@ export type { ExperimentRow } from './experiments'
 // ============================================================================
 
 export const getPublicChangelogsFn = createServerFn({ method: 'POST' })
-  .middleware(publicMiddleware)
+  .middleware(loggingOnlyMiddleware)
   .handler(async (args) => {
     const { getPublicChangelogsHandler } = await import('./db-services')
     return getPublicChangelogsHandler(args)
   })
 
 export const getChangelogBySlugFn = createServerFn({ method: 'POST' })
-  .middleware(publicMiddleware)
+  .middleware(loggingOnlyMiddleware)
   .validator((data: string) => z.string().min(1).parse(data))
   .handler(async (args) => {
     const { getChangelogBySlugHandler } = await import('./db-services')
@@ -325,14 +325,14 @@ export const deleteAIThreadFn = createServerFn({ method: 'POST' })
   })
 
 export const getBlogPostsFn = createServerFn({ method: 'GET' })
-  .middleware(publicMiddleware)
+  .middleware(loggingOnlyMiddleware)
   .handler(async (args) => {
     const { getBlogPostsHandler } = await import('./db-services')
     return getBlogPostsHandler(args)
   })
 
 export const getBlogPostBySlugFn = createServerFn({ method: 'GET' })
-  .middleware(publicMiddleware)
+  .middleware(loggingOnlyMiddleware)
   .validator((slug: string) => z.string().min(1).parse(slug))
   .handler(async (args) => {
     const { getBlogPostBySlugHandler } = await import('./db-services')
@@ -348,7 +348,7 @@ export const incrementBlogPostViewsFn = createServerFn({ method: 'POST' })
   })
 
 export const getBlogCommentsFn = createServerFn({ method: 'POST' })
-  .middleware(publicMiddleware)
+  .middleware(loggingOnlyMiddleware)
   .validator((data: string | { postId: string; limit?: number; before?: string }) =>
     typeof data === 'string'
       ? data
@@ -391,11 +391,12 @@ export const createBlogCommentFn = createServerFn({ method: 'POST' })
 
 export const getForumCategoryBySlugFn = createServerFn({ method: 'POST' })
   .middleware(publicMiddleware)
-  .validator((data: { slug: string; userId?: string; token?: string }) =>
+  .validator((data: { slug: string; userId?: string; token?: string; publicOnly?: boolean }) =>
     z.object({
       slug: z.string().min(1),
       userId: z.string().optional(),
       token: z.string().optional(),
+      publicOnly: z.boolean().optional(),
     }).parse(data),
   )
   .handler(async (args) => {
@@ -405,11 +406,12 @@ export const getForumCategoryBySlugFn = createServerFn({ method: 'POST' })
 
 export const getForumCategoriesFn = createServerFn({ method: 'POST' })
   .middleware(publicMiddleware)
-  .validator((data?: { userId?: string; token?: string }) =>
+  .validator((data?: { userId?: string; token?: string; publicOnly?: boolean }) =>
     z
       .object({
         userId: z.string().optional(),
         token: z.string().optional(),
+        publicOnly: z.boolean().optional(),
       })
       .optional()
       .parse(data || {}),
@@ -429,6 +431,7 @@ export const getForumTopicsFn = createServerFn({ method: 'POST' })
     offset?: number
     userId?: string
     token?: string
+    publicOnly?: boolean
   }) =>
     z
       .object({
@@ -439,6 +442,7 @@ export const getForumTopicsFn = createServerFn({ method: 'POST' })
         offset: z.number().int().min(0).max(100_000).optional(),
         userId: z.string().optional(),
         token: z.string().optional(),
+        publicOnly: z.boolean().optional(),
       })
       .parse(data)
   )
@@ -454,6 +458,7 @@ export const getForumTopicDetailFn = createServerFn({ method: 'POST' })
     categorySlug?: string
     userId?: string
     token?: string
+    publicOnly?: boolean
     trackView?: boolean
     replySort?: 'oldest' | 'newest' | 'top'
     replyLimit?: number
@@ -464,6 +469,7 @@ export const getForumTopicDetailFn = createServerFn({ method: 'POST' })
         categorySlug: z.string().optional(),
         userId: z.string().optional(),
         token: z.string().optional(),
+        publicOnly: z.boolean().optional(),
         trackView: z.boolean().optional(),
         replySort: z.enum(['oldest', 'newest', 'top']).optional(),
         replyLimit: z.number().int().min(1).max(100).optional(),
@@ -992,7 +998,7 @@ export const getPublicProfileFn = createServerFn({ method: 'POST' })
   })
 
 export const getMemberLoadoutFn = createServerFn({ method: 'POST' })
-  .middleware(publicMiddleware)
+  .middleware(loggingOnlyMiddleware)
   .validator((data: { profileId: string; token?: string; userId?: string }) =>
     z.object({ profileId: z.string().min(1), token: z.string().optional(), userId: z.string().optional() }).parse(data)
   )
@@ -1319,7 +1325,7 @@ export const saveAvatarStillFn = createServerFn({ method: 'POST' })
 
 /** The forum's group photo, and whether this visitor's browser should retake it. */
 export const getCommunityPhotoFn = createServerFn({ method: 'GET' })
-  .middleware(publicMiddleware)
+  .middleware(loggingOnlyMiddleware)
   .handler(async () => {
     const { getCommunityPhotoHandler } = await import('./community-photo')
     return getCommunityPhotoHandler()

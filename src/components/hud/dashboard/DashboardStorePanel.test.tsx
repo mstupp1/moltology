@@ -9,7 +9,9 @@ vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => vi.fn(),
   Link: ({ children, to, params, ...props }: any) => <a href={String(to).replace('$slug', params?.slug ?? '')} {...props}>{children}</a>,
 }))
-vi.mock('@/hooks/useAuthSession', () => ({ useAuthSession: () => ({ userId: 'u1' }) }))
+vi.mock('@/hooks/useAuthSession', () => ({ useAuthSession: () => ({ userId: 'u1', isPending: false }) }))
+vi.mock('@/hooks/useHiddenPageAccess', () => ({ useHiddenPageAccess: () => mockHiddenAccess }))
+const mockHiddenAccess = { canView: false, pending: false }
 vi.mock('@/lib/jwt', () => ({ getAuthJWTToken: vi.fn().mockResolvedValue('t') }))
 vi.mock('@/lib/server/merch-api', () => ({ getMerchCatalogFn: vi.fn(), getStoreAccessFn: vi.fn() }))
 
@@ -51,6 +53,14 @@ describe('DashboardStorePanel', () => {
     vi.mocked(getMerchCatalogFn).mockRejectedValue(new Error('This page is not available.'))
     const { container } = render(<DashboardStorePanel />)
     await waitFor(() => expect(getMerchCatalogFn).toHaveBeenCalled())
+    expect(container).toBeEmptyDOMElement()
+  })
+
+  it('skips fetching the catalog for non-admins when store access reports publicEnabled false', async () => {
+    vi.mocked(getStoreAccessFn).mockResolvedValue({ publicEnabled: false, orderingOpen: false, checkoutPaused: false } as never)
+    const { container } = render(<DashboardStorePanel />)
+    await waitFor(() => expect(getStoreAccessFn).toHaveBeenCalled())
+    expect(getMerchCatalogFn).not.toHaveBeenCalled()
     expect(container).toBeEmptyDOMElement()
   })
 })

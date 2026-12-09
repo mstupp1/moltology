@@ -987,9 +987,10 @@ export interface ForumPostEntry {
  * context has no user — the same path vote writes already take.
  */
 async function resolveForumReaderId(
-  data?: { userId?: string; token?: string } | null,
+  data?: { userId?: string; token?: string; publicOnly?: boolean } | null,
   context?: ServerFnContext,
 ): Promise<string | null> {
+  if (data?.publicOnly === true) return null
   const auth = await resolveWriteAuth({ data, context, requireAuth: false })
   return auth?.userId ?? null
 }
@@ -1711,19 +1712,21 @@ export const getForumTopicDetailHandler = async ({ data, context }: ServerFnArgs
           .catch((err: any) => console.warn('[getForumTopicDetailFn] View count update error:', err))
       }
 
-      const replyPage = await loadForumReplyPage(dbClient, t.id, {
-        sort: replySort,
-        offset: 0,
-        limit: replyLimit,
-      })
+      const [replyPage, votedTopicIds] = await Promise.all([
+        loadForumReplyPage(dbClient, t.id, {
+          sort: replySort,
+          offset: 0,
+          limit: replyLimit,
+        }),
+        currentUserId
+          ? fetchVotedTopicIds(dbClient, currentUserId, [t.id])
+          : Promise.resolve(new Set<string>()),
+        currentUserId
+          ? persistForumTopicVisit(dbClient, currentUserId, t.id, t.categoryId)
+          : Promise.resolve(),
+      ])
 
-      if (currentUserId) {
-        await persistForumTopicVisit(dbClient, currentUserId, t.id, t.categoryId)
-      }
-
-      const topicVoted = currentUserId
-        ? (await fetchVotedTopicIds(dbClient, currentUserId, [t.id])).has(t.id)
-        : false
+      const topicVoted = votedTopicIds.has(t.id)
 
       return {
         topic: {
@@ -1769,6 +1772,45 @@ export const getForumTopicDetailHandler = async ({ data, context }: ServerFnArgs
   }
 }
 
+
+/** Lean public forum board slugs and non-deleted topic sitemap rows. */
+export async function loadForumSitemapData(maxTopics = 500, dbClient: Db = getDb()): Promise<{
+  categories: Array<{ slug: string }>
+  topics: Array<{
+    slug: string
+    categorySlug: string | null
+    lastReplyAt: string | null
+    updatedAt: string | null
+    createdAt: string | null
+  }>
+}> {
+  const [categories, topics] = await Promise.all([
+    dbClient.select({ slug: forumCategories.slug }).from(forumCategories),
+    dbClient
+      .select({
+        slug: forumTopics.slug,
+        categorySlug: forumCategories.slug,
+        lastReplyAt: forumTopics.lastReplyAt,
+        updatedAt: forumTopics.updatedAt,
+        createdAt: forumTopics.createdAt,
+      })
+      .from(forumTopics)
+      .leftJoin(forumCategories, eq(forumTopics.categoryId, forumCategories.id))
+      .where(isNull(forumTopics.deletedAt))
+      .orderBy(desc(forumTopics.lastReplyAt), desc(forumTopics.createdAt))
+      .limit(maxTopics),
+  ])
+  return {
+    categories,
+    topics: topics.map((row) => ({
+      slug: row.slug,
+      categorySlug: row.categorySlug ?? null,
+      lastReplyAt: toForumIso(row.lastReplyAt),
+      updatedAt: toForumIso(row.updatedAt),
+      createdAt: toForumIso(row.createdAt),
+    })),
+  }
+}
 
 export interface CreateForumTopicInput {
   categoryId: string
@@ -2784,20 +2826,43 @@ export const listForumReportsHandler = async ({
 
   const topicIds = [...new Set(reports.map((row) => row.topicId).filter((id): id is string => Boolean(id)))]
   const reporterIds = [...new Set(reports.map((row) => row.reporterId))]
+  const postIds = [...new Set(reports.map((row) => row.postId).filter((id): id is string => Boolean(id)))]
 
-  const topicRows = topicIds.length
-    ? await dbClient
-        .select({
-          id: forumTopics.id,
-          title: forumTopics.title,
-          slug: forumTopics.slug,
-          categoryId: forumTopics.categoryId,
-          deletedAt: forumTopics.deletedAt,
-          content: forumTopics.content,
-        })
-        .from(forumTopics)
-        .where(inArray(forumTopics.id, topicIds))
-    : []
+  const [topicRows, reporterRows, postRows] = await Promise.all([
+    topicIds.length
+      ? dbClient
+          .select({
+            id: forumTopics.id,
+            title: forumTopics.title,
+            slug: forumTopics.slug,
+            categoryId: forumTopics.categoryId,
+            deletedAt: forumTopics.deletedAt,
+            content: forumTopics.content,
+          })
+          .from(forumTopics)
+          .where(inArray(forumTopics.id, topicIds))
+      : Promise.resolve([]),
+    reporterIds.length
+      ? dbClient
+          .select({
+            id: profiles.id,
+            handle: profiles.handle,
+            larvaId: profiles.larvaId,
+          })
+          .from(profiles)
+          .where(inArray(profiles.id, reporterIds))
+      : Promise.resolve([]),
+    postIds.length
+      ? dbClient
+          .select({
+            id: forumPosts.id,
+            deletedAt: forumPosts.deletedAt,
+            content: forumPosts.content,
+          })
+          .from(forumPosts)
+          .where(inArray(forumPosts.id, postIds))
+      : Promise.resolve([]),
+  ])
 
   const categoryIds = [...new Set(topicRows.map((row) => row.categoryId))]
   const categoryRows = categoryIds.length
@@ -2810,32 +2875,9 @@ export const listForumReportsHandler = async ({
         .where(inArray(forumCategories.id, categoryIds))
     : []
 
-  const reporterRows = reporterIds.length
-    ? await dbClient
-        .select({
-          id: profiles.id,
-          handle: profiles.handle,
-          larvaId: profiles.larvaId,
-        })
-        .from(profiles)
-        .where(inArray(profiles.id, reporterIds))
-    : []
-
   const topicsById = new Map(topicRows.map((row) => [row.id, row]))
   const categoriesById = new Map(categoryRows.map((row) => [row.id, row]))
   const reportersById = new Map(reporterRows.map((row) => [row.id, row]))
-
-  const postIds = [...new Set(reports.map((row) => row.postId).filter((id): id is string => Boolean(id)))]
-  const postRows = postIds.length
-    ? await dbClient
-        .select({
-          id: forumPosts.id,
-          deletedAt: forumPosts.deletedAt,
-          content: forumPosts.content,
-        })
-        .from(forumPosts)
-        .where(inArray(forumPosts.id, postIds))
-    : []
   const postsById = new Map(postRows.map((row) => [row.id, row]))
 
   return reports.map((row) => {
@@ -5091,7 +5133,7 @@ export const listConnectionsHandler = async ({
   const friendsLimit = clampPageSize(data?.friendsLimit, PAGE_SIZES.friends)
   const mine = or(eq(friendships.userAId, auth.userId), eq(friendships.userBId, auth.userId))
 
-  const [friendshipRows, [friendTotal]] = await Promise.all([
+  const [friendshipRows, [friendTotal], pendingRows] = await Promise.all([
     auth.dbClient
       .select()
       .from(friendships)
@@ -5100,15 +5142,29 @@ export const listConnectionsHandler = async ({
       .limit(friendsLimit + 1)
       .offset(friendsOffset),
     auth.dbClient.select({ count: sql<number>`count(*)::int` }).from(friendships).where(mine),
+    auth.dbClient
+      .select()
+      .from(friendRequests)
+      .where(
+        and(
+          eq(friendRequests.status, 'pending'),
+          or(eq(friendRequests.senderId, auth.userId), eq(friendRequests.recipientId, auth.userId))
+        )
+      )
+      .orderBy(desc(friendRequests.createdAt)),
   ])
   const friendPage = takePage(friendshipRows, friendsLimit)
 
   const friendIds = friendPage.items.map((row) =>
     row.userAId === auth.userId ? row.userBId : row.userAId
   )
+  const relatedIds = [
+    ...new Set(pendingRows.flatMap((row) => [row.senderId, row.recipientId])),
+  ].filter((id) => id !== auth.userId)
+  const combinedIds = [...new Set([...friendIds, ...relatedIds])]
 
-  const friendProfiles =
-    friendIds.length === 0
+  const combinedProfiles =
+    combinedIds.length === 0
       ? []
       : await auth.dbClient
           .select({
@@ -5119,7 +5175,7 @@ export const listConnectionsHandler = async ({
             avatarConfig: publicAvatarConfig,
           })
           .from(profiles)
-          .where(inArray(profiles.id, friendIds))
+          .where(inArray(profiles.id, combinedIds))
 
   const friendSinceById = new Map(
     friendPage.items.map((row) => [
@@ -5128,36 +5184,7 @@ export const listConnectionsHandler = async ({
     ])
   )
 
-  const pendingRows = await auth.dbClient
-    .select()
-    .from(friendRequests)
-    .where(
-      and(
-        eq(friendRequests.status, 'pending'),
-        or(eq(friendRequests.senderId, auth.userId), eq(friendRequests.recipientId, auth.userId))
-      )
-    )
-    .orderBy(desc(friendRequests.createdAt))
-
-  const relatedIds = [
-    ...new Set(pendingRows.flatMap((row) => [row.senderId, row.recipientId])),
-  ].filter((id) => id !== auth.userId)
-
-  const relatedProfiles =
-    relatedIds.length === 0
-      ? []
-      : await auth.dbClient
-          .select({
-            id: profiles.id,
-            larvaId: profiles.larvaId,
-            handle: profiles.handle,
-            stage: profiles.stage,
-            avatarConfig: publicAvatarConfig,
-          })
-          .from(profiles)
-          .where(inArray(profiles.id, relatedIds))
-
-  const profileById = new Map(relatedProfiles.map((p) => [p.id, p]))
+  const profileById = new Map(combinedProfiles.map((p) => [p.id, p]))
 
   const incoming = pendingRows
     .filter((row) => row.recipientId === auth.userId)
@@ -5187,7 +5214,7 @@ export const listConnectionsHandler = async ({
     })
     .filter(Boolean) as ConnectionsListView['outgoing']
 
-  const profileByFriendId = new Map(friendProfiles.map((p) => [p.id, p]))
+  const profileByFriendId = profileById
   // Keep newest-friendship-first order; profiles come back in arbitrary order.
   const friends = friendIds.flatMap((id) => {
     const p = profileByFriendId.get(id)

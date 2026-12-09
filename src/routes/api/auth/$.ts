@@ -1,10 +1,12 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { authRequestNeedsJwksHeal } from '@/lib/auth-config'
-import { auth, ensureValidJwks } from '@/lib/auth-server'
-import { readEmailSignupGate } from '@/lib/server/signup-gate'
-import { runWithSignupTelemetry } from '@/lib/server/signup-request-state'
 
 async function handleAuthRequest(request: Request) {
+  const [{ auth, ensureValidJwks }, { readEmailSignupGate }, { runWithSignupTelemetry }] = await Promise.all([
+    import('@/lib/auth-server'),
+    import('@/lib/server/signup-gate'),
+    import('@/lib/server/signup-request-state'),
+  ])
   if (authRequestNeedsJwksHeal(request.url)) {
     await ensureValidJwks()
   }

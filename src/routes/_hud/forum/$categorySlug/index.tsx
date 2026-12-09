@@ -41,10 +41,16 @@ export const Route = createFileRoute('/_hud/forum/$categorySlug/')({
     let category: ForumCategoryEntry | null = null
     let topics: ForumTopicEntry[] = []
     let hasMore = false
-    try {
-      category = await getForumCategoryBySlugFn({ data: { slug: params.categorySlug } })
-    } catch (e) {
-      console.warn('Board loader category error:', e)
+    const [catResult, topicsResult] = await Promise.allSettled([
+      getForumCategoryBySlugFn({ data: { slug: params.categorySlug, publicOnly: true } }),
+      getForumTopicsFn({
+        data: { categorySlug: params.categorySlug, sortBy: 'hot', limit: TOPIC_PAGE + 1, publicOnly: true },
+      }),
+    ])
+    if (catResult.status === 'fulfilled') {
+      category = catResult.value
+    } else {
+      console.warn('Board loader category error:', catResult.reason)
     }
     if (category && category.slug !== params.categorySlug) {
       throw redirect({
@@ -53,16 +59,12 @@ export const Route = createFileRoute('/_hud/forum/$categorySlug/')({
         replace: true,
       })
     }
-    try {
-      const found =
-        (await getForumTopicsFn({
-          data: { categorySlug: category?.slug || params.categorySlug, sortBy: 'hot', limit: TOPIC_PAGE + 1 },
-        })) || []
-      const page = takePage(found, TOPIC_PAGE)
+    if (topicsResult.status === 'fulfilled') {
+      const page = takePage(topicsResult.value || [], TOPIC_PAGE)
       topics = page.items
       hasMore = page.hasMore
-    } catch (e) {
-      console.warn('Board loader topics error:', e)
+    } else {
+      console.warn('Board loader topics error:', topicsResult.reason)
     }
     return { category, topics, hasMore }
   },

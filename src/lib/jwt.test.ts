@@ -128,4 +128,44 @@ describe('jwt.ts', () => {
     const token = await getAuthJWTToken()
     expect(token).toBeNull()
   })
+
+  it('deduplicates concurrent mints via single-flight so authClient.token runs once', async () => {
+    const jwt = compactJwt({ sub: 'user-shared', exp: Math.floor(Date.now() / 1000) + 3600 })
+    let resolveMint!: (value: unknown) => void
+    vi.mocked((authClient as any).token).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveMint = resolve
+        }),
+    )
+
+    const pending = Promise.all(Array.from({ length: 8 }, () => getAuthJWTToken()))
+    await Promise.resolve()
+    expect((authClient as any).token).toHaveBeenCalledTimes(1)
+
+    resolveMint({ data: { token: jwt } })
+    const results = await pending
+    expect(results).toEqual(Array(8).fill(jwt))
+  })
+
+  it('discards an in-flight mint if clearCachedJwt is called before it settles', async () => {
+    const staleJwt = compactJwt({ sub: 'user-old', exp: Math.floor(Date.now() / 1000) + 3600 })
+    let resolveMint!: (value: unknown) => void
+    vi.mocked((authClient as any).token).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveMint = resolve
+        }),
+    )
+
+    const inFlight = getAuthJWTToken()
+    await Promise.resolve()
+    clearCachedJwt()
+    resolveMint({ data: { token: staleJwt } })
+    await expect(inFlight).resolves.toBeNull()
+
+    const freshJwt = compactJwt({ sub: 'user-new', exp: Math.floor(Date.now() / 1000) + 3600 })
+    vi.mocked((authClient as any).token).mockResolvedValueOnce({ data: { token: freshJwt } })
+    await expect(getAuthJWTToken()).resolves.toBe(freshJwt)
+  })
 })

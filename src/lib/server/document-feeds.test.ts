@@ -5,17 +5,19 @@ import { benefitSitemapEntries } from '@/lib/benefits/summaries'
 
 vi.mock('@/lib/server/api', () => ({
   getBlogPostsFn: vi.fn(),
-  getForumCategoriesFn: vi.fn(),
-  getForumTopicsFn: vi.fn(),
 }))
 
-vi.mock('@/lib/server/academy-api', () => ({
-  getAcademyHomeFn: vi.fn(),
-  getAcademyCourseFn: vi.fn(),
+vi.mock('@/lib/server/db-services', () => ({
+  loadForumSitemapData: vi.fn(),
 }))
 
-import { getBlogPostsFn, getForumCategoriesFn, getForumTopicsFn } from '@/lib/server/api'
-import { getAcademyCourseFn, getAcademyHomeFn } from '@/lib/server/academy-api'
+vi.mock('@/lib/server/academy', () => ({
+  getAcademySitemapData: vi.fn(),
+}))
+
+import { getBlogPostsFn } from '@/lib/server/api'
+import { loadForumSitemapData } from '@/lib/server/db-services'
+import { getAcademySitemapData } from '@/lib/server/academy'
 import {
   loadAcademySitemapEntries,
   loadForumSitemapEntries,
@@ -27,10 +29,8 @@ import {
 describe('published document feeds', () => {
   beforeEach(() => {
     vi.mocked(getBlogPostsFn).mockReset()
-    vi.mocked(getForumCategoriesFn).mockReset().mockResolvedValue([] as never)
-    vi.mocked(getForumTopicsFn).mockReset().mockResolvedValue([] as never)
-    vi.mocked(getAcademyHomeFn).mockReset().mockResolvedValue({ tracks: [], courses: [] } as never)
-    vi.mocked(getAcademyCourseFn).mockReset()
+    vi.mocked(loadForumSitemapData).mockReset().mockResolvedValue({ categories: [], topics: [] })
+    vi.mocked(getAcademySitemapData).mockReset().mockResolvedValue({ trackSlugs: [], courses: [] })
   })
 
   it('uses live published posts when the listing source returns them', async () => {
@@ -94,12 +94,26 @@ describe('published document feeds', () => {
     }
   })
 
-  it('lists forum boards and topics, skipping removed ones', async () => {
-    vi.mocked(getForumCategoriesFn).mockResolvedValue([{ slug: 'general' }, { slug: '' }] as never)
-    vi.mocked(getForumTopicsFn).mockResolvedValue([
-      { slug: 'first-molt', categorySlug: 'general', lastReplyAt: '2026-11-10T12:00:00.000Z', createdAt: '2026-11-01T00:00:00.000Z' },
-      { slug: 'gone', categorySlug: 'general', deletedAt: '2026-11-02T00:00:00.000Z', lastReplyAt: '2026-11-10T12:00:00.000Z', createdAt: '2026-11-01T00:00:00.000Z' },
-    ] as never)
+  it('lists forum boards and topics, skipping empty slugs and surviving lookup failure', async () => {
+    vi.mocked(loadForumSitemapData).mockResolvedValueOnce({
+      categories: [{ slug: 'general' }, { slug: '' }],
+      topics: [
+        {
+          slug: 'first-molt',
+          categorySlug: 'general',
+          lastReplyAt: '2026-11-10T12:00:00.000Z',
+          updatedAt: null,
+          createdAt: '2026-11-01T00:00:00.000Z',
+        },
+        {
+          slug: 'orphan',
+          categorySlug: null,
+          lastReplyAt: null,
+          updatedAt: null,
+          createdAt: '2026-11-01T00:00:00.000Z',
+        },
+      ],
+    })
 
     const entries = await loadForumSitemapEntries('https://moltology.org')
 
@@ -108,30 +122,20 @@ describe('published document feeds', () => {
       'https://moltology.org/forum/general/first-molt',
     ])
     expect(entries[1].lastmod).toBe('2026-11-10')
-    // A short page means there is nothing older to ask for.
-    expect(getForumTopicsFn).toHaveBeenCalledTimes(1)
-  })
+    expect(loadForumSitemapData).toHaveBeenCalledTimes(1)
 
-  it('pages through topics up to the cap and survives a failed lookup', async () => {
-    const full = Array.from({ length: 100 }, (_, i) => ({ slug: `t-${i}`, categorySlug: 'general', createdAt: '2026-11-01T00:00:00.000Z' }))
-    vi.mocked(getForumTopicsFn).mockResolvedValue(full as never)
-    const entries = await loadForumSitemapEntries('https://moltology.org')
-    expect(getForumTopicsFn).toHaveBeenCalledTimes(5)
-    expect(entries).toHaveLength(500)
-
-    vi.mocked(getForumCategoriesFn).mockRejectedValue(new Error('down'))
+    vi.mocked(loadForumSitemapData).mockRejectedValueOnce(new Error('down'))
     await expect(loadForumSitemapEntries('https://moltology.org')).resolves.toEqual([])
   })
 
-  it('lists published Academy tracks, courses and preview lessons, and survives a failed course lookup', async () => {
-    vi.mocked(getAcademyHomeFn).mockResolvedValue({
-      tracks: [{ slug: 'first-molt' }],
-      courses: [{ slug: 'introduction-to-ecdysis' }, { slug: 'deep-water' }],
-    } as never)
-    vi.mocked(getAcademyCourseFn).mockImplementation((async ({ data }: { data: { slug: string } }) => {
-      if (data.slug === 'deep-water') throw new Error('trench silent')
-      return { modules: [{ lessons: [{ slug: 'first-shed-check', isPreview: true }, { slug: 'what-to-put-down-this-week', isPreview: false }] }] }
-    }) as never)
+  it('lists published Academy tracks, courses and preview lessons, and survives lookup failure', async () => {
+    vi.mocked(getAcademySitemapData).mockResolvedValueOnce({
+      trackSlugs: ['first-molt'],
+      courses: [
+        { slug: 'introduction-to-ecdysis', previewLessonSlugs: ['first-shed-check'] },
+        { slug: 'deep-water', previewLessonSlugs: [] },
+      ],
+    })
 
     const entries = await loadAcademySitemapEntries('https://moltology.org')
     expect(entries.map((entry) => entry.loc)).toEqual([
@@ -142,7 +146,7 @@ describe('published document feeds', () => {
     ])
     expect(entries.some((entry) => entry.loc.includes('/certificates/'))).toBe(false)
 
-    vi.mocked(getAcademyHomeFn).mockRejectedValue(new Error('catalog down'))
+    vi.mocked(getAcademySitemapData).mockRejectedValueOnce(new Error('catalog down'))
     await expect(loadAcademySitemapEntries('https://moltology.org')).resolves.toEqual([])
   })
 })

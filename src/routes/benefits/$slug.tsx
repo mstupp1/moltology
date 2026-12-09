@@ -1,7 +1,6 @@
 import React, { Suspense, lazy } from 'react'
 import { createFileRoute, notFound } from '@tanstack/react-router'
 import { HUDPageLoader } from '@/components/ui/HUDPageLoader'
-import '@/components/benefits/benefits.css'
 import arcadeStyles from '@/components/benefits/kits/arcade/arcade.css?url'
 import atelierStyles from '@/components/benefits/kits/atelier/atelier.css?url'
 import canStyles from '@/components/benefits/kits/can/can.css?url'

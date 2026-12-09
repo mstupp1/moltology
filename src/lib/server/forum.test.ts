@@ -567,21 +567,13 @@ describe('Forum Server Handlers', () => {
             }),
           }
         }
-        if (selectCall === 2) {
-          // posts + profile join
-          return {
-            from: vi.fn().mockReturnValue({
-              leftJoin: vi.fn().mockReturnValue({
-                where: vi.fn().mockReturnValue({
-                  orderBy: vi.fn().mockImplementation(() => limitable([])),
-                }),
-              }),
-            }),
-          }
-        }
-        // voted topic ids
         return {
           from: vi.fn().mockReturnValue({
+            leftJoin: vi.fn().mockReturnValue({
+              where: vi.fn().mockReturnValue({
+                orderBy: vi.fn().mockImplementation(() => limitable([])),
+              }),
+            }),
             where: vi.fn().mockResolvedValue([
               { topicId: '20000000-0000-0000-0000-000000000001' },
             ]),
@@ -1862,19 +1854,13 @@ describe('Forum author edit and soft-delete', () => {
             }),
           }
         }
-        if (selectCall === 2) {
-          return {
-            from: vi.fn().mockReturnValue({
-              leftJoin: vi.fn().mockReturnValue({
-                where: vi.fn().mockReturnValue({
-                  orderBy: vi.fn().mockImplementation(() => limitable([])),
-                }),
-              }),
-            }),
-          }
-        }
         return {
           from: vi.fn().mockReturnValue({
+            leftJoin: vi.fn().mockReturnValue({
+              where: vi.fn().mockReturnValue({
+                orderBy: vi.fn().mockImplementation(() => limitable([])),
+              }),
+            }),
             where: vi.fn().mockResolvedValue([]),
           }),
         }

@@ -230,17 +230,17 @@ describe('HUDSidebar Component Navigation & Animations', () => {
     })
   })
 
-  it('renders sign up button for guest users and opens auth modal on click', () => {
+  it('renders sign up button for guest users and opens auth modal on click', async () => {
     render(<HUDSidebar />)
 
     const signUpBtn = screen.getByRole('button', { name: /SIGN UP/i })
     expect(signUpBtn).toBeInTheDocument()
 
     fireEvent.click(signUpBtn)
-    expect(screen.getByRole('heading', { name: /CREATE ACCOUNT/i })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /CREATE ACCOUNT/i })).toBeInTheDocument()
   })
 
-  it('keeps Support in the rail and puts Sign up in the top controls for guests', () => {
+  it('keeps Support in the rail and puts Sign up in the top controls for guests', async () => {
     render(<HUDSidebar />)
 
     const supportBtn = screen.getByRole('button', { name: /^SUPPORT$/i })
@@ -249,7 +249,7 @@ describe('HUDSidebar Component Navigation & Animations', () => {
 
     const controls = within(screen.getByTestId('top-controls'))
     fireEvent.click(controls.getByRole('button', { name: 'Sign up' }))
-    expect(screen.getByRole('heading', { name: /CREATE ACCOUNT/i })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /CREATE ACCOUNT/i })).toBeInTheDocument()
   })
 
   it('opens the account menu from the top controls with Profile, balances, Settings and Sign out', async () => {
@@ -470,8 +470,7 @@ describe('HUDSidebar Component Navigation & Animations', () => {
   })
 
   it('hides Go Oracle MAX for current Oracle MAX members', async () => {
-    mockGetUserProfileFn.mockResolvedValue({ role: 'admin', experiments: ['premium'] })
-    mockGetPremiumMembershipFn.mockResolvedValue({ hasPurchasedPremium: true, isPremium: true })
+    mockGetUserProfileFn.mockResolvedValue({ role: 'admin', experiments: ['premium'], hasPurchasedPremium: true, isPremium: true })
     vi.mocked(authClient.useSession).mockReturnValue({
       data: { user: { id: 'admin-1', name: 'Admin', email: 'ops@example.com', role: 'admin' } } as any,
       isPending: false,
@@ -479,9 +478,11 @@ describe('HUDSidebar Component Navigation & Animations', () => {
 
     render(<HUDSidebar />)
 
-    await waitFor(() => expect(mockGetPremiumMembershipFn).toHaveBeenCalled())
     await screen.findByRole('button', { name: /^ADMIN$/i })
-    expect(screen.queryByRole('button', { name: /Go Oracle MAX/i })).not.toBeInTheDocument()
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: /Go Oracle MAX/i })).not.toBeInTheDocument()
+    })
+    expect(mockGetPremiumMembershipFn).not.toHaveBeenCalled()
   })
 
   it('shows the larva unit in the account menu when no designation is claimed', async () => {

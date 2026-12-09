@@ -164,6 +164,11 @@ export function startHeroParticles(opts: HeroParticlesOptions): HeroParticlesHan
   let noise: () => number = Math.random
   // Scroll: the shell turns and lags behind the page as the hero scrolls away.
   let canvasTop = 0
+  let canvasRect: DOMRect | null = null
+  let rectDirty = true
+  const markRectDirty = () => {
+    rectDirty = true
+  }
   let scrollEased = 0
   // A tap or click sends a ring of noise out from the pointer; the shell flares as it holds.
   let pulseX = 0
@@ -192,6 +197,8 @@ export function startHeroParticles(opts: HeroParticlesOptions): HeroParticlesHan
 
   function measure() {
     const rect = canvas.getBoundingClientRect()
+    canvasRect = rect
+    rectDirty = false
     const a = anchor.getBoundingClientRect()
     canvasTop = rect.top + window.scrollY
     width = Math.max(1, rect.width)
@@ -693,9 +700,16 @@ export function startHeroParticles(opts: HeroParticlesOptions): HeroParticlesHan
   }
 
   let hasPointer = false
+  const readRect = () => {
+    if (!canvasRect || rectDirty) {
+      canvasRect = canvas.getBoundingClientRect()
+      rectDirty = false
+    }
+    return canvasRect
+  }
   const onPointer = (e: PointerEvent) => {
     if (e.pointerType !== 'mouse') return
-    const rect = canvas.getBoundingClientRect()
+    const rect = readRect()
     hasPointer = true
     pointerX = ((e.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1
     pointerY = ((e.clientY - rect.top) / Math.max(1, rect.height)) * 2 - 1
@@ -703,7 +717,7 @@ export function startHeroParticles(opts: HeroParticlesOptions): HeroParticlesHan
   const onDown = (e: PointerEvent) => {
     const target = e.target as Element | null
     if (target?.closest?.('a, button, input, textarea, select, label, [role="button"]')) return
-    const rect = canvas.getBoundingClientRect()
+    const rect = readRect()
     pulseX = e.clientX - rect.left
     pulseY = e.clientY - rect.top
     pulseAge = 0
@@ -739,6 +753,7 @@ export function startHeroParticles(opts: HeroParticlesOptions): HeroParticlesHan
       : null
   if (anchorIo) anchorIo.observe(anchor)
   else anchorSeen = true
+  window.addEventListener('scroll', markRectDirty, { passive: true })
   document.addEventListener('visibilitychange', onVisibility)
   if (!opts.reducedMotion) {
     opts.host?.addEventListener('pointermove', onPointer, { passive: true })
@@ -755,6 +770,7 @@ export function startHeroParticles(opts: HeroParticlesOptions): HeroParticlesHan
       resizeObserver?.disconnect()
       io?.disconnect()
       anchorIo?.disconnect()
+      window.removeEventListener('scroll', markRectDirty)
       document.removeEventListener('visibilitychange', onVisibility)
       opts.host?.removeEventListener('pointermove', onPointer)
       opts.host?.removeEventListener('pointerleave', onLeave)

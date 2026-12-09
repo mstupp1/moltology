@@ -178,6 +178,8 @@ export const profiles = pgTable('profiles', {
 }, (table) => [
   uniqueIndex('profiles_handle_lower_uidx').on(sql`lower(${table.handle})`),
   index('profiles_referred_by_idx').on(table.referredByUserId),
+  index('profiles_xp_created_idx').on(table.xp, table.createdAt, table.id),
+  index('profiles_stage_xp_idx').on(table.stage, table.xp),
   uniqueIndex('profiles_stripe_customer_uidx').on(table.stripeCustomerId),
   uniqueIndex('profiles_stripe_subscription_uidx').on(table.stripeSubscriptionId),
   pgPolicy('profiles_isolation_policy', {
@@ -429,6 +431,8 @@ export const xpTransactions = pgTable('xp_transactions', {
 }, (table) => [
   uniqueIndex('xp_transactions_user_source_key_unique').on(table.userId, table.sourceKey),
   index('xp_transactions_user_id_idx').on(table.userId),
+  index('xp_transactions_created_at_idx').on(table.createdAt),
+  index('xp_transactions_user_source_created_idx').on(table.userId, table.source, table.createdAt),
   pgPolicy('xp_transactions_isolation_policy', {
     for: 'all',
     using: sql`"userId" = (NULLIF(current_setting('request.jwt.claims', true), '')::json->>'sub') OR (current_setting('request.jwt.claims', true) IS NULL)`
@@ -467,6 +471,7 @@ export const arcadeRuns = pgTable('arcade_runs', {
 }, (table) => [
   index('arcade_runs_game_finished_idx').on(table.game, table.finishedAt),
   index('arcade_runs_user_started_idx').on(table.userId, table.startedAt),
+  index('arcade_runs_game_user_score_idx').on(table.game, table.userId, table.score),
   pgPolicy('arcade_runs_server_only', {
     for: 'all',
     using: sql`NULLIF(current_setting('request.jwt.claims', true), '') IS NULL`,
@@ -580,6 +585,7 @@ export const aiThreads = pgTable('ai_threads', {
   updatedAt: timestamp('updatedAt').defaultNow().notNull(),
 }, (table) => [
   index('ai_threads_user_id_idx').on(table.userId),
+  index('ai_threads_user_updated_idx').on(table.userId, table.updatedAt),
   pgPolicy('ai_threads_isolation_policy', {
     for: 'all',
     using: sql`"userId" = (NULLIF(current_setting('request.jwt.claims', true), '')::json->>'sub') OR (current_setting('request.jwt.claims', true) IS NULL)`
@@ -796,6 +802,7 @@ export const forumPosts = pgTable('forum_posts', {
   }).onDelete('set null'),
   index('forum_posts_topic_parent_idx').on(table.topicId, table.parentId),
   index('forum_posts_topic_created_idx').on(table.topicId, table.createdAt),
+  index('forum_posts_user_id_idx').on(table.userId),
   pgPolicy('forum_posts_public_read_policy', {
     for: 'select',
     using: sql`true`
@@ -823,6 +830,7 @@ export const forumVotes = pgTable('forum_votes', {
   uniqueIndex('forum_votes_post_user_unique').on(table.userId, table.postId),
   index('forum_votes_topic_id_idx').on(table.topicId),
   index('forum_votes_post_id_idx').on(table.postId),
+  index('forum_votes_user_id_idx').on(table.userId),
   pgPolicy('forum_votes_public_read_policy', {
     for: 'select',
     using: sql`true`
@@ -1120,6 +1128,8 @@ export const friendRequests = pgTable('friend_requests', {
   uniqueIndex('friend_requests_pending_pair_uidx')
     .on(table.senderId, table.recipientId)
     .where(sql`status = 'pending'`),
+  index('friend_requests_recipient_status_idx').on(table.recipientId, table.status),
+  index('friend_requests_sender_status_idx').on(table.senderId, table.status),
   pgPolicy('friend_requests_party_select_policy', {
     for: 'select',
     using: sql`"senderId" = (NULLIF(current_setting('request.jwt.claims', true), '')::json->>'sub')
@@ -1150,6 +1160,7 @@ export const friendships = pgTable('friendships', {
   createdAt: timestamp('createdAt').defaultNow().notNull(),
 }, (table) => [
   uniqueIndex('friendships_pair_uidx').on(table.userAId, table.userBId),
+  index('friendships_user_b_idx').on(table.userBId),
   pgPolicy('friendships_party_select_policy', {
     for: 'select',
     using: sql`"userAId" = (NULLIF(current_setting('request.jwt.claims', true), '')::json->>'sub')
@@ -1284,6 +1295,7 @@ export const notifications = pgTable('notifications', {
   createdAt: timestamp('createdAt').defaultNow().notNull(),
 }, (table) => [
   uniqueIndex('notifications_user_source_unique').on(table.userId, table.sourceKey),
+  index('notifications_user_created_idx').on(table.userId, table.createdAt),
   pgPolicy('notifications_owner_select_policy', {
     for: 'select',
     using: sql`"userId" = (NULLIF(current_setting('request.jwt.claims', true), '')::json->>'sub')
@@ -1476,6 +1488,7 @@ export const academyLessons = pgTable('academy_lessons', {
 }, (table) => [
   uniqueIndex('academy_lessons_course_slug_uidx').on(table.courseId, table.slug),
   index('academy_lessons_module_sort_idx').on(table.moduleId, table.sortOrder),
+  index('academy_lessons_course_sort_idx').on(table.courseId, table.sortOrder),
   pgPolicy('academy_lessons_public_read_policy', {
     for: 'select',
     using: sql`EXISTS (

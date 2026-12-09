@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { createServerFn } from '@tanstack/react-start'
-import { authenticatedMiddleware, publicMiddleware } from './functions'
+import { authenticatedMiddleware, loggingOnlyMiddleware, publicMiddleware } from './functions'
 
 const slugSchema = z.string().trim().min(1).max(160)
 
@@ -38,7 +38,7 @@ export const getAcademyLessonFn = createServerFn({ method: 'GET' })
   })
 
 export const getAcademyCertificateFn = createServerFn({ method: 'GET' })
-  .middleware(publicMiddleware)
+  .middleware(loggingOnlyMiddleware)
   .validator((data: { credentialId: string }) =>
     z.object({ credentialId: z.string().trim().min(4).max(40) }).parse(data),
   )

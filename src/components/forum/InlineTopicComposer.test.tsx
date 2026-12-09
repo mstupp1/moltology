@@ -95,7 +95,7 @@ describe('InlineTopicComposer', () => {
     expect(screen.getByText(/start a post/i)).toBeInTheDocument()
   })
 
-  it('expands into full form on click with mobile-safe input sizes', () => {
+  it('expands into full form on click with mobile-safe input sizes', async () => {
     render(
       <ForumShell>
         <InlineTopicComposer
@@ -109,7 +109,7 @@ describe('InlineTopicComposer', () => {
 
     expect(screen.getByTestId('inline-composer-expanded')).toBeInTheDocument()
     expect(screen.getByLabelText(/title/i)).toBeInTheDocument()
-    expect(screen.getByLabelText(/content/i)).toBeInTheDocument()
+    expect(await screen.findByLabelText(/content/i)).toBeInTheDocument()
 
     // Mobile viewport verification: font size 16px to prevent iOS Safari auto-zoom
     const titleInput = screen.getByLabelText(/title/i)
@@ -173,11 +173,11 @@ describe('InlineTopicComposer', () => {
 
     // Enter title >= 5 chars but content < 10 chars
     fireEvent.change(screen.getByLabelText(/title/i), { target: { value: 'Valid Title Here' } })
-    fireEvent.change(screen.getByLabelText(/content/i), { target: { value: 'Short' } })
+    fireEvent.change(await screen.findByLabelText(/content/i), { target: { value: 'Short' } })
     expect(transmitButton).toBeDisabled()
 
     // Enter content >= 10 chars
-    fireEvent.change(screen.getByLabelText(/content/i), {
+    fireEvent.change(await screen.findByLabelText(/content/i), {
       target: { value: 'This is a sufficiently long message body.' },
     })
     expect(transmitButton).toBeEnabled()
@@ -204,7 +204,7 @@ describe('InlineTopicComposer', () => {
 
     fireEvent.click(screen.getByTestId('inline-composer-collapsed'))
     fireEvent.change(screen.getByLabelText(/title/i), { target: { value: 'Valid New Topic' } })
-    fireEvent.change(screen.getByLabelText(/content/i), {
+    fireEvent.change(await screen.findByLabelText(/content/i), {
       target: { value: 'This is a sufficiently long message body.' },
     })
 

@@ -131,6 +131,7 @@ export function BrandIcon3D({
 }: BrandIcon3DProps) {
   const containerRef = useRef<HTMLDivElement | null>(null)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
+  const rectRef = useRef<DOMRect | null>(null)
   const pointerTargetRef = useRef({ x: 0, y: 0 })
   const [webglReady, setWebglReady] = useState(false)
 
@@ -272,8 +273,12 @@ export function BrandIcon3D({
     }
   }, [size, animate, initialRotateX, initialRotateY])
 
+  const handlePointerEnter = () => {
+    rectRef.current = containerRef.current?.getBoundingClientRect() ?? null
+  }
+
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    const rect = containerRef.current?.getBoundingClientRect()
+    const rect = rectRef.current ?? (rectRef.current = containerRef.current?.getBoundingClientRect() ?? null)
     if (!rect || rect.width === 0 || rect.height === 0) return
     const nx = ((e.clientX - rect.left) / rect.width - 0.5) * 2
     const ny = ((e.clientY - rect.top) / rect.height - 0.5) * 2
@@ -284,6 +289,7 @@ export function BrandIcon3D({
   }
 
   const handlePointerLeave = () => {
+    rectRef.current = null
     pointerTargetRef.current = { x: 0, y: 0 }
   }
 
@@ -294,6 +300,7 @@ export function BrandIcon3D({
       aria-label={decorative ? undefined : label}
       aria-hidden={decorative ? 'true' : undefined}
       data-testid={testId}
+      onPointerEnter={handlePointerEnter}
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
       className={`relative inline-flex items-center justify-center select-none ${className}`}

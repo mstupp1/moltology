@@ -1,7 +1,6 @@
 import React, { Suspense, lazy } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { getBlogPostBySlugFn } from '@/lib/server/api'
-import { INITIAL_BLOG_POSTS } from '@/lib/blog-data'
 import type { BlogPostData } from '@/lib/blog-data'
 import { seo } from '@/lib/seo'
 import { getAbsoluteAssetUrl } from '@/lib/assets'
@@ -27,6 +26,7 @@ export const Route = createFileRoute('/news/$slug')({
     } catch (e) {
       console.warn('Loader error fetching post:', e)
     }
+    const { INITIAL_BLOG_POSTS } = await import('@/lib/blog-data')
     return INITIAL_BLOG_POSTS.find((p) => p.slug === params.slug && p.isPublished === true) ?? null
   },
   head: ({ loaderData }) => {

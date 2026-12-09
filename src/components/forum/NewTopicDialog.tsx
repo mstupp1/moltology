@@ -7,7 +7,7 @@ import { FORUM_BODY_MAX_CHARS, FORUM_TITLE_MAX_CHARS, validateForumContent } fro
 import { useHudPersist } from '@/hooks/useHudPersist'
 import { useForumStanding } from '@/hooks/useForumStanding'
 import { useForumAuth } from './ForumShell'
-import { ForumEditor } from '@/components/forum/ForumEditor'
+import { LazyForumEditor as ForumEditor } from '@/components/forum/LazyForumEditor'
 import { HudButton } from '@/components/ui/HudButton'
 
 interface NewTopicDialogProps {

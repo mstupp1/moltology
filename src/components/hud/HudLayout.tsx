@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { Outlet, useLocation } from '@tanstack/react-router'
 import { HUDSidebar } from '@/components/hud/HUDSidebar'
-import { CommandPalette } from '@/components/hud/CommandPalette'
 import { SynapticOracleWidget } from '@/components/hud/SynapticOracleWidget'
 import { AISidebarDrawer } from '@/components/hud/AISidebarDrawer'
 import { setOracleCoreIntroBlocked } from '@/lib/ai/oracle-core-intro'
@@ -11,7 +10,6 @@ import { AlignmentProvider } from '@/hooks/useDailyAlignment'
 import { HudPersistProvider } from '@/hooks/useHudPersist'
 import { NotificationsProvider } from '@/hooks/useNotifications'
 import { HudPersistIndicator } from '@/components/hud/HudPersistIndicator'
-import { OnboardingFlow } from '@/components/hud/onboarding/OnboardingFlow'
 import { PwaInstallBanner } from '@/components/hud/PwaInstallBanner'
 import { PwaNotificationBridge } from '@/components/hud/PwaNotificationBridge'
 import '@/styles/crt.css'
@@ -25,6 +23,28 @@ import { getAssetUrl } from '@/lib/assets'
 
 const UNDERWATER_BACKGROUND = '/images/hud/underwater-looking-up-hq-v2.webp'
 const SCENE_CAUSTICS = '/images/scene-caustics.webp'
+
+const LazyCommandPalette = React.lazy(() =>
+  import('@/components/hud/CommandPalette').then((m) => ({ default: m.CommandPalette }))
+)
+const LazyOnboardingFlow = React.lazy(() =>
+  import('@/components/hud/onboarding/OnboardingFlow').then((m) => ({ default: m.OnboardingFlow }))
+)
+
+function CommandPaletteHost() {
+  const [hasOpened, setHasOpened] = useState(false)
+  useEffect(() => {
+    const onOpen = () => setHasOpened(true)
+    window.addEventListener('open-command-palette', onOpen)
+    return () => window.removeEventListener('open-command-palette', onOpen)
+  }, [])
+  if (!hasOpened) return null
+  return (
+    <React.Suspense fallback={null}>
+      <LazyCommandPalette initialOpen />
+    </React.Suspense>
+  )
+}
 
 
 function HudContent() {
@@ -146,10 +166,12 @@ function HudContent() {
     >
       {/* First-visit onboarding */}
       {showWelcome && (
-        <OnboardingFlow
-          userName={user?.name || user?.email || 'Guest'}
-          onDismiss={handleDismissWelcome}
-        />
+        <React.Suspense fallback={null}>
+          <LazyOnboardingFlow
+            userName={user?.name || user?.email || 'Guest'}
+            onDismiss={handleDismissWelcome}
+          />
+        </React.Suspense>
       )}
       {/* Dedicated Portal CRT Screen Background (Behind UI) */}
       <div className="absolute inset-0 z-0 pointer-events-none overflow-hidden bg-abyss">
@@ -208,7 +230,7 @@ function HudContent() {
       </div>
 
       {/* Experimental Navigation Command Palette */}
-      <CommandPalette />
+      <CommandPaletteHost />
 
       {/* Main Full-Height Layout with Sidebar extending to the top of screen.
           Inert while the welcome flow is open, so the phone bottom bar and page can't be tapped or tabbed to. */}

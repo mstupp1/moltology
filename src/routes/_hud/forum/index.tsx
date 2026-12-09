@@ -43,9 +43,9 @@ export const Route = createFileRoute('/_hud/forum/')({
     let hasMore = false
     try {
       const [cats, tops] = await Promise.all([
-        getForumCategoriesFn(),
+        getForumCategoriesFn({ data: { publicOnly: true } }),
         // One extra row tells us whether scrolling has another page to load.
-        getForumTopicsFn({ data: { sortBy: 'hot', limit: TOPIC_PAGE + 1 } }),
+        getForumTopicsFn({ data: { sortBy: 'hot', limit: TOPIC_PAGE + 1, publicOnly: true } }),
       ])
       if (cats && cats.length > 0) categories = cats
       if (tops && tops.length > 0) {

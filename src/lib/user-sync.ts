@@ -15,13 +15,21 @@ export async function ensureUserProfile(userId?: string | null) {
 
     const uniqueLarvaId = resolveMemberLarvaId(userId)
 
-    const [existing] = await db
-      .select()
+    const [existingRow] = await db
+      .select({ profile: profiles, statsId: userStats.id })
       .from(profiles)
+      .leftJoin(userStats, eq(userStats.userId, profiles.id))
       .where(eq(profiles.id, userId))
       .limit(1)
 
-    let profile = existing || null
+    let profile = existingRow?.profile || null
+    const hasStatsRow = Boolean(existingRow?.statsId)
+
+    // Hot path: existing profile + user_stats + unique larvaId finishes in 1 DB round-trip.
+    if (profile && hasStatsRow && !shouldReplacePlaceholderLarvaId(profile.id, profile.larvaId)) {
+      return profile
+    }
+
     if (!profile) {
       const [inserted] = await db
         .insert(profiles)
@@ -48,14 +56,8 @@ export async function ensureUserProfile(userId?: string | null) {
       if (updated) profile = updated
     }
 
-    // Idempotently ensure user_stats row exists for profile
-    const existingStats = await db
-      .select({ id: userStats.id })
-      .from(userStats)
-      .where(eq(userStats.userId, userId))
-      .limit(1)
-
-    if (existingStats.length === 0) {
+    // Idempotently ensure user_stats row exists when missing
+    if (!hasStatsRow) {
       await db
         .insert(userStats)
         .values({ userId })

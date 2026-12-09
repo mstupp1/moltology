@@ -1,7 +1,10 @@
 import { STARTER_CHARACTER_EQUIPMENT } from '@/lib/avatar/starter-equipment'
 import React from 'react'
 import { Atom, BookOpen, LayoutDashboard, MessagesSquare, Shell, Sparkles } from 'lucide-react'
-import { BrandIcon3D } from '@/components/ui/BrandIcon3D'
+
+const LazyBrandIcon3D = React.lazy(() =>
+  import('@/components/ui/BrandIcon3D').then((m) => ({ default: m.BrandIcon3D }))
+)
 import type { LobsterAvatarConfig } from '@/lib/lobster-avatar'
 import { parseMemberHandle } from '@/lib/member-handle'
 import { AvatarCreatorPanel } from '../avatar/AvatarCreatorPanel'
@@ -56,7 +59,9 @@ function WelcomeStep({ firstName, isGuest, headingId }: OnboardingStepProps) {
   return (
     <div className="max-w-md mx-auto w-full flex flex-col items-center text-center gap-6 py-4">
       <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-full flex items-center justify-center border border-line bg-surface-2 hud-sheen shadow-menu">
-        <BrandIcon3D size={96} glow aria-hidden="true" />
+        <React.Suspense fallback={<div className="w-24 h-24" aria-hidden="true" />}>
+          <LazyBrandIcon3D size={96} glow aria-hidden="true" />
+        </React.Suspense>
       </div>
       <StepHeading id={headingId} title={firstName ? `Welcome to Moltology, ${firstName}` : 'Welcome to Moltology'}>
         Moltology helps you shed the noise of always-online life, one small habit at a time.
