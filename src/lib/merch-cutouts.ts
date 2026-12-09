@@ -28,6 +28,22 @@ export const MERCH_CUTOUTS: Record<string, { src: string; alt: string }> = {
     src: 'images/merch/dashboard/2026-10-21/moltology-tee-v2.png',
     alt: 'Black Moltology tee, front',
   },
+  'nightly-molt-notebook': {
+    src: 'images/merch/dashboard/2026-12-08/moltology-notebook-v2.png',
+    alt: 'Black Moltology Notebook with the red emblem and white wordmark',
+  },
+  'moltology-beanie': {
+    src: 'images/merch/dashboard/2026-12-08/moltology-beanie-v1-black.png',
+    alt: 'Black knit beanie with a red embroidered Moltology emblem on the cuff',
+  },
+  'moltology-water-bottle': {
+    src: 'images/merch/dashboard/2026-12-08/moltology-water-bottle-v1-black.png',
+    alt: 'Black stainless steel water bottle with a silver screw cap and red Moltology emblem',
+  },
+  'moltology-crewneck': {
+    src: 'images/merch/dashboard/2026-12-08/moltology-crewneck-v1-heather-grey.png',
+    alt: 'Heather gray crewneck with a small red Moltology emblem on the left chest',
+  },
 }
 
 // Existing DB rows may retain their earlier URLs until the catalog slug update runs.

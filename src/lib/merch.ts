@@ -580,12 +580,32 @@ export function merchPriceLabel(product: Pick<MerchProductView, 'basePriceCents'
 export interface MerchCategoryInfo {
   details: string[]
   care: string[]
-  /** Tee size chart rows: size, chest width, body length (inches). */
+  /** Garment size chart rows: size, chest width, body length (inches). */
   sizeChart?: Array<[string, string, string]>
 }
 
 /** Product facts by category. Shown on product pages; the blanks are fixed per category. */
 export const MERCH_CATEGORY_INFO: Record<string, MerchCategoryInfo> = {
+  Beanies: {
+    details: ['100% acrylic knit', 'Fold-up cuff with flat red embroidery', 'One size'],
+    care: ['Hand wash and air dry'],
+  },
+  'Water bottles': {
+    details: ['17 oz (500 ml)', 'Double-wall stainless steel with a screw cap', 'Red emblem printed on one side'],
+    care: ['Hand wash only'],
+  },
+  Crewnecks: {
+    details: ['Heather gray fleece with 70% cotton and 30% recycled polyester', 'Unisex regular fit', 'Red emblem printed on the left chest'],
+    care: ['Machine wash cold, inside out, with similar colors', 'Tumble dry low or hang dry', 'Do not iron the print'],
+    sizeChart: [
+      ['S', '20', '27'], ['M', '22', '28'], ['L', '24', '29'],
+      ['XL', '26', '30'], ['2XL', '28', '31'], ['3XL', '30', '32'],
+    ],
+  },
+  Notebooks: {
+    details: ['5.5″ × 8.5″ with a textured hardcover', '80 lined cream pages', 'Elastic closure, ribbon marker, and expandable inside pocket'],
+    care: ['Keep dry', 'Wipe the cover with a soft, dry cloth'],
+  },
   Hoodies: {
     details: ['65% ring-spun cotton and 35% polyester, with a 100% cotton face', 'Front pouch pocket, matching flat drawstrings, and a three-panel hood', 'Red emblem on the left chest; white Moltology wordmark on the back', 'This style runs small; Printful recommends ordering one size larger than usual'],
     care: ['Machine wash cold, inside out, with similar colors', 'Tumble dry low or hang dry', 'Do not iron the print'],

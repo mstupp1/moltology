@@ -1,0 +1,102 @@
+{
+  "preparedOn": "2026-12-08",
+  "treatment": "Evergreen. Existing red Moltology emblem on three everyday products.",
+  "artSource": "content/brand/synaptic-path/parts/icon.svg",
+  "fulfillment": {
+    "printfulStoreType": "Manual/API",
+    "developmentSeeded": true,
+    "productionPublished": false,
+    "physicalSamplesReviewed": false
+  },
+  "products": [
+    {
+      "slug": "moltology-beanie",
+      "blank": "Yupoong 1501KC",
+      "printfulCatalogVariantIds": [
+        8936
+      ],
+      "draftRetailUSD": 30,
+      "printFile": "merch/print/beanie-moltology-v1.png",
+      "printCanvas": [
+        1500,
+        525
+      ],
+      "printPlacement": "embroidery_front",
+      "thread": "#CC3333",
+      "gallery": [
+        "images/merch/moltology-beanie-v1-black.jpg",
+        "images/merch/library/2026-12-08/beanie-cuff-v1.jpg"
+      ],
+      "cutout": "images/merch/dashboard/2026-12-08/moltology-beanie-v1-black.png",
+      "cutoutPrompt": "Background extraction from the supplied official Printful photo of a black cuffed knit beanie. Remove only the exterior white studio background to genuine alpha transparency. Keep the original complete black knit beanie, fold-up cuff, seam, texture, proportions, and exact red embroidered Moltology emblem. Preserve original pixels inside the product silhouette. Center the whole beanie with modest transparent margins on a square canvas."
+    },
+    {
+      "slug": "moltology-water-bottle",
+      "blank": "Printful Stainless Steel Water Bottle, black 17 oz",
+      "printfulCatalogVariantIds": [
+        16030
+      ],
+      "draftRetailUSD": 42,
+      "printFile": "merch/print/bottle-moltology-v1.png",
+      "printCanvas": [
+        2557,
+        1582
+      ],
+      "printPlacement": "default",
+      "gallery": [
+        "images/merch/moltology-water-bottle-v1-black.jpg",
+        "images/merch/library/2026-12-08/water-bottle-side-v1.jpg"
+      ],
+      "cutout": "images/merch/dashboard/2026-12-08/moltology-water-bottle-v1-black.png",
+      "cutoutPrompt": "Background extraction from the supplied official Printful photo of a black steel Moltology bottle. Remove only the exterior white studio background and floor shadow to genuine alpha transparency. Keep the original entire bottle, brushed silver screw cap and foot, black finish, silhouette, proportions, reflections, and exact red emblem on the lower body. Preserve original pixels inside the bottle silhouette and keep the silver areas opaque. Center the whole bottle with modest transparent margins on a square canvas."
+    },
+    {
+      "slug": "moltology-crewneck",
+      "blank": "Lane Seven LS14004, Heather Grey",
+      "printfulCatalogVariantIds": [
+        22456,
+        22461,
+        22466,
+        22471,
+        22476,
+        22481
+      ],
+      "draftRetailUSD": {
+        "S": 48,
+        "M": 48,
+        "L": 48,
+        "XL": 48,
+        "2XL": 51,
+        "3XL": 54
+      },
+      "printFile": "merch/print/crewneck-moltology-v1.png",
+      "printCanvas": [
+        3600,
+        4800
+      ],
+      "printPlacement": "front",
+      "gallery": [
+        "images/merch/moltology-crewneck-v1-heather-grey.jpg",
+        "images/merch/library/2026-12-08/crewneck-back-v1.jpg"
+      ],
+      "cutout": "images/merch/dashboard/2026-12-08/moltology-crewneck-v1-heather-grey.png",
+      "cutoutPrompt": "Background extraction from the supplied official Printful photo of a heather gray crewneck sweatshirt. Remove only the pure white studio background to genuine alpha transparency, including the white gaps beside the sleeves. Keep the entire opaque light heather gray sweatshirt, both cuffs and sleeves, collar, ribbing, fleece texture, proportions, and exact small red emblem on the wearer's left chest, which is on the viewer's right. Preserve original pixels inside the silhouette. Center the whole garment with modest transparent margins on a square canvas."
+    }
+  ],
+  "verification": {
+    "browser": "Verified the 10-product storefront at desktop and mobile widths. Checked collection links, product filters, both gallery photos per item, the crewneck sizing chart and 3XL price, and add-to-cart for all three products.",
+    "media": "The public media endpoint returned image responses for all three print files, six product photos, and three transparent thumbnails.",
+    "gallery": "Both photos for each product are official Printful outputs. The crewneck uses the named front view as its primary and the unprinted back as its alternate.",
+    "cutouts": "Built-in ImageGen transparent-background edits were inspected against the official primary images. The catalog uses WebP twins.",
+    "printful": "All eight variants synced and reported their print files OK. Beanie read-back confirmed flat red embroidery. The crewneck size chart uses the provider's garment measurements in inches.",
+    "development": "All three rows and eight available variants matched the catalog. Each product has two photos.",
+    "shippingFixtureUSD": {
+      "region": "California",
+      "service": "STANDARD",
+      "beanie": 4.69,
+      "bottle": 10.89,
+      "crewneckM": 8.79,
+      "allThree": 21.68
+    }
+  }
+}

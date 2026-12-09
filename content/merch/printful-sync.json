@@ -1,6 +1,6 @@
 {
   "note": "Written by `npm run merch -- sync`. Maps merch variant ids to Printful sync variant ids.",
-  "syncedAt": "2026-11-04T22:53:27.653Z",
+  "syncedAt": "2026-12-09T01:08:47.689Z",
   "products": {
     "synaptic-mark-mug": {
       "syncProductId": 483237197,
@@ -33,6 +33,30 @@
     "moltology-tote": {
       "syncProductId": 489327798,
       "syncedAt": "2026-11-04T22:53:27.653Z"
+    },
+    "nightly-molt-notebook": {
+      "syncProductId": 505899627,
+      "syncedAt": "2026-12-09T00:22:00.265Z"
+    },
+    "crab-logic-sticker-sheet": {
+      "syncProductId": 505899633,
+      "syncedAt": "2026-12-09T00:22:01.338Z"
+    },
+    "molt-pod-studio-print": {
+      "syncProductId": 505899639,
+      "syncedAt": "2026-12-09T00:22:02.440Z"
+    },
+    "moltology-beanie": {
+      "syncProductId": 505909823,
+      "syncedAt": "2026-12-09T01:08:45.012Z"
+    },
+    "moltology-water-bottle": {
+      "syncProductId": 505909827,
+      "syncedAt": "2026-12-09T01:08:46.259Z"
+    },
+    "moltology-crewneck": {
+      "syncProductId": 505909831,
+      "syncedAt": "2026-12-09T01:08:47.689Z"
     }
   },
   "variants": {
@@ -123,6 +147,50 @@
     "22222222-2222-4222-8222-001500000001": {
       "syncVariantId": 5619072386,
       "catalogVariantId": 10457
+    },
+    "22222222-2222-4222-8222-001600000001": {
+      "syncVariantId": 5702715129,
+      "catalogVariantId": 16952
+    },
+    "22222222-2222-4222-8222-001700000001": {
+      "syncVariantId": 5702715213,
+      "catalogVariantId": 12917
+    },
+    "22222222-2222-4222-8222-001800000001": {
+      "syncVariantId": 5702715283,
+      "catalogVariantId": 1349
+    },
+    "22222222-2222-4222-8222-001900000001": {
+      "syncVariantId": 5702797576,
+      "catalogVariantId": 8936
+    },
+    "22222222-2222-4222-8222-002000000001": {
+      "syncVariantId": 5702797583,
+      "catalogVariantId": 16030
+    },
+    "22222222-2222-4222-8222-002100000001": {
+      "syncVariantId": 5702797594,
+      "catalogVariantId": 22456
+    },
+    "22222222-2222-4222-8222-002100000002": {
+      "syncVariantId": 5702797595,
+      "catalogVariantId": 22461
+    },
+    "22222222-2222-4222-8222-002100000003": {
+      "syncVariantId": 5702797596,
+      "catalogVariantId": 22466
+    },
+    "22222222-2222-4222-8222-002100000004": {
+      "syncVariantId": 5702797597,
+      "catalogVariantId": 22471
+    },
+    "22222222-2222-4222-8222-002100000005": {
+      "syncVariantId": 5702797598,
+      "catalogVariantId": 22476
+    },
+    "22222222-2222-4222-8222-002100000006": {
+      "syncVariantId": 5702797599,
+      "catalogVariantId": 22481
     }
   },
   "storeId": 18931450

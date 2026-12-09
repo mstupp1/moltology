@@ -112,7 +112,8 @@ describe('mockup task recovery', () => {
       createMockupTask: vi.fn().mockResolvedValue({ task_key: 'hoodie' }),
       mockupTask: vi.fn().mockResolvedValue({ task_key: 'hoodie', status: 'completed', mockups: [
         { placement: 'back', variant_ids: ids, mockup_url: 'https://example.test/back.jpg' },
-        { placement: 'front', variant_ids: ids, mockup_url: 'https://example.test/front.jpg' },
+        { placement: 'front', variant_ids: ids, mockup_url: 'https://example.test/blank-back.jpg',
+          extra: [{ title: 'Front', option: 'Front', url: 'https://example.test/front.jpg' }] },
       ] }),
     }
     const photo = await sharp({ create: { width: 10, height: 10, channels: 3, background: '#000000' } }).jpeg().toBuffer()

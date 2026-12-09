@@ -1,0 +1,96 @@
+{
+  "preparedOn": "2026-12-09",
+  "treatment": "Evergreen product pages with neutral daylight and everyday settings.",
+  "sourceLedger": "field-essentials-2026-12-08.json",
+  "products": [
+    {
+      "slug": "moltology-beanie",
+      "official": [
+        "images/merch/moltology-beanie-v1-black.jpg",
+        "images/merch/library/2026-12-08/beanie-cuff-v1.jpg",
+        "images/merch/library/2026-12-09/beanie-on-model.jpg"
+      ],
+      "additionalOfficialGroup": "Men's Lifestyle",
+      "lifestyleProvider": "Built-in ImageGen",
+      "lifestyle": [
+        {
+          "asset": "images/merch/library/2026-12-09/lifestyle/beanie-walk.jpg",
+          "reference": "images/merch/moltology-beanie-v1-black.jpg",
+          "prompt": "Square 1:1, full-bleed realistic lifestyle photo for a Moltology store product gallery. Use the supplied official product photo as the reference for the exact black Yupoong cuffed rib-knit beanie. Preserve the high rounded crown, seam and fold-up cuff. Preserve the single centered small red embroidered Moltology emblem on the cuff, with the exact three-part emblem geometry and red thread. Keep the logo visible. Do not add lettering, a label, or a second emblem. Chest-up portrait of an adult woman wearing the beanie on a quiet waterfront walk, stone promenade and gray water softened behind, charcoal wool coat, soft overcast daylight. Eye-level three-quarter front camera with the front of the cuff clear, complete hat inside the frame. Restrained editorial photography, realistic fabric and scale, retail color fidelity. No graphic overlay, frame, watermark, readable text, or additional logo."
+        },
+        {
+          "asset": "images/merch/library/2026-12-09/lifestyle/beanie-cafe.jpg",
+          "reference": "images/merch/moltology-beanie-v1-black.jpg",
+          "prompt": "Square 1:1, full-bleed realistic lifestyle photo for a Moltology store product gallery. Use the supplied official product photo as the reference for the exact black Yupoong cuffed rib-knit beanie. Preserve the high rounded crown, seam and fold-up cuff. Preserve the single centered small red embroidered Moltology emblem on the cuff, with the exact three-part emblem geometry and red thread. Keep the logo visible. Do not add lettering, a label, or a second emblem. Natural chest-up portrait of an adult man wearing the beanie near a daylight cafe window, muted olive overshirt, relaxed expression, warm oak and matte gray background. Face and full beanie in focus, front of the cuff visible, hands well away from the hat. Restrained editorial photography, realistic fabric and scale, retail color fidelity. No graphic overlay, frame, watermark, readable text, or additional logo."
+        },
+        {
+          "asset": "images/merch/library/2026-12-09/lifestyle/beanie-entryway.jpg",
+          "reference": "images/merch/moltology-beanie-v1-black.jpg",
+          "prompt": "Square 1:1, full-bleed realistic lifestyle photo for a Moltology store product gallery. Use the supplied official product photo as the reference for the exact black Yupoong cuffed rib-knit beanie. Preserve the high rounded crown, seam and fold-up cuff. Preserve the single centered small red embroidered Moltology emblem on the cuff, with the exact three-part emblem geometry and red thread. Keep the logo visible. Do not add lettering, a label, or a second emblem. Quiet lifestyle still life of the beanie standing upright on a pale oak entryway bench alongside a pair of dark gloves set back and out of focus. Overcast window light, low three-quarter front camera that shows the whole hat and the red embroidery on the cuff. The hat is clearly the main subject. Restrained editorial photography, realistic fabric and scale, retail color fidelity. No graphic overlay, frame, watermark, readable text, or additional logo."
+        }
+      ],
+      "visualReview": "Black cuff and embroidery reviewed in two poses and a still life."
+    },
+    {
+      "slug": "moltology-water-bottle",
+      "official": [
+        "images/merch/moltology-water-bottle-v1-black.jpg",
+        "images/merch/library/2026-12-08/water-bottle-side-v1.jpg",
+        "images/merch/library/2026-12-09/bottle-cap.jpg"
+      ],
+      "additionalOfficialGroup": "Product details",
+      "lifestyleProvider": "Built-in ImageGen",
+      "lifestyle": [
+        {
+          "asset": "images/merch/library/2026-12-09/lifestyle/bottle-desk.jpg",
+          "reference": "images/merch/moltology-water-bottle-v1-black.jpg",
+          "prompt": "Square 1:1, full-bleed realistic lifestyle photo for a Moltology store product gallery. Use the supplied official product photo as the reference for the exact 17-ounce glossy black stainless steel Moltology bottle. Preserve the original slim proportions, curved shoulders, brushed silver screw cap, shaped silver base and lower-front, single red emblem. Preserve the exact three-part emblem geometry, size, orientation, and placement. No straw, handle, loops, covering sticker, writing, second logo, or altered finish. Realistic product photograph of the bottle upright on a walnut desk beside a closed charcoal notebook and the edge of a keyboard in soft morning side light. Put the bottle on the main focal plane, full height and prominently visible, front emblem facing camera; soft cool wall behind. Restrained editorial photography, realistic fabric and scale, retail color fidelity. No graphic overlay, frame, watermark, readable text, or additional logo."
+        },
+        {
+          "asset": "images/merch/library/2026-12-09/lifestyle/bottle-carry.jpg",
+          "reference": "images/merch/moltology-water-bottle-v1-black.jpg",
+          "prompt": "Square 1:1, full-bleed realistic lifestyle photo for a Moltology store product gallery. Use the supplied official product photo as the reference for the exact 17-ounce glossy black stainless steel Moltology bottle. Preserve the original slim proportions, curved shoulders, brushed silver screw cap, shaped silver base and lower-front, single red emblem. Preserve the exact three-part emblem geometry, size, orientation, and placement. No straw, handle, loops, covering sticker, writing, second logo, or altered finish. Realistic waist-level lifestyle photograph of an adult holding the bottle gently at the narrow neck just below the silver cap while walking outside. The black bottle body and lower red emblem are fully clear of the hand. Frame the entire product and hand, muted cool stone and charcoal outerwear in the background, soft daylight. Restrained editorial photography, realistic fabric and scale, retail color fidelity. No graphic overlay, frame, watermark, readable text, or additional logo."
+        },
+        {
+          "asset": "images/merch/library/2026-12-09/lifestyle/bottle-bench.jpg",
+          "reference": "images/merch/moltology-water-bottle-v1-black.jpg",
+          "prompt": "Square 1:1, full-bleed realistic lifestyle photo for a Moltology store product gallery. Use the supplied official product photo as the reference for the exact 17-ounce glossy black stainless steel Moltology bottle. Preserve the original slim proportions, curved shoulders, brushed silver screw cap, shaped silver base and lower-front, single red emblem. Preserve the exact three-part emblem geometry, size, orientation, and placement. No straw, handle, loops, covering sticker, writing, second logo, or altered finish. Realistic lifestyle still life of the bottle upright on a dark stone park bench in quiet coastal daylight, with a softly blurred pale path and grasses behind. The bottle is the central subject, whole cap and base visible, facing nearly straight on so the red emblem reads clearly. Cool neutral palette with a restrained warm highlight on the stainless cap. Restrained editorial photography, realistic fabric and scale, retail color fidelity. No graphic overlay, frame, watermark, readable text, or additional logo."
+        }
+      ],
+      "visualReview": "The front emblem stays near the lower body and the screw cap and steel base match the reference."
+    },
+    {
+      "slug": "moltology-crewneck",
+      "official": [
+        "images/merch/moltology-crewneck-v1-heather-grey.jpg",
+        "images/merch/library/2026-12-08/crewneck-back-v1.jpg",
+        "images/merch/library/2026-12-09/crewneck-fold.jpg"
+      ],
+      "additionalOfficialGroup": "Folded",
+      "lifestyleProvider": "Built-in ImageGen",
+      "lifestyle": [
+        {
+          "asset": "images/merch/library/2026-12-09/lifestyle/crewneck-studio.jpg",
+          "reference": "images/merch/moltology-crewneck-v1-heather-grey.jpg",
+          "prompt": "Square 1:1, full-bleed realistic lifestyle photo for a Moltology store product gallery. Use the supplied official product photo as the reference for the exact light heather-gray Lane Seven regular-fit fleece crewneck, round ribbed collar, long sleeves, ribbed cuffs and hem. Preserve the heather color, softness and seam placement, and the single small red three-part Moltology emblem high on the wearer's LEFT chest, on the viewer's right in a front view. Preserve exact emblem proportions and placement. No words, extra print, hoods, drawstrings, zips, or branding. Realistic waist-up portrait of an adult man wearing the crewneck in a daylit stone studio. Soft neutral background, sleeves down, relaxed arms and body, front and slight three-quarter orientation, whole garment front and red chest print unobstructed. Restrained editorial photography, realistic fabric and scale, retail color fidelity. No graphic overlay, frame, watermark, readable text, or additional logo."
+        },
+        {
+          "asset": "images/merch/library/2026-12-09/lifestyle/crewneck-window.jpg",
+          "reference": "images/merch/moltology-crewneck-v1-heather-grey.jpg",
+          "prompt": "Square 1:1, full-bleed realistic lifestyle photo for a Moltology store product gallery. Use the supplied official product photo as the reference for the exact light heather-gray Lane Seven regular-fit fleece crewneck, round ribbed collar, long sleeves, ribbed cuffs and hem. Preserve the heather color, softness and seam placement, and the single small red three-part Moltology emblem high on the wearer's LEFT chest, on the viewer's right in a front view. Preserve exact emblem proportions and placement. No words, extra print, hoods, drawstrings, zips, or branding. Realistic waist-up portrait of an adult woman wearing the crewneck near a large cafe window, light walnut and dust-blue tones. Natural side daylight, straight-on view of the chest with a slight head turn, hands out of frame, the red emblem crisp and fully visible. Restrained editorial photography, realistic fabric and scale, retail color fidelity. No graphic overlay, frame, watermark, readable text, or additional logo."
+        },
+        {
+          "asset": "images/merch/library/2026-12-09/lifestyle/crewneck-folded.jpg",
+          "reference": "images/merch/moltology-crewneck-v1-heather-grey.jpg",
+          "prompt": "Square 1:1, full-bleed realistic lifestyle photo for a Moltology store product gallery. Use the supplied official product photo as the reference for the exact light heather-gray Lane Seven regular-fit fleece crewneck, round ribbed collar, long sleeves, ribbed cuffs and hem. Preserve the heather color, softness and seam placement, and the single small red three-part Moltology emblem high on the wearer's LEFT chest, on the viewer's right in a front view. Preserve exact emblem proportions and placement. No words, extra print, hoods, drawstrings, zips, or branding. Realistic close lifestyle still life of the crewneck neatly folded on an oak bench with sleeve and collar visible, front left-chest emblem facing camera so its size and position relative to the visible collar are preserved. Pale angled window light, muted natural textures, uncluttered set, garment the only subject. Restrained editorial photography, realistic fabric and scale, retail color fidelity. No graphic overlay, frame, watermark, readable text, or additional logo."
+        }
+      ],
+      "visualReview": "The emblem stays on the wearer's left chest and the heather gray color, fleece, and ribbed collar are consistent with the reference."
+    }
+  ],
+  "verification": {
+    "files": "All 12 new JPGs and their WebP twins uploaded. All 18 gallery WebPs returned image responses through the CDN.",
+    "database": "Scoped dev seed refreshed the three galleries.",
+    "browser": "All six images per product decoded with captions and alt text on 1440 × 1000 desktop and 390 × 844 mobile. The original Printful cover remains first."
+  }
+}
