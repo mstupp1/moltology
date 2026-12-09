@@ -34,6 +34,9 @@ export const accountKeys = {
   /** Another member's profile page as this member sees it. */
   memberProfile: (userId: string | null, profileParam: string) =>
     ['account', userId ?? 'guest', 'member-profile', profileParam] as const,
+  /** Today's Question of the Day and this member's recorded answer, if any. */
+  dailyQuestion: (userId: string | null, date: string) =>
+    ['account', userId ?? 'guest', 'daily-question', date] as const,
 }
 
 /** After a friend request, accept, cancel or removal: every friends list and member page reloads. */

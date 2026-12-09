@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { getTableConfig } from 'drizzle-orm/pg-core'
-import { merchVariants, profiles, users, userStats, routines, routineCompletions, routineDaySummaries, routineStreakCarries, activityEvents, changelogs, neonAuthUser, authUser, authSession, authAccount, authVerification, authJwks, aiThreads, aiMessages, aiUsageDailySummaries, blogPosts, blogComments, leads, friendRequests, friendships, suggestionDismissals, moltmatchSwipes, memberBonds, notifications, academyTracks, academyCourses, academyTrackCourses, academyModules, academyLessons, academyQuizQuestions, academyEnrollments, academyLessonProgress, academyCertificates, academyCertificateAwards, signupRiskEvents } from './schema'
+import { merchVariants, profiles, users, userStats, routines, routineCompletions, routineDaySummaries, routineStreakCarries, activityEvents, changelogs, neonAuthUser, authUser, authSession, authAccount, authVerification, authJwks, aiThreads, aiMessages, aiUsageDailySummaries, blogPosts, blogComments, leads, friendRequests, friendships, suggestionDismissals, moltmatchSwipes, memberBonds, notifications, academyTracks, academyCourses, academyTrackCourses, academyModules, academyLessons, academyQuizQuestions, academyEnrollments, academyLessonProgress, academyCertificates, academyCertificateAwards, dailyQuestions, dailyQuestionAttempts, signupRiskEvents } from './schema'
 
 describe('Database Schema & RLS Policies', () => {
   it('stores large Printful variant identifiers without a 32-bit limit', () => {
@@ -45,6 +45,8 @@ describe('Database Schema & RLS Policies', () => {
     expect(academyLessonProgress).toBeDefined()
     expect(academyCertificates).toBeDefined()
     expect(academyCertificateAwards).toBeDefined()
+    expect(dailyQuestions).toBeDefined()
+    expect(dailyQuestionAttempts).toBeDefined()
     expect(signupRiskEvents).toBeDefined()
   })
 
@@ -109,6 +111,20 @@ describe('Database Schema & RLS Policies', () => {
     expect(academyQuizQuestions.correctIndex).toBeDefined()
     expect(academyCertificates.scope).toBeDefined()
     expect(academyCertificateAwards.credentialId).toBeDefined()
+  })
+
+  it('defines unique date/slug and per-user daily attempt keys on daily_questions tables', () => {
+    const questionUniques = getTableConfig(dailyQuestions).indexes
+      .filter((idx) => idx.config.unique)
+      .map((idx) => idx.config.name)
+    expect(questionUniques).toContain('daily_questions_date_uidx')
+    expect(questionUniques).toContain('daily_questions_slug_uidx')
+
+    const attemptUniques = getTableConfig(dailyQuestionAttempts).indexes
+      .filter((idx) => idx.config.unique)
+      .map((idx) => idx.config.name)
+    expect(attemptUniques).toContain('daily_question_attempts_user_question_uidx')
+    expect(attemptUniques).toContain('daily_question_attempts_user_date_uidx')
   })
 
   it('defines required fields on the leads table', () => {

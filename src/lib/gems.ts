@@ -13,6 +13,9 @@ export const GEM_WELCOME_GRANT = 100
 /** All daily liturgies checked off for one date. Taken back if a task is unchecked. */
 export const GEM_ALL_TASKS_DAILY = 10
 
+/** Answering today's Question of the Day correctly. */
+export const GEM_DAILY_QUESTION_CORRECT = 5
+
 /** Streak milestones. Taken back with the day's tasks, like the XP bonus. */
 export const GEM_STREAK_MILESTONES: { days: number; gems: number }[] = [
   { days: 3, gems: 25 },
@@ -53,6 +56,7 @@ export type GemSource =
   | 'first'
   | 'referral'
   | 'arcade'
+  | 'daily_question'
   | 'simulation'
   | 'purchase'
   | 'refund'

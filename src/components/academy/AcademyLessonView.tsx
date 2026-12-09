@@ -26,6 +26,7 @@ import {
 } from './AcademyChrome'
 import { lessonKindIcon } from './AcademyCourseView'
 import { AcademyVideo } from './AcademyVideo'
+import { QuizRunner } from '@/components/quiz/QuizRunner'
 import { reportAlignmentAction } from '@/lib/alignment-actions'
 
 type NoteStatus = 'idle' | 'dirty' | 'saving' | 'saved' | 'error'
@@ -156,7 +157,6 @@ export function AcademyLessonView({ lesson }: { lesson: AcademyLessonDetail }) {
     setAnswers({})
   }
 
-  const allAnswered = detail.questions.every((question) => Number.isInteger(answers[question.id]))
   const lessons = detail.modules.flatMap((module) => module.lessons)
   const position = lessons.findIndex((item) => item.slug === detail.slug)
   const completedCount = lessons.filter((item) => item.completed).length
@@ -290,101 +290,47 @@ export function AcademyLessonView({ lesson }: { lesson: AcademyLessonDetail }) {
               ) : null}
 
               {detail.kind === 'quiz' ? (
-                <section className={cn(ACADEMY_CARD, 'p-3 sm:p-4 lg:p-5 space-y-5')} aria-label="Quiz">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-xs text-ink-muted">
-                      Pass mark {detail.passingScore}%. Answer every question, then submit.
-                    </p>
-                    {detail.quizPassed && !grade ? (
-                      <p className="text-xs font-semibold text-emerald-500">
-                        Passed{detail.quizScore != null ? ` with ${detail.quizScore}%` : ''}
-                      </p>
-                    ) : null}
-                  </div>
-                  {detail.questions.map((question, questionIndex) => {
-                    const review = grade?.results.find((result) => result.id === question.id)
-                    return (
-                      <fieldset key={question.id} className="space-y-2" disabled={Boolean(grade)}>
-                        <legend className="text-sm text-ink font-semibold mb-2">
-                          <span className="text-ink-muted tabular-nums mr-1.5">{questionIndex + 1}.</span>
-                          {question.prompt}
-                        </legend>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                          {question.choices.map((choice, choiceIndex) => {
-                            const selected = answers[question.id] === choiceIndex
-                            const isCorrect = review ? review.correctIndex === choiceIndex : false
-                            const isWrongPick = review ? selected && !review.correct : false
-                            return (
-                              <label
-                                key={choice}
-                                className={cn(
-                                  'relative flex items-start gap-2.5 rounded-control border px-3 py-2.5 text-sm cursor-pointer transition-[background-color,border-color,box-shadow] duration-150',
-                                  'has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-cyan-glow',
-                                  review
-                                    ? isCorrect
-                                      ? 'border-emerald-500/60 text-ink'
-                                      : isWrongPick
-                                        ? 'border-crimson-aggro/60 text-ink'
-                                        : 'border-line-subtle text-ink-muted'
-                                    : selected
-                                      ? 'border-transparent bg-surface-3 shadow-nav-current text-ink'
-                                      : 'border-line-subtle text-ink-body hover:bg-surface-2 hover:border-line',
-                                  grade && 'cursor-default',
-                                )}
-                              >
-                                <input
-                                  type="radio"
-                                  name={question.id}
-                                  className="sr-only"
-                                  checked={selected}
-                                  onChange={() => setAnswers((current) => ({ ...current, [question.id]: choiceIndex }))}
-                                />
-                                <span
-                                  className={cn(
-                                    'mt-0.5 flex w-4 h-4 shrink-0 items-center justify-center rounded-full border',
-                                    selected ? 'border-cyan-glow' : 'border-line',
-                                  )}
-                                  aria-hidden="true"
-                                >
-                                  {selected ? <span className="w-2 h-2 rounded-full bg-cyan-glow" /> : null}
-                                </span>
-                                <span>{choice}</span>
-                              </label>
-                            )
-                          })}
-                        </div>
-                        {review ? (
-                          <p className={cn('text-xs leading-relaxed', review.correct ? 'text-emerald-500' : 'text-crimson-text')}>
-                            {review.correct ? 'Correct.' : 'Not this one.'} <span className="text-ink-body">{review.explanation}</span>
+                <section className={cn(ACADEMY_CARD, 'p-3 sm:p-4 lg:p-5')} aria-label="Quiz">
+                  <QuizRunner
+                    questions={detail.questions}
+                    answers={answers}
+                    onSelect={(questionId, choiceIndex) =>
+                      setAnswers((current) => ({ ...current, [questionId]: choiceIndex }))
+                    }
+                    reviews={grade?.results ?? null}
+                    mode="multi"
+                    busy={busy}
+                    submitLabel={guest.isGuest ? ACADEMY_COPY.guestSubmitQuiz : 'Submit quiz'}
+                    submittingLabel="Submitting…"
+                    onSubmit={submitQuiz}
+                    className="space-y-5"
+                    header={
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-xs text-ink-muted">
+                          Pass mark {detail.passingScore}%. Answer every question, then submit.
+                        </p>
+                        {detail.quizPassed && !grade ? (
+                          <p className="text-xs font-semibold text-emerald-500">
+                            Passed{detail.quizScore != null ? ` with ${detail.quizScore}%` : ''}
                           </p>
                         ) : null}
-                      </fieldset>
-                    )
-                  })}
-                  <div className="flex flex-wrap items-center gap-3 pt-1 border-t border-line-subtle">
-                    {grade ? (
-                      <>
-                        <p className={cn('text-sm font-semibold pt-3', grade.passed ? 'text-emerald-500' : 'text-ink')}>
-                          Score: {grade.scorePercent}% ({grade.correctCount} of {grade.total}).
-                        </p>
-                        {!grade.passed ? (
-                          <HudButton type="button" variant="secondary" className="mt-3" onClick={retryQuiz}>
-                            Try again
-                          </HudButton>
-                        ) : null}
-                      </>
-                    ) : (
-                      <HudButton
-                        type="button"
-                        variant="primary"
-                        className="mt-3"
-                        disabled={busy || !allAnswered || detail.questions.length === 0}
-                        onClick={() => void submitQuiz()}
-                      >
-                        {busy ? 'Submitting…' : guest.isGuest ? ACADEMY_COPY.guestSubmitQuiz : 'Submit quiz'}
-                      </HudButton>
-                    )}
-                  </div>
+                      </div>
+                    }
+                    footer={
+                      grade ? (
+                        <div className="flex flex-wrap items-center gap-3 pt-4 border-t border-line-subtle">
+                          <p className={cn('text-sm font-semibold', grade.passed ? 'text-emerald-500' : 'text-ink')}>
+                            Score: {grade.scorePercent}% ({grade.correctCount} of {grade.total}).
+                          </p>
+                          {!grade.passed ? (
+                            <HudButton type="button" variant="secondary" onClick={retryQuiz}>
+                              Try again
+                            </HudButton>
+                          ) : null}
+                        </div>
+                      ) : null
+                    }
+                  />
                 </section>
               ) : null}
 

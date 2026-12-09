@@ -1576,6 +1576,56 @@ export const academyCertificateAwards = pgTable('academy_certificate_awards', {
   pgPolicy('academy_certificate_awards_owner_insert_policy', { for: 'insert', withCheck: academyOwnerOnly }),
 ])
 
+const dailyQuestionServerOnly = sql`NULLIF(current_setting('request.jwt.claims', true), '') IS NULL`
+
+/** Daily question bank. Server-only RLS prevents clients from reading correctIndex before answering. */
+export const dailyQuestions = pgTable('daily_questions', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  date: text('date').notNull(),
+  slug: text('slug').notNull(),
+  category: text('category').$type<import('../lib/daily-question').DailyQuestionCategory>().notNull(),
+  prompt: text('prompt').notNull(),
+  choices: jsonb('choices').$type<string[]>().notNull(),
+  correctIndex: integer('correctIndex').notNull(),
+  explanation: text('explanation').notNull(),
+  sourceLabel: text('sourceLabel'),
+  sourceHref: text('sourceHref'),
+  weekKey: text('weekKey'),
+  status: text('status').$type<'draft' | 'published'>().default('published').notNull(),
+  createdAt: timestamp('createdAt').defaultNow().notNull(),
+  updatedAt: timestamp('updatedAt').defaultNow().notNull(),
+}, (table) => [
+  uniqueIndex('daily_questions_date_uidx').on(table.date),
+  uniqueIndex('daily_questions_slug_uidx').on(table.slug),
+  pgPolicy('daily_questions_server_only', {
+    for: 'all',
+    using: dailyQuestionServerOnly,
+    withCheck: dailyQuestionServerOnly,
+  }),
+]).enableRLS()
+
+/** One recorded attempt per member per daily question and date. */
+export const dailyQuestionAttempts = pgTable('daily_question_attempts', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  userId: text('userId').notNull().references(() => profiles.id, { onDelete: 'cascade' }),
+  questionId: uuid('questionId').notNull().references(() => dailyQuestions.id, { onDelete: 'cascade' }),
+  date: text('date').notNull(),
+  selectedIndex: integer('selectedIndex').notNull(),
+  correct: boolean('correct').notNull(),
+  xpAwarded: integer('xpAwarded').default(0).notNull(),
+  gemsAwarded: integer('gemsAwarded').default(0).notNull(),
+  answeredAt: timestamp('answeredAt').defaultNow().notNull(),
+}, (table) => [
+  uniqueIndex('daily_question_attempts_user_question_uidx').on(table.userId, table.questionId),
+  uniqueIndex('daily_question_attempts_user_date_uidx').on(table.userId, table.date),
+  index('daily_question_attempts_user_answered_idx').on(table.userId, table.answeredAt),
+  pgPolicy('daily_question_attempts_server_only', {
+    for: 'all',
+    using: dailyQuestionServerOnly,
+    withCheck: dailyQuestionServerOnly,
+  }),
+]).enableRLS()
+
 /**
  * Signup fraud audit. Blocked attempts have a null userId.
  * Member JWTs cannot read this table. The owner connection used by the server bypasses RLS.

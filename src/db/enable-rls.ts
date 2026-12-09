@@ -805,6 +805,22 @@ async function applyRLS() {
     );`
     console.log('✓ RLS policies configured for merch products, variants, and orders')
 
+    await sql`ALTER TABLE IF EXISTS daily_questions ENABLE ROW LEVEL SECURITY;`
+    await sql`ALTER TABLE IF EXISTS daily_question_attempts ENABLE ROW LEVEL SECURITY;`
+    await sql`DROP POLICY IF EXISTS daily_questions_server_only ON daily_questions;`
+    await sql`DROP POLICY IF EXISTS daily_question_attempts_server_only ON daily_question_attempts;`
+    await sql`CREATE POLICY daily_questions_server_only ON daily_questions FOR ALL USING (
+      NULLIF(current_setting('request.jwt.claims', true), '') IS NULL
+    ) WITH CHECK (
+      NULLIF(current_setting('request.jwt.claims', true), '') IS NULL
+    );`
+    await sql`CREATE POLICY daily_question_attempts_server_only ON daily_question_attempts FOR ALL USING (
+      NULLIF(current_setting('request.jwt.claims', true), '') IS NULL
+    ) WITH CHECK (
+      NULLIF(current_setting('request.jwt.claims', true), '') IS NULL
+    );`
+    console.log('✓ RLS policies configured for daily_questions and daily_question_attempts')
+
     await applyPremiumColumnGuard()
 
     console.log('✓ Row Level Security (RLS) policies successfully created!')

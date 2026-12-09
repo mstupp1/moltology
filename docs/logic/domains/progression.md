@@ -136,6 +136,19 @@ rules:
       - file: src/lib/server/referrals.ts
         symbol: qualifyReferral
     tests: [src/lib/server/referrals.integration.test.ts]
+  - id: progression.daily-question-xp
+    title: Question of the day XP and hard task
+    kind: threshold
+    statement: Members get one attempt per day within the alignment date window. Submitting any answer earns 10 XP and ticks Learn something hard; a correct answer adds 10 bonus XP.
+    dependsOn: [progression.xp-ledger, progression.client-date, progression.daily-liturgies, economy.red-line]
+    anchors:
+      - file: src/lib/daily-question.ts
+        symbol: DAILY_QUESTION_ANSWER_XP
+      - file: src/lib/daily-question.ts
+        symbol: DAILY_QUESTION_CORRECT_BONUS_XP
+      - file: src/lib/server/daily-question.ts
+        symbol: submitDailyQuestionHandler
+    tests: [src/lib/daily-question.test.ts, src/lib/server/daily-question.test.ts]
 ---
 
 Progression is the earned half of the economy. The XP ledger is the source of truth, and `profiles.xp` and `profiles.stage` are caches rebuilt from it after every change.
