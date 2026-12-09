@@ -219,12 +219,19 @@ export function ProductDetail({ slug }: { slug: string }) {
                     Size {size ? <span className="text-ink">{size}</span> : null}
                   </legend>
                   {info?.sizeChart ? (
-                    <a href="#size-chart" className={`rounded-control text-sm text-ink-muted underline underline-offset-4 hover:text-ink ${FOCUS}`}>
+                    <a
+                      href="#size-chart"
+                      onClick={() => {
+                        const chart = document.getElementById('size-chart')
+                        if (chart instanceof HTMLDetailsElement) chart.open = true
+                      }}
+                      className={`rounded-control text-sm text-ink-muted underline underline-offset-4 hover:text-ink ${FOCUS}`}
+                    >
                       Size chart
                     </a>
                   ) : null}
                 </div>
-                <div className="mt-3 grid grid-cols-5 gap-2">
+                <div className={`mt-3 grid gap-2 ${sizes.length === 6 ? 'grid-cols-3 sm:grid-cols-6' : 'grid-cols-5'}`}>
                   {sizes.map((name) => {
                     const variant = pool.find((item) => item.size === name)
                     const lowestPrice = Math.min(...pool.map(item => item.priceCents))
@@ -430,7 +437,7 @@ function Disclosure({
   id?: string
 }) {
   return (
-    <details id={id} open={defaultOpen} className="group/disclosure">
+    <details id={id} open={defaultOpen} className="group/disclosure scroll-mt-28">
       <summary
         className={`flex min-h-12 cursor-pointer list-none items-center justify-between rounded-control text-sm font-medium text-ink [&::-webkit-details-marker]:hidden ${FOCUS}`}
       >

@@ -13,11 +13,11 @@ import { MerchImage, MerchThumbnailFrame } from './MerchImage'
 import { useMerchCart } from './MerchCartProvider'
 
 const FOCUS = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow'
-const PRODUCT_GRID = 'grid grid-cols-2 gap-x-3 gap-y-8 sm:gap-x-5 sm:gap-y-10 lg:grid-cols-4'
+const PRODUCT_GRID = 'grid grid-cols-2 gap-x-3 gap-y-8 sm:gap-x-5 sm:gap-y-10'
 
 const STORE_COLLECTIONS = [
-  { id: 'field-essentials', title: 'Field essentials', categories: ['Tees', 'Hoodies', 'Hats', 'Totes'] },
-  { id: 'desk-and-rituals', title: 'Desk & rituals', categories: ['Desk mats', 'Notebooks', 'Mugs'] },
+  { id: 'field-essentials', title: 'Field essentials', categories: ['Tees', 'Crewnecks', 'Hoodies', 'Hats', 'Beanies', 'Totes'] },
+  { id: 'desk-and-rituals', title: 'Desk & rituals', categories: ['Desk mats', 'Notebooks', 'Mugs', 'Water bottles'] },
 ]
 
 export function StoreCatalog({
@@ -154,7 +154,7 @@ export function StoreCatalog({
         {error ? <p className="text-sm text-crimson-text">{error}</p> : null}
 
         {products === null && !error ? (
-          <div className={PRODUCT_GRID}>
+          <div className={`${PRODUCT_GRID} lg:grid-cols-3`}>
             {[0, 1, 2, 3, 4, 5].map((key) => (
               <div key={key} className="space-y-3">
                 <div className="aspect-[4/3] animate-pulse rounded-card bg-surface-3" />
@@ -173,7 +173,7 @@ export function StoreCatalog({
             {shelves.map(({ id, title, items }, shelfIndex) => (
               <section key={id} id={id} aria-labelledby={`${id}-heading`} className="scroll-mt-24 border-t border-line-subtle pt-5 sm:scroll-mt-28 sm:pt-6">
                 <h2 id={`${id}-heading`} className="mb-4 font-grotesk text-xl font-semibold tracking-tight text-ink sm:mb-5 sm:text-2xl">{title}</h2>
-                <ul className={PRODUCT_GRID}>
+                <ul className={`${PRODUCT_GRID} ${items.length === 6 ? 'lg:grid-cols-3' : 'lg:grid-cols-4'}`}>
                   {items.map((product, index) => (
                     <li key={product.id}>
                       <ProductCard product={product} eager={shelfIndex === 0 && index < 4} />

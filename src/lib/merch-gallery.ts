@@ -60,6 +60,18 @@ export const MERCH_PRODUCT_GALLERIES: Record<string, string[]> = {
     `${fieldIssue}/notebook-lined-pages.jpg`,
     `${fieldIssue}/notebook-inside-pocket.jpg`,
   ],
+  'moltology-beanie': [
+    'images/merch/moltology-beanie-v1-black.jpg',
+    `${fieldIssue}/beanie-cuff-v1.jpg`,
+  ],
+  'moltology-water-bottle': [
+    'images/merch/moltology-water-bottle-v1-black.jpg',
+    `${fieldIssue}/water-bottle-side-v1.jpg`,
+  ],
+  'moltology-crewneck': [
+    'images/merch/moltology-crewneck-v1-heather-grey.jpg',
+    `${fieldIssue}/crewneck-back-v1.jpg`,
+  ],
 }
 // Primary images still belong to the normal mockup workflow.
 const curatedImages = new Set(Object.values(MERCH_PRODUCT_GALLERIES).flat().filter(key => key.includes('/library/')))
@@ -72,6 +84,12 @@ const teeModel = (scene: string): ImageDescription => ({ caption: 'Black tee', a
 
 /** Explicit source sizes: never infer the pictured mug from the customer's size selection. */
 export const MERCH_IMAGE_DESCRIPTIONS: Record<string, ImageDescription> = {
+  'images/merch/moltology-beanie-v1-black.jpg': { caption: 'Black beanie · front', alt: 'Black knit beanie with the red Moltology emblem embroidered on the cuff' },
+  [`${fieldIssue}/beanie-cuff-v1.jpg`]: { caption: 'Folded cuff', alt: 'Angled view of the black knit beanie and its embroidered red cuff emblem' },
+  'images/merch/moltology-water-bottle-v1-black.jpg': { caption: '17 oz bottle · front', alt: 'Black stainless steel bottle with a silver cap and one red Moltology emblem' },
+  [`${fieldIssue}/water-bottle-side-v1.jpg`]: { caption: '17 oz bottle · side', alt: 'Side view of the black stainless steel bottle and silver screw cap' },
+  'images/merch/moltology-crewneck-v1-heather-grey.jpg': { caption: 'Heather gray crewneck · front', alt: 'Light heather gray sweatshirt with a red Moltology emblem on the left chest' },
+  [`${fieldIssue}/crewneck-back-v1.jpg`]: { caption: 'Heather gray crewneck · back', alt: 'Back of the heather gray crewneck sweatshirt' },
   'images/merch/moltology-notebook-v2.jpg': { caption: 'Moltology Notebook · cover', alt: 'Black hardcover with the red Moltology emblem and white wordmark' },
   [`${fieldIssue}/notebook-lined-pages.jpg`]: { caption: 'Lined pages and ribbon marker', alt: 'Open notebook showing lined cream pages and a black ribbon marker' },
   [`${fieldIssue}/notebook-inside-pocket.jpg`]: { caption: 'Inside back pocket', alt: 'Open notebook showing its expandable pocket inside the back cover' },

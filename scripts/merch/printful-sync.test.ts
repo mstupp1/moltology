@@ -18,6 +18,13 @@ const catalogBlanks = {
   Totes: [{ id: 7854, size: 'One size', color: 'Black' }],
   'Desk mats': [{ id: 22327, size: '16″×32″', color: 'Black' }],
   Notebooks: [{ id: 16952, size: '5.5″×8.5″', color: 'Black' }],
+  Beanies: [{ id: 8936, size: 'One size', color: 'Black' }],
+  'Water bottles': [{ id: 16030, size: '17 oz', color: 'Black' }],
+  Crewnecks: [
+    { id: 22456, size: 'S', color: 'Heather Grey' }, { id: 22461, size: 'M', color: 'Heather Grey' },
+    { id: 22466, size: 'L', color: 'Heather Grey' }, { id: 22471, size: 'XL', color: 'Heather Grey' },
+    { id: 22476, size: '2XL', color: 'Heather Grey' }, { id: 22481, size: '3XL', color: 'Heather Grey' },
+  ],
 }
 
 describe('Printful sync payloads', () => {

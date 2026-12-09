@@ -10,7 +10,7 @@
 import printfulSync from '../../content/merch/printful-sync.json'
 import { MERCH_PRODUCT_GALLERIES } from './merch-gallery'
 
-export type MerchPrintPlacement = 'default' | 'front' | 'back' | 'embroidery_front_large'
+export type MerchPrintPlacement = 'default' | 'front' | 'back' | 'embroidery_front' | 'embroidery_front_large'
 
 export interface MerchPrintFile { placement: MerchPrintPlacement; design: string }
 
@@ -77,6 +77,12 @@ export const PRINTFUL_BLANKS = {
   /** Econscious EC8000 organic cotton twill tote. */
   tote: 367,
   notebook: 682,
+  /** Yupoong 1501KC cuffed knit beanie. */
+  beanie: 266,
+  /** 17 oz double-walled stainless steel bottle. */
+  bottle: 382,
+  /** Lane Seven LS14004 unisex fleece crewneck. */
+  crewneck: 845,
 } as const
 
 const MUG_SIZES = [
@@ -344,6 +350,45 @@ const BASE_CATALOG: MerchSeedProduct[] = [
     printful: { catalogProductId: PRINTFUL_BLANKS.notebook, placement: 'front' },
     variants: [{ id: uuid(16, 1), title: 'Black / 5.5″ × 8.5″', size: '5.5″×8.5″', color: 'Black', colorHex: '#0c0c0e',
       priceCents: 2600, imageUrl: image('moltology-notebook-v2'), printfulSyncVariantId: placeholderSyncId(16, 1), design: 'notebook-moltology-v2' }],
+  },
+  {
+    id: uuid(19, 0), title: 'Moltology Beanie', slug: 'moltology-beanie',
+    description: 'A black knit beanie with a fold-up cuff and the red Moltology emblem embroidered on the front.',
+    category: 'Beanies', featuredImageUrl: image('moltology-beanie-v1-black'),
+    galleryImageUrls: [image('moltology-beanie-v1-black')],
+    basePriceCents: 3000, isPublished: true, sortOrder: 19,
+    printful: { catalogProductId: PRINTFUL_BLANKS.beanie, placement: 'embroidery_front', options: [
+      { id: 'embroidery_type', value: 'flat' },
+      { id: 'thread_colors', value: ['#CC3333'] },
+    ] },
+    variants: [{ id: uuid(19, 1), title: 'Black / One size', size: 'One size', color: 'Black', colorHex: '#0c0c0e',
+      priceCents: 3000, imageUrl: image('moltology-beanie-v1-black'), printfulSyncVariantId: placeholderSyncId(19, 1), design: 'beanie-moltology-v1' }],
+  },
+  {
+    id: uuid(20, 0), title: 'Moltology Water Bottle', slug: 'moltology-water-bottle',
+    description: 'A black 17 oz stainless steel water bottle with a screw cap and a single red Moltology emblem.',
+    category: 'Water bottles', featuredImageUrl: image('moltology-water-bottle-v1-black'),
+    galleryImageUrls: [image('moltology-water-bottle-v1-black')],
+    basePriceCents: 4200, isPublished: true, sortOrder: 20,
+    printful: { catalogProductId: PRINTFUL_BLANKS.bottle, placement: 'default' },
+    variants: [{ id: uuid(20, 1), title: 'Black / 17 oz', size: '17 oz', color: 'Black', colorHex: '#0c0c0e',
+      priceCents: 4200, imageUrl: image('moltology-water-bottle-v1-black'), printfulSyncVariantId: placeholderSyncId(20, 1), design: 'bottle-moltology-v1' }],
+  },
+  {
+    id: uuid(21, 0), title: 'Moltology Crewneck', slug: 'moltology-crewneck',
+    description: 'A heather gray fleece crewneck with a small red Moltology emblem on the left chest.',
+    category: 'Crewnecks', featuredImageUrl: image('moltology-crewneck-v1-heather-grey'),
+    galleryImageUrls: [image('moltology-crewneck-v1-heather-grey')],
+    basePriceCents: 4800, isPublished: true, sortOrder: 21,
+    printful: { catalogProductId: PRINTFUL_BLANKS.crewneck, placement: 'front' },
+    variants: [
+      { size: 'S', priceCents: 4800 }, { size: 'M', priceCents: 4800 }, { size: 'L', priceCents: 4800 },
+      { size: 'XL', priceCents: 4800 }, { size: '2XL', priceCents: 5100 }, { size: '3XL', priceCents: 5400 },
+    ].map(({ size, priceCents }, index) => ({
+      id: uuid(21, index + 1), title: `Heather Grey / ${size}`, size, color: 'Heather Grey', colorHex: '#b6b5b4',
+      priceCents, imageUrl: image('moltology-crewneck-v1-heather-grey'),
+      printfulSyncVariantId: placeholderSyncId(21, index + 1), design: 'crewneck-moltology-v1',
+    })),
   },
 ]
 
