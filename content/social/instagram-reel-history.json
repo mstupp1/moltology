@@ -3156,6 +3156,64 @@
         "graduationStrategy": "SS_PERFORMANCE"
       },
       "createdAt": "2026-12-07T19:18:51.040Z"
+    },
+    {
+      "id": "reel-1796843691498",
+      "topic": "Molt Pod Reacts Ep. 4: Juno and Vera react to Technology Connections roasting blue LED Christmas lights as 'eye-searing monstrosities' that illuminate rooms 'like an underwater scene'",
+      "hookHeadline": "Humans are at war over blue Christmas lights.",
+      "holidayOrEvent": "Christmas (restrained)",
+      "relatedBlogSlug": null,
+      "characterArc": "juno, vera (animated 3D cast)",
+      "narrationScript": "Humans are at war over blue Christmas lights. He's right. Blue Christmas lights look like a dentist's office. Wait. Hear what he compares them to. An underwater scene? That's our living room. Blue is cozy. That's why I wore shades. Warm amber lights, or nothing. Hard pass. Team glowing aquarium all December.",
+      "series": "Molt Pod Reacts",
+      "episode": 4,
+      "format": "molt-pod-reaction",
+      "cast": [
+        "juno",
+        "vera"
+      ],
+      "loudness": 4,
+      "seasonalTreatment": "restrained",
+      "setVariant": "christmas",
+      "wardrobe": [
+        "berry-scarf",
+        "cable-knit-sweater",
+        "dark-sunglasses",
+        "evergreen-cape",
+        "navy-pom-beanie",
+        "santa-hat",
+        "wire-reading-glasses"
+      ],
+      "archivePath": "Social Archive/2026/12/reel-92bb336de451f23fd628514a",
+      "zernioMediaUrls": [
+        "https://media.zernio.com/temp/1796843692681_f524634d1b410174_01.mp4"
+      ],
+      "thumbnailUrl": null,
+      "s3ThumbKey": null,
+      "durationSeconds": 35.766667,
+      "status": "queued",
+      "scheduledFor": "2026-12-10T23:30:00.000Z",
+      "queueId": "6b0a417a494a7f556edd91b9",
+      "zernioInstagramPostId": "6b19a8ae48d477bd4eba5add",
+      "zernioYouTubePostId": "6b19a8ae48d477bd4eba5add",
+      "zernioPostId": "6b19a8ae48d477bd4eba5add",
+      "zernioCommentId": null,
+      "isAiGenerated": false,
+      "containsSyntheticMedia": false,
+      "firstComment": "More crustacean logic: https://moltology.org",
+      "caption": "Calling blue LED Christmas lights an underwater scene in front of two crustaceans.\n\nVera says warm amber or nothing. Juno is team glowing aquarium all December. Whose side are you on?\n\n#MoltPod #ChristmasLights #Moltology",
+      "hashtags": [
+        "#MoltPod",
+        "#ChristmasLights",
+        "#Moltology"
+      ],
+      "ctaGoal": "homepage",
+      "commentTriggerKeyword": "INITIATE",
+      "commentTriggerUrl": "https://moltology.org",
+      "trialParams": {
+        "graduationStrategy": "SS_PERFORMANCE"
+      },
+      "createdAt": "2026-12-09T19:14:57.149Z"
     }
   ]
 }
