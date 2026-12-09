@@ -186,7 +186,7 @@ export interface SyncProductDetail {
 export interface PrintfileInfo {
   option_groups?: string[]
   options?: string[]
-  printfiles: Array<{ printfile_id: number; width: number; height: number; dpi: number }>
+  printfiles: Array<{ printfile_id: number; width: number; height: number; dpi: number; can_rotate?: boolean }>
   variant_printfiles: Array<{ variant_id: number; placements: Record<string, number> }>
 }
 export interface MockupTask {

@@ -208,7 +208,11 @@ export function ProductDetail({ slug }: { slug: string }) {
               </fieldset>
             ) : null}
 
-            {sizes.length > 0 ? (
+            {sizes.length === 1 ? (
+              <p className="text-sm text-ink-muted">Size <span className="ml-1 text-ink">{sizes[0]}</span></p>
+            ) : null}
+
+            {sizes.length > 1 ? (
               <fieldset>
                 <div className="flex items-baseline justify-between">
                   <legend className="text-sm text-ink-muted">

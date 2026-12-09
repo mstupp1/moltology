@@ -8,6 +8,15 @@ import { variantTemplate, variantTemplates } from './templates'
 const remote: SyncProductDetail = { sync_product: { id: 1, external_id: 'p' }, sync_variants: [] }
 
 describe('private merch workflow', () => {
+  it('fits the portrait poster only when Printful allows its landscape template to rotate', () => {
+    const product = selectMerchProducts('molt-pod-studio-print')[0]
+    const blanks = [{ id: 1349, size: '12″×16″', color: null }]
+    const printfile = { printfile_id: 15, width: 4800, height: 3600, dpi: 300 }
+    const info = { variant_printfiles: [{ variant_id: 1349, placements: { default: 15 } }] }
+    const portrait = variantTemplate(product, product.variants[0], blanks, { ...info, printfiles: [{ ...printfile, can_rotate: true }] })
+    expect(portrait.template).toMatchObject({ width: 3600, height: 4800 })
+    expect(() => variantTemplate(product, product.variants[0], blanks, { ...info, printfiles: [printfile] })).toThrow('dimensions')
+  })
   it('carries both hoodie placements through template validation, upload selection, and sync', () => {
     const product = selectMerchProducts('moltology-hoodie')[0]
     const blanks = product.variants.map((v, index) => ({ id: 100 + index, size: v.size, color: 'Black' }))

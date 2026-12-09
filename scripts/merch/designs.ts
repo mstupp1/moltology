@@ -22,7 +22,7 @@ export interface MerchLayer {
 export interface MerchDesign {
   key: string
   /** What the mockup generator should call the blank. */
-  blank: 'mug' | 'tee' | 'hat' | 'deskMat' | 'hoodie' | 'tote'
+  blank: 'mug' | 'tee' | 'hat' | 'deskMat' | 'hoodie' | 'tote' | 'notebook' | 'stickerSheet' | 'poster'
   width: number
   height: number
   /** Solid wrap color, or null for a transparent print file. */
@@ -31,6 +31,8 @@ export interface MerchDesign {
 }
 
 const KIT = 'content/brand/synaptic-path'
+const ART = 'content/merch/art'
+const CAST_ART = 'images/merch/art/field-issue-2026-12'
 
 /** 11 oz mug wrap. The two faces sit at a quarter and three quarters across. */
 const MUG = { width: 2700, height: 1050 }
@@ -46,6 +48,36 @@ const face = (side: 'left' | 'right', source: MerchLayerSource, scale = 0.72): M
 })
 
 export const MERCH_DESIGNS: MerchDesign[] = [
+  {
+    key: 'notebook-nightly-molt-v1', blank: 'notebook', width: 900, height: 1500, background: null,
+    layers: [
+      { source: { repo: `${ART}/nightly-molt-notebook-v1.svg` }, cx: 0.5, cy: 0.5, maxWidth: 1, maxHeight: 1 },
+      { source: { repo: `${KIT}/parts/icon.svg` }, cx: 0.16, cy: 0.15, maxWidth: 0.10, maxHeight: 0.08 },
+    ],
+  },
+  {
+    key: 'sticker-sheet-crab-logic-v2', blank: 'stickerSheet', width: 1750, height: 2482, background: null,
+    layers: [
+      { source: { repo: `${ART}/crab-logic-stickers-v2.svg` }, cx: 0.5, cy: 0.5, maxWidth: 1, maxHeight: 1 },
+      { source: { media: `${CAST_ART}/juno-wave.png` }, cx: 0.276, cy: 0.369, maxWidth: 0.29, maxHeight: 0.20 },
+      { source: { media: `${CAST_ART}/vera-point.png` }, cx: 0.724, cy: 0.369, maxWidth: 0.29, maxHeight: 0.20 },
+      { source: { media: `${CAST_ART}/bo-cheer.png` }, cx: 0.276, cy: 0.722, maxWidth: 0.29, maxHeight: 0.20 },
+      { source: { media: `${CAST_ART}/otto-flex.png` }, cx: 0.724, cy: 0.722, maxWidth: 0.29, maxHeight: 0.20 },
+    ],
+  },
+  {
+    key: 'sticker-sheet-crab-logic-backing-v1', blank: 'stickerSheet', width: 1822, height: 2554, background: '#f0eadb',
+    layers: [{ source: { repo: `${ART}/crab-logic-sticker-backing-v1.svg` }, cx: 0.5, cy: 0.5, maxWidth: 1, maxHeight: 1 }],
+  },
+  {
+    key: 'poster-molt-pod-studio-v1', blank: 'poster', width: 3600, height: 4800, background: '#182a32',
+    layers: [
+      { source: { repo: `${ART}/molt-pod-studio-poster-v1.svg` }, cx: 0.5, cy: 0.5, maxWidth: 1, maxHeight: 1 },
+      { source: { media: `${CAST_ART}/juno-studio.png` }, cx: 0.291, cy: 0.546, maxWidth: 0.38, maxHeight: 0.32 },
+      { source: { media: `${CAST_ART}/vera-studio.png` }, cx: 0.709, cy: 0.546, maxWidth: 0.38, maxHeight: 0.32 },
+      { source: { repo: `${ART}/molt-pod-studio-microphones-v1.svg` }, cx: 0.5, cy: 0.5, maxWidth: 1, maxHeight: 1 },
+    ],
+  },
   {
     key: 'hoodie-moltology-front-v1', blank: 'hoodie', width: 3600, height: 3600, background: null,
     // Wearer's left chest, about three inches wide on a twelve-inch print area.

@@ -1,6 +1,6 @@
 {
   "note": "Written by `npm run merch -- sync`. Maps merch variant ids to Printful sync variant ids.",
-  "syncedAt": "2026-11-04T22:53:27.653Z",
+  "syncedAt": "2026-12-09T00:22:02.440Z",
   "products": {
     "synaptic-mark-mug": {
       "syncProductId": 483237197,
@@ -33,6 +33,18 @@
     "moltology-tote": {
       "syncProductId": 489327798,
       "syncedAt": "2026-11-04T22:53:27.653Z"
+    },
+    "nightly-molt-notebook": {
+      "syncProductId": 505899627,
+      "syncedAt": "2026-12-09T00:22:00.265Z"
+    },
+    "crab-logic-sticker-sheet": {
+      "syncProductId": 505899633,
+      "syncedAt": "2026-12-09T00:22:01.338Z"
+    },
+    "molt-pod-studio-print": {
+      "syncProductId": 505899639,
+      "syncedAt": "2026-12-09T00:22:02.440Z"
     }
   },
   "variants": {
@@ -123,6 +135,18 @@
     "22222222-2222-4222-8222-001500000001": {
       "syncVariantId": 5619072386,
       "catalogVariantId": 10457
+    },
+    "22222222-2222-4222-8222-001600000001": {
+      "syncVariantId": 5702715129,
+      "catalogVariantId": 16952
+    },
+    "22222222-2222-4222-8222-001700000001": {
+      "syncVariantId": 5702715213,
+      "catalogVariantId": 12917
+    },
+    "22222222-2222-4222-8222-001800000001": {
+      "syncVariantId": 5702715283,
+      "catalogVariantId": 1349
     }
   },
   "storeId": 18931450
