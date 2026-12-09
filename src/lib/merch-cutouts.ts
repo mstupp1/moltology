@@ -29,16 +29,8 @@ export const MERCH_CUTOUTS: Record<string, { src: string; alt: string }> = {
     alt: 'Black Moltology tee, front',
   },
   'nightly-molt-notebook': {
-    src: 'images/merch/dashboard/2026-12-08/nightly-molt-notebook-v1.png',
-    alt: 'Black Nightly Molt Notebook with a red emblem, cream lettering, and teal contours',
-  },
-  'crab-logic-sticker-sheet': {
-    src: 'images/merch/dashboard/2026-12-08/crab-logic-sticker-sheet-v2.png',
-    alt: 'Crab Logic sticker sheet with four round cast stickers on cream paper',
-  },
-  'molt-pod-studio-print': {
-    src: 'images/merch/dashboard/2026-12-08/molt-pod-studio-print-v1.png',
-    alt: 'Molt Pod Studio poster with Juno and Vera at the microphones',
+    src: 'images/merch/dashboard/2026-12-08/moltology-notebook-v2.png',
+    alt: 'Black Moltology Notebook with the red emblem and white wordmark',
   },
 }
 

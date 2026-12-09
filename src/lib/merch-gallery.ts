@@ -56,17 +56,9 @@ export const MERCH_PRODUCT_GALLERIES: Record<string, string[]> = {
     `${expanded}/moltology-desk-mat/mat-workspace-square.jpg`,
   ],
   'nightly-molt-notebook': [
-    'images/merch/nightly-molt-notebook-v1.jpg',
+    'images/merch/moltology-notebook-v2.jpg',
     `${fieldIssue}/notebook-lined-pages.jpg`,
     `${fieldIssue}/notebook-inside-pocket.jpg`,
-  ],
-  'crab-logic-sticker-sheet': [
-    'images/merch/crab-logic-sticker-sheet-v2.jpg',
-    `${fieldIssue}/sticker-sheet-on-desk.jpg`,
-  ],
-  'molt-pod-studio-print': [
-    'images/merch/molt-pod-studio-print-v1.jpg',
-    `${fieldIssue}/studio-print-on-wall.jpg`,
   ],
 }
 // Primary images still belong to the normal mockup workflow.
@@ -80,13 +72,9 @@ const teeModel = (scene: string): ImageDescription => ({ caption: 'Black tee', a
 
 /** Explicit source sizes: never infer the pictured mug from the customer's size selection. */
 export const MERCH_IMAGE_DESCRIPTIONS: Record<string, ImageDescription> = {
-  'images/merch/nightly-molt-notebook-v1.jpg': { caption: 'Nightly Molt Notebook · cover', alt: 'Black hardcover with a red emblem and the words “One thing to leave behind”' },
+  'images/merch/moltology-notebook-v2.jpg': { caption: 'Moltology Notebook · cover', alt: 'Black hardcover with the red Moltology emblem and white wordmark' },
   [`${fieldIssue}/notebook-lined-pages.jpg`]: { caption: 'Lined pages and ribbon marker', alt: 'Open notebook showing lined cream pages and a black ribbon marker' },
   [`${fieldIssue}/notebook-inside-pocket.jpg`]: { caption: 'Inside back pocket', alt: 'Open notebook showing its expandable pocket inside the back cover' },
-  'images/merch/crab-logic-sticker-sheet-v2.jpg': { caption: 'Crab Logic Sticker Sheet', alt: 'Four round cast stickers on a cream backing sheet with the names Juno, Vera, Bo, and Otto' },
-  'images/merch/molt-pod-studio-print-v1.jpg': { caption: '12″ × 16″ studio print', alt: 'Unframed Molt Pod poster with Juno and Vera in front of microphones' },
-  [`${fieldIssue}/sticker-sheet-on-desk.jpg`]: { caption: 'Sticker sheet on a desk', alt: 'Crab Logic sticker sheet on a wood desk next to a keyboard' },
-  [`${fieldIssue}/studio-print-on-wall.jpg`]: { caption: 'Studio print on a wall', alt: 'Unframed Molt Pod poster mounted on a wall above a white chair' },
   'images/merch/moltology-hoodie-v1-black.jpg': { caption: 'Black hoodie · front', alt: 'Black Moltology pullover hoodie with a small red emblem on the left chest' },
   'images/merch/moltology-hoodie-v1-black-back.jpg': { caption: 'Black hoodie · back', alt: 'Black Moltology hoodie with the white wordmark below the hood on the back' },
   [`${additions}/hoodie-side.jpg`]: { caption: 'Black hoodie · side', alt: 'Black Moltology hoodie, side view showing the hood, sleeve, and pouch pocket' },

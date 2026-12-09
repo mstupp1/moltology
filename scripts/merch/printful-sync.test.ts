@@ -18,8 +18,6 @@ const catalogBlanks = {
   Totes: [{ id: 7854, size: 'One size', color: 'Black' }],
   'Desk mats': [{ id: 22327, size: '16″×32″', color: 'Black' }],
   Notebooks: [{ id: 16952, size: '5.5″×8.5″', color: 'Black' }],
-  Stickers: [{ id: 12917, size: '5.83″×8.27″', color: 'White' }],
-  Posters: [{ id: 1349, size: '12″×16″', color: null }],
 }
 
 describe('Printful sync payloads', () => {

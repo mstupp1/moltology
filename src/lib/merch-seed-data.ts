@@ -10,7 +10,7 @@
 import printfulSync from '../../content/merch/printful-sync.json'
 import { MERCH_PRODUCT_GALLERIES } from './merch-gallery'
 
-export type MerchPrintPlacement = 'default' | 'front' | 'back' | 'background' | 'embroidery_front_large'
+export type MerchPrintPlacement = 'default' | 'front' | 'back' | 'embroidery_front_large'
 
 export interface MerchPrintFile { placement: MerchPrintPlacement; design: string }
 
@@ -54,7 +54,10 @@ export interface MerchSeedProduct {
 }
 
 /** Retired demos and superseded artwork. The seed unpublishes them. */
-export const RETIRED_MERCH_SLUGS = ['benthic-shell-tee', 'pressure-mug', 'order-emblem-sticker', 'synaptic-mark-mug', 'synaptic-mark-tee']
+export const RETIRED_MERCH_SLUGS = [
+  'benthic-shell-tee', 'pressure-mug', 'order-emblem-sticker', 'synaptic-mark-mug', 'synaptic-mark-tee',
+  'crab-logic-sticker-sheet', 'molt-pod-studio-print',
+]
 
 export const MERCH_IMAGE_PREFIX = 'images/merch'
 export const MERCH_PRINT_PREFIX = 'merch/print'
@@ -74,8 +77,6 @@ export const PRINTFUL_BLANKS = {
   /** Econscious EC8000 organic cotton twill tote. */
   tote: 367,
   notebook: 682,
-  stickerSheet: 505,
-  poster: 1,
 } as const
 
 const MUG_SIZES = [
@@ -335,35 +336,14 @@ const BASE_CATALOG: MerchSeedProduct[] = [
       priceCents: 3000, imageUrl: image('moltology-tote-v1-black'), printfulSyncVariantId: placeholderSyncId(15, 1), design: 'tote-moltology-v1' }],
   },
   {
-    id: uuid(16, 0), title: 'Nightly Molt Notebook', slug: 'nightly-molt-notebook',
-    description: 'A black hardcover notebook with lined cream pages, a ribbon marker, and the words “One thing to leave behind” on the cover.',
-    category: 'Notebooks', featuredImageUrl: image('nightly-molt-notebook-v1'),
-    galleryImageUrls: [image('nightly-molt-notebook-v1')],
+    id: uuid(16, 0), title: 'Moltology Notebook', slug: 'nightly-molt-notebook',
+    description: 'A black hardcover notebook with the red Moltology emblem and white wordmark, lined cream pages, and a ribbon marker.',
+    category: 'Notebooks', featuredImageUrl: image('moltology-notebook-v2'),
+    galleryImageUrls: [image('moltology-notebook-v2')],
     basePriceCents: 2600, isPublished: true, sortOrder: 16,
     printful: { catalogProductId: PRINTFUL_BLANKS.notebook, placement: 'front' },
     variants: [{ id: uuid(16, 1), title: 'Black / 5.5″ × 8.5″', size: '5.5″×8.5″', color: 'Black', colorHex: '#0c0c0e',
-      priceCents: 2600, imageUrl: image('nightly-molt-notebook-v1'), printfulSyncVariantId: placeholderSyncId(16, 1), design: 'notebook-nightly-molt-v1' }],
-  },
-  {
-    id: uuid(17, 0), title: 'Crab Logic Sticker Sheet', slug: 'crab-logic-sticker-sheet',
-    description: 'Four peel-off stickers featuring Juno, Vera, Bo, and Otto. Give your notebook a second opinion.',
-    category: 'Stickers', featuredImageUrl: image('crab-logic-sticker-sheet-v2'),
-    galleryImageUrls: [image('crab-logic-sticker-sheet-v2')],
-    basePriceCents: 1200, isPublished: true, sortOrder: 17,
-    printful: { catalogProductId: PRINTFUL_BLANKS.stickerSheet, placement: 'default' },
-    variants: [{ id: uuid(17, 1), title: '5.83″ × 8.27″', size: '5.83″×8.27″', color: 'White', colorHex: '#ffffff',
-      priceCents: 1200, imageUrl: image('crab-logic-sticker-sheet-v2'), printfulSyncVariantId: placeholderSyncId(17, 1), design: 'sticker-sheet-crab-logic-v2',
-      additionalPrints: [{ placement: 'background', design: 'sticker-sheet-crab-logic-backing-v1' }] }],
-  },
-  {
-    id: uuid(18, 0), title: 'Molt Pod Studio Print', slug: 'molt-pod-studio-print',
-    description: 'Juno and Vera at the microphones in a vintage broadcast poster. Printed on matte paper and sold unframed.',
-    category: 'Posters', featuredImageUrl: image('molt-pod-studio-print-v1'),
-    galleryImageUrls: [image('molt-pod-studio-print-v1')],
-    basePriceCents: 2400, isPublished: true, sortOrder: 18,
-    printful: { catalogProductId: PRINTFUL_BLANKS.poster, placement: 'default' },
-    variants: [{ id: uuid(18, 1), title: '12″ × 16″', size: '12″×16″', color: null, colorHex: null,
-      priceCents: 2400, imageUrl: image('molt-pod-studio-print-v1'), printfulSyncVariantId: placeholderSyncId(18, 1), design: 'poster-molt-pod-studio-v1' }],
+      priceCents: 2600, imageUrl: image('moltology-notebook-v2'), printfulSyncVariantId: placeholderSyncId(16, 1), design: 'notebook-moltology-v2' }],
   },
 ]
 

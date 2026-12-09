@@ -18,7 +18,6 @@ const PRODUCT_GRID = 'grid grid-cols-2 gap-x-3 gap-y-8 sm:gap-x-5 sm:gap-y-10 lg
 const STORE_COLLECTIONS = [
   { id: 'field-essentials', title: 'Field essentials', categories: ['Tees', 'Hoodies', 'Hats', 'Totes'] },
   { id: 'desk-and-rituals', title: 'Desk & rituals', categories: ['Desk mats', 'Notebooks', 'Mugs'] },
-  { id: 'the-cast', title: 'The cast', categories: ['Stickers', 'Posters'] },
 ]
 
 export function StoreCatalog({
