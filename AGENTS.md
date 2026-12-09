@@ -39,7 +39,7 @@ Before any content pipeline, read [content workflows and skill routing](content/
 
 This section is for Claude Code sessions on Myles's Mac, which have the OpenAI Codex plugin (`/codex:rescue`). If you are Codex, skip it. Here, "Codex" means the OpenAI coding agent, not the in-app scripture Codex. Claude tokens are worth more to Myles than Codex usage, and spreading work across both matters as much as raw savings.
 
-- **When the shared image policy selects ChatGPT ImageGen**, hand it to Codex on Luna at low effort using `/codex:rescue --background --model gpt-6-luna --effort low <brief>`. Write the full brief, prompts and references first. Use medium effort when Codex has to choose between references or compose the shot. Claude reviews the images.
+- **When the shared image policy selects ChatGPT ImageGen**, hand it to Codex through the CLI. Save the prompts, references, and output paths in `brief.txt`. Ask Codex to copy each image to its output path as soon as it is generated. From the worktree, run `codex exec -s workspace-write -m gpt-6-luna -c model_reasoning_effort=low - < brief.txt` as a background task. Use medium effort when Codex has to choose between references or compose the shot. Claude reviews the images.
 - **Offer Codex once the decision is made and what's left is repeating it.** Use Sol 6.2 at medium effort (Codex's default model, so omit `--model`): `/codex:rescue --background --effort medium <task>`. Ask in one line before handing off; if Myles says no, do it in Claude. Good fits:
   - Sweeps that apply a settled rule across many files (renames and redirects, token or class swaps, copy rules). Claude fixes one example first, and the brief points to it.
   - Screenshot and recapture sets, `mockups:stale`, and before/after sets.
