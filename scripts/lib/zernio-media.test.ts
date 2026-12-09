@@ -7,7 +7,9 @@ import { createZernioPost, queueDualReelAndShort, queueInstagramCarousel, queueI
 const origin = 'https://br-bitter-dew-ayea5tmh.storage.c-5.us-east-2.aws.neon.tech/moltology-public-assets'
 const storageUrl = 'https://uploads.r2.cloudflarestorage.com/test?signature=test'
 const hosted = 'https://media.zernio.com/temp/test.png'
-const json = (data: unknown) => new Response(JSON.stringify(data), { status: 200 })
+const json = (data: unknown) => Response.json(data)
+const startUpload = (url = hosted, id = 'upload-1') => json({ id, uploadUrl: storageUrl, url })
+const completeUpload = (url = hosted, id = 'upload-1') => json({ id, url, status: 'completed' })
 
 describe('Zernio hosted publishing media', () => {
   let tempDir: string
@@ -25,38 +27,45 @@ describe('Zernio hosted publishing media', () => {
 
   it('uploads the local image without reading Neon and queues the hosted URL with existing settings', async () => {
     const spy = vi.spyOn(globalThis, 'fetch')
-      .mockResolvedValueOnce(json({ uploadUrl: storageUrl, publicUrl: hosted }))
+      .mockResolvedValueOnce(startUpload())
       .mockResolvedValueOnce(new Response(null, { status: 200 }))
-      .mockResolvedValueOnce(json({ post: { _id: 'new-post', status: 'scheduled', scheduledFor: '2026-10-15T17:00:00Z' } }))
+      .mockResolvedValueOnce(completeUpload())
+      .mockResolvedValueOnce(json({ id: 'new-post', status: 'scheduled', scheduledFor: '2026-10-15T17:00:00Z' }))
     const result = await queueInstagramPost({
       mediaUrl: `${origin}/images/social/posts/a.png`, mediaPath: path.join(tempDir, 'post.png'),
       caption: 'A caption', firstComment: 'https://moltology.org/quiz',
     })
-    expect(spy).toHaveBeenCalledTimes(3)
-    expect(JSON.parse(spy.mock.calls[0][1]!.body as string)).toEqual({ filename: 'post.png', contentType: 'image/png', size: 3 })
+    expect(spy).toHaveBeenCalledTimes(4)
+    expect(spy.mock.calls[0][0]).toBe('https://api.zernio.com/v2/media/uploads')
+    expect(JSON.parse(spy.mock.calls[0][1]!.body as string)).toEqual({
+      filename: expect.stringMatching(/^[a-f0-9]{64}\.png$/), contentType: 'image/png', size: 3,
+    })
+    expect(new Headers(spy.mock.calls[0][1]!.headers).get('Idempotency-Key')).toMatch(/^[a-f0-9]{64}$/)
     expect(spy.mock.calls[1][0]).toBe(storageUrl)
     expect(spy.mock.calls[1][1]!.headers).toEqual({ 'Content-Type': 'image/png' })
     expect(Array.from(spy.mock.calls[1][1]!.body as Uint8Array)).toEqual([1, 2, 3])
-    const payload = JSON.parse(spy.mock.calls[2][1]!.body as string)
+    expect(spy.mock.calls[2][0]).toBe('https://api.zernio.com/v2/media/uploads/upload-1/complete')
+    const payload = JSON.parse(spy.mock.calls[3][1]!.body as string)
     expect(payload.mediaItems).toEqual([{ type: 'image', url: hosted }])
-    expect(payload.platforms[0].platformSpecificData).toEqual({ isAiGenerated: true, firstComment: 'https://moltology.org/quiz' })
+    expect(payload.platforms[0].platformOptions).toEqual({ isAiGenerated: true, firstComment: 'https://moltology.org/quiz' })
     expect(result.status).toBe('scheduled')
   })
 
   it('copies a URL-only Neon source through the CDN before creating the post', async () => {
     const spy = vi.spyOn(globalThis, 'fetch')
       .mockResolvedValueOnce(new Response(new Uint8Array([7, 8]), { headers: { 'Content-Type': 'image/png' } }))
-      .mockResolvedValueOnce(json({ uploadUrl: storageUrl, publicUrl: hosted }))
+      .mockResolvedValueOnce(startUpload())
       .mockResolvedValueOnce(new Response(null))
-      .mockResolvedValueOnce(json({ post: { _id: 'copied', status: 'scheduled' } }))
+      .mockResolvedValueOnce(completeUpload())
+      .mockResolvedValueOnce(json({ id: 'copied', status: 'scheduled' }))
     await createZernioPost({ platforms: [], mediaItems: [{ type: 'image', url: `${origin}/images/social/posts/a.png` }] })
     expect(spy.mock.calls[0][0]).toBe('https://moltology.org/media/images/social/posts/a.png')
-    expect(JSON.parse(spy.mock.calls[3][1]!.body as string).mediaItems[0].url).toBe(hosted)
+    expect(JSON.parse(spy.mock.calls[4][1]!.body as string).mediaItems[0].url).toBe(hosted)
   })
 
   it('stops before post creation when storage upload fails', async () => {
     const spy = vi.spyOn(globalThis, 'fetch')
-      .mockResolvedValueOnce(json({ uploadUrl: storageUrl, publicUrl: hosted }))
+      .mockResolvedValueOnce(startUpload())
       .mockResolvedValueOnce(new Response(null, { status: 503 }))
     await expect(queueInstagramPost({ mediaUrl: `${origin}/a.png`, mediaPath: path.join(tempDir, 'post.png'), caption: 'A caption' }))
       .rejects.toThrow('Zernio media upload failed (HTTP 503)')
@@ -73,33 +82,39 @@ describe('Zernio hosted publishing media', () => {
     const firstUrl = `${origin}/images/social/carousels/a/1.png`
     const secondUrl = `${origin}/images/social/carousels/a/2.png`
     const secondHosted = 'https://media.zernio.com/temp/second.png'
+    const firstPath = path.join(tempDir, 'post.png')
+    const secondPath = path.join(tempDir, 'second.png')
+    fs.writeFileSync(secondPath, new Uint8Array([5, 4, 3]))
     const spy = vi.spyOn(globalThis, 'fetch')
-      .mockResolvedValueOnce(json({ uploadUrl: storageUrl, publicUrl: hosted }))
+      .mockResolvedValueOnce(startUpload())
       .mockResolvedValueOnce(new Response(null))
-      .mockResolvedValueOnce(json({ uploadUrl: storageUrl, publicUrl: secondHosted }))
+      .mockResolvedValueOnce(completeUpload())
+      .mockResolvedValueOnce(startUpload(secondHosted, 'upload-2'))
       .mockResolvedValueOnce(new Response(null))
-      .mockResolvedValueOnce(json({ post: { _id: 'carousel', status: 'scheduled' } }))
+      .mockResolvedValueOnce(completeUpload(secondHosted, 'upload-2'))
+      .mockResolvedValueOnce(json({ id: 'carousel', status: 'scheduled' }))
     await queueInstagramCarousel({
-      mediaUrls: [firstUrl, secondUrl, firstUrl], mediaPaths: Array(3).fill(path.join(tempDir, 'post.png')),
-      caption: 'A caption', nativeFirstCommentOnly: true,
+      mediaUrls: [firstUrl, secondUrl, firstUrl], mediaPaths: [firstPath, secondPath, firstPath],
+      caption: 'A caption',
     })
-    expect(spy).toHaveBeenCalledTimes(5)
-    expect(JSON.parse(spy.mock.calls[4][1]!.body as string).mediaItems.map((item: { url: string }) => item.url))
+    expect(spy).toHaveBeenCalledTimes(7)
+    expect(JSON.parse(spy.mock.calls[6][1]!.body as string).mediaItems.map((item: { url: string }) => item.url))
       .toEqual([hosted, secondHosted, hosted])
   })
 
   it('uploads a reel once for both platforms', async () => {
     const hostedVideo = 'https://media.zernio.com/temp/reel.mp4'
     const spy = vi.spyOn(globalThis, 'fetch')
-      .mockResolvedValueOnce(json({ uploadUrl: storageUrl, publicUrl: hostedVideo }))
+      .mockResolvedValueOnce(startUpload(hostedVideo))
       .mockResolvedValueOnce(new Response(null))
-      .mockResolvedValueOnce(json({ post: { _id: 'reel', status: 'scheduled' } }))
+      .mockResolvedValueOnce(completeUpload(hostedVideo))
+      .mockResolvedValueOnce(json({ id: 'reel', status: 'scheduled' }))
     await queueDualReelAndShort({
       videoUrl: `${origin}/videos/social/reels/a.mp4`, videoPath: path.join(tempDir, 'reel.mp4'),
       instagramCaption: 'Caption', youtubeTitle: 'Title', youtubeDescription: 'Description',
     })
-    const payload = JSON.parse(spy.mock.calls[2][1]!.body as string)
-    expect(spy).toHaveBeenCalledTimes(3)
+    const payload = JSON.parse(spy.mock.calls[3][1]!.body as string)
+    expect(spy).toHaveBeenCalledTimes(4)
     expect(payload.mediaItems).toEqual([{ type: 'video', url: hostedVideo }])
     expect(payload.platforms.map((p: { platform: string }) => p.platform)).toEqual(['instagram', 'youtube'])
   })
@@ -127,19 +142,20 @@ describe('Zernio hosted publishing media', () => {
   })
 
   it('stops before uploading when the next queue slot exceeds temporary media lifetime', async () => {
-    const spy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(json({ nextSlot: new Date(Date.now() + 10 * 86400000).toISOString(), timezone: 'America/New_York' }))
+    const spy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(json({ slot: new Date(Date.now() + 10 * 86400000).toISOString(), timezone: 'America/New_York' }))
     await expect(queueInstagramPost({ mediaPath: path.join(tempDir, 'post.png'), caption: 'Caption', validateMediaWindow: true })).rejects.toThrow('expire after seven days')
     expect(spy).toHaveBeenCalledOnce()
   })
 
   it('accepts local-only inputs and returns the hosted media URLs', async () => {
     const spy = vi.spyOn(globalThis, 'fetch')
-      .mockResolvedValueOnce(json({ uploadUrl: storageUrl, publicUrl: hosted }))
+      .mockResolvedValueOnce(startUpload())
       .mockResolvedValueOnce(new Response(null))
-      .mockResolvedValueOnce(json({ post: { _id: 'local', status: 'scheduled' } }))
+      .mockResolvedValueOnce(completeUpload())
+      .mockResolvedValueOnce(json({ id: 'local', status: 'scheduled' }))
     const result = await queueInstagramPost({ mediaPath: path.join(tempDir, 'post.png'), caption: 'Caption' })
     expect(result.mediaUrls).toEqual([hosted])
-    expect(spy).toHaveBeenCalledTimes(3)
+    expect(spy).toHaveBeenCalledTimes(4)
   })
 
   it('rejects missing media and mismatched local slide counts before uploading', async () => {
@@ -151,9 +167,10 @@ describe('Zernio hosted publishing media', () => {
 
   it('keeps local-only retry identities stable across file renames and changes them for different bytes', async () => {
     const spy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
-      if (String(url).endsWith('/media/presign')) return json({ uploadUrl: storageUrl, publicUrl: hosted })
+      if (String(url).endsWith('/media/uploads')) return startUpload()
+      if (String(url).endsWith('/complete')) return completeUpload()
       if (url === storageUrl) return new Response(null)
-      return json({ post: { _id: 'id', status: 'scheduled' } })
+      return json({ id: 'id', status: 'scheduled' })
     })
     const original = path.join(tempDir, 'post.png')
     await queueInstagramPost({ mediaPath: original, caption: 'Caption' })
@@ -162,27 +179,43 @@ describe('Zernio hosted publishing media', () => {
     await queueInstagramPost({ mediaPath: renamed, caption: 'Caption' })
     fs.writeFileSync(renamed, new Uint8Array([9, 8, 7]))
     await queueInstagramPost({ mediaPath: renamed, caption: 'Caption' })
-    const keys = [2, 5, 8].map(i => (spy.mock.calls[i][1]!.headers as Record<string, string>)['Idempotency-Key'])
-    expect(keys[0]).toBe(keys[1])
-    expect(keys[2]).not.toBe(keys[0])
+    for (const endpoint of ['/media/uploads', '/posts']) {
+      const keys = spy.mock.calls
+        .filter(([url]) => String(url).endsWith(endpoint))
+        .map(([, request]) => new Headers(request?.headers).get('Idempotency-Key'))
+      expect(keys[0]).toBe(keys[1])
+      expect(keys[2]).not.toBe(keys[0])
+    }
   })
 
-  it('keeps an identical idempotency key when a retry uploads a fresh hosted URL', async () => {
+  it('replays the same post key and body after losing the original response', async () => {
     const spy = vi.spyOn(globalThis, 'fetch')
-      .mockResolvedValueOnce(json({ uploadUrl: storageUrl, publicUrl: hosted }))
+      .mockResolvedValueOnce(startUpload())
       .mockResolvedValueOnce(new Response(null))
-      .mockResolvedValueOnce(json({ post: { _id: 'same-post', status: 'scheduled' } }))
-      .mockResolvedValueOnce(json({ uploadUrl: storageUrl, publicUrl: 'https://media.zernio.com/temp/retry.png' }))
-      .mockResolvedValueOnce(new Response(null))
-      .mockResolvedValueOnce(json({ post: { _id: 'same-post', status: 'scheduled' } }))
+      .mockResolvedValueOnce(completeUpload())
+      .mockRejectedValueOnce(new TypeError('Network disconnected'))
+      .mockResolvedValueOnce(startUpload())
+      .mockResolvedValueOnce(new Response(null, { status: 403 }))
+      .mockResolvedValueOnce(completeUpload())
+      .mockResolvedValueOnce(json({ id: 'same-post', status: 'scheduled' }))
     const options = { mediaUrl: `${origin}/a.png`, mediaPath: path.join(tempDir, 'post.png'), caption: 'Caption' }
-    await queueInstagramPost(options)
-    await queueInstagramPost(options)
-    const firstHeaders = spy.mock.calls[2][1]!.headers as Record<string, string>
-    const retryHeaders = spy.mock.calls[5][1]!.headers as Record<string, string>
-    expect(firstHeaders['Idempotency-Key']).toMatch(/^[a-f0-9]{64}$/)
-    expect(retryHeaders['Idempotency-Key']).toBe(firstHeaders['Idempotency-Key'])
-    expect(JSON.parse(spy.mock.calls[2][1]!.body as string).mediaItems[0].url)
-      .not.toBe(JSON.parse(spy.mock.calls[5][1]!.body as string).mediaItems[0].url)
+    await expect(queueInstagramPost(options)).rejects.toThrow('Network disconnected')
+    await expect(queueInstagramPost(options)).resolves.toMatchObject({ postId: 'same-post' })
+    for (const [first, retry] of [[0, 4], [3, 7]]) {
+      const requests = [first, retry].map(i => spy.mock.calls[i][1]!)
+      const [firstKey, retryKey] = requests.map(options => new Headers(options.headers).get('Idempotency-Key'))
+      expect(firstKey).toMatch(/^[a-f0-9]{64}$/)
+      expect(retryKey).toBe(firstKey)
+      expect(requests[0].body).toBe(requests[1].body)
+    }
+  })
+
+  it('stops before creating a post if Zernio cannot complete the upload', async () => {
+    const spy = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(startUpload())
+      .mockResolvedValueOnce(new Response(null))
+      .mockResolvedValueOnce(Response.json({ error: { code: 'media_not_found', message: 'Upload not found' } }, { status: 404 }))
+    await expect(queueInstagramPost({ mediaPath: path.join(tempDir, 'post.png'), caption: 'Caption' })).rejects.toThrow('media_not_found')
+    expect(spy).toHaveBeenCalledTimes(3)
   })
 })

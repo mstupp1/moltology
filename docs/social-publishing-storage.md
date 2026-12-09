@@ -4,9 +4,9 @@ Social production keeps its archive in Google Drive (see [social archive](social
 and publishes from Zernio-hosted media. Archive writes must succeed before queueing;
 website/blog media and reusable source assets remain on Neon S3.
 The post, carousel, reel/short, and series CLIs pass local production files to
-`scripts/lib/zernio-client.ts`. The shared client obtains a presigned upload URL,
-uploads each file to Zernio without forwarding the API authorization header to
-storage, and creates the post only after all media uploads succeed.
+`scripts/lib/zernio-client.ts`. The shared client starts each upload through the
+Zernio v2 API, sends the file to its presigned URL, and confirms the upload
+before creating the post. Only Zernio API requests carry the bearer token.
 
 URL-only inputs are copied to Zernio once before post creation. Recognized Neon
 bucket URLs are read through the site's absolute `/media` URL. Existing
@@ -15,9 +15,10 @@ are preferred so publishing does not read the archive back from Neon.
 
 Carousel order is preserved. A unified Instagram Reel/YouTube Short uploads its
 video once. Dry runs make no media or publishing requests. Upload failures stop
-publication rather than falling back to a Neon URL. The original post payload
-determines the creation idempotency key so a retry with a fresh Zernio upload URL
-does not become a different logical post within Zernio's 24-hour retry window.
+publication. Upload and post creation requests use stable idempotency keys so
+retries reuse the same hosted URLs and post request body. For immediate
+publishing the CLI follows Zernio's job and reports the resulting post status.
+Zernio delivers the configured first comment after the destination publishes.
 
 Zernio's temporary uploads expire after seven days; attaching them to a created
 or updated post promotes the media to permanent storage. Upload immediately
@@ -41,7 +42,7 @@ resolved, use a scheduled-post filter instead of the entire historical gallery.
 Sources:
 
 - [Media uploads and retention](https://docs.zernio.com/guides/media-uploads)
-- [Create-post retries](https://docs.zernio.com/posts/list-posts)
+- [Zernio API v2 migration guide](https://docs.zernio.com/resources/migrations/migrating-from-v1)
 - [Update post](https://docs.zernio.com/posts/update-post)
 - [Delete post](https://docs.zernio.com/posts/delete-post)
 - [Unpublish post](https://docs.zernio.com/posts/unpublish-post)

@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url'
 import { neon } from '@neondatabase/serverless'
 import { createS3Client, DEFAULT_BUCKET } from '../src/lib/s3-client'
 import { getSocialArchiveRoot, requireArchiveRoot, atomicJson } from './lib/social-archive'
-import { fetchZernio, DEFAULT_PROFILE_ID } from './lib/zernio-client'
+import { fetchZernio, readLegacyPostForCleanup, DEFAULT_PROFILE_ID } from './lib/zernio-client'
 import {
   inventorySocial, copyEntry, verifyEntry, pruneEntry, pruneReason, sourceReferences,
   updateMigratedLedgers, writeMigrationMetadata,
@@ -14,24 +14,52 @@ import {
   type MigrationManifest, type DependencyCheck, type CloudEvidence,
 } from './lib/social-archive-migration'
 
+interface ZernioInventoryPage {
+  data: Array<{ id: string; status: string; platforms: Array<{ status: string }> }>
+  pagination: { nextCursor: string | null; hasMore: boolean; total?: { count: number; precision: string } }
+}
+
 export async function checkZernioDependencies(allowPublishedReferences = false): Promise<DependencyCheck> {
   const references: string[] = []
   try {
+    const query = new URLSearchParams({ profileId: DEFAULT_PROFILE_ID, limit: '100', include: 'total,metadata,platformOptions' })
+    const seenPosts = new Set<string>()
+    const seenCursors = new Set<string>()
     let total: number | undefined
-    let seen = 0
     for (let page = 1; page <= 1000; page++) {
-      const result = await fetchZernio<any>(`/posts?profileId=${DEFAULT_PROFILE_ID}&limit=100&page=${page}`)
-      if (!Array.isArray(result.posts) || !Number.isInteger(result.pagination?.pages) || result.pagination.page !== page) throw new Error('Unrecognized Zernio pagination.')
-      if (total !== undefined && total !== result.pagination.total) throw new Error('Zernio inventory changed during inspection.')
-      total = result.pagination.total
-      seen += result.posts.length
-      // Published historical references may be discarded only when explicitly requested.
-      const dependencyPosts = result.posts.filter((post: any) => !(allowPublishedReferences && post.status === 'published' && !post.recycling?.enabled && post.platforms?.every((platform: any) => platform.status === 'published')))
-      references.push(...dependencyPosts.flatMap((post: any) => JSON.stringify(post).match(/(?:images|videos)\/social\/[^"'\s<>\\]+/g) || []))
-      if (page >= result.pagination.pages) {
-        if (seen !== total) throw new Error('Incomplete Zernio post inventory.')
+      const { data, pagination } = await fetchZernio<ZernioInventoryPage>(`/posts?${query}`)
+      const count = pagination?.total?.count
+      if (!Array.isArray(data) || typeof pagination?.hasMore !== 'boolean' ||
+          pagination.total?.precision !== 'exact' || count === undefined || !Number.isSafeInteger(count) || count < 0) {
+        throw new Error('Zernio did not return an exact post inventory.')
+      }
+      if (total !== undefined && total !== count) throw new Error('Zernio inventory changed during inspection.')
+      total = count
+      for (const post of data) {
+        if (typeof post?.id !== 'string' || !post.id || seenPosts.has(post.id)) {
+          throw new Error('Zernio returned a missing or duplicate post ID.')
+        }
+        seenPosts.add(post.id)
+        const urls = JSON.stringify(post).match(/(?:images|videos)\/social\/[^"'\s<>\\]+/g)
+        if (!urls) continue
+        if (allowPublishedReferences && post.status === 'published' &&
+            post.platforms?.length && post.platforms.every(platform => platform.status === 'published')) {
+          // V2 omits recycling, so require positive evidence before ignoring any historical URL.
+          const { post: legacy } = await readLegacyPostForCleanup(post.id)
+          if (legacy?._id === post.id && legacy.status === 'published' && legacy.recycling?.enabled === false) continue
+        }
+        references.push(...urls)
+      }
+      const cursor = pagination.nextCursor
+      if (!pagination.hasMore) {
+        if (cursor !== null || seenPosts.size !== total) throw new Error('Incomplete Zernio post inventory.')
         return { complete: true, references }
       }
+      if (!data.length || typeof cursor !== 'string' || !cursor || seenCursors.has(cursor) || seenPosts.size >= total) {
+        throw new Error('Invalid Zernio continuation cursor.')
+      }
+      seenCursors.add(cursor)
+      query.set('cursor', cursor)
     }
     throw new Error('Zernio pagination limit reached.')
   } catch (error) { return { complete: false, references, reason: `Zernio dependency check failed: ${String(error)}` } }
