@@ -36,13 +36,13 @@ Always check `npm run social:continuity` and pick the **next format in rotation*
 ### 1. `Abyssal Court` (15–22s · Petty Habit Trials)
 - **Settings:** `series: "Abyssal Court"`, `format: "sketch"`, `set: "abyssal-court"`, `outro: "none"`, `turnGap: 0.14`, `tail: 0.3`, `bgVolume: 0`, `loudness: 4`–`5`, `queueId: "6b10f0a6904f9044c99cc13c"`.
 - **Cast:** `otto` (`crab_otto_basalt`, `"center"` or `"left"`) presiding as judge, plus 1–2 cast members arguing a petty modern human "crime" (*"replying to a text in your head and forgetting for four days"*, *"sending 'quick question' with zero question"*).
-- **Shape:** Fast trial banter → Otto cuts dead on a 1–3 word verdict (`"Guilty."`, `"Weak."`, `"Life."`). Optionally paint a transparent `"GUILTY."` / stamp `scene.overlay` via [chroma-key-studio](../../chroma-key-studio/SKILL.md).
+- **Shape:** Fast trial banter → Otto cuts dead on a 1–3 word verdict (`"Guilty."`, `"Weak."`, `"Life."`). Optionally paint a transparent `"GUILTY."` / stamp `scene.overlay` via [chroma-key-studio](../chroma-key-studio/SKILL.md).
 - **Engagement hook:** Ask viewers to take a side in the caption (e.g., *"Guilty or innocent?"*). Zero productivity preaching.
 
 ### 2. `Shell Check 3D` (20–30s · Podcast Tier Lists & Red-Flag Scorecards)
 - **Settings:** `series: "Shell Check 3D"`, `format: "sketch"` (or `"short"` if >65 words), `set: "podcast-studio"`, `outro: "none"`, `turnGap: 0.16`, `tail: 0.35`, `bgVolume: 0`, `loudness: 4`, `queueId: "6b10f0a6904f9044c99cc13c"`.
 - **Cast:** `vera` (`left`) and `bo` (`right`) (or `juno` + `vera`) at the `podcast-studio` desk.
-- **Visual centerpiece (`scene.monitorImage`):** Generate a clean, high-contrast **16:9 tier list, red-flag scorecard, or comparison graphic** via native image gen (keep text legible at phone scale, zero gibberish) and mount it inside the studio monitor on scenes 2+ via `"monitorImage": { "path": "tmp/anim-next/tier-card.png", "label": "Shell Check · Tier List" }`.
+- **Visual centerpiece (`scene.monitorImage`):** Generate a clean, high-contrast **16:9 tier list, red-flag scorecard, or comparison graphic** using the [native image provider order](../../../docs/assets-and-media.md#native-image-provider) (keep text legible at phone scale, zero gibberish) and mount it inside the studio monitor on scenes 2+ via `"monitorImage": { "path": "tmp/anim-next/tier-card.png", "label": "Shell Check · Tier List" }`.
 - **Shape:** Hook line (`scene 1`, no `monitorImage`) → display the `monitorImage` scorecard while Vera and Bo argue over **one intentionally spicy/debatable placement** → hard cut on Vera's final verdict.
 - **Engagement hook:** Designed to spark *"No way X is C-tier"* comments.
 
@@ -53,7 +53,7 @@ Always check `npm run social:continuity` and pick the **next format in rotation*
 
 ### 4. `Costumed Ad Parody` (15–20s · Deadpan Commercial Spoofs)
 - **Settings:** `series: "Costumed Ad Parody"`, `format: "sketch"`, `outro: "none"`, `turnGap: 0.14`, `tail: 0.3`, `bgVolume: 0`, `loudness: 4`–`5`, `queueId: "6b10f0a6904f9044c99cc13c"`.
-- **Visual centerpiece (`Path A+`):** Pick a fresh commercial archetype from [costumes](../../../content/costumes.md) (energy drink shoot, biohacker retreat lobby, telehealth ad, productivity seminar stage) via `npm run costumes:brief -- --list`, paint a **9:16 costume backdrop (`backdrop`)** via native image gen (no text/logos in the plate), and match `"set"` floor lighting. Optionally add a fake product stamp/price-tag `scene.overlay` via [chroma-key-studio](../../chroma-key-studio/SKILL.md).
+- **Visual centerpiece (`Path A+`):** Pick a fresh commercial archetype from [costumes](../../../content/costumes.md) (energy drink shoot, biohacker retreat lobby, telehealth ad, productivity seminar stage) via `npm run costumes:brief -- --list`, paint a **9:16 costume backdrop (`backdrop`)** via native image gen (no text/logos in the plate), and match `"set"` floor lighting. Optionally add a fake product stamp/price-tag `scene.overlay` via [chroma-key-studio](../chroma-key-studio/SKILL.md).
 - **Cast:** 2–3 cast members playing the commercial completely straight—then puncturing the premise with literal crustacean biology. Never break character, never reveal an actual Moltology pitch.
 
 ---

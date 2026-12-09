@@ -63,7 +63,7 @@ Keep eye direction intentional on every scene so nobody stares off into empty sp
 
 ## 3. Custom Sets, Backdrops & Visual Gags (Native Image Gen by Default)
 
-Use **episode-specific 9:16 painted backdrops (Path A via Codex / Antigravity native image gen)** or one of the expanded permanent comedy sets (`reef-breakroom`, `surface-window`, `abyssal-court`, `reef-office`, `open-water`) as your **default**. Reserve plain `open-water` or `reef-office` only when an unadorned stage actually serves the bit—specific settings (a 2 a.m. glowing refrigerator, a submarine breakroom vending machine, an underwater courtroom bench, a kitchen window above the waterline) consistently stop thumbs and earn shares.
+Use **episode-specific 9:16 painted backdrops (Path A via the [native image provider order](../../../docs/assets-and-media.md#native-image-provider))** or one of the expanded permanent comedy sets (`reef-breakroom`, `surface-window`, `abyssal-court`, `reef-office`, `open-water`) as your **default**. Reserve plain `open-water` or `reef-office` only when an unadorned stage actually serves the bit—specific settings (a 2 a.m. glowing refrigerator, a submarine breakroom vending machine, an underwater courtroom bench, a kitchen window above the waterline) consistently stop thumbs and earn shares.
 
 Three supported visual layers (all composable with the 3D cast):
 

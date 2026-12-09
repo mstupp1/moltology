@@ -4,7 +4,7 @@ description: >-
   Plan, build and ship a new game for the Moltology arcade (/arcade): a short original game that
   stars the player's own 3D character with its gear, saves scores to the shared runs table, pays
   daily-capped XP and weekly top-10 gems, plays full screen on phone and desktop, adds any new
-  character moves to the shared rig, and gets painted art from Codex. Use whenever the user asks
+  character moves to the shared rig, and gets painted artwork. Use whenever the user asks
   for a new arcade game, a change to how arcade games are built, or a game in the style of a
   well-known one.
 ---
@@ -26,7 +26,7 @@ Post a short plan and wait for Myles's go before writing code. Cover, in plain w
 - **Screen**: full screen, nothing else on it (score, best, close X, results card).
 - **Rig moves** the game needs that the shared character lacks.
 - **Rewards**: what score earns XP (`minRewardScore`), anything new for the shell.
-- **Art**: what Codex will paint (backdrop, textures, card art).
+- **Art**: what artwork to generate (backdrop, textures, card art).
 
 Live for everyone, guests included. No experiment flag unless asked.
 
@@ -122,15 +122,9 @@ id in `GAME_ORDER` (newest first, it gets the "New game" eyebrow) and its card a
 `CARD_ART`, and keywords in `src/lib/command-catalog.ts`. Run `npx vite build` once so the route
 tree regenerates.
 
-## 7. Art from Codex on Myles's Mac
+## 7. Painted artwork
 
-All painted images go to Codex on Myles's Mac, latest Luna model, low effort, started through a
-Remote Control session in `~/Development/moltology` (the repo is only used for
-`scripts/upload-asset.ts` and `.env`; nothing is committed there). One `codex exec` per image:
-
-```
-codex exec -m gpt-6-luna -c model_reasoning_effort="low" -s workspace-write --skip-git-repo-check "<prompt> Save the result as a PNG at ./raw/<name>.png" </dev/null
-```
+Follow the shared [native image provider order](../../../docs/assets-and-media.md#native-image-provider). Keep the same brief and expected filenames whichever native tool generates the artwork. Stage raw images in the ignored workspace before inspecting and uploading them.
 
 Usual set: a wide tileable backdrop (`images/arcade/v1/<id>-backdrop.jpg`), 4:3 card art with the
 left-middle third open (`images/arcade/v1/<id>-card.jpg`), any tileable textures

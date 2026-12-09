@@ -3,7 +3,7 @@ name: merch-manager
 description: >-
   Add, change, price, publish or retire Moltology store items: compose canonical artwork,
   render print files, generate Printful mockups, synchronize products, seed the store,
-  create official product galleries and reference-guided ImageGen lifestyle/model photos,
+  create official product galleries and reference-guided lifestyle/model photos,
   and inspect or recover Stripe-to-Printful orders.
 ---
 
@@ -104,7 +104,7 @@ publication states without touching the placeholder catalog. `upload` uses `--ki
 For existing products, read [product photography](references/product-photography.md).
 Use `npm run merch -- gallery --pilot` (or `--only <slug>`) for a separate resumable
 library of official Printful shots, including alternate views. Use inspected official
-photos as product references for the built-in ImageGen tool when stylish models or
+photos as product references for the selected native image provider when stylish models or
 lifestyle scenes are requested. Standardize core product galleries at six images: the official primary, two official
 alternate/detail views, and three square AI lifestyle scenes. Keep the official primary image and distinguish AI
 lifestyle images from provider mockups in the image ledger. Image creation or upload

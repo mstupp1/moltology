@@ -39,7 +39,7 @@ not a requirement to publish on every holiday.
 
 Seasonal influence can change the story's setting or imagery while the useful action,
 warm voice, recognizable opening, mascot identity and single appropriate CTA remain
-clear. Keep five-to-eight-slide carousels, quote-deck readability, built-in ImageGen
+clear. Keep five-to-eight-slide carousels, quote-deck readability, native image generation
 defaults and the ban on keyword-comment/DM prompts. News must stay source-grounded;
 release notes must describe actual shipped work. A seasonal reference never supplies
 a news claim, release, promotion or scarcity claim by itself.

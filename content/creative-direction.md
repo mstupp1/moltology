@@ -165,7 +165,7 @@ about a third. Sizes are CSS pixels on the 1x 1080-wide canvas the composite ren
   text layer that can auto-fit so the renderer can't shrink it below these minimums. The
   renderer warns when a layer can fall under them.
 - **Exact text goes through the renderer.** Headlines, lists, scripts and numbers are drawn
-  by the composite renderer. ImageGen may draw text that's part of the scene (a sticky note,
+  by the composite renderer. The image generator may draw text that's part of the scene (a sticky note,
   a sign), and that text is decoration, never the message. Check it for gibberish.
 - **One highlight per line.** One word in the accent colour, never a whole sentence.
 - **Safe zones.** Keep text out of the outer 5 percent on feed posts. The profile grid

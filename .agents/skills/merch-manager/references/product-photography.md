@@ -1,4 +1,4 @@
-# Official galleries and ImageGen lifestyle photos
+# Official galleries and generated lifestyle photos
 
 Use this workflow to expand existing products' imagery without recreating Printful
 products, changing print files or touching fulfillment settings.
@@ -30,7 +30,7 @@ products, changing print files or touching fulfillment settings.
 
 Every new store item also needs a dashboard-only transparent product image. For existing
 items, create one when requested. Use an inspected official primary product photo as the
-edit target with the built-in ImageGen tool and `transparent_background: true`. Remove
+edit target with the selected [native image provider](../../../../docs/assets-and-media.md#native-image-provider). Request native alpha if supported, or create a flat key plate for the [chroma-key workflow](../../chroma-key-studio/SKILL.md). Remove
 only the studio background and floor shadow, including enclosed background areas such as
 mug handle openings. Preserve opaque white ceramic, garment color, silhouette, perspective,
 printed artwork and lettering. Do not redraw branding or add new lighting or props.
@@ -40,9 +40,7 @@ transparent margins. Inspect the result beside the original and against the inte
 UI surface: no white rectangle, halo, missing product areas or altered artwork. Confirm real
 alpha transparency rather than a baked checkerboard. Treat these as edited promotional
 cutouts, not untouched provider photos or proof of physical print fidelity.
-If white-on-white extraction leaves specks or damages ceramic highlights, first use ImageGen
-to replace the background with a contrasting flat teal, inspect that intermediate, then
-request transparency from it. Reject dirty extractions instead of uploading them.
+If white-on-white extraction leaves specks or damages ceramic highlights, replace the background with a contrasting flat teal, inspect that intermediate, and extract the background from it. Reject dirty extractions instead of uploading them.
 
 Save PNGs under ignored `tmp/merch/dashboard/` and upload an explicit selected list through
 `npm run s3:upload -- <file.png> --key images/merch/dashboard/<date>/<slug>.png`.
@@ -62,12 +60,9 @@ typecheck, commit registry/skill/ledger changes, and report the final Git state.
 
 ## Styled people and lifestyle imagery
 
-Use the `imagegen` skill and built-in `image_gen.imagegen` by default. Do not route
-this through the older `--provider gemini` placeholder generator. If the user names
-a specific different image provider, follow that choice; never silently substitute.
+Use the shared [native image provider order](../../../../docs/assets-and-media.md#native-image-provider). The older `--provider gemini` route is for placeholder mockups.
 
-- Inspect local official photos with `view_image` before generation. Supply them
-  with `referenced_image_paths`, explicitly describing each reference's role and
+- Inspect local official photos with `view_image` before generation. Attach them to the generation request, explicitly describing each reference's role and
   which face/view should appear. The original print file may supplement but cannot
   replace the product reference for scale and placement.
 - Use one call per deliverable. The store's default is three model scenes per

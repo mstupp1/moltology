@@ -2,7 +2,7 @@
 name: avatar-textures
 description: >-
   Generate and add surface textures for the 3D characters (shell detail tile, marking masks): write
-  the Codex image briefs, generate on Luna, then pack and publish them with npm run avatar:textures.
+  image briefs, generate textures, then pack and publish them with npm run avatar:textures.
   Use for a new shell marking, a new shell surface, or redoing an existing texture.
 ---
 
@@ -18,9 +18,7 @@ has to tile cleanly. It never wraps a specific body part.
 
 ## Who does what
 
-- **Codex on Myles's Mac** generates the raw images through the Codex CLI on Luna at low effort, as AGENTS.md
-  ("Handing work to the Codex agent") says: one `codex exec` call per image, each told to copy its image to
-  `tmp/avatar-textures/inbox/<file>.png`. Square images come back at about 1254 px; the packing script resizes them.
+- Generate the raw images with the shared [native image provider order](../../../docs/assets-and-media.md#native-image-provider), one image per call. Stage them as PNG files in `tmp/avatar-textures/inbox/`. The packing script resizes square inputs.
 - **Claude** writes the brief, runs `npm run avatar:textures`, renders the before/after board and reviews.
 
 Raw images go to `tmp/avatar-textures/inbox/` (git-ignored). Only the packed output is committed.
@@ -47,7 +45,7 @@ It cannot fix lighting baked into the picture: reject any image with a visible l
 | `shell-detail-*.png` | height map | raised surface |
 | `marking-<name>-*.png` | marking mask | marking colour; black is the base shell |
 
-Codex makes **two variants** of each (`-a`, `-b`). Claude picks one when packing.
+Generate **two variants** of each (`-a`, `-b`). Claude picks one when packing.
 
 ### Shell detail (height map)
 

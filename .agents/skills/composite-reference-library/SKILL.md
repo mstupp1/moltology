@@ -71,7 +71,7 @@ npm run refs -- recreate <id> --guides   # with safe area and layer boxes drawn
 ```
 
 5. Look at `compare.jpg`. Fix the biggest structural gap and render again; two or three rounds is normal. Lint warnings print with each render.
-6. Background plates: if the reference relies on photography or 3D, generate a plate with ImageGen, save it beside the spec and reference it as `"./plate.png"` from `background.image` or an `image` layer. Local files are inlined at render time.
+6. Background plates: if the reference relies on photography or 3D, generate a plate using the [native image provider order](../../../docs/assets-and-media.md#native-image-provider), save it beside the spec and reference it as `"./plate.png"` from `background.image` or an `image` layer. Local files are inlined at render time.
 
 ## 4. Promote and polish
 

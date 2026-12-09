@@ -3,7 +3,7 @@ name: long-form-video-creator
 description: >-
   Write and produce long-form narrated Academy videos (5 to 10 minutes, 16:9) that also go on
   YouTube: one Synaptic Oracle narrator across every video, scenes of the 3D cast in their own
-  voices, Codex-painted stills and slides, real app screens, and code-driven motion graphics
+  voices, painted stills and slides, real app screens, and code-driven motion graphics
   (titles, charts, comparisons, diagrams, 3D) in Remotion. Use for any long-form, Academy
   lecture video, explainer video or YouTube video request, from script to final render.
 ---
@@ -46,17 +46,17 @@ A beat is one or two sentences and one picture. `speaker` is `narrator` (the Ora
 
 | Kind | Fields | Made by | Use for |
 | --- | --- | --- | --- |
-| `scene` | `art` (a name in the episode's `art` map), `type`, optional `camera` | Codex paintings in layers, moved through by a 3D camera (`video/scene/`) | **The default for narration.** Every idea, list, number, quote and title. Most of the video |
+| `scene` | `art` (a name in the episode's `art` map), `type`, optional `camera` | Painted layers, moved through by a 3D camera (`video/scene/`) | **The default for narration.** Every idea, list, number, quote and title. Most of the video |
 | `character` | `set`, `cast`, `shot`, `move`, `focus`, `pose`, `look`, `acting`, `react`, `note` | `anim:create` at 1920x1080, lip-synced | The cold open, dialogue, reactions, the ending. The highest-value beats: about a quarter to a half of the video |
 | `motion` | `component`, `props` | Remotion components in `video/motion/` | Only what a painting can't do: the 3D molt with the real cast, a live chart from data, the end card |
-| `still` | `image` (under `media/`), `prompt` | Codex, Luna at low effort | Moods and places: a desk at night, a gathering. A whole slide can be a still when it's only text and art |
+| `still` | `image` (under `media/`), `prompt` | Generated still | Moods and places: a desk at night, a gathering. A whole slide can be a still when it's only text and art |
 | `screen` | `capture` (file in `media/screens/`) | The real app, from `mockup-capture` or a recording | Showing a feature the line names |
 
 Character beats in a row on the same set with the same cast render as one clip, so the cut between speakers is seamless and the voices keep their turn gaps. Narrator lines inside such a run are voiced by the Oracle over the cast.
 
-### Scenes: Codex art first
+### Scene artwork
 
-The look is a motion designer's 2.5D work, not code drawings. Each scene is a Codex painting cut into layers, set at depths in 3D space; the camera pushes, drifts, rises or descends through them with depth of field, kinetic type lands on the spoken words, and a finishing pass adds light leaks, shafts, a vignette and film grain. Scenes cut in with a push-through or a whip (`Entrance` in `video/Episode.tsx`).
+The look is a motion designer's 2.5D work, not code drawings. Each scene is a painting cut into layers, set at depths in 3D space; the camera pushes, drifts, rises or descends through them with depth of field, kinetic type lands on the spoken words, and a finishing pass adds light leaks, shafts, a vignette and film grain. Scenes cut in with a push-through or a whip (`Entrance` in `video/Episode.tsx`).
 
 The episode's `art` map names each scene once, so beats can reuse it with different type:
 
@@ -75,7 +75,7 @@ The episode's `art` map names each scene once, so beats can reuse it with differ
 - **`shade`:** darkens the left of the frame under the type. Paint every background with a calm, darker left third so type has a home.
 - **Type styles** (`video/scene/type.tsx`): `title`, `kicker` (with an optional `source`), `statement` (words land as spoken), `chapter-move` (giant outline numeral), `list`, `split` (one side struck through), `quote`, `meter`, `timer`, `depth-readings`. Type is Space Grotesk 500 for words that matter, Inter for labels, sentence case, cyan as the only signal colour, revealed through masks, never a plain fade.
 
-**Style frames first.** Before painting a whole episode, make three style frames (`npx remotion still SceneStill out.png --frame=<n> --public-dir=<folder with art/ and fonts/> --props=<spec, line, seconds json>`) and a short motion test (`npx remotion render SceneStill …`). Get the person's OK on the look, then paint the rest in one Codex brief.
+**Style frames first.** Before painting a whole episode, make three style frames (`npx remotion still SceneStill out.png --frame=<n> --public-dir=<folder with art/ and fonts/> --props=<spec, line, seconds json>`) and a short motion test (`npx remotion render SceneStill …`). Get the person's OK on the look, then paint the rest in one art brief.
 
 ### Motion components
 
@@ -98,11 +98,7 @@ A new graphic is a component in `video/motion/`, registered in `MOTION` in `vide
 
 ## 3. Art
 
-Images go to Codex on Luna at low effort (medium only when it must pick between references or compose a shot). Write one brief with every prompt and exact save path, then run it in the background:
-
-```bash
-codex exec --skip-git-repo-check -s workspace-write -m gpt-6-luna -c model_reasoning_effort=low "$(cat brief.txt)" </dev/null
-```
+Follow the shared [native image provider order](../../../docs/assets-and-media.md#native-image-provider). Write one brief with the prompts, references and expected staged filenames.
 
 Each prompt starts from the set art style in `content/animation/sets/art.json`. Files go in `content/academy/videos/<slug>/media/` (git-ignored; the Academy ingest uploads finished media):
 
@@ -111,7 +107,7 @@ Each prompt starts from the set art style in `content/animation/sets/art.json`. 
 - `stills/<name>.png`: the still beats, from their `prompt`.
 - `screens/<capture>.png`: app captures. The marketing previews (`/images/marketing/<id>_desktop_preview.webp`) are a fine first pass; record the real feature when the line is about a specific moment.
 
-Codex returns about 1672x941 for 16:9; the render scales to fit. Look at every image before using it: no characters, text or clutter where the cast will stand.
+The render scales the staged files to fit. Inspect each plate for framing and a clear area where the cast will stand.
 
 ## 4. Voice, render and check
 

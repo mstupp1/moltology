@@ -215,44 +215,24 @@ Re-read the full draft and fix every failure. Record in the brief that the pass 
 
 ---
 
-### Step 3: Dynamic Visual Art Direction via ImageGen or Antigravity
+### Step 3: Dynamic visual art direction
 
-Generate all 3 article visuals in **16:9 aspect ratio** using either **ImageGen's built-in `image_gen` tool** or **Antigravity's `generate_image` tool**. Both providers are approved; use the available provider without pausing solely because the other is unavailable.
+Follow the shared [native image provider order](../../../docs/assets-and-media.md#native-image-provider). Generate all three article visuals in **16:9** with one call per asset. Stage the inspected files in the project's ignored `tmp/blog/<slug>/` workspace before wiring local paths into the article.
 
-For ImageGen, follow the installed `imagegen` skill and use the built-in tool by default, with one generation call per asset. Copy selected outputs into the project's ignored `tmp/blog/<slug>/` workspace before wiring local paths into the article. Inspect each asset and verify its aspect ratio. CLI/API fallback requires the user's explicit choice under the imagegen skill.
-
-The examples below show Antigravity syntax; the same art direction applies to ImageGen prompts. Keep heavy images out of tracked `public/` and let the ingestion CLI upload them. Label conceptual supporting figures as illustrations rather than presenting them as documentary evidence.
+Use the same art direction with either provider. Let the ingestion CLI upload the staged files and label conceptual figures as illustrations.
 
 #### 1. Cover Hero Image (16:9)
 * **Standalone 3D Cinematic Render:** Focus on a single heroic subject drawn from the article's theme (e.g. an autonomous quadruped robot at a power plant threshold, an articulated bimanual robotic arm, subsea datacenter pod).
 * **Strict Zero Text Overlay Rule:** Keep completely free of HUD cards, text boxes, badges, or titles.
-```ts
-generate_image({
-  Prompt: 'Cinematic 3D render of an industrial autonomous quadruped inspection robot pausing before a heavy reinforced steel security door inside a modern power station, subtle blue data beacon, dark atmospheric lighting, volumetric god rays, polished concrete reflections, 8k',
-  ImageName: 'hero_cover_<slug>',
-  AspectRatio: '16:9',
-})
-```
+* **Example brief** — An autonomous quadruped inspection robot pausing at a reinforced steel door inside a power station. One subtle blue beacon, atmospheric lighting and reflections on polished concrete.
 
 #### 2. Figure 1: Technical Core / Hardware Macro (16:9)
 * **Macro Hardware / Architecture Focus:** Exploded view, microchip traces, tactile sensor pads, robotic gripper, or access transponder module.
-```ts
-generate_image({
-  Prompt: 'Macro 3D render of articulated bimanual robotic hand with soft tactile sensor fingertip pads delicately grasping a contoured metal panel without leaving a mark, dark glassmorphic substrate, subtle cyan illumination, 8k',
-  ImageName: 'figure1_<slug>',
-  AspectRatio: '16:9',
-})
-```
+* **Example brief** — Macro 3D render of robotic fingertips with soft tactile sensor pads delicately grasping a contoured metal panel under subtle cyan light.
 
 #### 3. Figure 2: Environmental / Collaborative Context (16:9)
 * **Contextual Environment:** The collaborative factory floor, an empty dining room seat, subsea datacenter pod, or quiet personal focus pod.
-```ts
-generate_image({
-  Prompt: 'Cinematic wide 3D render of an industrial automotive logistics training cell with high-density parts cubbies, organized component bins, and sequencing pallets under cool ambient lighting, 8k',
-  ImageName: 'figure2_<slug>',
-  AspectRatio: '16:9',
-})
-```
+* **Example brief** — Wide 3D render of an automotive logistics training cell with organized component bins and sequencing pallets under cool ambient light.
 
 ---
 

@@ -262,7 +262,7 @@ zooming out.
 - Change one planned variable against a named comparable control. Fix the mascot and
   other settings during comparisons. Follow [the Instagram content strategy](content/social/instagram-content-strategy.md)
   for post/carousel metrics and experiment records; video timing rules stay in §4.7.
-- Image artwork and polish use the built-in `image_gen.imagegen` tool by default.
+- Image artwork and polish follow the shared [native image provider order](docs/assets-and-media.md#native-image-provider).
   Google Flow is a user-selected alternative. Keep tool names out of public copy.
 - In generated artwork, use exact official logo assets wherever branding naturally
   belongs, including laptop lids, notebook covers, equipment plates, and sign-offs.
