@@ -10,7 +10,6 @@ export interface HeaderBrandProps {
   isCollapsed?: boolean
   onClick?: () => void
   className?: string
-  collapsedEmblemClassName?: string
   /** lg: the public site header (20px phone, 26px from 1024px). */
   logoSize?: 'sm' | 'md' | 'lg'
   badge?: React.ReactNode
@@ -22,7 +21,6 @@ export const HeaderBrand: React.FC<HeaderBrandProps> = ({
   isCollapsed = false,
   onClick,
   className = '',
-  collapsedEmblemClassName,
   logoSize = 'md',
   badge,
 }) => {
@@ -35,11 +33,10 @@ export const HeaderBrand: React.FC<HeaderBrandProps> = ({
   const titleSizeClasses =
     logoSize === 'sm' ? 'text-base' : logoSize === 'lg' ? 'text-[20px] lg:text-[26px]' : 'text-lg sm:text-[22px]'
   const isTagline = subtext === BRAND_TAGLINE
-  const emblemSize = (isCollapsed && collapsedEmblemClassName) || sizeClasses
   const brandContent = (
     <>
       {/* Emblem Logo */}
-      <div className={`${emblemSize} flex items-center justify-center shrink-0`}>
+      <div className={`${sizeClasses} flex items-center justify-center shrink-0`}>
         <BrandIcon className="w-full h-full shrink-0" />
       </div>
 

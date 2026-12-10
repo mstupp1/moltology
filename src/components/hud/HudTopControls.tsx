@@ -116,7 +116,7 @@ export function HudTopControls({
           title="Moltology home"
           className={`size-[44px] shrink-0 inline-flex items-center justify-center rounded-full hover:bg-surface-2 transition-colors active:scale-95 ${focusRing}`}
         >
-          <BrandIcon className="size-[var(--top-bar-emblem-size)]" />
+          <BrandIcon className="size-9" />
         </button>
       )}
       <div className={`flex items-center gap-0.5 shrink-0 ${isPhone ? '-mr-1.5' : ''}`}>

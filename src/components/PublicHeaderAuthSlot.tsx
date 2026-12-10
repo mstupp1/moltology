@@ -17,7 +17,6 @@ import { usePendingFriendRequests } from '@/hooks/usePendingFriendRequests'
 import { parseLobsterAvatarConfig } from '@/lib/lobster-avatar'
 import { getEffectiveRole } from '@/lib/permissions'
 import { resolveMemberPublicName } from '@/lib/member-handle'
-import { PUBLIC_PHONE_PILL } from '@/components/public-header-pill'
 
 export interface PublicHeaderAuthSlotProps {
   /** desktop: right of the tab bar. bar: the phone top bar. menu: the foot of the phone menu. */
@@ -25,12 +24,14 @@ export interface PublicHeaderAuthSlotProps {
   onNavigate: (path: string) => void
   onOpenAuth?: (mode: 'login' | 'signup') => void
   onMobileClose?: () => void
-  /** The menu toggle, placed inside the phone pill (bar layout only). */
+  /** The menu toggle for the phone header. */
   menuButton?: React.ReactNode
 }
 
 const focusRing =
   'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow'
+const desktopActionPill =
+  'flex items-center h-11 px-0.5 shrink-0 rounded-full bg-surface-2/50 border border-line-subtle'
 
 
 /**
@@ -79,18 +80,16 @@ export function PublicHeaderAuthSlot({
     const ring = XP_RING_GEOMETRY
     return (
       <div className="flex items-center gap-1.5 shrink-0 -mr-1.5">
-        <div className={PUBLIC_PHONE_PILL}>
-          {!user && !isPending && (
-            <button
-              type="button"
-              onClick={() => onOpenAuth?.('signup')}
-              className={`h-9 px-3.5 mx-0.5 inline-flex items-center rounded-full bg-cyan-glow text-abyss text-sm font-semibold hover:bg-cyan-hover transition-colors active:scale-95 ${focusRing}`}
-            >
-              Join
-            </button>
-          )}
-          {menuButton}
-        </div>
+        {!user && !isPending && (
+          <button
+            type="button"
+            onClick={() => onOpenAuth?.('signup')}
+            className={`h-9 px-3.5 inline-flex items-center rounded-full bg-cyan-glow text-abyss text-sm font-semibold hover:bg-cyan-hover transition-colors active:scale-95 ${focusRing}`}
+          >
+            Join
+          </button>
+        )}
+        {menuButton}
         {isPending ? (
           <span
             className="flex items-center justify-center shrink-0"
@@ -119,7 +118,7 @@ export function PublicHeaderAuthSlot({
     if (user) {
       return (
         <div className="flex items-center gap-2">
-          <div className={PUBLIC_PHONE_PILL}>
+          <div className={desktopActionPill}>
             <button
               onClick={() => onNavigate('/dashboard')}
               className={`h-9 px-4 rounded-full text-sm font-grotesk font-semibold text-ink-body hover:text-ink hover:bg-surface-2 transition-colors ${focusRing}`}
@@ -149,7 +148,7 @@ export function PublicHeaderAuthSlot({
     }
 
     return (
-      <div className={PUBLIC_PHONE_PILL}>
+      <div className={desktopActionPill}>
         <button
           onClick={() => onOpenAuth?.('login')}
           className={`h-9 px-4 rounded-full text-sm font-grotesk font-semibold text-ink-body hover:text-ink hover:bg-surface-2 transition-colors ${focusRing}`}
