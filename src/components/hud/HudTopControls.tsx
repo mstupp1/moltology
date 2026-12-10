@@ -4,12 +4,9 @@ import { BrandIcon } from '@/components/ui/BrandMark'
 import { HudGhostSkeleton } from '@/components/ui/HudGhostLoader'
 import { type UserAvatarMenuProps } from '../UserAvatarMenu'
 import { AccountHub } from './AccountHub'
-import { xpRingGeometry } from './XpRing'
+import { XP_RING_GEOMETRY } from './XpRing'
 import { HUDTaskBar } from './HUDTaskBar'
 import { NotificationsBell } from './NotificationsBell'
-
-/** Solid pill shared by the phone top bar and the desktop top-right controls (no see-through). */
-export const HUD_GLASS_PILL = 'rounded-full bg-surface-1 border border-line-subtle shadow-menu'
 
 const focusRing =
   'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow'
@@ -31,9 +28,8 @@ function openSearch() {
 }
 
 /**
- * Search, notifications, today's tasks and the account menu as one floating pill.
- * Phone: a slim solid bar with the emblem on the left (it goes to the public home page)
- * and a faint pill on the right. Desktop: a glass pill in the top-right of the workspace.
+ * Search, notifications and account controls share the same order on desktop and phone.
+ * The phone bar also links back to the public homepage through the emblem.
  */
 export function HudTopControls({
   variant,
@@ -45,7 +41,7 @@ export function HudTopControls({
   onNavigate,
   onSignUp,
 }: HudTopControlsProps) {
-  const ring = xpRingGeometry(variant)
+  const ring = XP_RING_GEOMETRY
   // Members: one portrait medallion (XP ring + today's task notches) that opens account and tasks.
   // Guests: today's tasks keep their own button next to Sign up.
   const account = isSessionPending ? (
@@ -78,8 +74,7 @@ export function HudTopControls({
     </button>
   )
 
-  // The portrait medallion sits beside the pill as its own piece, on a solid disc like the pill,
-  // so the page never shows through its rings.
+  // The medallion has a solid disc so page content stays clear of the portrait's rings.
   const medallion = Boolean(user) || isSessionPending
   const medallionLayer = medallion ? (
     <span
@@ -97,9 +92,9 @@ export function HudTopControls({
         onClick={openSearch}
         aria-label="Search"
         title="Search pages and members"
-        className={`w-11 h-11 -my-1 inline-flex items-center justify-center rounded-full text-ink-muted hover:text-ink hover:bg-surface-2 transition-colors active:scale-95 shrink-0 ${focusRing}`}
+        className={`size-[44px] inline-flex items-center justify-center rounded-full text-ink-muted hover:text-ink hover:bg-surface-2 transition-colors active:scale-95 shrink-0 ${focusRing}`}
       >
-        <Search className="w-5 h-5" aria-hidden="true" />
+        <Search size={18} aria-hidden="true" />
       </button>
       <NotificationsBell variant="header" />
       {!user && !isSessionPending && <HUDTaskBar variant="header" />}
@@ -107,34 +102,25 @@ export function HudTopControls({
     </>
   )
 
-  if (variant === 'desktop') {
-    return (
-      <div data-testid="top-controls" className="flex items-center gap-2 font-sans">
-        <div className={`${HUD_GLASS_PILL} flex items-center h-14 px-1`}>
-          {controls}
-        </div>
-        {medallionLayer}
-      </div>
-    )
-  }
-
+  const isPhone = variant === 'phone'
   return (
-    <div data-testid="top-controls" className="flex items-center justify-between gap-2 w-full min-w-0 font-sans">
-      <button
-        type="button"
-        onClick={() => onNavigate('/')}
-        aria-label="Moltology home"
-        title="Moltology home"
-        className={`w-11 h-11 shrink-0 inline-flex items-center justify-center rounded-full hover:bg-surface-2 transition-colors active:scale-95 ${focusRing}`}
-      >
-        {/* Same 36px emblem, same 16px edge as the public site header */}
-        <BrandIcon className="w-9 h-9" />
-      </button>
-      {/* A faint, low pill: echoes the desktop pill without the glass bulk */}
-      <div className="flex items-center gap-1.5 shrink-0 -mr-1.5">
-        <div className="flex items-center h-11 px-0.5 shrink-0 rounded-full bg-surface-2 border border-line-subtle">
-          {controls}
-        </div>
+    <div
+      data-testid="top-controls"
+      className={`flex items-center font-sans ${isPhone ? 'justify-between gap-2 w-full min-w-0' : ''}`}
+    >
+      {isPhone && (
+        <button
+          type="button"
+          onClick={() => onNavigate('/')}
+          aria-label="Moltology home"
+          title="Moltology home"
+          className={`size-[44px] shrink-0 inline-flex items-center justify-center rounded-full hover:bg-surface-2 transition-colors active:scale-95 ${focusRing}`}
+        >
+          <BrandIcon className="size-[var(--top-bar-emblem-size)]" />
+        </button>
+      )}
+      <div className={`flex items-center gap-0.5 shrink-0 ${isPhone ? '-mr-1.5' : ''}`}>
+        {controls}
         {medallionLayer}
       </div>
     </div>

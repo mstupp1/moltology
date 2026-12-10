@@ -1,6 +1,11 @@
-/* Phone bottom bar height; the More sheet (portalled to body) stops above it. */
+/* The phone More sheet stops above the bottom bar. */
 :root {
   --hud-tabbar-height: 3.5rem;
+}
+
+.hud-rail-label {
+  font-size: 11px;
+  line-height: 1.2;
 }
 
 /* Horizontal Stock Ticker Marquee Animation */
@@ -223,25 +228,16 @@ input[type="range"].dial-range:focus-visible {
     --hud-band-card-pad: 0px;
   }
 }
-/* Height of a band's title row on desktop: 4.5rem, twice the 2.25rem row content, so the title
-   and actions sit at its middle with a quarter above and below. The floating pill
-   (3.5rem bar, 74px avatar) is centred on it with room to spare (HudLayout). */
+/* Desktop title bands keep their content centred underneath the workspace top bar. */
 @media (min-width: 768px) {
   :root {
     --hud-band-h: 4.5rem;
   }
-}
-@media (min-width: 768px) {
-  /* The floating pill is centred on the band's title row, so the title, actions and pill
-     share one centre line on every page. Content on a page without a band starts under it. */
   [data-hud-page-panel] {
     --hud-band-x: 24px;
     --hud-band-row: 2.25rem;
     /* (title row height - band bottom border - row) / 2 */
     --hud-band-pad: calc((var(--hud-band-h) - 1px - var(--hud-band-row)) / 2);
-    --hud-band-top: calc(var(--hud-band-h) + 0.75rem);
-  }
-  [data-hud-page-panel][data-hud-main-only] {
     --hud-band-top: 1.5rem;
   }
 }
@@ -294,13 +290,7 @@ input[type="range"].dial-range:focus-visible {
     padding-bottom: 0.625rem;
   }
 }
-/* Room for the floating search pill at the end of a band's title row (desktop only). */
-.hud-pill-clear {
-  display: none;
-}
 @media (min-width: 768px) {
-  /* The search pill floats over the panel's top-right corner, so the title row sits level
-     with it, in the strip the panel keeps for it, and stops short of it. */
   .hud-title-band {
     padding-top: var(--hud-band-pad);
     padding-bottom: var(--hud-band-pad);
@@ -315,24 +305,10 @@ input[type="range"].dial-range:focus-visible {
   .hud-title-band-top {
     padding-top: var(--hud-band-pad);
   }
-  /* Every item in a title row fits the one row height, so rows never grow past the pill. */
   .hud-band-title {
     display: flex;
     align-items: center;
     min-height: var(--hud-band-row);
-  }
-  .hud-pill-clear {
-    display: block;
-    flex-shrink: 0;
-    /* Only as wide as the pill reaches into the panel (usePillClearance); 220px before it measures. */
-    width: var(--hud-pill-clear, 220px);
-    margin-left: -0.5rem;
-  }
-  [data-pill-clear='none'] .hud-pill-clear {
-    display: none;
-  }
-  [data-hud-page-panel]:not([data-hud-main-only]) .hud-band-with-pill-space {
-    padding-right: calc(var(--hud-band-inset, 1rem) + var(--hud-pill-clear, 220px));
   }
 }
 /* A page that opens with its own hero instead of a band (such as another member's profile):

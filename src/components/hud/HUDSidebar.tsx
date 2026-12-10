@@ -109,9 +109,6 @@ export const HUDSidebar: React.FC<HUDSidebarProps> = ({
   const [isMobileClosing, setIsMobileClosing] = useState(false)
   const [isMobileVisible, setIsMobileVisible] = useState(false)
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false)
-  // Desktop is always the compact rail; search, notifications, tasks and the
-  // account menu live in the floating top-right pill (HudTopControls).
-  const isCollapsed = true
   const [isMounted, setIsMounted] = useState(false)
   const isDesktop = useDesktopViewport()
   const [topControlsSlot, setTopControlsSlot] = useState<HTMLElement | null>(null)
@@ -121,11 +118,11 @@ export const HUDSidebar: React.FC<HUDSidebarProps> = ({
     setIsMounted(true)
   }, [])
 
-  // The desktop pill renders into a slot HudLayout keeps at the top of the workspace.
+  // The workspace top bar is absent on the fullscreen Oracle route.
   useEffect(() => {
     if (!isDesktop) return
     setTopControlsSlot(document.getElementById('hud-top-controls-slot'))
-  }, [isDesktop])
+  }, [isDesktop, isOracleFullscreen])
 
   const cancelMobileTransition = () => {
     if (mobileCloseTimer.current) clearTimeout(mobileCloseTimer.current)
@@ -342,7 +339,7 @@ export const HUDSidebar: React.FC<HUDSidebarProps> = ({
           (item.path !== '/' && effectiveRoute.startsWith(item.path))
       )
 
-      if (!isMobile && isCollapsed) {
+      if (!isMobile) {
         return (
           <div key={group.id} className={groupIdx > 0 ? 'border-t border-line-subtle pt-1' : ''}>
             {group.items.map((item) => {
@@ -351,6 +348,8 @@ export const HUDSidebar: React.FC<HUDSidebarProps> = ({
                 effectiveRoute === item.path ||
                 (item.path !== '/' && effectiveRoute.startsWith(item.path))
               const hidden = computeNavItemHidden(item, user, userRole)
+              const needsAccount = !isSessionPending && !user?.id && GUEST_LOCKED_PATHS.has(item.path)
+              const label = hidden ? `${item.label} · Hidden` : item.label
 
               return (
                 <button
@@ -359,14 +358,10 @@ export const HUDSidebar: React.FC<HUDSidebarProps> = ({
                   onMouseEnter={() => handlePrefetch(item.path)}
                   onFocus={() => handlePrefetch(item.path)}
                   data-hidden={hidden ? 'true' : undefined}
-                  title={
-                    hidden
-                      ? 'Hidden page'
-                      : !isSessionPending && !user?.id && GUEST_LOCKED_PATHS.has(item.path)
-                        ? 'Needs an account'
-                        : undefined
-                  }
-                  className={`w-full text-left relative flex flex-col items-center justify-center py-2 px-1 gap-1 transition-colors duration-150 group/navitem cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cyan-glow ${
+                  aria-label={label}
+                  aria-current={isActive ? 'page' : undefined}
+                  title={needsAccount ? `${label} · Needs an account` : label}
+                  className={`w-full min-h-12 relative flex flex-col items-center justify-center gap-1 px-0.5 transition-colors duration-150 group/navitem cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cyan-glow ${
                     isActive
                       ? 'bg-surface-2'
                       : 'bg-transparent hover:bg-surface-2'
@@ -380,52 +375,31 @@ export const HUDSidebar: React.FC<HUDSidebarProps> = ({
 
                   <span className="relative inline-flex">
                     <Icon
-                      className={`w-4 h-4 shrink-0 ${hidden ? 'opacity-40' : ''} ${
+                      aria-hidden
+                      className={`size-[20px] shrink-0 ${hidden ? 'opacity-40' : ''} ${
                         isActive
                           ? 'text-cyan-glow'
                           : 'text-ink-muted group-hover/navitem:text-ink transition-colors duration-150'
                       }`}
                     />
-                    {!isSessionPending && !user?.id && GUEST_LOCKED_PATHS.has(item.path) && (
+                    {needsAccount && (
                       <Lock
                         data-testid="guest-lock-icon"
                         aria-hidden
                         className="absolute -top-1 -right-2 w-2.5 h-2.5 text-crimson-text/80"
                       />
                     )}
-                  </span>
-
-
-                  <span
-                    className={`inline-flex items-center justify-center gap-0.5 text-2xs font-sans font-semibold tracking-normal leading-none text-center max-w-full transition-colors duration-150 ${
-                      isActive
-                        ? 'text-ink'
-                        : 'text-ink-muted group-hover/navitem:text-ink'
-                    }`}
-                  >
-                    <span className={`truncate ${hidden ? 'opacity-40' : ''}`}>
-                      {item.shortLabel || item.label}
-                    </span>
                     {hidden && (
                       <EyeOff
                         data-testid="hidden-page-icon"
                         aria-hidden
-                        className="w-2.5 h-2.5 shrink-0 text-ink-muted"
+                        className="absolute -top-1 -left-2 w-2.5 h-2.5 text-ink-muted"
                       />
                     )}
                   </span>
-                  {hidden && <span className="sr-only">Hidden</span>}
-
-                  {/* Clean Floating Tooltip */}
-                  <div aria-hidden className="absolute left-full ml-3 top-1/2 -translate-y-1/2 z-50 pointer-events-none opacity-0 group-hover/navitem:opacity-100 transition-opacity duration-150">
-                    <div className="rounded-control bg-surface-1 border border-line text-ink px-2.5 py-1.5 text-xs font-sans font-semibold shadow-menu whitespace-nowrap flex items-center gap-2">
-                      <span className="w-1.5 h-1.5 rounded-full bg-cyan-glow" />
-                      <span className="">
-                        {item.label}
-                        {hidden ? ' · Hidden' : ''}
-                      </span>
-                    </div>
-                  </div>
+                  <span className={`hud-rail-label text-center ${isActive ? 'text-ink' : 'text-ink-muted group-hover/navitem:text-ink'}`}>
+                    {item.shortLabel || item.label}
+                  </span>
                 </button>
               )
             })}
@@ -551,7 +525,6 @@ export const HUDSidebar: React.FC<HUDSidebarProps> = ({
 
   useModalPanelFocus(isMobileOpen && !isMobileClosing && isMounted, mobileDialogRef, mobileTriggerRef)
 
-  const desktopContentAnimation = ''
   const isMobileHeaderOpen = isMobileOpen && !isMobileClosing
   const allNavItems = visibleNavGroups.flatMap((group) => group.items)
   const mobileTabs = MOBILE_TAB_IDS.map((id) => allNavItems.find((item) => item.id === id))
@@ -588,14 +561,12 @@ export const HUDSidebar: React.FC<HUDSidebarProps> = ({
       {/* Main Desktop Sidebar Container / Mobile Trigger Bar */}
       <aside
         suppressHydrationWarning
-        className={`w-full ${
-          isCollapsed ? 'md:w-20' : 'md:w-56'
-        } h-auto md:h-full md:min-h-0 md:max-h-full md:bg-surface-1 border-b-0 md:border-r border-line-subtle flex flex-col select-none relative z-40 md:z-50 shrink-0 md:shadow-2xl group/sidebar overflow-visible`}
+        className="w-full md:w-[68px] h-auto md:h-full md:min-h-0 md:max-h-full md:bg-surface-1 border-b-0 md:border-r border-line-subtle flex flex-col select-none relative z-40 md:z-50 shrink-0 md:shadow-2xl group/sidebar overflow-visible"
       >
-        {/* Phone top bar: emblem, then a pill with search, bell, today's ring and avatar; pages live in the bottom bar */}
+        {/* Phone top bar: emblem and account controls, with page navigation in the bottom bar. */}
         <div
           data-phone-top-bar
-          className={`${isOracleFullscreen ? 'hidden' : 'flex'} md:hidden items-center px-3 h-14 bg-surface-1 border-b border-line-subtle relative z-50 shrink-0`}
+          className={`${isOracleFullscreen ? 'hidden' : 'flex'} md:hidden items-center px-3 h-[var(--top-bar-height)] bg-surface-1 border-b border-line-subtle relative z-50 shrink-0`}
         >
           {!isDesktop && !isOracleFullscreen && (
             <HudTopControls
@@ -611,7 +582,7 @@ export const HUDSidebar: React.FC<HUDSidebarProps> = ({
           )}
         </div>
 
-        {/* Desktop: the same controls as one floating pill at the top-right of the workspace */}
+        {/* Desktop renders the same controls in the workspace top bar. */}
         {isMounted &&
           isDesktop &&
           !isOracleFullscreen &&
@@ -632,36 +603,31 @@ export const HUDSidebar: React.FC<HUDSidebarProps> = ({
 
         {/* Desktop Header Logo */}
         <div
-          className={`hidden md:flex items-center shrink-0 relative group/brand border-b border-line-subtle h-16 overflow-visible ${
-            desktopContentAnimation
-          } ${
-            isCollapsed ? 'w-20 justify-center px-2' : 'w-56 justify-start px-3'
-          }`}
+          className="hidden md:flex items-center justify-center shrink-0 relative group/brand border-b border-line-subtle h-[var(--top-bar-height)] overflow-visible"
         >
           <HeaderBrand
-            logoSize="lg"
-            isCollapsed={isCollapsed}
+            logoSize="sm"
+            collapsedEmblemClassName="size-[var(--top-bar-emblem-size)]"
+            className="size-[44px] justify-center"
+            isCollapsed
             onClick={() => handleNavClick('/')}
           />
 
-          {/* Brand Tooltip when collapsed */}
-          {isCollapsed && (
-            <div aria-hidden className="absolute left-full ml-4 top-1/2 -translate-y-1/2 z-[200] pointer-events-none opacity-0 group-hover/brand:opacity-100 transition-all duration-200">
-              <div className="rounded-control bg-surface-1 border border-line text-ink px-2.5 py-1 text-xs font-sans font-semibold shadow-menu whitespace-nowrap">
-                <span className="text-cyan-glow">Moltology home</span>
-              </div>
+          <div aria-hidden className="absolute left-full ml-4 top-1/2 -translate-y-1/2 z-[200] pointer-events-none opacity-0 group-hover/brand:opacity-100 transition-all duration-200">
+            <div className="rounded-control bg-surface-1 border border-line text-ink px-2.5 py-1 text-xs font-sans font-semibold shadow-menu whitespace-nowrap">
+              <span className="text-cyan-glow">Moltology home</span>
             </div>
-          )}
+          </div>
         </div>
 
         {/* Desktop Sidebar Navigation Container */}
-        <div className={`hidden md:flex flex-1 flex-col justify-between space-y-0 overflow-visible min-h-0 shrink-0 ${desktopContentAnimation} ${isCollapsed ? 'w-20' : 'w-56'}`}>
+        <div className="hidden md:flex w-full flex-1 flex-col justify-between space-y-0 overflow-visible min-h-0 shrink-0">
           {/* Desktop Navigation Items List */}
           <nav className="flex-1 divide-y divide-line-subtle bg-surface-1 overflow-y-auto overflow-x-hidden min-h-0 overscroll-y-contain">
             {renderNavGroupContent(false)}
           </nav>
 
-          {/* Desktop Bottom Controls: Admin and Help & Support (account lives in the top-right pill) */}
+          {/* Desktop secondary navigation. */}
           <div className="mt-auto shrink-0 border-t border-line-subtle divide-y divide-line-subtle bg-surface-1 relative z-40 overflow-visible">
             {/* Desktop Bottom Controls: Admin and Help & Support */}
               <div className="flex flex-col divide-y divide-line-subtle relative overflow-visible">
@@ -679,7 +645,7 @@ export const HUDSidebar: React.FC<HUDSidebarProps> = ({
                       onMouseEnter={() => handlePrefetch('/admin')}
                       onFocus={() => handlePrefetch('/admin')}
                       aria-label="Admin"
-                      className="w-full text-left relative flex flex-col items-center justify-center py-2 px-1 gap-1 transition-colors duration-150 group/admin cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cyan-glow"
+                      className="w-full min-h-12 text-left relative flex flex-col items-center justify-center px-0.5 gap-1 transition-colors duration-150 group/admin cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cyan-glow"
                     >
                       {isAdminActive && (
                         <div className="absolute left-0 top-0 bottom-0 w-[2px] bg-cyan-glow" />
@@ -694,7 +660,7 @@ export const HUDSidebar: React.FC<HUDSidebarProps> = ({
                       />
 
                       <span
-                        className={`text-2xs font-medium leading-none text-center truncate max-w-full transition-colors duration-150 ${
+                        className={`hud-rail-label text-center truncate max-w-full transition-colors duration-150 ${
                           isAdminActive
                             ? 'text-cyan-glow'
                             : 'text-ink-muted group-hover/admin:text-ink'
@@ -716,11 +682,11 @@ export const HUDSidebar: React.FC<HUDSidebarProps> = ({
                       onFocus={() => handlePrefetch('/max')}
                       aria-label="Go Oracle MAX"
                       title="Go Oracle MAX"
-                      className="w-full relative flex flex-col items-center justify-center py-2 px-1 gap-1 transition-colors duration-150 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cyan-glow"
+                      className="w-full min-h-12 relative flex flex-col items-center justify-center px-0.5 gap-1 transition-colors duration-150 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cyan-glow"
                     >
                       {effectiveRoute === '/max' && <div className="absolute left-0 top-0 bottom-0 w-[2px] bg-cyan-glow" />}
                       <Sparkles className="w-4 h-4 shrink-0 text-cyan-glow" />
-                      <span className="text-2xs font-medium leading-none text-center text-cyan-glow">MAX</span>
+                      <span className="hud-rail-label text-center text-cyan-glow">MAX</span>
                     </button>
                   </div>
                 )}
@@ -737,7 +703,7 @@ export const HUDSidebar: React.FC<HUDSidebarProps> = ({
                     onClick={() => handleNavClick('/support')}
                     onMouseEnter={() => handlePrefetch('/support')}
                     onFocus={() => handlePrefetch('/support')}
-                    className="w-full text-left relative flex flex-col items-center justify-center py-2 px-1 gap-1 transition-colors duration-150 group/help cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cyan-glow"
+                    className="w-full min-h-12 text-left relative flex flex-col items-center justify-center px-0.5 gap-1 transition-colors duration-150 group/help cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cyan-glow"
                   >
                     {currentRoute === '/support' && (
                       <div className="absolute left-0 top-0 bottom-0 w-[2px] bg-cyan-glow" />
@@ -752,7 +718,7 @@ export const HUDSidebar: React.FC<HUDSidebarProps> = ({
                     />
 
                     <span
-                      className={`text-2xs font-medium leading-none text-center truncate max-w-full transition-colors duration-150 ${
+                      className={`hud-rail-label text-center truncate max-w-full transition-colors duration-150 ${
                         currentRoute === '/support'
                           ? 'text-cyan-glow'
                           : 'text-ink-muted group-hover/help:text-ink'
@@ -803,7 +769,7 @@ export const HUDSidebar: React.FC<HUDSidebarProps> = ({
             aria-hidden
             data-testid="more-backdrop"
             onClick={() => closeMobileMenu()}
-            className={`md:hidden fixed inset-x-0 ${isOracleFullscreen ? 'top-0' : 'top-14'} bottom-[calc(var(--hud-tabbar-height)+env(safe-area-inset-bottom,0px))] z-[99989] bg-abyss/70 transition-opacity duration-200 ease-out motion-reduce:transition-none ${
+            className={`md:hidden fixed inset-x-0 ${isOracleFullscreen ? 'top-0' : 'top-[var(--top-bar-height)]'} bottom-[calc(var(--hud-tabbar-height)+env(safe-area-inset-bottom,0px))] z-[99989] bg-abyss/70 transition-opacity duration-200 ease-out motion-reduce:transition-none ${
               isMobileVisible && !isMobileClosing ? 'opacity-100' : 'opacity-0 pointer-events-none'
             }`}
           />
@@ -815,7 +781,7 @@ export const HUDSidebar: React.FC<HUDSidebarProps> = ({
             role="dialog"
             aria-modal="true"
             aria-label="More pages"
-            className={`md:hidden fixed inset-x-0 bottom-[calc(var(--hud-tabbar-height)+env(safe-area-inset-bottom,0px))] ${isOracleFullscreen ? 'max-h-[calc(100dvh-var(--hud-tabbar-height)-env(safe-area-inset-bottom,0px))]' : 'max-h-[calc(100dvh-3.5rem-var(--hud-tabbar-height)-env(safe-area-inset-bottom,0px))]'} z-[99990] w-screen bg-surface-1 border-t border-line rounded-t-card shadow-menu flex flex-col font-sans text-ink select-none overflow-hidden transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-none ${
+            className={`md:hidden fixed inset-x-0 bottom-[calc(var(--hud-tabbar-height)+env(safe-area-inset-bottom,0px))] ${isOracleFullscreen ? 'max-h-[calc(100dvh-var(--hud-tabbar-height)-env(safe-area-inset-bottom,0px))]' : 'max-h-[calc(100dvh-var(--top-bar-height)-var(--hud-tabbar-height)-env(safe-area-inset-bottom,0px))]'} z-[99990] w-screen bg-surface-1 border-t border-line rounded-t-card shadow-menu flex flex-col font-sans text-ink select-none overflow-hidden transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-none ${
               isMobileVisible && !isMobileClosing
                 ? 'opacity-100 translate-y-0'
                 : 'opacity-0 translate-y-4 pointer-events-none'

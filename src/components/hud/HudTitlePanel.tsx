@@ -88,7 +88,6 @@ export function HudTitlePanel({
           sections={sections}
           actions={actions}
           actionsBelowOnPhone={actionsBelowOnPhone}
-          clearPill={!joined}
           titleAs={titleAs}
           titleClassName={titleClassName}
         />
@@ -134,7 +133,7 @@ export function HudTitlePanel({
 }
 
 /**
- * The title and actions share the first row, with space for the floating search pill.
+ * The title and actions share the first row.
  * Section tabs sit on a full-width row beneath it. Shared by `HudTitlePanel` and Character.
  */
 export function BandHeadingRow({
@@ -142,7 +141,6 @@ export function BandHeadingRow({
   sections,
   actions,
   actionsBelowOnPhone = false,
-  clearPill = true,
   titleClassName,
   titleAs: TitleTag = 'h1',
 }: {
@@ -150,8 +148,6 @@ export function BandHeadingRow({
   sections?: React.ReactNode
   actions?: React.ReactNode
   actionsBelowOnPhone?: boolean
-  /** Leave room for the pill that straddles the panel's top-right corner (desktop). */
-  clearPill?: boolean
   titleClassName?: string
   titleAs?: 'h1' | 'p'
 }) {
@@ -175,7 +171,6 @@ export function BandHeadingRow({
           {actions}
         </div>
       ) : null}
-      {clearPill ? <span aria-hidden="true" className="hud-pill-clear order-4" /> : null}
       {/* Last, so the tabs sit on the band's bottom edge. */}
       {sections ? <div className="hud-band-sections order-9 basis-full min-w-0">{sections}</div> : null}
     </>
@@ -183,8 +178,8 @@ export function BandHeadingRow({
 }
 
 /**
- * First row of a page header band: crumbs or section tabs, pulled up to the panel's top edge so
- * they sit level with the search pill. The page's band (`joined`) follows directly below.
+ * First row of a page header band, with crumbs or section tabs at the panel's top edge.
+ * The page's joined band follows directly below.
  */
 export function HudTitleBandTop({ children, className }: { children: React.ReactNode; className?: string }) {
   return <div className={cn('hud-title-band-top bg-surface-2', className)}>{children}</div>

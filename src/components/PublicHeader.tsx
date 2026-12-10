@@ -594,7 +594,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
         )
       : null
 
-  // Phone: the app's faint pill (Join or menu) and the member's XP-ring portrait. Desktop: Dashboard + medallion.
+  // Phone: Join or menu and the member's XP-ring portrait. Desktop: Dashboard and the same portrait.
   const headerActions = (
     <div className="flex items-center gap-3 sm:gap-4 shrink-0">
       <div className="lg:hidden flex items-center">
@@ -631,7 +631,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
   return (
     <header
       ref={headerRef}
-      className={`w-full px-4 sm:px-8 xl:px-12 py-0 lg:py-3 fixed top-0 left-0 right-0 z-50 border-b border-line-subtle transition-transform duration-300 ease-in-out ${
+      className={`w-full h-[var(--top-bar-height)] lg:h-[64px] px-4 sm:px-8 xl:px-12 fixed top-0 left-0 right-0 z-50 border-b border-line-subtle transition-transform duration-300 ease-in-out ${
         headerShown ? 'translate-y-0' : '-translate-y-full pointer-events-none'
       } ${
         // Phones get the app's solid bar; wide screens keep the frosted strip over the hero art.
@@ -640,7 +640,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
           : 'bg-surface-1 lg:bg-abyss/75 lg:backdrop-blur-xl lg:shadow-md'
       }`}
     >
-      <div className="max-w-[1700px] mx-auto h-14 lg:h-auto flex items-center justify-between gap-4">
+      <div className="max-w-[1700px] mx-auto h-full flex items-center justify-between gap-4">
         {/* Shared Brand Logo & Emblem */}
         <HeaderBrand logoSize="lg" onClick={() => onNavigate('/')} />
 

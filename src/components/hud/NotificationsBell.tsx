@@ -355,15 +355,15 @@ export const NotificationsBell: React.FC<NotificationsBellProps> = ({ variant, c
         aria-label={countLabel}
         aria-expanded={isOpen}
         aria-haspopup="dialog"
-        className={`relative w-11 h-11 -my-1 flex items-center justify-center rounded-full transition-colors active:scale-95 touch-manipulation shrink-0 ${focusRing} ${
+        className={`relative size-[44px] flex items-center justify-center rounded-full transition-colors active:scale-95 touch-manipulation shrink-0 ${focusRing} ${
           isOpen ? 'bg-surface-2 text-ink' : 'text-ink-muted hover:text-ink hover:bg-surface-2'
         }`}
       >
-        <Bell className="w-5 h-5" aria-hidden="true" />
+        <Bell size={18} aria-hidden="true" />
         {unreadCount > 0 && (
           <span
             data-testid="notifications-dot"
-            className="absolute top-2.5 right-2.5 w-2 h-2 rounded-full bg-crimson-aggro ring-2 ring-surface-1"
+            className="absolute top-2.5 right-2.5 size-1.5 rounded-full bg-crimson-aggro ring-2 ring-surface-1"
             aria-hidden
           />
         )}

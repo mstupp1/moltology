@@ -1,3 +1,4 @@
+import { calculateSubStageProgress } from '@/lib/progression'
 import React from 'react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, act } from '@testing-library/react'
@@ -58,9 +59,9 @@ describe('AccountHub', () => {
   })
   afterEach(() => vi.useRealTimers())
 
-  it('shows progress to the next sub-stage, the sub-stage badge and today\'s notches', () => {
+  it('shows progress and today\'s notches without a badge over the portrait', () => {
     render(hub())
-    expect(screen.getByTestId('xp-ring-badge')).toHaveTextContent('L-2')
+    expect(screen.queryByTestId('xp-ring-badge')).not.toBeInTheDocument()
     expect(screen.getByTestId('xp-ring-fill').getAttribute('data-ratio')).toBe((340 / 700).toFixed(3))
     expect(screen.getByTestId('xp-ring-notches').getAttribute('data-done')).toBe('2')
     expect(screen.getByRole('button', { name: /User account menu/ })).toHaveAccessibleName(
@@ -68,7 +69,7 @@ describe('AccountHub', () => {
     )
   })
 
-  it('hides the badge and fill until saved XP has loaded', () => {
+  it('hides the fill until saved XP has loaded', () => {
     setAlignment({ xp: 0, xpReady: false })
     render(hub())
     expect(screen.queryByTestId('xp-ring-badge')).not.toBeInTheDocument()
@@ -107,16 +108,15 @@ describe('AccountHub', () => {
     expect(screen.getByTestId('xp-gain')).toHaveTextContent('+10')
   })
 
-  it('celebrates a new sub-stage once, with the loop closing before the badge flips', () => {
+  it('celebrates a new sub-stage once, with the loop closing before it refills', () => {
     vi.useFakeTimers()
     const view = render(hub())
     expect(localStorage.getItem('moltology:xp-seen:member-1')).toBe('1')
     setAlignment({ xp: 1210 })
     view.rerender(hub())
     expect(screen.getByTestId('xp-ring-fill').getAttribute('data-ratio')).toBe('1.000')
-    expect(screen.getByTestId('xp-ring-badge')).toHaveTextContent('L-2')
     act(() => vi.advanceTimersByTime(900))
-    expect(screen.getByTestId('xp-ring-badge')).toHaveTextContent('L-3')
+    expect(screen.getByTestId('xp-ring-fill').getAttribute('data-ratio')).toBe(calculateSubStageProgress(1210).ratio.toFixed(3))
     expect(toastSuccess).toHaveBeenCalledWith('First Calcification', expect.objectContaining({ title: 'You reached L-3' }))
 
     // Unticking back below and earning it again does not repeat the toast.

@@ -2,15 +2,14 @@
  * Auth-dependent chrome for PublicHeader.
  * Isolated so Neon Auth / Better Auth stay out of the eager public shell chunk.
  *
- * The public site borrows the app's own pieces: the faint top pill, the XP-ring portrait
- * and the Account panel, so signing in feels like one product on both sides.
+ * The public site uses the same XP-ring portrait and account panel as the app.
  */
 import React from 'react'
 import { ChevronRight, LogIn, UserPlus } from 'lucide-react'
 import { UserAvatar } from '@/components/UserAvatar'
 import { AccountHub } from '@/components/hud/AccountHub'
 import { HudGhostSkeleton } from '@/components/ui/HudGhostLoader'
-import { xpRingGeometry } from '@/components/hud/XpRing'
+import { XP_RING_GEOMETRY } from '@/components/hud/XpRing'
 import { useAuthSession } from '@/hooks/useAuthSession'
 import { useAccountProfile } from '@/hooks/useAccountProfile'
 import { AlignmentProvider } from '@/hooks/useDailyAlignment'
@@ -77,7 +76,7 @@ export function PublicHeaderAuthSlot({
   const pendingFriendRequests = usePendingFriendRequests(user?.id, { cachedOnly: true })
 
   if (layout === 'bar') {
-    const ring = xpRingGeometry('phone')
+    const ring = XP_RING_GEOMETRY
     return (
       <div className="flex items-center gap-1.5 shrink-0 -mr-1.5">
         <div className={PUBLIC_PHONE_PILL}>
