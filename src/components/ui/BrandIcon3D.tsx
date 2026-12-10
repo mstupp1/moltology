@@ -93,11 +93,11 @@ export function parseBrandIconShapes(): THREE.Shape[] {
  */
 export function createBrandEmblemGeometry(): THREE.ExtrudeGeometry {
   const shapes = parseBrandIconShapes()
-  const extrudeDepth = 12
+  const extrudeDepth = 5.5
   const geo = new THREE.ExtrudeGeometry(shapes, {
     depth: extrudeDepth,
     bevelEnabled: true,
-    bevelThickness: 2.8,
+    bevelThickness: 1.25,
     bevelSize: 1.4,
     bevelOffset: -0.35,
     bevelSegments: 6,
@@ -115,7 +115,7 @@ function canUseWebGL(): boolean {
 
 /**
  * Interactive Three.js 3D Synaptic Path emblem extruded directly from `brand-geometry.json`.
- * Features satin crimson chitin faces and glossy beveled side walls, shaded from baked matcaps,
+ * Features crimson enamel faces and polished wine-red bevels, shaded from baked matcaps,
  * gentle orbital motion, and pointer-responsive tilt, with automatic 2D vector fallback.
  */
 export function BrandIcon3D({
@@ -166,9 +166,8 @@ export function BrandIcon3D({
       camera.position.set(0, 0, 198)
       camera.lookAt(0, 0, 0)
 
-      // Baked light (npm run emblem:bake): each material is shaded from a lit ball rendered once
-      // with the old five-light rig plus a dark studio for reflections, so no lights run per frame.
-      // Group 0 is the satin crimson face, group 1 the glossy carnelian walls and bevels.
+      // Baked light (npm run emblem:bake): the face and bevel each sample a lit sphere,
+      // so the same studio reflections appear in the live mesh and pre-rendered animations.
       const capMaterial = new THREE.MeshMatcapMaterial({ color: 0xffffff })
       const bevelMaterial = new THREE.MeshMatcapMaterial({ color: 0xffffff })
       materials.push(capMaterial, bevelMaterial)
