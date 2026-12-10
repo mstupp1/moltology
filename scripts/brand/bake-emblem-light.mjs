@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * Bakes the 3D emblem's light into public/images/emblem/: two matcaps and two animation strips.
+ * Bakes the 3D emblem's light into public/images/emblem/: two matcaps, a turntable strip,
+ * and a looping footer spin with its reduced-motion still.
  * Bundles scripts/brand/emblem-light.entry.ts, runs it in Playwright's Chromium (software WebGL is
  * fine, it renders once), and writes the WebP files it returns.
  *
@@ -13,6 +14,7 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright-core'
+import sharp from 'sharp'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const outDir = path.join(root, 'public/images/emblem')
@@ -47,14 +49,26 @@ try {
   await page.waitForFunction(() => window.emblemBake, null, { timeout: 60_000 })
   const result = await page.evaluate(() => window.emblemBake)
   if (result.error) throw new Error(result.error)
+  const fromDataUrl = (url) => Buffer.from(url.split(',')[1], 'base64')
+  const { spin, spinFps, spinSize } = result
+  const framePixels = await Promise.all(
+    spin.map((url) => sharp(fromDataUrl(url)).ensureAlpha().raw().toBuffer()),
+  )
+  // WebP stores integer milliseconds. Round cumulative times to keep the loop duration exact.
+  const frameTime = (i) => Math.round(i * 1000 / spinFps)
+  const delay = spin.map((_, i) => frameTime(i + 1) - frameTime(i))
+  const spinWebp = await sharp(Buffer.concat(framePixels), {
+    raw: { width: spinSize, height: spinSize * spin.length, channels: 4, pageHeight: spinSize },
+  }).webp({ delay, loop: 0, quality: 68, alphaQuality: 70 }).toBuffer()
+  const stillWebp = await sharp(fromDataUrl(spin[0])).webp({ quality: 88 }).toBuffer()
   await mkdir(outDir, { recursive: true })
-  for (const [name, file] of [
-    ['cap', 'matcap-cap.webp'],
-    ['bevel', 'matcap-bevel.webp'],
-    ['strip', 'turntable.webp'],
-    ['spin', 'spin.webp'],
+  for (const [file, data] of [
+    ['matcap-cap.webp', fromDataUrl(result.cap)],
+    ['matcap-bevel.webp', fromDataUrl(result.bevel)],
+    ['turntable.webp', fromDataUrl(result.strip)],
+    ['spin.webp', spinWebp],
+    ['spin-still.webp', stillWebp],
   ]) {
-    const data = Buffer.from(result[name].split(',')[1], 'base64')
     await writeFile(path.join(outDir, file), data)
     console.log(`${file}  ${(data.length / 1024).toFixed(1)} KB`)
   }

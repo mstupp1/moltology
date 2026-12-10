@@ -49,20 +49,17 @@ export const MainFooter: React.FC<MainFooterProps> = ({
               aria-label="Moltology home"
               className="relative block size-24 rounded-control focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow"
             >
-              <span className="emblem-turntable">
+              <picture className="emblem-turntable">
+                <source media="(prefers-reduced-motion: reduce)" srcSet={EMBLEM_SPIN.still} />
                 <img
                   src={EMBLEM_SPIN.src}
                   alt=""
                   loading="lazy"
                   decoding="async"
                   draggable={false}
-                  className="emblem-turntable-strip"
-                  style={{
-                    width: `${EMBLEM_SPIN.frames * 100}%`,
-                    '--emblem-turntable-timing': `${EMBLEM_SPIN.seconds}s steps(${EMBLEM_SPIN.frames})`,
-                  } as React.CSSProperties}
+                  className="block size-full"
                 />
-              </span>
+              </picture>
             </Link>
 
             {brandTagline && (

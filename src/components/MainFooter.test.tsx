@@ -25,6 +25,8 @@ describe('MainFooter Component', () => {
     const homeLink = screen.getByRole('link', { name: 'Moltology home' })
     expect(homeLink).toHaveAttribute('href', '/')
     expect(homeLink.querySelector('img')).toHaveAttribute('src', expect.stringMatching(/^\/images\/emblem\/spin\.webp/))
+    expect(homeLink.querySelector('picture source')).toHaveAttribute('media', '(prefers-reduced-motion: reduce)')
+    expect(homeLink.querySelector('picture source')).toHaveAttribute('srcset', expect.stringMatching(/^\/images\/emblem\/spin-still\.webp/))
     expect(screen.queryByText('Moltology')).not.toBeInTheDocument()
     expect(screen.queryByText(/The Synaptic Path|Flesh Dies/)).not.toBeInTheDocument()
   })

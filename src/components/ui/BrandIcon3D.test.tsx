@@ -18,6 +18,7 @@ describe('BrandIcon3D', () => {
     expect(Math.abs((bbox.min.y + bbox.max.y) / 2)).toBeLessThan(0.5)
     // Centered on the Z extrusion axis around 0
     expect(Math.abs((bbox.min.z + bbox.max.z) / 2)).toBeLessThan(0.1)
+    expect(bbox.max.z - bbox.min.z).toBeCloseTo(8)
     // Includes both front/back cap group and side/bevel group
     expect(geo.groups.length).toBeGreaterThanOrEqual(2)
     geo.dispose()

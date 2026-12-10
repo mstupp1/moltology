@@ -5,9 +5,10 @@
  *   lighting it with five lights and a clear-coat material every frame.
  * - Turntable: the emblem rocking through one loop, `frames` frames side by side in one WebP.
  *   GlowEmblem steps through it with CSS, so hero marks get the 3D look with no WebGL.
+ * - Spin: the footer's animated WebP and the matching reduced-motion still.
  */
 /** Bump after re-baking: /images/* is cached for a year. */
-const BAKE_VERSION = 1
+const BAKE_VERSION = 3
 
 export const EMBLEM_MATCAP = {
   cap: `/images/emblem/matcap-cap.webp?v=${BAKE_VERSION}`,
@@ -25,10 +26,11 @@ export const EMBLEM_TURNTABLE = {
 } as const
 
 export const EMBLEM_SPIN = {
-  src: '/images/emblem/spin.webp?v=1',
-  frames: 72,
-  frameSize: EMBLEM_TURNTABLE.frameSize,
-  seconds: 6,
+  src: `/images/emblem/spin.webp?v=${BAKE_VERSION}`,
+  still: `/images/emblem/spin-still.webp?v=${BAKE_VERSION}`,
+  frameSize: 156,
+  fps: 60,
+  seconds: 4,
 } as const
 
 /** The emblem's pose at `t` (0..1) through one loop: a gentle rock that shows the bevels. */
