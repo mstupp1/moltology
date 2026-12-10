@@ -28,7 +28,6 @@ import { PublicHeaderAuthSkeleton } from '@/components/PublicHeaderAuthSkeleton'
 import { useIdleReady } from '@/hooks/useIdleReady'
 import { useStoreDestination } from '@/components/store/useStoreDestination'
 import { useRegisterPublicHeaderChrome } from '@/components/public-header-chrome'
-import { PUBLIC_PHONE_PILL } from '@/components/public-header-pill'
 import { usePanelPresence } from '@/hooks/usePanelPresence'
 import { useModalPanelFocus } from '@/hooks/useModalPanelFocus'
 
@@ -536,11 +535,13 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
       aria-label="Open menu"
       aria-expanded={mobileOpen}
       aria-controls="public-header-mobile-menu"
-      className={`w-11 h-11 -my-1 inline-flex items-center justify-center rounded-full text-ink hover:bg-surface-2 transition-colors active:scale-95 shrink-0 ${tabFocusCls}`}
+      className={`size-[44px] inline-flex items-center justify-center rounded-full text-ink hover:bg-surface-2 transition-colors active:scale-95 shrink-0 ${tabFocusCls}`}
     >
       <Menu className="w-[22px] h-[22px]" aria-hidden="true" />
     </button>
   )
+
+  const menuFallback = <div className="flex items-center -mr-1.5">{menuButton}</div>
 
   // Full-screen phone menu, shaped like the app's Account screen: Menu title with the close X top right, rows, account at the foot.
   const mobileMenu =
@@ -599,7 +600,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
     <div className="flex items-center gap-3 sm:gap-4 shrink-0">
       <div className="lg:hidden flex items-center">
         {authReady ? (
-          <Suspense fallback={<div className="flex items-center -mr-1.5"><div className={PUBLIC_PHONE_PILL}>{menuButton}</div></div>}>
+          <Suspense fallback={menuFallback}>
             <LazyPublicHeaderAuthSlot
               layout="bar"
               onNavigate={onNavigate}
@@ -608,7 +609,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
             />
           </Suspense>
         ) : (
-          <div className="flex items-center -mr-1.5"><div className={PUBLIC_PHONE_PILL}>{menuButton}</div></div>
+          menuFallback
         )}
       </div>
 

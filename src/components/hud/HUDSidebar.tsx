@@ -606,8 +606,7 @@ export const HUDSidebar: React.FC<HUDSidebarProps> = ({
           className="hidden md:flex items-center justify-center shrink-0 relative group/brand border-b border-line-subtle h-[var(--top-bar-height)] overflow-visible"
         >
           <HeaderBrand
-            logoSize="sm"
-            collapsedEmblemClassName="size-[var(--top-bar-emblem-size)]"
+            logoSize="lg"
             className="size-[44px] justify-center"
             isCollapsed
             onClick={() => handleNavClick('/')}

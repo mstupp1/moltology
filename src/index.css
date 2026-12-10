@@ -26,7 +26,6 @@
 @layer base {
   :root {
     --top-bar-height: 56px;
-    --top-bar-emblem-size: 30px;
   }
   html {
     height: 100%;

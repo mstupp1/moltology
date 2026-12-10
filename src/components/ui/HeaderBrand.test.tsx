@@ -37,14 +37,13 @@ describe('HeaderBrand Component', () => {
     expect(screen.queryByText('BENTHIC CORE')).not.toBeInTheDocument()
   })
 
-  it('keeps the standard emblem size alongside the wordmark', () => {
-    const { rerender } = render(<HeaderBrand logoSize="lg" collapsedEmblemClassName="size-7" />)
+  it('keeps the standard emblem size with and without the wordmark', () => {
+    const { rerender } = render(<HeaderBrand logoSize="lg" />)
     const emblem = () => screen.getByRole('img', { name: 'Order Emblem' }).parentElement
     expect(emblem()).toHaveClass('w-9', 'lg:w-[42px]')
-    expect(emblem()).not.toHaveClass('size-7')
 
-    rerender(<HeaderBrand logoSize="lg" isCollapsed collapsedEmblemClassName="size-7" />)
-    expect(emblem()).toHaveClass('size-7')
+    rerender(<HeaderBrand logoSize="lg" isCollapsed />)
+    expect(emblem()).toHaveClass('w-9', 'lg:w-[42px]')
   })
 
   it('calls onClick handler when clicked', () => {
