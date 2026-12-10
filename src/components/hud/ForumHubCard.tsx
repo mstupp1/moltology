@@ -120,7 +120,7 @@ export function toForumHubPulse(boards: ForumHubBoardView[]): ForumHubPulse {
 function ForumHubListGhost() {
   return (
     <div className="space-y-3" aria-hidden="true">
-      <div className="flex gap-1.5">
+      <div className="flex gap-1.5 overflow-hidden">
         {Array.from({ length: 3 }).map((_, i) => (
           <div key={i} className="h-7 w-28 shrink-0 border border-line-subtle bg-surface-1 rounded-control" />
         ))}
@@ -256,7 +256,7 @@ function HubThreadRow({ thread }: { thread: ForumHubThreadView }) {
           {thread.isPinned && (
             <Pin className="w-3 h-3 shrink-0 text-crimson-text" aria-label="Pinned" role="img" />
           )}
-          <h3 className="text-sm font-semibold text-ink group-hover:text-cyan-glow transition-colors truncate leading-snug">
+          <h3 className="text-sm font-semibold text-ink group-hover:text-cyan-glow transition-colors line-clamp-2 break-words leading-snug sm:line-clamp-1">
             {thread.title}
           </h3>
         </Link>

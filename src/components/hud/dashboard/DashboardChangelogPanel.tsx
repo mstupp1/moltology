@@ -35,6 +35,7 @@ export function DashboardChangelogPanel() {
       icon={<GitCommit />}
       title="What’s new"
       action={{ label: `All ${entries.length} releases`, onClick: () => navigate({ to: '/changelog' }) }}
+      className="dashboard-changelog"
       data-testid="dashboard-changelog"
     >
       <ol className="divide-y divide-line-subtle -my-1">
@@ -43,11 +44,11 @@ export function DashboardChangelogPanel() {
             <Link
               to="/changelog/$slug"
               params={{ slug: entry.slug }}
-              className={cn('group grid grid-cols-[3.25rem_minmax(0,1fr)] gap-3 py-2 sm:py-2.5 rounded-control hover:bg-surface-2 -mx-2 px-2 transition-colors', DASHBOARD_FOCUS)}
+              className={cn('group grid grid-cols-[2.75rem_minmax(0,1fr)] gap-2 py-2 sm:py-2.5 rounded-control hover:bg-surface-2 -mx-2 px-2 transition-colors', DASHBOARD_FOCUS)}
             >
               <span className="text-2xs font-semibold text-ink-muted tabular-nums pt-0.5">{formatReleaseDay(entry.releasedAt)}</span>
               <span className="min-w-0 flex flex-col gap-0.5">
-                <span className="text-sm font-semibold text-ink group-hover:text-cyan-glow transition-colors leading-snug line-clamp-1">
+                <span className="text-sm font-semibold text-ink group-hover:text-cyan-glow transition-colors leading-snug line-clamp-2">
                   {entry.title}
                 </span>
                 <span className="text-xs text-ink-muted leading-relaxed line-clamp-1">{entry.summary}</span>

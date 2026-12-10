@@ -7,17 +7,19 @@ export function DashboardProgressHeader({ children, action }: {
   action: ReactNode
 }) {
   return (
-    <header className="hud-title-band flex flex-wrap items-center gap-x-5 gap-y-3 border-b border-line-subtle bg-surface-2">
+    <header className="hud-title-band border-b border-line-subtle bg-surface-2">
       <h1 className="sr-only">Dashboard</h1>
-      {children ? (
-        <section aria-label="Progress and daily alignment" data-testid="dashboard-today" className="min-w-0 flex-[1_1_28rem]">
-          <dl className="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)] gap-y-1.5 divide-x divide-line-subtle sm:grid-cols-3">
-            {children}
-          </dl>
-        </section>
-      ) : null}
-      <div className={cn('flex w-full min-w-0 sm:w-auto sm:min-w-40', children && 'ml-auto')}>
-        {action}
+      <div className="dashboard-content flex flex-wrap items-center gap-x-5 gap-y-3">
+        {children ? (
+          <section aria-label="Progress and daily alignment" data-testid="dashboard-today" className="min-w-0 flex-[1_1_28rem]">
+            <dl className="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)] gap-y-1.5 divide-x divide-line-subtle sm:grid-cols-3">
+              {children}
+            </dl>
+          </section>
+        ) : null}
+        <div className={cn('flex w-full min-w-0 sm:w-auto sm:min-w-40', children && 'ml-auto')}>
+          {action}
+        </div>
       </div>
     </header>
   )

@@ -53,9 +53,10 @@ export function DashboardStorePanel() {
       icon={<ShoppingBag />}
       title="Store"
       action={{ label: 'Visit the store', onClick: () => navigate({ to: '/store' }) }}
+      className="@container"
       data-testid="dashboard-store"
     >
-      <ul className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <ul className="grid grid-cols-2 @min-[24rem]:grid-cols-4 @min-[76rem]/dashboard:grid-cols-2 gap-3">
         {products.map((product) => {
           const image = MERCH_CUTOUTS[product.slug]
           return (
@@ -65,7 +66,7 @@ export function DashboardStorePanel() {
                 params={{ slug: product.slug }}
                 className={cn('group block rounded-control -m-1 p-1 hover:bg-surface-2 transition-colors', DASHBOARD_FOCUS)}
               >
-                <MerchThumbnailFrame className="aspect-[4/3] rounded-control border border-line-subtle">
+                <MerchThumbnailFrame className="w-full aspect-[4/3] max-h-36 @min-[76rem]/dashboard:aspect-video @min-[76rem]/dashboard:max-h-28 rounded-control border border-line-subtle">
                   <MerchImage
                     src={image?.src ?? product.featuredImageUrl}
                     alt={image?.alt ?? product.title}

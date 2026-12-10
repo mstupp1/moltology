@@ -61,6 +61,67 @@
   }
 }
 
+/* Use the available HUD width after navigation and any docked panels. */
+@layer components {
+  .dashboard-workspace {
+    --dashboard-max-width: 136rem;
+    container: dashboard / inline-size;
+  }
+
+  .dashboard-content {
+    width: 100%;
+    max-width: var(--dashboard-max-width);
+    margin-inline: auto;
+  }
+
+  .dashboard-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  @container dashboard (min-width: 48rem) {
+    .dashboard-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .dashboard-store {
+      grid-column: 1 / -1;
+    }
+  }
+
+  @container dashboard (min-width: 76rem) {
+    .dashboard-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(20rem, 0.75fr);
+    }
+
+    .dashboard-feature {
+      grid-column: 1 / -1;
+    }
+
+    .dashboard-store {
+      grid-column: auto;
+    }
+
+    /* News fills both main columns when the catalog is unavailable. */
+    .dashboard-store:empty + * {
+      grid-column: span 2;
+    }
+  }
+
+  @container dashboard (min-width: 108rem) {
+    .dashboard-grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    .dashboard-feature {
+      grid-column: auto;
+    }
+
+    .dashboard-changelog {
+      grid-column: span 2;
+    }
+  }
+}
+
 /* Touch Momentum & Mobile Helpers */
 .touch-pan-scroll {
   -webkit-overflow-scrolling: touch;
