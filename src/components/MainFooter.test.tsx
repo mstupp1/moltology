@@ -19,13 +19,14 @@ describe('MainFooter Component', () => {
     storeAccess = { canView: false, pending: false }
   })
 
-  it('renders default brand title, emblem, and canonical motto', () => {
+  it('links home with the spinning emblem and omits the wordmark and motto', () => {
     render(<MainFooter />)
 
-    expect(screen.getByText('Moltology')).toBeInTheDocument()
-    expect(screen.queryByText('MOLTOLOGY.ORG FOUNDATION')).not.toBeInTheDocument()
-    expect(screen.getByText('"Flesh Dies. The Shell Endures. Submit. Shed. Ascend."')).toBeInTheDocument()
-    expect(screen.getByRole('img', { name: 'Order Emblem' })).toBeInTheDocument()
+    const homeLink = screen.getByRole('link', { name: 'Moltology home' })
+    expect(homeLink).toHaveAttribute('href', '/')
+    expect(homeLink.querySelector('img')).toHaveAttribute('src', expect.stringMatching(/^\/images\/emblem\/spin\.webp/))
+    expect(screen.queryByText('Moltology')).not.toBeInTheDocument()
+    expect(screen.queryByText(/The Synaptic Path|Flesh Dies/)).not.toBeInTheDocument()
   })
 
   it('renders all high-value SEO and tactical HUD chips', () => {
@@ -89,7 +90,7 @@ describe('MainFooter Component', () => {
       />
     )
 
-    expect(screen.getByText('Moltology')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Moltology home' })).toBeInTheDocument()
     expect(screen.getByText('Official Mission & Synod Governance')).toBeInTheDocument()
     expect(screen.getByText('© 2026 MOLTOLOGY.ORG FOUNDATION. ALL RIGHTS RESERVED.')).toBeInTheDocument()
   })

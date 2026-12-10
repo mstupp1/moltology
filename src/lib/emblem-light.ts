@@ -24,6 +24,13 @@ export const EMBLEM_TURNTABLE = {
   seconds: 6,
 } as const
 
+export const EMBLEM_SPIN = {
+  src: '/images/emblem/spin.webp?v=1',
+  frames: 72,
+  frameSize: EMBLEM_TURNTABLE.frameSize,
+  seconds: 6,
+} as const
+
 /** The emblem's pose at `t` (0..1) through one loop: a gentle rock that shows the bevels. */
 export function emblemTurntablePose(t: number): { x: number; y: number; z: number } {
   const a = t * Math.PI * 2
@@ -32,4 +39,8 @@ export function emblemTurntablePose(t: number): { x: number; y: number; z: numbe
     x: 0.08 + Math.cos(a) * 0.1,
     z: Math.sin(a) * 0.03,
   }
+}
+
+export function emblemSpinPose(t: number): { x: number; y: number; z: number } {
+  return { x: 0.12, y: t * Math.PI * 2 - 0.32, z: 0 }
 }

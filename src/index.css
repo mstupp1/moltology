@@ -183,7 +183,7 @@
   display: block;
   height: 100%;
   max-width: none;
-  animation: emblem-turntable 6s steps(36) infinite;
+  animation: emblem-turntable var(--emblem-turntable-timing, 6s steps(36)) infinite;
 }
 @keyframes emblem-turntable {
   to { transform: translateX(-100%); }

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Bakes the 3D emblem's light into public/images/emblem/: two matcaps and a turntable strip.
+ * Bakes the 3D emblem's light into public/images/emblem/: two matcaps and two animation strips.
  * Bundles scripts/brand/emblem-light.entry.ts, runs it in Playwright's Chromium (software WebGL is
  * fine, it renders once), and writes the WebP files it returns.
  *
@@ -52,6 +52,7 @@ try {
     ['cap', 'matcap-cap.webp'],
     ['bevel', 'matcap-bevel.webp'],
     ['strip', 'turntable.webp'],
+    ['spin', 'spin.webp'],
   ]) {
     const data = Buffer.from(result[name].split(',')[1], 'base64')
     await writeFile(path.join(outDir, file), data)
