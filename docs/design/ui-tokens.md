@@ -176,21 +176,19 @@ page's structure; a title alone does not need its own card.
   retain their purpose-built identity compositions.
 
 `treatment="band"` is the page header band: the title card runs edge to edge across
-the top of the page panel (flush with the panel's top edge on desktop, flush under
-the top bar on phones) with a `surface-2` fill and a `line-subtle` bottom divider, so it
+the top of the page panel directly below the workspace top bar. It uses a `surface-2`
+fill and a `line-subtle` bottom divider, so it
 stands apart from the `surface-1` panel. Use it as the first element of every standard page
 (Academy, Certificates, Forum, Shop, Progress, Admin, Logic Atlas, Support, Settings, Search,
-Profile; Character uses the same band chrome with its tabs in the lead row). On desktop the band's title row is `--hud-band-h` (4.5rem, twice
-the 2.25rem row content `--hud-band-row`, padding `--hud-band-pad`) and the floating search pill is
-centred on it, so the title, actions and pill share one centre line. The pill
-and avatar medallion are solid, never see-through. Nothing in the title row may be
+Profile; Character uses the same band chrome with its tabs in the lead row). On desktop
+the band's title row is `--hud-band-h` (4.5rem, twice the 2.25rem row content
+`--hud-band-row`, padding `--hud-band-pad`). Nothing in the title row may be
 taller than 2.25rem (`HudButton size="sm"`, one-line `BandStat`).
 
 The standard title-led band uses these rows:
 
-1. The title and page actions share a row level with the desktop pill. Actions such as Forum's
-   New post or a few `BandStat` figures sit on the right. `.hud-pill-clear`
-   reserves space where the pill reaches into the panel.
+1. The title and page actions share a row. Actions such as Forum's New post or a
+   few `BandStat` figures sit on the right.
 2. Section tabs, when present, sit beneath the title on every screen size. Use `BandSectionNav`
    for sections with URLs and `HudTabs` for in-page state. Keep the area name as the title
    across sections. The tabs are the band's last row
@@ -250,18 +248,21 @@ see-through page panel drawn by `HudLayout`, so pages never add their own outer 
 
 - Desktop: the panel runs flush to the icon rail and the window edges, like a
   tool's workspace (Linear, Vercel): no outer gutter, border, corners, shadow or
-  width cap. `main` carries a `surface-1/[0.45]` scrim and the panel adds
+  width cap. The 68px rail keeps compact text labels beneath the icons.
+  `main` carries a `surface-1/[0.45]` scrim and the panel adds
   `surface-1/[0.68]` with 24px side padding. Every page shares this one width, so
-  the panel edges and pill never move between pages.
+  the panel edges line up across pages.
 - Page content picks its own width inside the panel. Grids and lists fill it, and
   use `auto-fill`/`minmax` columns (or add a column at `2xl`) rather than a fixed
   count, so cards never balloon. Reading pages cap their own column: a forum
   post and its rail sit in one centred column (max 1240px), Codex caps its paper,
   lessons cap their text. Wide images under a band cap their height (the forum
   group photo stops at 540px tall) so the content below stays in view. It grows with its content (`flex-1 shrink-0`), so
-  the frame reaches the bottom of long pages. The top-right pill floats over the
-  panel's top-right corner (a zero-height sticky row) and is centred on the band's
-  title row, so content starts right below it instead of under a reserved bar.
+  the frame reaches the bottom of long pages. Search, Notifications and the account
+  medallion sit in a solid `surface-1` top bar above the scrollable page, in the same
+  order on desktop and phone. Both bars are 56px tall and use 44px icon targets.
+  The public site shares the 56px phone bar height and XP-ring portrait. Its
+  desktop bar is 64px tall to fit the full wordmark and site navigation.
 - Phone: the panel is full width with no inset or corners. Its `surface-1/[0.82]`
   tint sits in the background stack, matching the desktop panel's combined
   darkness (45% scrim under a 68% panel). No blur.

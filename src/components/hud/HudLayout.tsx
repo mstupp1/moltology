@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react'
+import React, { useState, useEffect } from 'react'
 import { Outlet, useLocation } from '@tanstack/react-router'
 import { HUDSidebar } from '@/components/hud/HUDSidebar'
 import { SynapticOracleWidget } from '@/components/hud/SynapticOracleWidget'
@@ -16,7 +16,6 @@ import '@/styles/crt.css'
 import '@/styles/hud-chrome.css'
 import '@/styles/scene.css'
 import { useBackdropCovered } from '@/hooks/useBackdropCovered'
-import { usePillClearance } from '@/hooks/usePillClearance'
 import { usePwaInstall } from '@/hooks/usePwaInstall'
 import { useAuthSession } from '@/hooks/useAuthSession'
 import { getAssetUrl } from '@/lib/assets'
@@ -91,9 +90,6 @@ function HudContent() {
               (location.search as string).includes('mainOnly=true') ||
               (location.search as string).includes('main_only=true')))
     )
-  const panelRef = useRef<HTMLDivElement>(null)
-  usePillClearance(panelRef, !isFullscreenRoute && !isMainOnly)
-
   const isPending = session.isPending
   const targetId = isPending ? null : userId || 'guest'
   const isDashboardRoute =
@@ -246,6 +242,14 @@ function HudContent() {
         <div className="flex-1 min-w-0 flex h-full overflow-hidden">
           {/* Main Workspace */}
           <div className="flex-1 min-w-0 flex flex-col h-full overflow-hidden relative">
+            {!isMainOnly && !isFullscreenRoute && (
+              <header
+                data-desktop-top-bar
+                className="hidden md:flex relative z-30 h-[var(--top-bar-height)] shrink-0 items-center justify-end px-3 bg-surface-1 border-b border-line-subtle"
+              >
+                <div id="hud-top-controls-slot" />
+              </header>
+            )}
             {/* Main Panel Content Workspace with Ultra-Translucent Glass Backdrop */}
             <main
               className={`flex-1 min-h-0 ${
@@ -259,26 +263,10 @@ function HudContent() {
                 // Phones get the full-width panel tint from the backdrop layer above, so main stays clear there.
                 isFullscreenRoute ? 'md:bg-surface-1/[0.62]' : 'md:bg-surface-1/[0.45]'
               } ${
-                // The phone top bar draws its own bottom border, so main never adds a top one:
-                // two stacked translucent lines read as a gap above full-width page bars.
+                // The top bar draws the divider above the page.
                 isMainOnly ? 'border-0 shadow-none' : 'md:border-l border-line-subtle shadow-2xl'
               } flex flex-col`}
             >
-              {/* Desktop top-right pill (search, notifications, today's tasks, account), filled by HUDSidebar */}
-              {!isMainOnly && (
-                <div
-                  className={`hidden md:flex justify-end pointer-events-none z-30 ${
-                    isFullscreenRoute
-                      ? 'absolute top-1 right-2'
-                      : // A zero-height sticky row, so the pill floats over the panel's top-right corner
-                        // without taking space. The pill (74px with the avatar ring) hangs from the top
-                        // edge, centred on the band's title row (--hud-band-h tall, 72px).
-                        'sticky top-0 h-0 items-start pr-3 shrink-0 overflow-visible'
-                  }`}
-                >
-                  <div id="hud-top-controls-slot" className="pointer-events-auto" />
-                </div>
-              )}
               {isFullscreenRoute ? (
                 <Outlet />
               ) : (
@@ -286,12 +274,8 @@ function HudContent() {
                 // padding and no width cap, like a tool's workspace. Reading pages (forum posts, Codex)
                 // cap their own column inside it.
                 <div
-                  ref={panelRef}
                   data-hud-page-panel
-                  data-hud-main-only={isMainOnly ? '' : undefined}
-                  className={`mx-auto flex w-full min-w-0 flex-1 shrink-0 flex-col md:px-6 md:pb-6 ${
-                    isMainOnly ? 'md:pt-6' : 'md:pt-[var(--hud-band-top)]'
-                  } md:bg-surface-1/[0.68]`}
+                  className="mx-auto flex w-full min-w-0 flex-1 shrink-0 flex-col md:px-6 md:pb-6 md:pt-[var(--hud-band-top)] md:bg-surface-1/[0.68]"
                 >
                   <Outlet />
                 </div>

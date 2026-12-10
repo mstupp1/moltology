@@ -402,7 +402,6 @@ export const SacredCodexReader: React.FC<SacredCodexReaderProps> = ({ scriptureS
           Stage {activeScripture.stageClearance} · {pageIndex + 1} of {filteredScriptures.length}
         </span>
         {actions}
-        <span aria-hidden="true" className="hidden lg:block w-[max(0px,calc(var(--hud-pill-clear,220px)-1rem))] shrink-0" />
       </div>
 
       <div className="flex flex-col lg:flex-row gap-3 lg:gap-6 items-start">

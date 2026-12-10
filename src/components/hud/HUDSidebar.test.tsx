@@ -57,11 +57,11 @@ describe('HUDSidebar Component Navigation & Animations', () => {
   it('is always the compact rail on desktop, with no collapse controls', () => {
     const { container } = render(<HUDSidebar />)
     const aside = screen.getByRole('complementary')
-    expect(aside).toHaveClass('md:w-20')
-    expect(container.querySelector('nav')?.parentElement).toHaveClass('w-20')
+    expect(aside).toHaveClass('md:w-[68px]')
+    expect(container.querySelector('nav')?.parentElement).toHaveClass('w-full')
     expect(screen.queryByRole('separator')).not.toBeInTheDocument()
     fireEvent.keyDown(window, { key: 'b', metaKey: true })
-    expect(aside).toHaveClass('md:w-20')
+    expect(aside).toHaveClass('md:w-[68px]')
   })
 
   it('cancels mobile close callbacks on reopen and releases scroll lock at the desktop breakpoint', () => {
@@ -130,15 +130,17 @@ describe('HUDSidebar Component Navigation & Animations', () => {
     expect(mockNavigate).toHaveBeenCalledWith({ to: '/' })
   })
 
-  it('renders short centered text names underneath items in collapsed mode', () => {
+  it('keeps visible labels in the narrower desktop rail', () => {
     render(<HUDSidebar />)
 
     // Collapse the sidebar via Cmd+B
     fireEvent.keyDown(window, { key: 'b', metaKey: true })
     const aside = screen.getByRole('complementary')
-    expect(aside).toHaveClass('md:w-20')
+    expect(aside).toHaveClass('md:w-[68px]')
 
-    // Check for short labels
+    expect(within(aside).getByRole('button', { name: 'Dashboard' })).toHaveAttribute('aria-current', 'page')
+    expect(within(aside).getByRole('button', { name: 'Dashboard' }).querySelector('.hud-rail-label')).toHaveTextContent('Dashboard')
+    // Keep labels visible as the rail narrows.
     expect(screen.getAllByText('Codex').length).toBeGreaterThan(0)
     expect(screen.getAllByText('Dashboard').length).toBeGreaterThan(0)
     expect(screen.getAllByText('Academy').length).toBeGreaterThan(0)
@@ -342,7 +344,7 @@ describe('HUDSidebar Component Navigation & Animations', () => {
     const { container } = render(<HUDSidebar />)
 
     const aside = container.querySelector('aside')
-    expect(aside?.className).toContain('md:w-20')
+    expect(aside?.className).toContain('md:w-[68px]')
     expect(aside?.className).not.toContain('md:w-56')
   })
 

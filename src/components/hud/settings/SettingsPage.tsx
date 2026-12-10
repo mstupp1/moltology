@@ -110,7 +110,7 @@ export const SettingsPage: React.FC<{ oauthError?: string }> = ({ oauthError }) 
   }
 
   const heading = (
-    <header className="hud-title-band hud-title-band-compact hud-band-with-pill-space flex items-center border-b border-line-subtle bg-surface-2">
+    <header className="hud-title-band hud-title-band-compact flex items-center border-b border-line-subtle bg-surface-2">
       <h1 className="font-grotesk text-base font-medium text-ink">Settings</h1>
     </header>
   )

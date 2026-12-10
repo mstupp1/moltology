@@ -63,7 +63,7 @@ function ProfileIdentityBand({ profileId, section }: { profileId: string; sectio
 
   return (
     <header className="hud-title-band has-sections space-y-2 border-b border-line-subtle bg-surface-2">
-      <div className="hud-band-with-pill-space flex min-w-0 items-center gap-3 py-1 sm:gap-4" data-testid="profile-identity">
+      <div className="flex min-w-0 items-center gap-3 py-1 sm:gap-4" data-testid="profile-identity">
         {name ? (
           <button
             type="button"

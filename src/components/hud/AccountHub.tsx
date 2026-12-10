@@ -17,10 +17,10 @@ import { UserAvatar } from '../UserAvatar'
 import { RankCrest } from '@/components/leaderboard/RankCrest'
 import { useSignOutButton, type UserAvatarMenuProps } from '../UserAvatarMenu'
 import { AlignmentTodayList } from './AlignmentTodayList'
-import { XpRing, type XpRingSize } from './XpRing'
+import { XpRing } from './XpRing'
 
 export interface AccountHubProps {
-  variant: XpRingSize
+  variant: 'phone' | 'desktop'
   user: UserAvatarMenuProps['user']
   userRole?: string | null
   displayName?: string | null
@@ -70,7 +70,6 @@ function stageIndexOf(subIndex: number) {
 /** How the XP ring is showing right now; differs from the true values while it animates. */
 interface RingView {
   ratio: number
-  badge: string | null
   instant: boolean
   pulseKey: number
 }
@@ -112,7 +111,7 @@ export function AccountHub({
   const done = countReady ? tasks.filter((t) => t.completed).length : 0
 
   // ── Ring animation and celebrations ─────────────────────────────────────────
-  const [view, setView] = useState<RingView>({ ratio: 0, badge: null, instant: true, pulseKey: 0 })
+  const [view, setView] = useState<RingView>({ ratio: 0, instant: true, pulseKey: 0 })
   const [gain, setGain] = useState<{ id: number; amount: number } | null>(null)
   const [stageCard, setStageCard] = useState<number | null>(null)
   const [poppedNotch, setPoppedNotch] = useState<number | null>(null)
@@ -147,7 +146,7 @@ export function AccountHub({
     // device): show it as is, and catch up on a stage reached elsewhere. No gain animation.
     if (!prev || prev.userId !== userId || (!prev.confirmed && alignment.xpConfirmed)) {
       prevRef.current = { userId, xp: alignment.xp, index: current.index, confirmed: alignment.xpConfirmed }
-      setView({ ratio: current.ratio, badge: current.code, instant: false, pulseKey: 0 })
+      setView({ ratio: current.ratio, instant: false, pulseKey: 0 })
       const seen = readSeen(userId)
       if (seen === null || current.index < seen) writeSeen(userId, Math.max(seen ?? 0, current.index))
       else if (stageIndexOf(current.index) > stageIndexOf(seen)) celebrate(userId, current)
@@ -161,12 +160,12 @@ export function AccountHub({
     if (delta > 0) setGain({ id: Date.now(), amount: delta })
 
     if (current.index > prev.index && !prefersReducedMotion()) {
-      // Close the loop on the old sub-stage, then snap to empty with the new badge and refill.
+      // Close the loop on the old sub-stage, then snap to empty and refill.
       timersRef.current.forEach((t) => window.clearTimeout(t))
       setView((v) => ({ ...v, ratio: 1, instant: false }))
       timersRef.current = [
         window.setTimeout(() => {
-          setView((v) => ({ ratio: 0, badge: current.code, instant: true, pulseKey: v.pulseKey + 1 }))
+          setView((v) => ({ ratio: 0, instant: true, pulseKey: v.pulseKey + 1 }))
           celebrate(userId, current)
         }, 750),
         window.setTimeout(() => {
@@ -177,7 +176,7 @@ export function AccountHub({
     }
 
     if (current.index > prev.index) celebrate(userId, current)
-    setView((v) => ({ ...v, ratio: current.ratio, badge: current.code, instant: current.index !== prev.index }))
+    setView((v) => ({ ...v, ratio: current.ratio, instant: current.index !== prev.index }))
     // progress is derived from alignment.xp
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId, alignment.xp, alignment.xpReady, alignment.xpConfirmed, celebrate])
@@ -455,10 +454,8 @@ export function AccountHub({
         className={`relative rounded-full cursor-pointer select-none touch-manipulation transition-transform active:scale-95 ${focusRing}`}
       >
         <XpRing
-          size={variant}
           portrait={portrait}
           ratio={view.ratio}
-          badge={alignment.xpReady ? view.badge : null}
           instant={view.instant}
           pulseKey={view.pulseKey}
           done={done}

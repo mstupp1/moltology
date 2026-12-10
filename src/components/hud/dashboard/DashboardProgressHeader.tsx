@@ -7,7 +7,7 @@ export function DashboardProgressHeader({ children, action }: {
   action: ReactNode
 }) {
   return (
-    <header className="hud-title-band hud-band-with-pill-space flex flex-wrap items-center gap-x-5 gap-y-3 border-b border-line-subtle bg-surface-2">
+    <header className="hud-title-band flex flex-wrap items-center gap-x-5 gap-y-3 border-b border-line-subtle bg-surface-2">
       <h1 className="sr-only">Dashboard</h1>
       {children ? (
         <section aria-label="Progress and daily alignment" data-testid="dashboard-today" className="min-w-0 flex-[1_1_28rem]">

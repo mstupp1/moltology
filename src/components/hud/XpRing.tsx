@@ -1,30 +1,15 @@
 import React, { useId } from 'react'
 
-/** Geometry for the two sizes the portrait comes in. */
-export const XP_RING_SIZES = {
-  // Phone top bar is 56px tall: the medallion (54px) fits inside it.
-  phone: { portrait: 36, gapInner: 1.5, xpStroke: 3, gapOuter: 2, notchStroke: 2.5 },
-  // Desktop has room to spare: a 50px portrait in a 74px medallion beside the 56px pill.
-  desktop: { portrait: 50, gapInner: 2, xpStroke: 4, gapOuter: 2.5, notchStroke: 3.5 },
-} as const
+const portrait = 28
+const gapInner = 1.5
+const xpStroke = 2.5
+const gapOuter = 2.5
+const notchStroke = 2.5
+const xpRadius = portrait / 2 + gapInner + xpStroke / 2
+const notchRadius = xpRadius + xpStroke / 2 + gapOuter + notchStroke / 2
+const box = Math.ceil(2 * (notchRadius + notchStroke / 2))
+export const XP_RING_GEOMETRY = { portrait, xpStroke, xpRadius, notchStroke, notchRadius, box, center: box / 2 }
 
-export type XpRingSize = keyof typeof XP_RING_SIZES
-
-export function xpRingGeometry(size: XpRingSize) {
-  const g = XP_RING_SIZES[size]
-  const xpRadius = g.portrait / 2 + g.gapInner + g.xpStroke / 2
-  const notchRadius = xpRadius + g.xpStroke / 2 + g.gapOuter + g.notchStroke / 2
-  const box = Math.ceil(2 * (notchRadius + g.notchStroke / 2))
-  const center = box / 2
-  // The sub-stage badge sits in the rings' bottom opening, its top edge touching the
-  // portrait's bottom edge (no gap, no overlap), so it never covers the character.
-  const badgeTop = Math.round(center + g.portrait / 2 - 1)
-  return { ...g, xpRadius, notchRadius, box, center, badgeTop }
-}
-
-/** Both rings leave a 60° opening at the bottom for the sub-stage badge. */
-const ARC_START = 210
-const ARC_SWEEP = 300
 const NOTCH_GAP = 7
 
 function point(c: number, r: number, deg: number) {
@@ -40,15 +25,12 @@ export function arcPath(c: number, r: number, from: number, to: number): string 
 }
 
 export interface XpRingProps {
-  size: XpRingSize
   portrait: React.ReactNode
   /** 0..1 progress to the next sub-stage. */
   ratio: number
   /** Today's tasks done, out of `total`. */
   done: number
   total: number
-  /** Sub-stage code shown under the portrait (e.g. "L-2"); hidden while null. */
-  badge: string | null
   /** Turns off the arc's slide (used for the instant reset after a sub-stage is reached). */
   instant?: boolean
   /** Plays the one-off sub-stage pulse; change the key to replay it. */
@@ -61,14 +43,17 @@ export interface XpRingProps {
  * The member's portrait wrapped in two rings: the inner arc is XP towards the next
  * sub-stage, the outer eight notches are today's alignment tasks.
  */
-export function XpRing({ size, portrait, ratio, done, total, badge, instant, pulseKey, poppedNotch }: XpRingProps) {
-  const g = xpRingGeometry(size)
+export function XpRing({ portrait, ratio, done, total, instant, pulseKey, poppedNotch }: XpRingProps) {
+  const g = XP_RING_GEOMETRY
   const gradientId = `xp-grad-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
   const glowId = `${gradientId}-glow`
   const clamped = Math.min(1, Math.max(0, ratio))
   const allDone = total > 0 && done >= total
-  const notchSweep = ARC_SWEEP / Math.max(total, 1)
-  const track = arcPath(g.center, g.xpRadius, ARC_START, ARC_START + ARC_SWEEP)
+  // A small break at the bottom shows where the XP arc starts.
+  const arcSweep = 344
+  const arcStart = 180 + (360 - arcSweep) / 2
+  const notchSweep = arcSweep / Math.max(total, 1)
+  const track = arcPath(g.center, g.xpRadius, arcStart, arcStart + arcSweep)
 
   return (
     <span
@@ -119,7 +104,7 @@ export function XpRing({ size, portrait, ratio, done, total, badge, instant, pul
         {/* Today's tasks, one notch each */}
         <g filter={allDone ? `url(#${glowId})` : undefined} data-testid="xp-ring-notches" data-done={done}>
           {Array.from({ length: total }, (_, i) => {
-            const from = ARC_START + i * notchSweep + NOTCH_GAP / 2
+            const from = arcStart + i * notchSweep + NOTCH_GAP / 2
             const lit = i < done
             return (
               <path
@@ -142,16 +127,6 @@ export function XpRing({ size, portrait, ratio, done, total, badge, instant, pul
         {portrait}
       </span>
 
-      {badge && (
-        <span
-          key={badge}
-          data-testid="xp-ring-badge"
-          className="xp-badge-in absolute z-10 left-1/2 -translate-x-1/2 px-1 py-[2px] rounded-control bg-abyss border border-cyan-glow/50 text-2xs font-sans font-semibold leading-none tabular-nums text-ink whitespace-nowrap pointer-events-none"
-          style={{ top: g.badgeTop }}
-        >
-          {badge}
-        </span>
-      )}
     </span>
   )
 }
