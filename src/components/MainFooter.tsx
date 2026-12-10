@@ -15,7 +15,7 @@ import {
 } from 'lucide-react'
 import { Instagram, Youtube } from '@/components/ui/SocialIcons'
 import { useStoreDestination } from '@/components/store/useStoreDestination'
-import { FooterBrand } from '@/components/ui/FooterBrand'
+import { EMBLEM_SPIN } from '@/lib/emblem-light'
 import { TIP_JAR_COPY, TIP_JAR_URL } from '@/lib/tip-jar'
 
 export interface MainFooterProps {
@@ -24,14 +24,10 @@ export interface MainFooterProps {
   copyrightText?: string
 }
 
-/**
- * Canonical main-site footer for Moltology.
- * Features HeaderBrand styling, rounded nav chips,
- * high-value SEO targets, balanced responsive layout, and safe clearance.
- */
+/** Canonical main-site footer for Moltology. */
 export const MainFooter: React.FC<MainFooterProps> = ({
   className = '',
-  brandTagline = '"Flesh Dies. The Shell Endures. Submit. Shed. Ascend."',
+  brandTagline,
   copyrightText = '© 2026 MOLTOLOGY SYSTEM INC. ALL RIGHTS RESERVED.',
 }) => {
   const storeDestination = useStoreDestination()
@@ -47,9 +43,27 @@ export const MainFooter: React.FC<MainFooterProps> = ({
       {/* Main Streamlined Navigation Area */}
       <div className="max-w-[1700px] mx-auto px-4 sm:px-8 lg:px-12 pt-8 sm:pt-10 relative z-10 space-y-8">
         <div className="flex flex-col md:flex-row items-center justify-between gap-6 sm:gap-8 text-center md:text-left">
-          {/* Brand & Tagline with Header-Identical Subtext */}
-          <div className="space-y-2 flex flex-col items-center md:items-start max-w-md">
-            <FooterBrand />
+          <div className="space-y-2 flex flex-col items-center md:items-start max-w-md shrink-0">
+            <Link
+              to="/"
+              aria-label="Moltology home"
+              className="relative block size-24 rounded-control focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow"
+            >
+              <span className="emblem-turntable">
+                <img
+                  src={EMBLEM_SPIN.src}
+                  alt=""
+                  loading="lazy"
+                  decoding="async"
+                  draggable={false}
+                  className="emblem-turntable-strip"
+                  style={{
+                    width: `${EMBLEM_SPIN.frames * 100}%`,
+                    '--emblem-turntable-timing': `${EMBLEM_SPIN.seconds}s steps(${EMBLEM_SPIN.frames})`,
+                  } as React.CSSProperties}
+                />
+              </span>
+            </Link>
 
             {brandTagline && (
               <p

@@ -4,16 +4,15 @@
  * - Two matcaps (a lit ball per material: the satin face and the glossy bevel), lit by the old
  *   five-light rig plus a dark studio (warm softbox upper left, cyan strip low right) for
  *   reflections. BrandIcon3D reads these instead of lighting the mesh every frame.
- * - A turntable strip: the emblem rocking through one loop, FRAMES frames side by side. GlowEmblem
- *   steps through it with CSS, so the loader, 404, sign-in and certificates show the 3D emblem
- *   without WebGL.
+ * - Two strips for CSS playback without WebGL: a gentle rock for GlowEmblem and a full spin for
+ *   the main footer.
  *
- * Sets window.emblemBake = { cap, bevel, strip } as WebP data URLs. scripts/brand/bake-emblem-light.mjs
+ * Sets window.emblemBake = { cap, bevel, strip, spin } as WebP data URLs. scripts/brand/bake-emblem-light.mjs
  * runs it in Playwright's Chromium and writes the files to public/images/emblem/.
  */
 import * as THREE from 'three'
 import { createBrandEmblemGeometry } from '../../src/components/ui/BrandIcon3D'
-import { EMBLEM_TURNTABLE, emblemTurntablePose } from '../../src/lib/emblem-light'
+import { EMBLEM_SPIN, EMBLEM_TURNTABLE, emblemSpinPose, emblemTurntablePose } from '../../src/lib/emblem-light'
 
 const MATCAP_SIZE = 256
 
@@ -80,8 +79,7 @@ function loadTexture(url: string): Promise<THREE.Texture> {
   })
 }
 
-async function bakeStrip(renderer: THREE.WebGLRenderer, capUrl: string, bevelUrl: string): Promise<string> {
-  const { frames, frameSize } = EMBLEM_TURNTABLE
+async function bakeStrips(renderer: THREE.WebGLRenderer, capUrl: string, bevelUrl: string) {
   const [cap, bevel] = await Promise.all([loadTexture(capUrl), loadTexture(bevelUrl)])
   const scene = new THREE.Scene()
   const mesh = new THREE.Mesh(createBrandEmblemGeometry(), [
@@ -91,22 +89,32 @@ async function bakeStrip(renderer: THREE.WebGLRenderer, capUrl: string, bevelUrl
   scene.add(mesh)
   const camera = new THREE.PerspectiveCamera(32, 1, 1, 500)
   camera.position.set(0, 0, 198)
-  renderer.setSize(frameSize, frameSize, false)
   renderer.toneMapping = THREE.ACESFilmicToneMapping
   renderer.toneMappingExposure = 1.05
   renderer.setClearColor(0x000000, 0)
 
-  const strip = document.createElement('canvas')
-  strip.width = frameSize * frames
-  strip.height = frameSize
-  const ctx = strip.getContext('2d')!
-  for (let i = 0; i < frames; i++) {
-    const pose = emblemTurntablePose(i / frames)
-    mesh.rotation.set(pose.x, pose.y, pose.z)
-    renderer.render(scene, camera)
-    ctx.drawImage(renderer.domElement, i * frameSize, 0)
+  function bakeStrip(
+    { frames, frameSize }: { frames: number; frameSize: number },
+    getPose: typeof emblemTurntablePose,
+  ): string {
+    renderer.setSize(frameSize, frameSize, false)
+    const strip = document.createElement('canvas')
+    strip.width = frameSize * frames
+    strip.height = frameSize
+    const ctx = strip.getContext('2d')!
+    for (let i = 0; i < frames; i++) {
+      const pose = getPose(i / frames)
+      mesh.rotation.set(pose.x, pose.y, pose.z)
+      renderer.render(scene, camera)
+      ctx.drawImage(renderer.domElement, i * frameSize, 0)
+    }
+    return strip.toDataURL('image/webp', 0.82)
   }
-  return strip.toDataURL('image/webp', 0.82)
+
+  return {
+    strip: bakeStrip(EMBLEM_TURNTABLE, emblemTurntablePose),
+    spin: bakeStrip(EMBLEM_SPIN, emblemSpinPose),
+  }
 }
 
 async function run() {
@@ -137,8 +145,8 @@ async function run() {
     env,
     4,
   )
-  const strip = await bakeStrip(renderer, cap, bevel)
-  ;(window as unknown as { emblemBake: unknown }).emblemBake = { cap, bevel, strip }
+  const strips = await bakeStrips(renderer, cap, bevel)
+  ;(window as unknown as { emblemBake: unknown }).emblemBake = { cap, bevel, ...strips }
 }
 
 run().catch((error) => {

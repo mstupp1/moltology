@@ -197,12 +197,11 @@ describe('LandingPage Component', () => {
     expect(container.querySelectorAll('video')).toHaveLength(0)
   })
 
-  it('renders responsive, SSR-safe footer with brand motto and high-value navigation links', () => {
+  it('renders responsive, SSR-safe footer with the emblem home link and high-value navigation links', () => {
     render(<LandingPage />)
 
     const footer = screen.getByLabelText('Main Navigation Footer')
-    expect(within(footer).getByText('Moltology')).toBeInTheDocument()
-    expect(within(footer).getByText('"Flesh Dies. The Shell Endures. Submit. Shed. Ascend."')).toBeInTheDocument()
+    expect(within(footer).getByRole('link', { name: 'Moltology home' })).toHaveAttribute('href', '/')
 
     expect(within(footer).getByText('Moltmaxxing')).toBeInTheDocument()
     expect(within(footer).getByText('Field Manual')).toBeInTheDocument()
