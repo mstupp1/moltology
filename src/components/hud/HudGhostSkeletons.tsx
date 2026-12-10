@@ -96,7 +96,7 @@ export function HudSectionGhost() {
 /** Dashboard first paint: the page heading, daily stats and community panels. */
 export function DashboardGhost() {
   return (
-    <div className="space-y-2 sm:space-y-4 lg:space-y-5 font-sans select-none animate-in fade-in duration-150" data-testid="dashboard-ghost">
+    <div className="dashboard-workspace space-y-2 sm:space-y-4 lg:space-y-5 font-sans select-none animate-in fade-in duration-150" data-testid="dashboard-ghost">
       <DashboardProgressHeader action={<PendingBar width="100%" className="h-8 rounded-control" label="Loading your next step" />}>
         {['Stage', 'Streak', 'Alignment'].map((label) => (
           <DashboardProgressReadout key={label} label={label} detail={<PendingBar width="8ch" />}>
@@ -104,10 +104,11 @@ export function DashboardGhost() {
           </DashboardProgressReadout>
         ))}
       </DashboardProgressHeader>
-      <div className="grid grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3 gap-2 sm:gap-4 lg:gap-5">
+      <div className="dashboard-content dashboard-grid grid gap-2 sm:gap-4 lg:gap-5">
         {Array.from({ length: 3 }).map((_, i) => (
           <HudGhostCard key={i} variant="neutral" lines={3} className={GHOST_CARD} />
         ))}
+        <HudGhostCard variant="neutral" lines={2} className={`dashboard-feature ${GHOST_CARD}`} />
       </div>
     </div>
   )

@@ -63,9 +63,9 @@ export function DashboardPromoBanner({ promos = DASHBOARD_PROMOS }: { promos?: D
       aria-roledescription="carousel"
       aria-label="Featured"
       data-testid="dashboard-promo"
-      className="rounded-card border border-line-subtle bg-surface-1 hud-sheen overflow-hidden grid sm:grid-cols-[minmax(0,13rem)_minmax(0,1fr)]"
+      className="rounded-card border border-line-subtle bg-surface-1 hud-sheen overflow-hidden grid grid-rows-[minmax(7rem,1fr)_auto] @min-[44rem]:grid-cols-[clamp(13rem,22%,22rem)_minmax(0,1fr)] @min-[44rem]:grid-rows-1"
     >
-      <div className="relative h-28 sm:h-auto bg-abyss">
+      <div className="relative bg-abyss">
         <img
           key={promo.id}
           src={promo.image}
@@ -74,7 +74,7 @@ export function DashboardPromoBanner({ promos = DASHBOARD_PROMOS }: { promos?: D
           decoding="async"
           className="absolute inset-0 w-full h-full object-cover animate-in fade-in duration-300"
         />
-        <div className="absolute inset-0 bg-gradient-to-t sm:bg-gradient-to-r from-transparent via-transparent to-surface-1/80 pointer-events-none" />
+        <div className="absolute inset-0 @min-[44rem]:bg-gradient-to-r from-transparent via-transparent to-surface-1/80 pointer-events-none" />
       </div>
 
       <div className="p-4 lg:p-5 flex flex-col justify-center gap-3 min-w-0" aria-live="polite">
@@ -83,7 +83,7 @@ export function DashboardPromoBanner({ promos = DASHBOARD_PROMOS }: { promos?: D
           <h2 className="font-grotesk text-lg font-semibold text-ink leading-snug">{promo.title}</h2>
           <p className="text-xs text-ink-body leading-relaxed">{promo.description}</p>
         </div>
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <Link
             to={promo.to}
             className={cn(
@@ -95,7 +95,7 @@ export function DashboardPromoBanner({ promos = DASHBOARD_PROMOS }: { promos?: D
             <ArrowRight className="w-3.5 h-3.5 text-cyan-glow" aria-hidden="true" />
           </Link>
           {promos.length > 1 && (
-            <div className="flex items-center gap-0.5 rounded-control border border-line-subtle bg-abyss/40">
+            <div className="ml-auto flex items-center gap-0.5 rounded-control border border-line-subtle bg-abyss/40">
               <button type="button" className={NAV_BUTTON} onClick={() => step(-1)} aria-label="Previous feature">
                 <ChevronLeft className="w-4 h-4" />
               </button>
