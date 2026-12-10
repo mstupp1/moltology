@@ -3214,6 +3214,65 @@
         "graduationStrategy": "SS_PERFORMANCE"
       },
       "createdAt": "2026-12-09T19:14:57.149Z"
+    },
+    {
+      "id": "reel-1796929801870",
+      "topic": "Shell Check 3D Ep. 1: Vera and Bo debate Bo's Christmas gift tier list putting thick socks in S-tier, a smooth rock in A-tier, scented candles in C-tier, and gift cards in F-tier",
+      "hookHeadline": "Bo put gift cards in F-tier for Christmas.",
+      "holidayOrEvent": "Christmas (strong)",
+      "relatedBlogSlug": null,
+      "characterArc": "vera, bo (animated 3D cast)",
+      "narrationScript": "Bo put gift cards in F-tier for Christmas. A gift card is just cash with homework. And you put a smooth rock in A-tier. Rocks last forever. You can sit on them. You ranked a scented candle below a pebble. You light thirty dollars on fire! Thick socks win. Fair. Socks stay S-tier. Candles drop to F.",
+      "series": "Shell Check 3D",
+      "episode": 1,
+      "format": "animated-sketch",
+      "cast": [
+        "vera",
+        "bo"
+      ],
+      "loudness": 4,
+      "seasonalTreatment": "strong",
+      "setVariant": "christmas",
+      "wardrobe": [
+        "brass-reading-glasses",
+        "elf-hat",
+        "holly-scarf",
+        "santa-belt",
+        "santa-hat",
+        "snowflake-sweater",
+        "striped-sweater",
+        "tortoiseshell-glasses"
+      ],
+      "archivePath": "Social Archive/2026/12/reel-b8ce864cc104cb0609782712",
+      "zernioMediaUrls": [
+        "https://media.zernio.com/temp/1796929803515_034f882de55fd6fc_c6abd6398ee4f7637156fb8f2ffb94c386470146b739084766ccf38c20e176f7.mp4"
+      ],
+      "thumbnailUrl": null,
+      "s3ThumbKey": null,
+      "durationSeconds": 20.266667,
+      "status": "queued",
+      "scheduledFor": "2026-12-11T23:30:00.000Z",
+      "queueId": "6b10f0a6904f9044c99cc13c",
+      "zernioInstagramPostId": "6b1af90ef73e77c25ed8861d",
+      "zernioYouTubePostId": "6b1af90ef73e77c25ed8861d",
+      "zernioPostId": "6b1af90ef73e77c25ed8861d",
+      "zernioCommentId": null,
+      "isAiGenerated": false,
+      "containsSyntheticMedia": false,
+      "firstComment": "More crustacean logic: https://moltology.org",
+      "caption": "Gift cards in F-tier and a smooth rock in A-tier.\n\nBo says a gift card is just cash with homework. Vera says candles drop to F. Where does your favorite holiday gift land?\n\n#ShellCheck3D #ChristmasGifts #Moltology",
+      "hashtags": [
+        "#ShellCheck3D",
+        "#ChristmasGifts",
+        "#Moltology"
+      ],
+      "ctaGoal": "homepage",
+      "commentTriggerKeyword": "INITIATE",
+      "commentTriggerUrl": "https://moltology.org",
+      "trialParams": {
+        "graduationStrategy": "SS_PERFORMANCE"
+      },
+      "createdAt": "2026-12-10T19:10:08.980Z"
     }
   ]
 }
