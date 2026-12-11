@@ -13,7 +13,7 @@ import { resolveAvatarTraits, type LobsterAvatarConfig } from '../lobster-avatar
 import { baselineLook, lookChange, lookFromConfig } from './look'
 import { REACTION_SECONDS } from './motion'
 import { POSES } from './poses'
-import { keySampler } from './loft'
+import { keySampler, withLoftDetail } from './loft'
 import { EYE_STRETCH } from './species'
 
 type Built = ReturnType<typeof buildCharacter>
@@ -138,6 +138,33 @@ describe('avatar3d', () => {
     expect(socket.node.children).toHaveLength(1)
     expect(socket.node.children[0].scale.x).toBeCloseTo(socket.radius)
     character.dispose()
+  })
+
+  it('batches the crown by finish and includes gear in the triangle count', () => {
+    const character = buildCharacter({ ...baselineLook('lobster'), accessory: 'crown' })
+    const gear = gearMeshes(character.root)
+    expect(gear).toHaveLength(3)
+    const count = (meshes: Mesh[]) => meshes.reduce((sum, mesh) => sum + mesh.geometry.index!.count / 3, 0)
+    expect(character.triangles()).toBe(count(character.rig.meshes) + count(gear))
+    character.dispose()
+  })
+
+  it.each(AVATAR_RACES)('keeps the %s starter outfit within budget with both arms shaded independently', (race) => {
+    const look = { ...baselineLook(race), equipment: STARTER_CHARACTER_EQUIPMENT }
+    const full = buildCharacter(look)
+    const small = withLoftDetail(0.7, () => buildCharacter(look))
+    expect(full.triangles()).toBeLessThan(120_000)
+    expect(small.triangles()).toBeLessThan(full.triangles() * 0.8)
+    for (const character of [full, small]) {
+      for (const [bone, group] of [['clawL', 1], ['clawR', 2]] as const) {
+        const plate = gearMeshes(character.root).find((m) => m.parent?.name === bone && m.name.endsWith(':plate'))!
+        const bake = plate.geometry.getAttribute('bake')
+        expect(bake.count).toBe(plate.geometry.getAttribute('position').count)
+        expect(bake.getX(0)).toBe(1)
+        expect(bake.getY(0)).toBe(group)
+      }
+      character.dispose()
+    }
   })
 
   it('wears a hat on head and eyewear or headset on face simultaneously without errors', () => {

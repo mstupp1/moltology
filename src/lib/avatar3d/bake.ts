@@ -45,7 +45,7 @@ export function groupOfBone(name: string | null | undefined): BakeGroup {
   return m ? (m[2] === 'L' ? 1 : 2) : 0
 }
 
-/** Materials that read the baked shading (the shell family), marked when they are made. */
+/** Materials that read the baked shading (shell and worked gear), marked when they are made. */
 export function readsBake(material: Material | Material[]): boolean {
   return !Array.isArray(material) && material.userData.bakedAo === true
 }
@@ -247,7 +247,7 @@ export function bakeOcclusion(renderer: WebGLRenderer, root: Object3D, bones: Ma
       if (skinned) (mesh as SkinnedMesh).getVertexPosition(i, v)
       else v.fromBufferAttribute(pos, i)
       v.applyMatrix4(mesh.matrixWorld)
-      world.set([v.x, v.y, v.z], (base + i) * 3)
+      v.toArray(world, (base + i) * 3)
       groupOf[base + i] = bake ? bake.getY(i) : skinned ? groupOfBone(dominantBone(mesh as SkinnedMesh, i)) : fixed
     }
     const mat = mesh.material

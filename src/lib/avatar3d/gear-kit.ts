@@ -3,16 +3,15 @@
  * and helpers for placing things on the body's surface. Every shape builder (armour in
  * equipment.ts, and any new shape file) is written against these.
  */
-import { BoxGeometry, BufferAttribute, BufferGeometry, CatmullRomCurve3, Color, ConeGeometry, CylinderGeometry, Matrix4, Mesh, MeshPhysicalMaterial, Quaternion, Skeleton, SkinnedMesh, SphereGeometry, TorusGeometry, Vector3, type Bone, type Material } from 'three'
+import { BufferAttribute, BufferGeometry, CatmullRomCurve3, Color, Matrix4, Mesh, MeshPhysicalMaterial, Skeleton, SkinnedMesh, SphereGeometry, Vector3, type Bone, type Material } from 'three'
 import { workedSurface } from './materials'
 import type { GearSurface } from './textures'
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { getEquipmentVisual, tone, type EquipmentVisual } from '../avatar/equipment'
-import type { EquippedAppearance } from '../character-appearance'
+import { tone, type EquipmentVisual } from '../avatar/equipment'
 import { parseVariantKey } from '../gear-variants'
-import { equipAccessory, type GearItem } from './gear'
+import type { GearItem } from './gear'
 import type { Loft } from './loft'
-import { alongY, placed, spike, taperedTube } from './parts'
+import { placed, taperedTube } from './parts'
 import { lookQuaternion, type Rig, type Weigh, type Wearable } from './rig'
 
 /** Surfaces that are garment cloths. */
@@ -132,9 +131,9 @@ export class Kit {
     const verts: number[] = []
     const tris: number[] = []
     for (let t = 0; t < index.count; t += 3) {
-      const abc = [index.getX(t), index.getX(t + 1), index.getX(t + 2)]
-      if (abc.every((i) => lift[i] <= 0)) continue
-      for (const i of abc) {
+      if (lift[index.getX(t)] <= 0 && lift[index.getX(t + 1)] <= 0 && lift[index.getX(t + 2)] <= 0) continue
+      for (let j = t; j < t + 3; j++) {
+        const i = index.getX(j)
         if (remap[i] < 0) {
           remap[i] = verts.length / 3
           verts.push(moved[i * 3], moved[i * 3 + 1], moved[i * 3 + 2])
@@ -222,31 +221,36 @@ export class Kit {
     const plateMetal = v.surface === 'metal' ? 0.6 : 0.05
     // Garment cloth: the piece's own weave when it names one, plain woven cloth otherwise.
     const weave: GearSurface = CLOTHS.includes(v.surface) ? v.surface : 'cloth'
-    const materials: Record<Tone, Material> = {
-      plate: workedSurface(new MeshPhysicalMaterial({ color: new Color(v.material), metalness: plateMetal, roughness: v.surface === 'metal' ? 0.4 : 0.5, clearcoat: 0.45, clearcoatRoughness: 0.3 }), v.surface, { engrave }),
-      trim: new MeshPhysicalMaterial({ color: new Color(v.trim), metalness: 0.9, roughness: 0.26 }),
-      accent: new MeshPhysicalMaterial({ color: new Color(v.accent), emissive: new Color(v.accent), emissiveIntensity: 0.85, roughness: 0.3 }),
-      cloth: workedSurface(new MeshPhysicalMaterial({ color: new Color(v.material), roughness: 0.92, sheen: 1, sheenRoughness: 0.8, sheenColor: new Color(v.trim) }), weave),
+    // Make only the finishes used by this piece. Constructing a worked surface also
+    // requests its texture, so a pair of greaves need never load cloth or leather.
+    const finishes: Record<Tone, () => Material> = {
+      plate: () => workedSurface(new MeshPhysicalMaterial({ color: new Color(v.material), metalness: plateMetal, roughness: v.surface === 'metal' ? 0.4 : 0.5, clearcoat: 0.45, clearcoatRoughness: 0.3 }), v.surface, { engrave }),
+      trim: () => new MeshPhysicalMaterial({ color: new Color(v.trim), metalness: 0.9, roughness: 0.26 }),
+      accent: () => new MeshPhysicalMaterial({ color: new Color(v.accent), emissive: new Color(v.accent), emissiveIntensity: 0.85, roughness: 0.3 }),
+      cloth: () => workedSurface(new MeshPhysicalMaterial({ color: new Color(v.material), roughness: 0.92, sheen: 1, sheenRoughness: 0.8, sheenColor: new Color(v.trim) }), weave),
       // Garment fabric: soft and matte, with a faint lighter sheen of its own colour.
-      fabric: workedSurface(new MeshPhysicalMaterial({ color: new Color(v.material), ...FABRIC_FINISH[weave] ?? FABRIC_FINISH.cloth, sheenColor: new Color(tone(v.material, 0.35)) }), weave),
+      fabric: () => workedSurface(new MeshPhysicalMaterial({ color: new Color(v.material), ...FABRIC_FINISH[weave] ?? FABRIC_FINISH.cloth, sheenColor: new Color(tone(v.material, 0.35)) }), weave),
       // Painted plastic or card in the main colour: props, soles, anything that is not metal or cloth.
-      paint: new MeshPhysicalMaterial({ color: new Color(v.material), roughness: 0.42, clearcoat: 0.5, clearcoatRoughness: 0.35 }),
+      paint: () => new MeshPhysicalMaterial({ color: new Color(v.material), roughness: 0.42, clearcoat: 0.5, clearcoatRoughness: 0.35 }),
       // Athletic tape: smooth and matte, with a soft sheen across the weave.
-      tape: new MeshPhysicalMaterial({ color: new Color(v.material), roughness: 0.72, sheen: 0.5, sheenRoughness: 0.5, sheenColor: new Color('#ffffff') }),
+      tape: () => new MeshPhysicalMaterial({ color: new Color(v.material), roughness: 0.72, sheen: 0.5, sheenRoughness: 0.5, sheenColor: new Color('#ffffff') }),
       // A matte line in the trim colour: the edges of wound strips.
-      seam: new MeshPhysicalMaterial({ color: new Color(v.trim), roughness: 0.8 }),
+      seam: () => new MeshPhysicalMaterial({ color: new Color(v.trim), roughness: 0.8 }),
       // Matte cloth or card in the accent colour, with no glow: shirts, pocket squares, pages.
-      soft: workedSurface(new MeshPhysicalMaterial({ color: new Color(v.accent), roughness: 0.85, sheen: 0.4, sheenRoughness: 0.7, sheenColor: new Color('#ffffff') }), 'cloth'),
+      soft: () => workedSurface(new MeshPhysicalMaterial({ color: new Color(v.accent), roughness: 0.85, sheen: 0.4, sheenRoughness: 0.7, sheenColor: new Color('#ffffff') }), 'cloth'),
       // Tinted glass in the accent colour, lit faintly from inside.
-      glass: new MeshPhysicalMaterial({ color: new Color(v.accent), emissive: new Color(v.accent), emissiveIntensity: 0.35, roughness: 0.08, clearcoat: 1, transparent: true, opacity: 0.42, side: 2, depthWrite: false }),
-      dark: workedSurface(new MeshPhysicalMaterial({ color: new Color(tone(v.material, -0.62)), metalness: 0.15, roughness: 0.6 }), 'leather'),
+      glass: () => new MeshPhysicalMaterial({ color: new Color(v.accent), emissive: new Color(v.accent), emissiveIntensity: 0.35, roughness: 0.08, clearcoat: 1, transparent: true, opacity: 0.42, side: 2, depthWrite: false }),
+      dark: () => workedSurface(new MeshPhysicalMaterial({ color: new Color(tone(v.material, -0.62)), metalness: 0.15, roughness: 0.6 }), 'leather'),
     }
-    // Fixed colours: matte paint or wax, one material per colour.
-    const fixed = new Map<string, Material>()
+    const materials = new Map<Tone | Fixed, Material>()
     const materialFor = (t: Tone | Fixed): Material => {
-      if (!t.startsWith('#')) return materials[t as Tone]
-      let m = fixed.get(t)
-      if (!m) fixed.set(t, (m = new MeshPhysicalMaterial({ color: new Color(t), roughness: 0.6, clearcoat: 0.2, clearcoatRoughness: 0.5 })))
+      let m = materials.get(t)
+      if (!m) {
+        m = t.startsWith('#')
+          ? new MeshPhysicalMaterial({ color: new Color(t), roughness: 0.6, clearcoat: 0.2, clearcoatRoughness: 0.5 })
+          : finishes[t as Tone]()
+        materials.set(t, m)
+      }
       return m
     }
     const meshes: Mesh[] = []
@@ -281,7 +285,7 @@ export class Kit {
       }
       geo.setAttribute('skinIndex', new BufferAttribute(index, 4))
       geo.setAttribute('skinWeight', new BufferAttribute(weight, 4))
-      const mesh = new SkinnedMesh(geo, materials[t])
+      const mesh = new SkinnedMesh(geo, materialFor(t))
       mesh.name = `gear:${v.key}:bend:${t}`
       mesh.castShadow = true
       mesh.receiveShadow = true
@@ -299,9 +303,9 @@ export class Kit {
         for (const mesh of meshes) {
           mesh.removeFromParent()
           mesh.geometry.dispose()
+          if (mesh instanceof SkinnedMesh) mesh.skeleton.dispose()
         }
-        for (const m of Object.values(materials)) m.dispose()
-        for (const m of fixed.values()) m.dispose()
+        for (const m of materials.values()) m.dispose()
         for (const fn of this.undo) fn()
       },
     }
@@ -336,7 +340,7 @@ export function seam(host: Loft, from: [number, number], to: [number, number], l
 
 /** A flattened dome sitting on a surface: bolts, studs, gems and small plates. */
 export function stud(at: Vector3, normal: Vector3, rx: number, ry = rx, depth = rx * 0.6): BufferGeometry {
-  const g = new SphereGeometry(1, 14, 10)
+  const g = new SphereGeometry(1, rx < 0.025 ? 10 : 14, rx < 0.025 ? 7 : 10)
   g.scale(rx, ry, depth)
   return placed(g, at, lookQuaternion(normal))
 }
