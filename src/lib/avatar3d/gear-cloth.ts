@@ -15,7 +15,7 @@ import type { Print } from '../gear/types'
 
 const LIFT = 0.03
 /** How far a crab's neckline stays below its mouth line. */
-const MOUTH_CLEAR = 0.08
+const MOUTH_CLEAR = 0.115
 
 /**
  * A garment's cut comes from its motif: `tank` (no sleeves), `jacket` (sleeves, to the hip),
@@ -66,8 +66,12 @@ export function garment(kit: Kit, wear: Wearable): void {
   const underNeck = wear.race === 'crab' ? (w: Vector3) => below(w.y, neck.y(fromFront(host, w)), 0.02) : () => 1
   for (const slot of ['shell', 'belly'] as const) {
     const lift = (slot === 'shell' ? bodyLift : bodyLift - 0.002)
-    kit.puff(bone, 'fabric', (_p, w) => lift * quilt(w.y) * above(w.y, hem, 0.025) * covered(w) * underNeck(w), slot)
-    if (vee && motif !== 'shirt') kit.puff(bone, under, (_p, w) => LIFT * 0.55 * above(w.y, vBottom - 0.03, 0.02) * (1 - covered(w)), slot)
+    // Each cut is signed. Multiplying two negative cuts puts cloth back above the
+    // collar in the open V. Clip the lining at the same neckline as the outer layer.
+    kit.puff(bone, 'fabric', (_p, w) => lift * quilt(w.y) * Math.min(above(w.y, hem, 0.025), covered(w), underNeck(w)), slot)
+    if (vee && motif !== 'shirt') {
+      kit.puff(bone, under, (_p, w) => LIFT * 0.55 * Math.min(above(w.y, vBottom - 0.03, 0.02), 1 - covered(w), underNeck(w)), slot)
+    }
   }
   if (print) {
     // The print stops short of the neck, the hem and the open V.
@@ -203,7 +207,8 @@ export function garment(kit: Kit, wear: Wearable): void {
   if (n === 3 && motif === 'coat') {
     // A turtleneck under the coat, filling the collar.
     const ring: Vector3[] = []
-    for (let i = 0; i <= 40; i++) ring.push(onBody(host, top - 0.015, -Math.PI + (i / 40) * Math.PI * 2, LIFT + 0.01).at)
+    const collarY = Math.min(top - 0.015, neck.y(0) - 0.035)
+    for (let i = 0; i <= 40; i++) ring.push(onBody(host, collarY, -Math.PI + (i / 40) * Math.PI * 2, LIFT + 0.01).at)
     kit.addWorld(bone, 'dark', tube(ring, 0.035, 120))
   }
 

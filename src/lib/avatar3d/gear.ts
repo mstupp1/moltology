@@ -2,7 +2,8 @@
  * Gear. Every item is built for a socket of radius 1 and scaled to the socket it lands on, so
  * one hat fits any head shape or species. Items carry their own materials.
  */
-import { BoxGeometry, BufferAttribute, BufferGeometry, CatmullRomCurve3, CircleGeometry, Color, ConeGeometry, CylinderGeometry, Group, IcosahedronGeometry, Mesh, MeshPhysicalMaterial, SphereGeometry, TorusGeometry, TubeGeometry, Vector3, type Material } from 'three'
+import { BoxGeometry, BufferAttribute, BufferGeometry, CatmullRomCurve3, CircleGeometry, Color, ConeGeometry, CylinderGeometry, Group, IcosahedronGeometry, LatheGeometry, Mesh, MeshPhysicalMaterial, SphereGeometry, TorusGeometry, TubeGeometry, Vector2, Vector3, type Material } from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { AvatarAccessory } from '../avatar/traits'
 import type { HeadWear } from '../gear/types'
 import type { Rig, SocketInfo } from './rig'
@@ -26,24 +27,42 @@ export interface GearColours {
 
 function item(socket: string, build: (add: (geo: Mesh['geometry'], material: Material) => Mesh) => void): SocketGear {
   const node = new Group()
-  const owned: { geometry: Mesh['geometry']; material: Material }[] = []
+  const owned = new Set<Material>()
+  const parts: Mesh[] = []
   build((geometry, material) => {
     const mesh = new Mesh(geometry, material)
     mesh.castShadow = true
     mesh.receiveShadow = true
     node.add(mesh)
-    owned.push({ geometry, material })
+    owned.add(material)
+    parts.push(mesh)
     return mesh
   })
+  // Socket parts are authored in the same local space. Batch opaque stock shapes
+  // with the same finish, leaving lenses, special render order and shadow passes alone.
+  const batches = new Map<Material, Mesh[]>()
+  for (const mesh of parts) {
+    const { material, geometry } = mesh
+    if (Array.isArray(material) || material.transparent || !mesh.castShadow || !mesh.receiveShadow || mesh.renderOrder) continue
+    if (!geometry.index || !geometry.attributes.uv || Object.keys(geometry.attributes).length !== 3) continue
+    const batch = batches.get(material) ?? []
+    batch.push(mesh)
+    batches.set(material, batch)
+  }
+  for (const batch of batches.values()) {
+    if (batch.length < 2) continue
+    const merged = mergeGeometries(batch.map((m) => m.geometry))
+    if (!merged) continue
+    batch[0].geometry = merged
+    for (const mesh of batch.slice(1)) mesh.removeFromParent()
+  }
   return {
     socket,
     node,
     dispose: () => {
       node.removeFromParent()
-      for (const o of owned) {
-        o.geometry.dispose()
-        o.material.dispose()
-      }
+      for (const mesh of node.children) if (mesh instanceof Mesh) mesh.geometry.dispose()
+      for (const material of owned) material.dispose()
     },
   }
 }
@@ -462,42 +481,58 @@ const HEAD_GEAR: Record<HeadWear, (socket?: SocketInfo, c?: GearColours, rig?: R
   crown: (_s, c) =>
     item('head', (add) => {
       const gold = metal(c?.material ?? '#f5b93a')
-      const band = new CylinderGeometry(1.06, 0.98, 0.42, 40, 1, true)
-      band.translate(0, 0.2, 0)
-      gold.side = 2
+      // A rolled band rises into five swept points. Deform each horizontal ring by
+      // the same scallop so the lip keeps its thickness all the way to the peaks.
+      const band = new LatheGeometry([
+        new Vector2(0.92, 0.04), new Vector2(0.98, -0.03), new Vector2(1.04, 0.01),
+        new Vector2(1.055, 0.07), new Vector2(1.02, 0.11), new Vector2(1.065, 0.33),
+        new Vector2(1.095, 0.38), new Vector2(1.09, 0.42), new Vector2(1.005, 0.42),
+        new Vector2(0.97, 0.36), new Vector2(0.92, 0.04),
+      ], 80)
+      const pos = band.getAttribute('position')
+      for (let i = 0; i < pos.count; i++) {
+        const a = Math.atan2(pos.getX(i), pos.getZ(i))
+        const peak = ((1 + Math.cos(5 * a)) / 2) ** 3
+        const h = Math.max(0, Math.min(1, (pos.getY(i) - 0.11) / 0.25))
+        pos.setY(i, pos.getY(i) + h * peak * 0.46)
+      }
+      band.computeVertexNormals()
       add(band, gold)
-      const rim = new TorusGeometry(0.99, 0.07, 10, 40)
-      rim.rotateX(Math.PI / 2)
-      add(rim, gold)
+      const jewels = [c?.accent ?? '#e8364f', '#22d3ee'].map((color) =>
+        new MeshPhysicalMaterial({ color, roughness: 0.12, clearcoat: 1, emissive: new Color(darker(color, 0.72)) }))
       for (let i = 0; i < 5; i++) {
-        const a = (i / 5) * Math.PI * 2 + Math.PI / 2
-        const point = new ConeGeometry(0.2, 0.52, 14)
-        point.translate(Math.cos(a) * 1.03, 0.62, Math.sin(a) * 1.03)
-        add(point, gold)
-        const orb = new SphereGeometry(0.085, 14, 10)
-        orb.translate(Math.cos(a) * 1.03, 0.92, Math.sin(a) * 1.03)
+        const a = (i / 5) * Math.PI * 2
+        const orb = new SphereGeometry(0.085, 12, 8)
+        orb.translate(0, 0.9, 1.045).rotateY(a)
         add(orb, gold)
-        const gem = new SphereGeometry(0.12, 14, 10)
-        gem.scale(1, 1.2, 0.6)
-        gem.rotateY(-a + Math.PI / 2)
-        gem.translate(Math.cos(a) * 1.05, 0.2, Math.sin(a) * 1.05)
-        add(gem, new MeshPhysicalMaterial({ color: new Color(i % 2 ? '#22d3ee' : (c?.accent ?? '#e8364f')), roughness: 0.08, clearcoat: 1, emissive: new Color(i % 2 ? '#0b6d7d' : c ? darker(c.accent, 0.6) : '#5c0d1a') }))
+        const bezel = new TorusGeometry(0.131, 0.024, 6, 12)
+        bezel.scale(1, 1.26, 1).translate(0, 0.32, 1.06).rotateY(a)
+        add(bezel, gold)
+        const gem = new SphereGeometry(0.126, 10, 6)
+        gem.scale(1, 1.26, 0.66).translate(0, 0.32, 1.068).rotateY(a)
+        add(gem, jewels[i % 2])
       }
     }),
   hard_hat: (_s, c) =>
     item('head', (add) => {
       const shell = gloss(c?.material ?? '#ffc928')
+      const trim = c ? gloss(c.trim) : shell
       const dome = new SphereGeometry(1.12, 36, 18, 0, Math.PI * 2, 0, Math.PI / 2)
       dome.scale(1, 0.86, 1.04)
       add(dome, shell)
-      const brim = new CylinderGeometry(1.32, 1.36, 0.08, 40)
-      brim.scale(1, 1, 1.12)
-      brim.translate(0, 0.02, 0.1)
+      // Bevel the brim and roll it underneath. Three moulded ribs follow the dome.
+      const brim = new LatheGeometry([
+        new Vector2(0.9, -0.02), new Vector2(1.31, -0.02), new Vector2(1.36, 0.008),
+        new Vector2(1.36, 0.04), new Vector2(1.32, 0.07), new Vector2(0.9, 0.1),
+      ], 48)
+      brim.scale(1, 1, 1.12).translate(0, 0, 0.1)
       add(brim, shell)
-      const ridge = new TorusGeometry(1.0, 0.09, 8, 28, Math.PI)
-      ridge.rotateY(Math.PI / 2)
-      ridge.scale(1, 0.9, 1.04)
-      add(ridge, c ? gloss(c.trim) : shell)
+      for (const x of [-0.38, 0, 0.38]) {
+        const r = Math.sqrt(1.12 ** 2 - x ** 2)
+        const ridge = new TorusGeometry(r, x ? 0.047 : 0.085, 8, 28, Math.PI)
+        ridge.rotateY(Math.PI / 2).scale(1, 0.86, 1.04).translate(x, 0, 0)
+        add(ridge, x ? shell : trim)
+      }
     }),
   halo: (_s, c, rig) =>
     item('head', (add) => {

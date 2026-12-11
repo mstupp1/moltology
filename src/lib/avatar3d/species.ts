@@ -7,7 +7,7 @@
 import { CatmullRomCurve3, Matrix4, Quaternion, SphereGeometry, TorusGeometry, Vector3 } from 'three'
 import type { AvatarAntennae, AvatarBuild, AvatarClaws, AvatarHeadShape, AvatarMouth } from '../avatar/traits'
 import type { Expression } from '../avatar/parts'
-import { loft, uprightFrame, withLoftDetail, type Loft, type LoftKey } from './loft'
+import { loft, superellipse, uprightFrame, withLoftDetail, type Loft, type LoftKey } from './loft'
 import {
   alongY,
   bellyPlates,
@@ -486,6 +486,7 @@ interface ArmLayout {
 function addArms(rig: Rig, look: Avatar3DLook, a: ArmLayout): Wearable['arm'] {
   const style = CLAW_STYLES[look.claws]
   const size = a.clawSize * look.armScale
+  const parts = claw(style)
   for (const { s, tag } of SIDES) {
     const shoulder = sided(a.shoulder, s)
     const elbow = sided(a.elbow, s)
@@ -503,7 +504,6 @@ function addArms(rig: Rig, look: Avatar3DLook, a: ArmLayout): Wearable['arm'] {
     const facing = sided(a.clawFacing, s)
     const clawQ = aimQuaternion(tip.clone().sub(wrist), facing)
     rig.addBone(`claw${tag}`, `forearm${tag}`, wrist, { quaternion: clawQ })
-    const parts = claw(style)
     // The pincer opens toward the body, so the character's left claw is the mirrored one.
     const flip = s === 1
     const fit = (g: typeof parts.palm) => (flip ? mirrorX(g) : g).scale(size, size, size)
@@ -516,7 +516,7 @@ function addArms(rig: Rig, look: Avatar3DLook, a: ArmLayout): Wearable['arm'] {
     rig.addSocket(`claw${tag}`, `claw${tag}`, local(parts.grip).applyQuaternion(clawQ).add(wrist), size * 0.2, clawQ)
     rig.addSocket(`wrist${tag}`, `forearm${tag}`, wrist, r * 1.2, aimQuaternion(wrist.clone().sub(elbow)))
   }
-  return { radius: a.radius, upper: a.shoulder.distanceTo(a.elbow), fore: a.elbow.distanceTo(a.wrist), clawSize: size, claw: style }
+  return { radius: a.radius, upper: a.shoulder.distanceTo(a.elbow), fore: a.elbow.distanceTo(a.wrist), clawSize: size, claw: style, palm: parts.palmSurface }
 }
 
 interface LegLayout {
@@ -665,6 +665,39 @@ function reachOut(joints: Pick<ArmLayout, 'shoulder' | 'elbow' | 'wrist' | 'tip'
   for (const p of [joints.shoulder, joints.elbow, joints.wrist, joints.tip]) p.x += out
 }
 
+/** Sculpt the rear shell in the loft itself, so plates and fittings follow its relief.
+ * A broad central shield parts into two cheeks, with a turned lip above the abdomen.
+ * The front stays smooth through the whole range of face shapes. */
+function carapaceRelief(base: number, height: number, crab: boolean) {
+  const groove = (x: number) => Math.exp(-x * x)
+  const seams = (k: LoftKey, theta: number) => {
+    const t = (k.d - base) / height
+    const back = -Math.sin(theta)
+    if (back <= -0.3) return 0
+    const flank = Math.abs(Math.cos(theta))
+    const arch = t - (crab ? 0.32 : 0.25) + 0.14 * back
+    const split = flank - (crab ? 0.47 : 0.36) * Math.sin(Math.PI * (t + 0.04))
+    const fade = Math.min(1, (back + 0.3) * 2.5, t * 6, (1 - t) * 5)
+    return fade * (groove(arch / 0.044) + Math.max(0, back) * Math.min(1, Math.max(0, arch * 6)) * groove(split / 0.11))
+  }
+  return {
+    shape: (k: LoftKey, theta: number): [number, number] => {
+      const [x, z] = superellipse(k, theta)
+      const scale = 1 - 0.04 * seams(k, theta)
+      return [x * scale, z * scale]
+    },
+    ao: (k: LoftKey, _s: number, theta: number) =>
+      1 - (crab ? 0.26 : 0.2) * Math.max(0, Math.min(1, 1 - (k.d - base - 0.02) / (crab ? 0.2 : 0.16))) - 0.24 * seams(k, theta),
+  }
+}
+
+/** The tail's overlapping shields curve down in the middle and vanish under the belly. */
+function tailSeam(k: LoftKey, theta: number): number {
+  const back = -Math.sin(theta)
+  const phase = (k.d - 0.5 + 0.034 * back) / 0.105
+  return Math.min(1, Math.max(0, (back + 0.55) * 2)) * Math.pow(0.5 + 0.5 * Math.cos(phase * Math.PI * 2), 3)
+}
+
 export function buildLobster(rig: Rig, look: Avatar3DLook): SpeciesBuild {
   const head = sizedHead(look)
   const build = BUILDS[look.build]
@@ -683,7 +716,7 @@ export function buildLobster(rig: Rig, look: Avatar3DLook): SpeciesBuild {
     frame: uprightFrame,
     rows: 56,
     radial: 56,
-    ao: (k) => 0.8 + 0.2 * Math.min(1, Math.max(0, (k.d - 1.05) / 0.16)),
+    ...carapaceRelief(1.03, 0.74 * head.tall, false),
   })
   rig.addWorld('chest', 'shell', carapace.geometry)
 
@@ -704,8 +737,12 @@ export function buildLobster(rig: Rig, look: Avatar3DLook): SpeciesBuild {
     frame: uprightFrame,
     rows: 72,
     radial: 48,
-    // Dark seams where the tail segments overlap, as on a real abdomen.
-    ao: (k) => (0.74 + 0.26 * Math.min(1, Math.max(0, (1.14 - k.d) / 0.2))) * (1 - 0.42 * Math.pow(Math.max(0, Math.cos(((k.d - 0.5) / 0.105) * Math.PI * 2)), 10)),
+    shape: (k, theta) => {
+      const [x, z] = superellipse(k, theta)
+      const scale = 1 - 0.065 * tailSeam(k, theta)
+      return [x * scale, z * scale]
+    },
+    ao: (k, _s, theta) => (0.74 + 0.26 * Math.min(1, Math.max(0, (1.14 - k.d) / 0.2))) * (1 - 0.34 * tailSeam(k, theta)),
   })
   rig.addWorld('pelvis', 'shell', abdomen.geometry)
   rig.addWorld('pelvis', 'belly', bellyPlates(abdomen, { top: 1.14, bottom: 0.455, plates: 9, spreadTop: 1.12, spreadBottom: 0.9, lift: 0.024 }))
@@ -794,7 +831,7 @@ export function buildLobster(rig: Rig, look: Avatar3DLook): SpeciesBuild {
   rig.wear = {
     race: 'lobster',
     torso: { loft: abdomen, bone: 'pelvis', top: 1.16, bottom: 0.82, belt: 0.74 },
-    head: { loft: carapace, bone: 'chest', top, eyeY: 1.525, eyeRadius: 0.105, mouthY: fit.y(1.35) },
+    head: { loft: carapace, bone: 'chest', top, eyeY: fit.y(1.525), eyeRadius: 0.105, mouthY: fit.y(1.35) },
     arm,
     leg,
     antenna,
@@ -833,16 +870,19 @@ export function buildCrab(rig: Rig, look: Avatar3DLook): SpeciesBuild {
     frame: uprightFrame,
     rows: 56,
     radial: 64,
-    ao: (k) => 0.74 + 0.26 * Math.min(1, Math.max(0, (k.d - 0.82) / 0.2)),
+    ...carapaceRelief(0.8, 0.73 * head.tall, true),
   })
   rig.addWorld('chest', 'shell', shell.geometry)
 
-  // Underbody below the shell, carrying the belly plates and the legs.
+  const fit = headFit(CRAB_SHELL, head)
+  // Tuck the upper belly behind the chin. On a short head the mouth comes down
+  // close to the legs, so the exposed band of belly must start a little lower.
+  const chin = Math.min(1, Math.max(0, (1.105 - fit.y(1.105)) / 0.05))
   const under = loft({
     keys: reshape(
       [
-        { d: 1.06, r: 0.22, z: 0.08, front: 1, back: 1 },
-        { d: 0.96, r: 0.275, z: 0.1, front: 1, back: 1.2 },
+        { d: 1.06, r: 0.22, z: 0.08, front: 0.65, back: 1 },
+        { d: 0.96, r: 0.275, z: 0.1, front: 0.92 - 0.16 * chin, back: 1.2 },
         { d: 0.85, r: 0.235, z: 0.09, front: 1, back: 1.2 },
         { d: 0.75, r: 0.15, z: 0.06, front: 1, back: 1.2 },
         { d: 0.69, r: 0, z: 0.04 },
@@ -869,7 +909,7 @@ export function buildCrab(rig: Rig, look: Avatar3DLook): SpeciesBuild {
   for (const { s } of SIDES) {
     for (const [y, angle, h] of spikes) {
       const theta = s === 1 ? deg(angle) : Math.PI - deg(angle)
-      const sp = shell.sAt(y)
+      const sp = shell.sAt(fit.y(y))
       const at = shell.point(sp, theta)
       const n = shell.normal(sp, theta)
       n.y += 0.2
@@ -877,7 +917,6 @@ export function buildCrab(rig: Rig, look: Avatar3DLook): SpeciesBuild {
     }
   }
 
-  const fit = headFit(CRAB_SHELL, head)
   const face = addFace(rig, look, { shell, bone: 'chest', eyeY: fit.y(1.3), eyeSpread: 0.345, headWidth: fit.width(1.3), eyeRadius: 0.135, browY: fit.y(1.462), browSpan: 0.31 / fit.width(1.462), browArch: 0.12, mouthY: fit.y(1.105), mouthHalf: 0.3 / fit.width(1.105) })
 
   // The antennae root on the crown, wherever the head shape puts it.
@@ -934,7 +973,7 @@ export function buildCrab(rig: Rig, look: Avatar3DLook): SpeciesBuild {
   rig.wear = {
     race: 'crab',
     torso: { loft: under, bone: 'pelvis', top: 1.0, bottom: 0.76, belt: 0.84 },
-    head: { loft: shell, bone: 'chest', top: shell.key(0).d, eyeY: 1.3, eyeRadius: 0.135, mouthY: fit.y(1.105) },
+    head: { loft: shell, bone: 'chest', top: shell.key(0).d, eyeY: fit.y(1.3), eyeRadius: 0.135, mouthY: fit.y(1.105) },
     arm,
     leg,
     antenna,

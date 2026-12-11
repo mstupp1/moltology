@@ -3,9 +3,9 @@
  * antennae, eyes, lids, brows, mouths and belly plates. Each returns geometry in its own local
  * space; the rig places it on a bone.
  */
-import { BufferAttribute, BufferGeometry, ConeGeometry, Matrix4, Quaternion, SphereGeometry, TorusGeometry, Vector3 } from 'three'
+import { BufferAttribute, BufferGeometry, Matrix4, Quaternion, SphereGeometry, TorusGeometry, Vector3 } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { loft, profile, SHELL_BUMP, spineFrame, type Frame, type Loft, type LoftKey } from './loft'
+import { loft, loftDetail, profile, SHELL_BUMP, spineFrame, superellipse, uprightFrame, type Frame, type Loft, type LoftKey } from './loft'
 
 const Z = new Vector3(0, 0, 1)
 const smooth = (a: number, b: number, x: number) => {
@@ -78,7 +78,7 @@ function straightFrame(k: LoftKey, out: Frame): void {
 
 /** A ball that fills the gap at a joint. */
 export function jointBall(radius: number): BufferGeometry {
-  return surface(withAo(new SphereGeometry(radius, 20, 14), 0.9), { soft: true, bump: 0 })
+  return surface(withAo(new SphereGeometry(radius, 14, 10), 0.9), { soft: true, bump: 0 })
 }
 
 export interface SegmentOptions {
@@ -108,28 +108,29 @@ export function limbSegment(length: number, r0: number, r1: number, opts: Segmen
     : [
         { d: -r0 * 0.7, r: 0 },
         { d: 0, r: r0 * 0.9 },
-        { d: length * 0.28, r: r0 * 1.04 },
-        { d: length * 0.75, r: r1 },
-        { d: length, r: r1 * 0.92 },
+        { d: length * 0.28, r: r0 * 1.1 },
+        { d: length * 0.68, r: r1 },
+        // A single rolled lip, narrowing into the joint membrane underneath.
+        ...(opts.cuff ? [
+          { d: length * 0.8, r: r1 * 1.13 },
+          { d: length * 0.87, r: r1 * 1.18 },
+          { d: length * 0.92, r: r1 * 1.11 },
+          { d: length * 0.95, r: r1 * 0.91 },
+        ] : []),
+        { d: length, r: r1 * 0.88 },
         { d: length + r1 * 0.7, r: 0 },
       ]
   for (const k of keys) {
     k.front = flat
     k.back = flat
   }
-  const body = loft({
+  return loft({
     keys,
     frame: straightFrame,
-    rows: 18,
-    radial: 20,
-    ao: (k) => 0.84 + 0.16 * smooth(0, length * 0.1, k.d) * (opts.pointed ? 1 : smooth(length, length * 0.92, k.d)),
+    rows: opts.cuff ? 19 : 14,
+    radial: r0 < 0.055 ? 12 : 18,
+    ao: (k) => 0.76 + 0.24 * smooth(0, length * 0.18, k.d) * (opts.pointed ? 1 : smooth(length * 0.96, length * 0.86, k.d)),
   }).geometry
-  if (!opts.cuff) return body
-  const cuff = new TorusGeometry(r1 * 1.02, r1 * 0.26, 10, 24)
-  cuff.rotateX(Math.PI / 2)
-  cuff.scale(1, 1, flat)
-  cuff.translate(0, -length * 0.9, 0)
-  return merge([body, withAo(cuff, 0.9)])
 }
 
 export interface ClawStyle {
@@ -144,6 +145,8 @@ export interface ClawStyle {
 export interface ClawGeometry {
   /** Palm and fixed finger, wrist at the origin, hanging down -Y, opening toward +X. */
   palm: BufferGeometry
+  /** Undecorated pincer surface in unit coordinates, for mounting gauntlet fittings. */
+  palmSurface: Loft
   /** Moving finger, in the hinge's local space. */
   finger: BufferGeometry
   hinge: Vector3
@@ -166,6 +169,14 @@ export function claw(style: ClawStyle): ClawGeometry {
     ],
     Z,
   )
+  // A pair of shallow furrows sweep from the wrist along each broad face of the palm.
+  // Fade them before the pincer's biting edge so the grip and the teeth stay put.
+  const furrow = (k: LoftKey, theta: number) => {
+    const t = k.d / palmSpine.length
+    const x = Math.cos(theta)
+    const band = Math.abs(x + 0.18 + 0.24 * t) - 0.26
+    return Math.exp(-60 * band * band) * smooth(0.07, 0.24, t) * smooth(0.69, 0.4, t)
+  }
   const palmLoft = loft({
     keys: profile(palmSpine.length, [
       [0, 0],
@@ -178,9 +189,13 @@ export function claw(style: ClawStyle): ClawGeometry {
       [1, 0],
     ]),
     frame: palmSpine.frame,
-    rows: 40,
-    radial: 32,
-    ao: (k) => 0.7 + 0.3 * smooth(0, palmSpine.length * 0.14, k.d),
+    rows: 44,
+    radial: 44,
+    shape: (k, theta) => {
+      const [x, z] = superellipse(k, theta)
+      return [x, z * (1 - 0.075 * furrow(k, theta))]
+    },
+    ao: (k, _s, theta) => 0.7 + 0.3 * smooth(0, palmSpine.length * 0.14, k.d) - 0.17 * furrow(k, theta),
   })
 
   const hinge = new Vector3(0.105 * b, -0.36, 0)
@@ -215,14 +230,15 @@ export function claw(style: ClawStyle): ClawGeometry {
   const fingerTeeth = [0.42, 0.53, 0.64, 0.75].map((s, i) => tooth((i % 2 ? 0.017 : 0.027) - i * 0.003, fingerLoft.point(s, Math.PI - 0.12)))
   // Rows of short blunt spines along the back of the claw, as on a real lobster's crusher.
   const knob = (s: number, theta: number, h: number) => {
-    // Eight-sided cones: they are small enough that more sides would not show.
-    const cone = new ConeGeometry(h * 0.6, h * 1.4, 8, 1)
-    cone.translate(0, h * 0.5, 0)
-    return placed(withAo(cone, 0.92), palmLoft.point(s, theta), alongY(palmLoft.normal(s, theta)))
+    const bud = new SphereGeometry(1, 8, 5)
+    bud.scale(h * 0.84, h * 1.24, h * 0.8)
+    const lean = palmLoft.normal(s, theta).add(new Vector3(0, -0.45, 0))
+    return placed(withAo(bud, 0.9), palmLoft.point(s, theta), alongY(lean))
   }
   const spines = [0.18, 0.28, 0.38, 0.48].flatMap((s, i) => [knob(s, Math.PI - 0.35, 0.036 - i * 0.004), knob(s + 0.05, Math.PI + 0.35, 0.032 - i * 0.004)])
 
   return {
+    palmSurface: palmLoft,
     palm: merge([surface(palmLoft.geometry, { bump: 1 }), ...palmTeeth, ...spines.map((g) => surface(g, { bump: 1 }))]),
     finger: merge([surface(fingerLoft.geometry, { bump: 1 }), ...fingerTeeth]),
     hinge,
@@ -232,30 +248,29 @@ export function claw(style: ClawStyle): ClawGeometry {
 
 /** A broad three-toed foot. Origin at the ankle, sole on y = -ankleHeight, toes toward +Z. */
 export function foot(width: number, length: number, ankleHeight: number): BufferGeometry {
-  const toe = (x: number, yaw: number, scale: number) => {
-    const g = new SphereGeometry(1, 20, 14)
-    g.scale(width * 0.27 * scale, ankleHeight * 0.8 * scale, length * 0.5 * scale)
-    g.translate(0, 0, length * 0.3)
-    g.rotateY(yaw)
-    g.translate(x, -ankleHeight * 0.98, 0)
-    return withAo(g, 0.96)
+  // Build up from a flat sole. A low turned edge and a broad knuckle give each toe
+  // a distinct profile without projecting half a sphere onto the floor.
+  const pad = (rx: number, rz: number, height: number, toe: boolean) => {
+    const keys = [
+      [0, 0, 0], [0, 0.82, 0], [0.09, 0.97, 0], [0.22, 1, 0],
+      [0.48, 0.94, -0.025], [0.8, 0.71, -0.1], [0.96, 0.39, -0.16], [1, 0, -0.2],
+    ].map(([y, radius, shift]) => ({
+      d: y * height - ankleHeight, r: rx * radius, front: rz / rx, back: rz / rx,
+      z: toe ? shift * rz : 0, n: toe ? 2.28 : 2,
+    }))
+    return loft({
+      keys,
+      frame: uprightFrame,
+      rows: 15,
+      radial: 20,
+      ao: (k) => 0.62 + (toe ? 0.37 : 0.28) * smooth(0, height * 0.48, k.d + ankleHeight),
+    }).geometry
   }
-  const heel = new SphereGeometry(1, 20, 14)
-  heel.scale(width * 0.42, ankleHeight * 1.0, length * 0.4)
-  heel.translate(0, -ankleHeight * 0.85, -length * 0.02)
-  const geo = merge([withAo(heel, 0.9), toe(0, 0, 1.08), toe(width * 0.25, 0.3, 0.97), toe(-width * 0.25, -0.3, 0.97)])
-  // Flatten the sole so the foot sits on the ground.
-  const pos = geo.getAttribute('position')
-  const nor = geo.getAttribute('normal')
-  const col = geo.getAttribute('color')
-  for (let i = 0; i < pos.count; i++) {
-    if (pos.getY(i) < -ankleHeight) {
-      pos.setY(i, -ankleHeight)
-      nor.setXYZ(i, 0, -1, 0)
-      col.setXYZ(i, 0.6, 1, 0)
-    }
-  }
-  return geo
+  const toe = (x: number, yaw: number, scale: number) =>
+    pad(width * 0.27 * scale, length * 0.5 * scale, ankleHeight * 0.84 * scale, true)
+      .translate(0, 0, length * 0.3).rotateY(yaw).translate(x, 0, 0)
+  const heel = pad(width * 0.42, length * 0.4, ankleHeight * 1.15, false).translate(0, 0, -length * 0.02)
+  return merge([heel, toe(0, 0, 1.08), toe(width * 0.25, 0.3, 0.97), toe(-width * 0.25, -0.3, 0.97)])
 }
 
 /** One paddle of a tail fan, pivoting at the origin and reaching down -Y. */
@@ -270,9 +285,14 @@ export function tailLobe(length: number, width: number, thickness: number): Buff
     ],
     frame: straightFrame,
     rows: 16,
-    radial: 20,
-    // A soft groove down the middle, like the ribs of a real fan.
-    ao: (k, _s, theta) => (0.7 + 0.3 * smooth(0, length * 0.3, k.d)) * (0.7 + 0.3 * Math.pow(Math.abs(Math.sin(theta * 3)), 0.5)),
+    radial: 32,
+    // Fluted rays follow the paddle as it widens. Both sides catch the light in a swim.
+    shape: (k, theta) => {
+      const [x, z] = superellipse(k, theta)
+      const flute = Math.cos(Math.cos(theta) * Math.PI * 3)
+      return [x, z * (1 + 0.3 * flute * smooth(0, length * 0.45, k.d))]
+    },
+    ao: (k, _s, theta) => (0.74 + 0.26 * smooth(0, length * 0.4, k.d)) * (0.86 + 0.14 * Math.cos(Math.cos(theta) * Math.PI * 3)),
   }).geometry
 }
 
@@ -307,7 +327,7 @@ export function taperedTube(points: Vector3[], r0: number, r1: number, rows = 32
     ]),
     frame: spine.frame,
     rows,
-    radial: 12,
+    radial: Math.max(r0, r1) <= 0.014 ? 8 : 12,
   }).geometry
 }
 
@@ -372,9 +392,9 @@ export interface BellyOptions {
 export function bellyPlates(host: Loft, o: BellyOptions): BufferGeometry {
   const s0 = host.sAt(o.top)
   const s1 = host.sAt(o.bottom)
-  const perPlate = 9
+  const perPlate = Math.max(5, Math.round(8 * loftDetail()))
   const rows = o.plates * perPlate + 1
-  const cols = 28
+  const cols = Math.max(14, Math.round(28 * loftDetail()))
   const positions = new Float32Array(rows * (cols + 1) * 3)
   const colors = new Float32Array(rows * (cols + 1) * 3)
   const uvs = new Float32Array(rows * (cols + 1) * 2)
@@ -383,7 +403,8 @@ export function bellyPlates(host: Loft, o: BellyOptions): BufferGeometry {
   let vi = 0
   for (let i = 0; i < rows; i++) {
     const t = i / (rows - 1)
-    const s = s0 + (s1 - s0) * t
+    // The seams dip at the centre and turn up at either side.
+    const dip = (s1 - s0) * 0.32 * Math.sin(t * Math.PI) / o.plates
     // The panel closes to a rounded point at both ends.
     const close = Math.pow(Math.sin(Math.PI * Math.min(t * 3.2, 0.5)), 0.6) * Math.pow(Math.sin(Math.PI * Math.min((1 - t) * 2.2, 0.5)), 0.7)
     const spread = (o.spreadTop + (o.spreadBottom - o.spreadTop) * t) * close
@@ -392,6 +413,7 @@ export function bellyPlates(host: Loft, o: BellyOptions): BufferGeometry {
     for (let j = 0; j <= cols; j++) {
       const a = (j / cols) * 2 - 1
       const theta = Math.PI / 2 - a * spread
+      const s = s0 + (s1 - s0) * t + dip * (0.5 - a * a)
       host.point(s, theta, p)
       host.normal(s, theta, n)
       const edge = Math.pow(Math.max(1 - a * a, 0), 0.35)

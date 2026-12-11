@@ -404,7 +404,7 @@ export function buildCharacter(look: Avatar3DLook): Character3D {
     const rest = new Float32Array(pos.count * 3)
     for (let i = 0; i < pos.count; i++) {
       p.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld)
-      rest.set([p.x, p.y, p.z], i * 3)
+      p.toArray(rest, i * 3)
     }
     mesh.geometry.setAttribute('restPos', new BufferAttribute(rest, 3))
   }
@@ -2121,7 +2121,13 @@ export function buildCharacter(look: Avatar3DLook): Character3D {
       if (ms !== null) shadeWith(materials, occluders.spheres, occluders.liveCount, true)
       return ms
     },
-    triangles: () => rig.meshes.reduce((sum, m) => sum + (m.geometry.getIndex()?.count ?? 0) / 3, 0),
+    triangles() {
+      let total = 0
+      rig.root.traverse((mesh) => {
+        if (mesh instanceof Mesh) total += (mesh.geometry.index ?? mesh.geometry.attributes.position).count / 3
+      })
+      return total
+    },
     dispose() {
       for (const mesh of rig.meshes) {
         mesh.geometry.dispose()

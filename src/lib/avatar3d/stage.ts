@@ -245,8 +245,8 @@ function dither(root: Object3D): void {
 export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {}): Stage {
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: options.preserveDrawingBuffer })
   const low = options.quality === 'low'
-  let pixelRatio = options.pixelRatio ?? Math.min(window.devicePixelRatio || 1, low ? 1.5 : 2)
-  renderer.setPixelRatio(pixelRatio)
+  let pixelRatio = options.pixelRatio ?? Math.min(window.devicePixelRatio || 1, 2)
+  let resolutionLimit = pixelRatio
   renderer.outputColorSpace = SRGBColorSpace
   renderer.toneMapping = NeutralToneMapping
   renderer.toneMappingExposure = 1.05
@@ -535,7 +535,14 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     // A canvas that is not on the page has no layout size, so it keeps the size it was given.
     const w = canvas.clientWidth || canvas.width
     const h = canvas.clientHeight || canvas.height
-    if (w && h) renderer.setSize(w, h, false)
+    if (w && h) {
+      // A small phone preview can draw at 2x for fewer pixels than a 320px stage
+      // at 1.5x. Keep the old cap for larger views and respect adaptive reductions.
+      const cap = low && !options.manual && options.pixelRatio == null ? Math.max(1.5, 480 / Math.max(w, h)) : Infinity
+      pixelRatio = Math.min(resolutionLimit, cap)
+      if (renderer.getPixelRatio() !== pixelRatio) renderer.setPixelRatio(pixelRatio)
+      renderer.setSize(w, h, false)
+    }
     canvasRect = canvas.getBoundingClientRect()
     canvasRectDirty = false
     frame()
@@ -604,13 +611,12 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     last = now
     clock += dt
     // If frames run slow for a while, draw fewer pixels, and then drop the cast shadow.
-    if (elapsed > 0 && elapsed < 250) {
+    if (elapsed > 0 && elapsed < 250 && (!options.reducedMotion || awake > 0)) {
       slow = slow * 0.95 + elapsed * 0.05
       if (++frames > 90 && slow > 30) {
         frames = 0
         if (pixelRatio > 1) {
-          pixelRatio = Math.max(1, pixelRatio - 0.5)
-          renderer.setPixelRatio(pixelRatio)
+          resolutionLimit = Math.max(1, pixelRatio - 0.5)
           resize()
         } else if (key.castShadow) key.castShadow = false
       }

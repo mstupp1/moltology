@@ -64,7 +64,7 @@ function tangent(a: number, b: number, c: number): number {
 }
 
 /** Smooth key sampler. Closed ends (r = 0) mirror their neighbour so caps come out round. */
-export function keySampler(keys: LoftKey[]): (s: number) => LoftKey {
+export function keySampler(keys: LoftKey[]) {
   const fields = new Set<string>(['d', 'r'])
   for (const k of keys) for (const f of Object.keys(k)) fields.add(f)
   const filled = keys.map((k) => {
@@ -82,21 +82,44 @@ export function keySampler(keys: LoftKey[]): (s: number) => LoftKey {
   const before = ghost(filled[0], filled[1])
   const after = ghost(filled[last], filled[last - 1])
   const at = (i: number) => (i < 0 ? before : i > last ? after : filled[i])
-  return (s: number) => {
+  // Slopes belong to the keys. Gear and surface queries reuse them thousands of times.
+  const slopes = filled.map((k, i) => {
+    const out: Record<string, number> = {}
+    for (const field of fields) out[field] = tangent(at(i - 1)[field], k[field], at(i + 1)[field])
+    return out
+  })
+  const sample = (s: number) => {
     const f = Math.min(Math.max(s, 0), 1) * last
     const i = Math.min(Math.floor(f), last - 1)
     const t = f - i
     const out: Record<string, number> = {}
     for (const field of fields) {
-      const p0 = at(i - 1)[field]
-      const p1 = at(i)[field]
-      const p2 = at(i + 1)[field]
-      const p3 = at(i + 2)[field]
-      out[field] = hermite(p1, tangent(p0, p1, p2), p2, tangent(p1, p2, p3), t)
+      out[field] = hermite(filled[i][field], slopes[i][field], filled[i + 1][field], slopes[i + 1][field], t)
     }
     if (out.r < 0) out.r = 0
     return out as LoftKey
   }
+  // Invert only the distance cubic for the interval containing d. In particular, fitting
+  // armour should not allocate and interpolate 28 full keys for every vertex it covers.
+  const ascending = filled[last].d > filled[0].d
+  const sAt = (d: number) => {
+    let i = 0
+    while (i < last - 1 && (ascending ? filled[i + 1].d < d : filled[i + 1].d > d)) i++
+    const a = filled[i].d
+    const b = filled[i + 1].d
+    const ma = slopes[i].d
+    const mb = slopes[i + 1].d
+    let lo = 0
+    let hi = 1
+    for (let step = 0; step < 28; step++) {
+      const t = (lo + hi) / 2
+      const dm = hermite(a, ma, b, mb, t)
+      if (ascending ? dm < d : dm > d) lo = t
+      else hi = t
+    }
+    return (i + (lo + hi) / 2) / last
+  }
+  return Object.assign(sample, { sAt })
 }
 
 const spow = (c: number, e: number) => Math.sign(c) * Math.pow(Math.abs(c), e)
@@ -141,7 +164,7 @@ export function loft(opts: LoftOptions): Loft {
   const pb = new Vector3()
   const pc = new Vector3()
   const pd = new Vector3()
-  const centre = new Vector3()
+
   const normal = (s: number, theta: number, out = new Vector3()) => {
     const es = 1e-3
     const et = 1e-3
@@ -150,19 +173,28 @@ export function loft(opts: LoftOptions): Loft {
     point(s, theta + et, pc)
     point(s, theta - et, pd)
     out.copy(pc.sub(pd)).cross(pa.sub(pb))
-    const p = point(s, theta, pa)
-    opts.frame(sample(s), frame)
-    centre.copy(frame.o)
-    if (sample(s).r < 1e-7 || out.lengthSq() < 1e-30) {
-      // Pole: every ring point coincides, so push straight along the spine.
-      point(s < 0.5 ? 0.02 : 0.98, theta, pb)
+    const k = sample(s)
+    opts.frame(k, frame)
+    const [u, v] = shape(k, theta)
+    const radial = pa.copy(frame.u).multiplyScalar(u).addScaledVector(frame.v, v)
+    if (k.r < 1e-7 || out.lengthSq() < 1e-30) {
+      // The cap normal is perpendicular to the ring, even if its centre leans
+      // sideways. Orient it away from the next ring (or the middle for flat soles).
+      const p = radial.add(frame.o)
+      out.crossVectors(frame.u, frame.v)
       opts.frame(sample(s < 0.5 ? 0.02 : 0.98), frame)
-      out.copy(p).sub(frame.o)
-      if (out.lengthSq() < 1e-14) out.set(0, 1, 0)
+      if (Math.abs(out.dot(pb.copy(p).sub(frame.o))) < 1e-9) opts.frame(sample(0.5), frame)
+      if (out.dot(p.sub(frame.o)) < 0) out.negate()
       return out.normalize()
     }
     out.normalize()
-    if (out.dot(p.sub(centre)) < 0) out.negate()
+    let facing = out.dot(radial)
+    if (Math.abs(facing) < 1e-9) {
+      const p = radial.add(frame.o)
+      opts.frame(sample(0.5), frame)
+      facing = out.dot(p.sub(frame.o))
+    }
+    if (facing < 0) out.negate()
     return out
   }
 
@@ -173,6 +205,8 @@ export function loft(opts: LoftOptions): Loft {
   const p = new Vector3()
   const n = new Vector3()
   const origins: Vector3[] = []
+  const closedStart = opts.keys[0].r === 0
+  const closedEnd = opts.keys[opts.keys.length - 1].r === 0
   let vi = 0
   for (let i = 0; i < rows; i++) {
     const s = i / (rows - 1)
@@ -203,7 +237,14 @@ export function loft(opts: LoftOptions): Loft {
   const dt = new Vector3()
   const q = new Vector3()
   for (let i = 0; i < rows; i++) {
+    // A pole has one normal, even though its UV seam needs a vertex for each meridian.
+    const pole = (i === 0 && closedStart) || (i === rows - 1 && closedEnd)
+    if (pole) normal(i === 0 ? 0 : 1, 0, n)
     for (let j = 0; j <= radial; j++) {
+      if (pole) {
+        n.toArray(normals, (i * (radial + 1) + j) * 3)
+        continue
+      }
       const jw = j % radial
       at(Math.min(i + 1, rows - 1), j, ds).sub(at(Math.max(i - 1, 0), j, q))
       at(i, (jw + 1) % radial, dt).sub(at(i, (jw - 1 + radial) % radial, q))
@@ -212,7 +253,11 @@ export function loft(opts: LoftOptions): Loft {
         normal(i / (rows - 1), (j / radial) * Math.PI * 2, n)
       } else {
         n.normalize()
-        if (n.dot(at(i, j, q).sub(origins[i])) < 0) n.negate()
+        // On a flat sole the normal is perpendicular to the radius. Orient those
+        // rings against the interior just as we do for the centre of the cap.
+        let facing = n.dot(at(i, j, q).sub(origins[i]))
+        if (Math.abs(facing) < 1e-9) facing = n.dot(at(i, j, q).sub(origins[Math.floor(rows / 2)]))
+        if (facing < 0) n.negate()
       }
       const o = (i * (radial + 1) + j) * 3
       normals[o] = n.x
@@ -221,18 +266,24 @@ export function loft(opts: LoftOptions): Loft {
     }
   }
 
-  const index = rows * (radial + 1) > 65535 ? new Uint32Array((rows - 1) * radial * 6) : new Uint16Array((rows - 1) * radial * 6)
+  // One triangle per sector at a closed cap. The second would have two identical corners.
+  const count = (2 * (rows - 1) - Number(closedStart) - Number(closedEnd)) * radial * 3
+  const index = rows * (radial + 1) > 65535 ? new Uint32Array(count) : new Uint16Array(count)
   let ii = 0
   for (let i = 0; i < rows - 1; i++) {
     for (let j = 0; j < radial; j++) {
       const a = i * (radial + 1) + j
       const b = a + radial + 1
-      index[ii++] = a
-      index[ii++] = b
-      index[ii++] = a + 1
-      index[ii++] = a + 1
-      index[ii++] = b
-      index[ii++] = b + 1
+      if (!closedStart || i > 0) {
+        index[ii++] = a
+        index[ii++] = b
+        index[ii++] = a + 1
+      }
+      if (!closedEnd || i < rows - 2) {
+        index[ii++] = a + 1
+        index[ii++] = b
+        index[ii++] = b + 1
+      }
     }
   }
   // Make the winding agree with the outward normals, whatever way the spine runs.
@@ -256,21 +307,7 @@ export function loft(opts: LoftOptions): Loft {
   geometry.setAttribute('color', new BufferAttribute(colors, 3))
   geometry.setIndex(new BufferAttribute(index, 1))
 
-  const d0 = opts.keys[0].d
-  const d1 = opts.keys[opts.keys.length - 1].d
-  const sAt = (d: number) => {
-    let lo = 0
-    let hi = 1
-    for (let i = 0; i < 28; i++) {
-      const m = (lo + hi) / 2
-      const dm = sample(m).d
-      if (d1 > d0 ? dm < d : dm > d) lo = m
-      else hi = m
-    }
-    return (lo + hi) / 2
-  }
-
-  return { geometry, point, normal, sAt, key: sample }
+  return { geometry, point, normal, sAt: sample.sAt, key: sample }
 }
 
 /** Frame for an upright body: rings stay level, keys carry height (`d`) and a z lean. */
@@ -285,19 +322,22 @@ export function spineFrame(points: Vector3[], planeNormal?: Vector3) {
   const curve = new CatmullRomCurve3(points, false, 'centripetal')
   const length = curve.getLength()
   const tan = new Vector3()
-  const ref = new Vector3()
+  // Transport a basis along unpinned tubes. Switching reference axes mid-curve
+  // twists the triangles at every bend that points towards the camera.
+  const steps = Math.max(8, points.length * 2)
+  const normals = planeNormal ? null : curve.computeFrenetFrames(steps, false).normals
   const frame = (k: LoftKey, out: Frame) => {
     const t = k.d / length
     const tc = Math.min(Math.max(t, 0), 1)
     curve.getPointAt(tc, out.o)
     curve.getTangentAt(tc, tan)
     if (t !== tc) out.o.addScaledVector(tan, (t - tc) * length)
-    if (planeNormal) {
-      out.v.copy(planeNormal)
+    if (normals) {
+      const f = tc * steps
+      const i = Math.min(Math.floor(f), steps - 1)
+      out.v.lerpVectors(normals[i], normals[i + 1], f - i).projectOnPlane(tan).normalize()
     } else {
-      ref.set(0, 0, 1)
-      if (Math.abs(tan.z) > 0.9) ref.set(1, 0, 0)
-      out.v.copy(ref).addScaledVector(tan, -ref.dot(tan)).normalize()
+      out.v.copy(planeNormal!)
     }
     out.u.copy(out.v).cross(tan).normalize()
   }

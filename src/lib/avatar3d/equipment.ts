@@ -8,7 +8,7 @@
  * Items come from the 2D catalog (`EQUIPMENT_VISUALS`): category picks the builder, motif and
  * construction level pick the details, and the three colours become the three materials.
  */
-import { BoxGeometry, BufferGeometry, CatmullRomCurve3, ConeGeometry, CylinderGeometry, Quaternion, SphereGeometry, TorusGeometry, Vector3 } from 'three'
+import { BoxGeometry, BufferGeometry, CatmullRomCurve3, ConeGeometry, CylinderGeometry, LatheGeometry, Quaternion, SphereGeometry, TorusGeometry, TubeGeometry, Vector2, Vector3 } from 'three'
 import { getEquipmentVisual } from '../avatar/equipment'
 import type { EquippedAppearance } from '../character-appearance'
 import { parseVariantKey } from '../gear-variants'
@@ -20,6 +20,33 @@ import { cape, garment, scarf, shoes, stole } from './gear-cloth'
 import { heldProp } from './gear-props'
 import { alongY, placed, spike } from './parts'
 import { lookQuaternion, type Rig, type Wearable } from './rig'
+
+/** An octagonal bezel with a bevel on both edges and a small inset lens. The skirt
+ * sinks below the mounting point so the fitting seats on a curved plate. */
+function inset(kit: Kit, bone: string, mount: { at: Vector3; normal: Vector3 }, width: number, height: number, world = true) {
+  const { at, normal } = mount
+  const depth = width * 0.43
+  const rim = new LatheGeometry([
+    new Vector2(0.9, -1), new Vector2(1, 0.2), new Vector2(0.86, 0.86),
+    new Vector2(0.67, 1), new Vector2(0.55, 0.62), new Vector2(0.55, 0),
+  ], 8)
+  rim.rotateX(Math.PI / 2).scale(width, height, depth)
+  const lens = stud(at.clone().addScaledVector(normal, 0.56 * depth), normal, width * 0.62, height * 0.62, depth * 0.72)
+  const seat = placed(rim, at, lookQuaternion(normal))
+  if (world) {
+    kit.addWorld(bone, 'trim', seat)
+    kit.addWorld(bone, 'accent', lens)
+  } else {
+    kit.add(bone, 'trim', seat)
+    kit.add(bone, 'accent', lens)
+  }
+}
+
+/** Closed piping has no tapered ends or break at the back of the character. */
+function piping(points: Vector3[], radius: number) {
+  return new TubeGeometry(new CatmullRomCurve3(points, true), points.length * 2, radius, 8, true)
+}
+
 function torsoArmour(kit: Kit, wear: Wearable): void {
   const { loft: host, bone, top, bottom } = wear.torso
   const { motif, construction: n } = kit.visual
@@ -32,15 +59,17 @@ function torsoArmour(kit: Kit, wear: Wearable): void {
     const phi = fromFront(host, w)
     return lift * Math.min(within(w.y, hem(phi), top, 0.03), crab ? below(phi, reach, 0.18) : 1)
   })
-  const span = Math.min(reach - 0.2, 2.9)
+  const span = crab ? reach - 0.2 : Math.PI
   const hemPts: Vector3[] = []
-  for (let i = -20; i <= 20; i++) {
+  for (let i = -20; i < (crab ? 21 : 20); i++) {
     const phi = (i / 20) * span
     hemPts.push(onBody(host, hem(Math.abs(phi)) + 0.012, phi, lift * 0.75).at)
   }
-  kit.addWorld(bone, 'trim', tube(hemPts, 0.011, 80))
+  kit.addWorld(bone, 'trim', crab ? tube(hemPts, 0.011, 48) : piping(hemPts, 0.011))
 
-  const mid = (top + bottom) / 2
+  // Keep the ribs inside the breastplate even on a crab's much shorter torso.
+  const spanY = top - (crab ? wear.torso.belt + 0.025 : bottom)
+  const mid = top - spanY / 2
   if (motif === 'rib') {
     for (let i = 0; i < 3; i++) {
       const y = top - 0.07 - i * ((top - bottom - 0.1) / 2.4)
@@ -58,16 +87,16 @@ function torsoArmour(kit: Kit, wear: Wearable): void {
       }
     } else {
       for (let i = 0; i < 3; i++) {
-        const y = top - 0.09 - i * 0.065
-        kit.addWorld(bone, 'accent', seam(host, [y, s * 0.3], [y - 0.035, s * 0.95], lift + 0.001, n > 2 ? 0.008 : 0.006, 5))
+        const y = top - spanY * (0.25 + i * 0.2)
+        kit.addWorld(bone, 'accent', seam(host, [y, s * 0.3], [y - spanY * 0.1, s * 0.91], lift + 0.001, n > 2 ? 0.008 : 0.006, 5))
       }
     }
     const bolt = onBody(host, top - 0.06, s * Math.min(1.15, reach - 0.25), lift)
     kit.addWorld(bone, 'trim', stud(bolt.at, bolt.normal, 0.016))
   }
-  if (n === 4) {
-    const gem = onBody(host, top - 0.1, 0, lift + 0.02)
-    kit.addWorld(bone, 'accent', stud(gem.at, gem.normal, 0.03, 0.036, 0.016))
+  if (n >= 2) {
+    const size = (0.038 + n * 0.004) * (crab ? 0.77 : 1)
+    inset(kit, bone, onBody(host, top - spanY * 0.43, 0, lift + 0.018), size, size * 1.2)
   }
 
   if (crab) {
@@ -114,13 +143,12 @@ function belt(kit: Kit, wear: Wearable): void {
   kit.puff(bone, 'plate', (_p, w) => lift * within(w.y, y - half, y + half, 0.014))
   for (const edge of [half - 0.006, -half + 0.006]) {
     const pts: Vector3[] = []
-    for (let i = 0; i <= 40; i++) pts.push(onBody(host, y + edge, Math.PI - (i / 40) * Math.PI * 2, lift * 0.82).at)
-    kit.addWorld(bone, 'trim', tube(pts, 0.008, 80))
+    for (let i = 0; i < 40; i++) pts.push(onBody(host, y + edge, Math.PI - (i / 40) * Math.PI * 2, lift * 0.82).at)
+    kit.addWorld(bone, 'trim', piping(pts, 0.008))
   }
   const front = onBody(host, y, 0, lift)
   const size = 0.05 + n * 0.005
-  kit.addWorld(bone, 'trim', stud(front.at, front.normal, size, size * 0.95, 0.02))
-  kit.addWorld(bone, 'accent', stud(front.at.clone().addScaledVector(front.normal, 0.012), front.normal, size * 0.42, size * 0.42, 0.014))
+  inset(kit, bone, front, size, size * 0.95)
   for (const { s } of SIDES) {
     const bolt = onBody(host, y, s * 0.85, lift)
     kit.addWorld(bone, 'trim', stud(bolt.at, bolt.normal, 0.013))
@@ -172,8 +200,8 @@ function dressBelt(kit: Kit, wear: Wearable, wide = false): void {
   kit.puff(bone, 'plate', (_p, w) => OVER_CLOTH * within(w.y, y - half, y + half, 0.01))
   for (const edge of [half - 0.005, -half + 0.005]) {
     const pts: Vector3[] = []
-    for (let i = 0; i <= 40; i++) pts.push(onBody(host, y + edge, Math.PI - (i / 40) * Math.PI * 2, OVER_CLOTH * 0.9).at)
-    kit.addWorld(bone, 'seam', tube(pts, 0.003, 80))
+    for (let i = 0; i < 40; i++) pts.push(onBody(host, y + edge, Math.PI - (i / 40) * Math.PI * 2, OVER_CLOTH * 0.9).at)
+    kit.addWorld(bone, 'seam', piping(pts, 0.003))
   }
   const front = onBody(host, y, 0, OVER_CLOTH + 0.006)
   const q = lookQuaternion(front.normal)
@@ -235,12 +263,16 @@ function legArmour(kit: Kit, wear: Wearable): void {
     // Greave down the shin, a little prouder in front.
     kit.puff(`shin${tag}`, 'plate', (p, _w, nm) => (0.018 + 0.008 * Math.max(nm.z, 0)) * within(p.y, -shin * 0.86, -shin * 0.14, 0.03))
     kit.puff(`shin${tag}`, 'trim', (p, _w, nm) => 0.03 * Math.min(above(p.y, -r * 0.95, r * 0.3), above(nm.z, -0.15, 0.35)))
-    kit.puff(`foot${tag}`, 'plate', (p, _w, nm) => 0.014 * Math.min(below(p.y, -ankle * 0.3, ankle * 0.2), above(nm.y, -0.45, 0.3)))
+    // The toe domes rise almost to the ankle. Follow their tops and turn the plate up
+    // over the instep, leaving the underside flat and the ankle free to roll.
+    kit.puff(`foot${tag}`, 'plate', (p, _w, nm) => 0.016 * Math.min(below(p.y, ankle * 0.24, ankle * 0.28), above(nm.y, -0.45, 0.3)))
     if (n > 2) kit.puff(`foot${tag}`, 'trim', (p, _w, nm) => 0.024 * Math.min(above(p.z, footLength * 0.42, 0.04), above(nm.y, -0.45, 0.3)))
     if (n > 0) kit.puff(`thigh${tag}`, 'plate', (p, _w, nm) => 0.018 * Math.min(within(p.y, -thigh * 0.8, -thigh * 0.22, 0.03), above(nm.z, -0.35, 0.3)))
 
-    const R = r * 1.03 + 0.028
-    const around = (a: number, y: number) => v(Math.sin(a) * R, y, Math.cos(a) * R)
+    const around = (a: number, y: number) => {
+      const radius = r * (1.12 - 0.2 * smooth(0.28, 0.68, -y / shin)) + 0.018 + 0.008 * Math.max(0, Math.cos(a))
+      return v(Math.sin(a) * radius, y, Math.cos(a) * radius)
+    }
     for (let i = 0; i < (n > 2 ? 3 : 2); i++) {
       const y = -shin * (0.34 + i * 0.13)
       kit.add(`shin${tag}`, 'accent', tube([around(-0.62, y + 0.022), around(-0.3, y + 0.004), around(0, y - 0.012), around(0.3, y + 0.004), around(0.62, y + 0.022)], 0.006, 16))
@@ -266,10 +298,6 @@ function clawGear(kit: Kit, wear: Wearable, tag: 'L' | 'R'): void {
   const bone = `claw${tag}`
   if (motif === 'hammer') return hammer(kit, wear, tag)
   if (motif === 'tape') return taped(kit, wear, tag)
-  // The pincer opens toward the body, so its outer edge is on the far side from the thumb.
-  const outer = tag === 'L' ? 1 : -1
-  const halfWidth = 0.24 * style.bulk * S
-  const depth = halfWidth * style.depth
   const soft = motif === 'mitten'
   const lift = motif === 'crusher' ? 0.034 : motif === 'slim' ? 0.016 : 0.022
   const cover = soft ? 2 : motif === 'slim' ? 0.62 : 0.52
@@ -284,20 +312,35 @@ function clawGear(kit: Kit, wear: Wearable, tag: 'L' | 'R'): void {
     kit.add(bone, 'trim', cuff)
     return
   }
+  // Use the same palm, mirror and scale as the rig. Centring studs on an estimated
+  // bounding box left the inner pair floating clear of the wrist on small claws.
+  const mount = (s: number, angle: number) => {
+    const at = wear.arm.palm.point(s, angle).multiplyScalar(S)
+    const normal = wear.arm.palm.normal(s, angle)
+    if (tag === 'L') {
+      at.x *= -1
+      normal.x *= -1
+    }
+    return { at: at.addScaledVector(normal, lift), normal }
+  }
   for (const face of [1, -1]) {
-    kit.add(bone, 'accent', stud(v(-outer * 0.01, -0.27 * S, face * (depth + lift)), v(0, 0, face), 0.034 * S * (1 + n * 0.08), 0.05 * S * (1 + n * 0.08), 0.012))
-    for (const dx of [-1, 1]) kit.add(bone, 'trim', stud(v(dx * halfWidth * 0.5, -0.1 * S, face * (depth * 0.86 + lift)), v(0, 0.3, face), 0.014))
+    const theta = face * Math.PI / 2
+    const size = (0.057 + n * 0.003) * S
+    inset(kit, bone, mount(0.34, theta), size, size * 1.32, false)
+    for (const offset of [-0.58, 0.58]) {
+      const { at, normal } = mount(0.21, theta + offset)
+      kit.add(bone, 'trim', stud(at, normal, 0.022 * S))
+    }
+    // Swept rails frame the inset and turn around the outside knuckle.
+    const rail = [0.21, 0.29, 0.36, 0.43, 0.48].map((s, i) =>
+      mount(s, theta + face * [0.58, 0.72, 0.74, 0.62, 0.33][i]).at)
+    kit.add(bone, motif === 'slim' ? 'accent' : 'trim', tube(rail, S * (0.013 + n * 0.002), 15))
   }
   if (motif === 'crusher') {
-    for (let i = 0; i < 3; i++) kit.add(bone, 'trim', stud(v(outer * (halfWidth * (0.9 + i * 0.07) + lift), -(0.16 + i * 0.1) * S, 0), v(outer, 0.2, 0), 0.03, 0.03, 0.026))
-  }
-  if (motif === 'slim') {
-    const edge = (t: number) => v(outer * (halfWidth * (1.02 - t * 0.5) + lift), -(0.14 + t * 0.56) * S, 0)
-    kit.add(bone, 'accent', tube([edge(0), edge(0.35), edge(0.7), edge(1)], 0.012, 16))
-  }
-  if (n > 0 && motif !== 'slim') {
-    const edge = (t: number) => v(outer * (halfWidth * (0.96 + 0.06 * Math.sin(t * Math.PI)) + lift), -(0.1 + t * 0.36) * S, 0)
-    kit.add(bone, 'trim', tube([edge(0), edge(0.33), edge(0.66), edge(1)], 0.012 + n * 0.002, 16))
+    for (const s of [0.24, 0.34, 0.44]) {
+      const { at, normal } = mount(s, Math.PI)
+      kit.add(bone, 'trim', stud(at, normal, 0.056 * S, 0.062 * S, 0.047 * S))
+    }
   }
 }
 
@@ -371,18 +414,31 @@ function helmet(kit: Kit, wear: Wearable): void {
     rest.position.copy(node.position)
   }
   const rim: Vector3[] = []
-  for (let i = -24; i <= 24; i++) {
-    const phi = (i / 24) * 2.9
-    rim.push(onBody(host, brim(phi) + 0.014, phi, lift * 0.8).at)
+  for (let i = -28; i < 28; i++) {
+    const phi = (i / 28) * Math.PI
+    // The angular parameter of a flattened or boxy head differs from the bearing
+    // used to cut the plate. Sample that bearing to seat the rim on the actual lip.
+    const angle = fromFront(host, onBody(host, brim(phi), phi).at)
+    rim.push(onBody(host, brim(angle) + 0.018, phi, lift * 0.92).at)
   }
-  kit.addWorld(bone, 'trim', tube(rim, 0.013, 96))
+  kit.addWorld(bone, 'trim', piping(rim, 0.013))
   // Crest over the crown, front to back.
   const crest: Vector3[] = []
   for (let i = 0; i <= 6; i++) crest.push(onBody(host, brow + 0.03 + ((top - 0.004 - brow - 0.03) * i) / 6, 0, lift).at)
-  for (let i = 5; i >= 0; i--) crest.push(onBody(host, brow - 0.04 + ((top - 0.004 - brow + 0.04) * i) / 6, Math.PI, lift).at)
+  const nape = brim(Math.PI) + 0.022
+  for (let i = 1; i <= 12; i++) {
+    const t = i / 12
+    crest.push(onBody(host, top - (top - nape) * t * t, Math.PI, lift).at)
+  }
   kit.addWorld(bone, 'trim', tube(crest, 0.017 + n * 0.003, 48))
+  if (n >= 2) {
+    // Two chasing lines meet the spine of the helm above the nape.
+    for (const { s } of SIDES) {
+      kit.addWorld(bone, 'trim', seam(host, [brow, s * 2.18], [nape + 0.055, s * Math.PI], lift, 0.009, 10))
+    }
+  }
   const gem = onBody(host, brow + 0.035, 0, lift + 0.012)
-  kit.addWorld(bone, 'accent', stud(gem.at, gem.normal, 0.02 + n * 0.003, 0.026 + n * 0.004, 0.012))
+  inset(kit, bone, gem, 0.035 + n * 0.004, 0.039 + n * 0.005)
   for (const { s } of SIDES) {
     const bolt = onBody(host, brim(1.9) + 0.05, s * 1.9, lift)
     kit.addWorld(bone, 'trim', stud(bolt.at, bolt.normal, 0.018))
