@@ -3273,6 +3273,71 @@
         "graduationStrategy": "SS_PERFORMANCE"
       },
       "createdAt": "2026-12-10T19:10:08.980Z"
+    },
+    {
+      "id": "reel-1797016523023",
+      "topic": "Crab Logic Ep. 5: Sol fakes a molt to skip the office holiday party while wearing a full elf tunic in the breakroom; Cora calls him out and Otto wants in",
+      "hookHeadline": "I faked a molt to skip the holiday party.",
+      "holidayOrEvent": "Christmas (strong)",
+      "relatedBlogSlug": null,
+      "characterArc": "otto, cora, sol (animated 3D cast)",
+      "narrationScript": "I faked a molt to skip the holiday party. Sol, you're wearing an elf tunic in the breakroom. I came for cookies. Nobody argues with a soft shell. So what's your big plan now? Hide under a rock. With the whole tray. Respect. Scoot over.",
+      "series": "Crab Logic",
+      "episode": 5,
+      "format": "animated-sketch",
+      "cast": [
+        "otto",
+        "cora",
+        "sol"
+      ],
+      "stopper": "Sol strutting in a full green elf tunic and pointed elf hat in a Christmas-lit breakroom under 'I faked a molt to skip the holiday party.' while festive Cora and lone-Santa-hat Otto stare.",
+      "callback": "Continues Crab Logic's Literal Crab Logic alternation after Ep. 3 (throwing away a skeleton) and Ep. 4 (dead tree inside), now bringing the soft-shell rule to the office holiday party.",
+      "loudness": 4,
+      "seasonalTreatment": "strong",
+      "setVariant": "christmas",
+      "wardrobe": [
+        "brass-reading-glasses",
+        "elf-hat",
+        "elf-tunic",
+        "evergreen-cape",
+        "peppermint-cocoa",
+        "santa-boots",
+        "santa-hat",
+        "snow-boots",
+        "snow-pom-beanie",
+        "snowflake-sweater",
+        "wire-reading-glasses"
+      ],
+      "archivePath": "Social Archive/2026/12/reel-3659cc2e973af486e87385db",
+      "zernioMediaUrls": [
+        "https://media.zernio.com/temp/1797016524090_a4f4fd9378be5af0_564cfdece867226a1672239f1ecc9445671b654a52107d1601168433b538464f.mp4"
+      ],
+      "thumbnailUrl": null,
+      "s3ThumbKey": null,
+      "durationSeconds": 16.533333,
+      "status": "queued",
+      "scheduledFor": "2026-12-12T23:30:00.000Z",
+      "queueId": "6b00c2052c18af30956c81c9",
+      "zernioInstagramPostId": "6b1c4bcef6ba0da8cdc04f56",
+      "zernioYouTubePostId": "6b1c4bcef6ba0da8cdc04f56",
+      "zernioPostId": "6b1c4bcef6ba0da8cdc04f56",
+      "zernioCommentId": null,
+      "isAiGenerated": false,
+      "containsSyntheticMedia": false,
+      "firstComment": "More crustacean logic: https://moltology.org",
+      "caption": "Faking a molt to skip the holiday party only works if you take off the elf tunic first.\n\nOtto still respects the cookie heist.\n\n#CrabLogic #HolidayParty #Moltology",
+      "hashtags": [
+        "#CrabLogic",
+        "#HolidayParty",
+        "#Moltology"
+      ],
+      "ctaGoal": "homepage",
+      "commentTriggerKeyword": "INITIATE",
+      "commentTriggerUrl": "https://moltology.org",
+      "trialParams": {
+        "graduationStrategy": "SS_PERFORMANCE"
+      },
+      "createdAt": "2026-12-11T19:15:28.408Z"
     }
   ]
 }

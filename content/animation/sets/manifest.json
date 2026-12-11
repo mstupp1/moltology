@@ -78,5 +78,11 @@
       "key": "animation/sets/podcast-studio/variants/christmas/plate.jpg",
       "sha": "bf86e2dd5eee"
     }
+  },
+  "reef-breakroom@christmas": {
+    "plate": {
+      "key": "animation/sets/reef-breakroom/variants/christmas/plate.jpg",
+      "sha": "22d0ddb441ca"
+    }
   }
 }
