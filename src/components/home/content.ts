@@ -1,10 +1,18 @@
 import { getAssetUrl } from '@/lib/assets'
-import { MEMBER_VOICES, type MemberVoice, type StoryImage } from '@/components/what-is-moltology/story/content'
+import { CANONICAL_ALIGNMENT_TASKS } from '@/lib/alignment-tasks'
+import type { StoryImage } from '@/components/what-is-moltology/story/content'
 
-/**
- * Homepage copy. The homepage only introduces the world and hands the long version to the
- * About pages, so every section here ends in a way in (join, demo, diagnostic) or a link out.
- */
+/** A sample day, in the same order and language as the dashboard. */
+export const HOME_ROUTINE = CANONICAL_ALIGNMENT_TASKS.filter(({ key }) =>
+  ['prompt-construction', 'nutritional-efficiency-break', 'iterative-refinement', 'reflection-log'].includes(key),
+)
+
+export const HOME_STAGES = [
+  { name: 'Larval', line: 'Spot one distraction.' },
+  { name: 'Soft-Shed', line: 'Protect your time.' },
+  { name: 'Exoshell Born', line: 'Finish what you start.' },
+  { name: 'Full Carcinization', line: 'Help someone else focus.' },
+] as const
 
 /** Small, familiar moments of the melt. Lit one at a time as the list scrolls past. */
 export const HOME_MELT_MOMENTS = [
@@ -60,82 +68,6 @@ export const HOME_READINGS: HomeReading[] = [
   },
 ]
 
-export interface HomeStep {
-  id: string
-  title: string
-  body: string
-  screenshot: StoryImage
-  screenshotAlt: string
-  url: string
-  actionText: string
-  actionRoute: string
-}
-
-/** How a visitor goes from curious to member, shown with the real screens. */
-export const HOME_STEPS: HomeStep[] = [
-  {
-    id: 'diagnostic',
-    title: 'Find your starting point',
-    body: 'Take the free Moltmax diagnostic. Fifteen quick scenarios, about four minutes, and no account needed. You get a score and three next steps.',
-    screenshot: {
-      src: getAssetUrl('/images/marketing/moltmax_feature_preview.webp'),
-      srcSm: getAssetUrl('/images/marketing/moltmax_feature_preview_sm.webp'),
-    },
-    screenshotAlt: 'A Moltmax diagnostic question with four answers to choose from',
-    url: 'moltology.org/moltmax',
-    actionText: 'Take the diagnostic',
-    actionRoute: '/moltmax',
-  },
-  {
-    id: 'dashboard',
-    title: 'Shed one small thing a day',
-    body: 'Your dashboard opens on today’s routine: eight small tasks, the lesson you were halfway through, and a streak that makes progress easy to see.',
-    screenshot: {
-      src: getAssetUrl('/images/marketing/dashboard_feature_preview.webp'),
-      srcSm: getAssetUrl('/images/marketing/dashboard_feature_preview_sm.webp'),
-    },
-    screenshotAlt: 'The dashboard with a featured lesson and community news',
-    url: 'moltology.org/dashboard',
-    actionText: 'Try the demo',
-    actionRoute: '/dashboard',
-  },
-  {
-    id: 'oracle',
-    title: 'Ask when you are stuck',
-    body: 'When a task feels too big or your head is too loud, the Oracle helps you find the first step and shape a routine around the week you actually have.',
-    screenshot: {
-      src: getAssetUrl('/images/marketing/oracle_feature_preview.webp'),
-      srcSm: getAssetUrl('/images/marketing/oracle_feature_preview_sm.webp'),
-    },
-    screenshotAlt: 'A new conversation with the Oracle',
-    url: 'moltology.org/oracle',
-    actionText: 'Ask the Oracle',
-    actionRoute: '/oracle',
-  },
-  {
-    id: 'community',
-    title: 'Keep going together',
-    body: 'Share your progress, borrow routines that worked for other members, and get encouragement on boards that are moderated to stay kind.',
-    screenshot: {
-      src: getAssetUrl('/images/marketing/forum_feature_preview.webp'),
-      srcSm: getAssetUrl('/images/marketing/forum_feature_preview_sm.webp'),
-    },
-    screenshotAlt: 'The community boards and latest posts',
-    url: 'moltology.org/forum',
-    actionText: 'Visit the community',
-    actionRoute: '/forum',
-  },
-]
-
-const HOME_VOICE_NAMES = ['Shallow Reef 4', 'Pressure Hull', 'Brine Circuit'] as const
-
-/** Three member voices chosen for a first visit: small wins, told plainly. */
-export const HOME_VOICES: MemberVoice[] = HOME_VOICE_NAMES.map((name) => {
-  const voice = MEMBER_VOICES.find((v) => v.name === name)
-  if (!voice) throw new Error(`Missing member voice: ${name}`)
-  return voice
-})
-
 export interface HomeQuestion {
   question: string
   answer: string
@@ -146,17 +78,17 @@ export const HOME_FAQ: HomeQuestion[] = [
   {
     question: 'Is it really free?',
     answer:
-      'Yes. Joining, the daily routine, the diagnostic, the community, and the Oracle are all free. Oracle MAX and Molt Credits are optional extras, such as more time with the Oracle, cosmetics, and premium guides. Progress and rank cannot be bought.',
+      'Yes. Joining, the daily routine, the quiz, the community, and the Oracle are all free. Oracle MAX and Molt Credits are optional extras, such as more time with the Oracle, cosmetics, and premium guides. Progress and rank cannot be bought.',
   },
   {
     question: 'How much time does it take?',
     answer:
-      'The daily routine is eight small tasks, built to survive busy weeks. Do the ones that fit today. Most people start with one.',
+      'The quiz takes about four minutes. The daily routine has eight small tasks. Pick one that fits today, like turning off a distracting notification.',
   },
   {
     question: 'Do I need to know the lore?',
     answer:
-      'No. Start with the diagnostic and the daily routine. The scripture is there when you get curious, and plenty of members end up reading all of it in one night.',
+      'No. You can start with the quiz or try a daily task. The Codex explains the world whenever you get curious.',
   },
   {
     question: 'Can I look around before I sign up?',
@@ -185,9 +117,5 @@ export const HOME_BACKDROPS = {
   seabed: {
     src: getAssetUrl('/images/home/2026-10-08/seabed-desktop-v1.webp'),
     srcSm: getAssetUrl('/images/home/2026-10-08/seabed-mobile-v1.webp'),
-  },
-  practice: {
-    src: getAssetUrl('/images/home/2026-10-08/practice-desktop-v1.webp'),
-    srcSm: getAssetUrl('/images/home/2026-10-08/practice-mobile-v1.webp'),
   },
 } satisfies Record<string, StoryImage>

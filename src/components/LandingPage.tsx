@@ -2,11 +2,9 @@ import React, { useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { PublicHeader } from '@/components/PublicHeader'
 import { HomeHero } from '@/components/HomeHero'
-import { HomeFaq, HomeFinalCta, HomeHowItWorks, HomeIdea, HomeMelt, HomeVoices } from '@/components/home/HomeSections'
-import { MoltmaxGuideFloatingPill } from '@/components/guide/MoltmaxGuideFloatingPill'
+import { HomeFaq, HomeFinalCta, HomeQuiz, HomeRoutine, HomeStages, HomeIdea, HomeCommunity } from '@/components/home/HomeSections'
 import { MainFooter } from '@/components/MainFooter'
 import { ShellCompanion } from '@/components/home/hero-particles/ShellCompanion'
-import { useIdleReady } from '@/hooks/useIdleReady'
 import { useDeferredStylesheet } from '@/hooks/useDeferredStylesheet'
 import '@/styles/pbr-textures.css'
 
@@ -17,15 +15,9 @@ function loadLandingCrtStyles() {
   return import('@/styles/crt.css')
 }
 
-/**
- * The homepage is a short, guided pitch: what Moltology is, the feeling it fixes, the strange idea
- * behind it, how a first week works, and a way in after every section. The long story lives on
- * the About pages; sections here introduce a topic and link out.
- */
 export const LandingPage: React.FC = () => {
   const navigate = useNavigate()
   const onNavigate = (path: string) => navigate({ to: path })
-  const authReady = useIdleReady()
   useDeferredStylesheet(loadLandingCrtStyles)
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false)
   const [authMode, setAuthMode] = useState<'login' | 'signup'>('login')
@@ -36,10 +28,10 @@ export const LandingPage: React.FC = () => {
     setIsAuthModalOpen(true)
   }
 
-  const sectionProps = { authReady, onNavigate, onOpenAuth: openAuth }
+  const sectionProps = { onNavigate, onOpenAuth: openAuth }
 
   return (
-    <div className="min-h-screen bg-abyss text-ink-body font-sans selection:bg-cyan-glow/30 selection:text-ink flex flex-col overflow-x-clip">
+    <div className="min-h-dvh bg-abyss text-ink-body font-sans selection:bg-cyan-glow/30 selection:text-ink flex flex-col overflow-x-clip">
       {isAuthModalOpen && (
         <React.Suspense fallback={null}>
           <AuthModal
@@ -58,10 +50,11 @@ export const LandingPage: React.FC = () => {
       <main className="flex-1 w-full relative isolate">
         {/* The hero's moonlight carried down the page, fading with depth (one light, see .lit-surface). */}
         <div aria-hidden="true" className="public-moonlight pointer-events-none absolute inset-0 -z-20" />
-        <HomeMelt />
+        <HomeQuiz />
+        <HomeRoutine onOpenGuide={() => setIsGuideModalOpen(true)} />
+        <HomeStages />
         <HomeIdea />
-        <HomeHowItWorks onNavigate={onNavigate} />
-        <HomeVoices />
+        <HomeCommunity />
         <HomeFaq />
         <HomeFinalCta {...sectionProps} />
       </main>
@@ -70,14 +63,12 @@ export const LandingPage: React.FC = () => {
 
       <ShellCompanion />
 
-      <MoltmaxGuideFloatingPill onOpenGuideModal={() => setIsGuideModalOpen(true)} showAfterViewports={0.8} />
-
       {isGuideModalOpen && (
         <React.Suspense fallback={null}>
           <MoltmaxGuideModal
             isOpen={isGuideModalOpen}
             onClose={() => setIsGuideModalOpen(false)}
-            source="homepage_floating_pill"
+            source="homepage_routine"
             onOpenAuthSignup={() => openAuth('signup')}
           />
         </React.Suspense>

@@ -486,7 +486,7 @@
   to { background-position: 200% 50%; }
 }
 @keyframes homeHeroSettle {
-  from { transform: rotateX(24deg) translate3d(0, 40px, 0) scale(0.94); }
+  from { transform: rotateX(10deg) translate3d(0, 12px, 0) scale(0.98); }
   to { transform: rotateX(0deg) translate3d(0, 0, 0) scale(1); }
 }
 .home-hero-rise {
@@ -503,7 +503,7 @@
 }
 .home-hero-device {
   transform-origin: 50% 100%;
-  transform: rotateX(14deg);
+  transform: none;
 }
 @supports (animation-timeline: view()) {
   .home-hero-device {
@@ -793,55 +793,12 @@
 .home-backdrop-vignette {
   background: radial-gradient(ellipse 90% 85% at 50% 50%, transparent 55%, rgba(2, 4, 8, 0.55) 100%);
 }
-/* Voices: member posts rising through dark water. */
-.home-voices-water {
+/* Community invitation. */
+.home-community-water {
   background:
     radial-gradient(ellipse 60% 45% at 30% 0%, rgba(0, 195, 255, 0.1), transparent 70%),
     radial-gradient(ellipse 45% 40% at 85% 100%, rgba(0, 255, 204, 0.05), transparent 70%),
     linear-gradient(#020408, #04121b 45%, #020408);
-}
-.home-voice-post {
-  background: linear-gradient(160deg, rgba(10, 26, 34, 0.92), rgba(3, 9, 13, 0.94));
-  box-shadow: inset 0 1px 0 rgba(200, 240, 255, 0.05), 0 24px 60px rgba(0, 0, 0, 0.35);
-}
-.home-voice-post::before {
-  /* A thin light along the top edge, like a post catching light from the surface. */
-  content: '';
-  position: absolute;
-  left: 12%;
-  right: 12%;
-  top: -1px;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(150, 230, 255, 0.45), transparent);
-}
-.home-voices-bubble {
-  position: absolute;
-  border-radius: 9999px;
-  border: 1px solid rgba(160, 225, 245, 0.5);
-  background: radial-gradient(circle at 35% 30%, rgba(220, 245, 255, 0.35), transparent 60%);
-}
-@supports (animation-timeline: view()) {
-  @media (prefers-reduced-motion: no-preference) {
-    .home-voices-bubble {
-      animation: homeBubbleRise linear both;
-      animation-timeline: view();
-    }
-  }
-  @media (prefers-reduced-motion: no-preference) and (min-width: 768px) {
-    .home-voice-drift {
-      animation: homeVoiceDrift linear both;
-      animation-timeline: view();
-    }
-  }
-}
-@keyframes homeBubbleRise {
-  from { transform: translate3d(0, var(--rise), 0); opacity: 0; }
-  30% { opacity: 1; }
-  to { transform: translate3d(0, calc(var(--rise) * -1), 0); opacity: 0.2; }
-}
-@keyframes homeVoiceDrift {
-  from { transform: translate3d(0, var(--drift-y), 0); }
-  to { transform: translate3d(0, calc(var(--drift-y) * -1), 0); }
 }
 .home-final-art {
   filter: brightness(1.05) saturate(0.95) contrast(1.04);
@@ -947,17 +904,6 @@
   height: auto;
   transform: translate(-50%, -50%) rotate(-8deg);
 }
-/* Cards that tilt toward the pointer. JS writes --rx/--ry for the tilt and --gx/--gy for the glare. */
-.home-tilt {
-  transition: transform 500ms cubic-bezier(0.2, 0.7, 0.2, 1);
-}
-.home-tilt[data-tilting],
-.home-tilt[data-settling] {
-  transform: perspective(1100px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
-}
-.home-tilt[data-tilting] {
-  transition-duration: 120ms;
-}
 /* Backdrop photos drift slower than the page, on the compositor, where the browser supports it. */
 @keyframes homeDrift {
   from { transform: translate3d(0, calc(var(--drift, 5%) * -1), 0); }
@@ -969,27 +915,11 @@
     animation-timeline: view();
   }
 }
-.home-tilt-glare {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-  background: radial-gradient(circle at var(--gx, 50%) var(--gy, 0%), rgba(200, 240, 255, 0.12), transparent 50%);
-  opacity: 0;
-  transition: opacity 400ms ease;
-}
-.home-tilt[data-tilting] .home-tilt-glare {
-  opacity: 1;
-}
 @media (prefers-reduced-motion: reduce) {
   .home-snow.is-live::before,
   .home-caustics.is-live,
   .home-sonar.is-live > span {
     animation: none;
-  }
-  .home-tilt[data-tilting],
-  .home-tilt[data-settling] {
-    transform: none;
   }
   .home-drift {
     animation: none;

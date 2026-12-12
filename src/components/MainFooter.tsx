@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 import { Instagram, Youtube } from '@/components/ui/SocialIcons'
 import { useStoreDestination } from '@/components/store/useStoreDestination'
+import { useNearViewport } from '@/hooks/useNearViewport'
 import { EMBLEM_SPIN } from '@/lib/emblem-light'
 import { TIP_JAR_COPY, TIP_JAR_URL } from '@/lib/tip-jar'
 
@@ -31,9 +32,12 @@ export const MainFooter: React.FC<MainFooterProps> = ({
   copyrightText = '© 2026 MOLTOLOGY SYSTEM INC. ALL RIGHTS RESERVED.',
 }) => {
   const storeDestination = useStoreDestination()
+  const footerRef = React.useRef<HTMLElement>(null)
+  const showEmblem = useNearViewport(footerRef)
 
   return (
     <footer
+      ref={footerRef}
       className={`w-full border-t text-xs relative z-20 overflow-hidden pb-28 sm:pb-12 transition-colors bg-abyss border-line-subtle text-ink-muted font-sans ${className}`}
       aria-label="Main Navigation Footer"
     >
@@ -52,7 +56,7 @@ export const MainFooter: React.FC<MainFooterProps> = ({
               <picture className="emblem-turntable">
                 <source media="(prefers-reduced-motion: reduce)" srcSet={EMBLEM_SPIN.still} />
                 <img
-                  src={EMBLEM_SPIN.src}
+                  src={showEmblem ? EMBLEM_SPIN.src : EMBLEM_SPIN.still}
                   alt=""
                   loading="lazy"
                   decoding="async"
