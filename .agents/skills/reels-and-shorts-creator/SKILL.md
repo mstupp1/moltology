@@ -1,7 +1,7 @@
 ---
 name: reels-and-shorts-creator
 description: >-
-  Write and produce Moltology Instagram Reels and YouTube Shorts: pick a known video
+  Write and produce Moltology Instagram Reels, YouTube Shorts, and TikTok: pick a known video
   format (nature documentary, POV, roast list, fake infomercial, work forecast and more),
   pitch three scripts and score them, pass a boredom check, then produce with ImageGen
   artwork, 3D cast renders, Gemini Omni video, voiceover, kinetic captions
@@ -85,6 +85,8 @@ npm run reel:create -- --content-json tmp/reel-next/draft.json \
   --custom-video tmp/reel-daily-<id>/master-reel-<id>.mp4 \
   --mascot "$MASCOT" --cta-goal quiz --commit
 ```
+
+For TikTok, review the caption and get the account owner’s consent for the final video. Follow the [TikTok queueing procedure](../../../docs/social-publishing-storage.md#queue-a-short-video-to-tiktok).
 
 If review or queueing is deferred, follow the [Drive handoff](references/production.md#preserve-an-export-when-queueing-is-deferred) before opening or merging a PR or ending the run.
 

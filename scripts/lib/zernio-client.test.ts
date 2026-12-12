@@ -8,6 +8,7 @@ import {
   DEFAULT_YOUTUBE_ACCOUNT_ID,
   QUEUE_IDS,
   getZernioApiKey,
+  getConnectedTikTokAccountId,
   getNextQueueSlot,
   createZernioPost,
   updateZernioPost,
@@ -48,6 +49,39 @@ describe('zernio-client', () => {
 
   it('retrieves API key from environment', () => {
     expect(getZernioApiKey()).toBe(mockApiKey)
+  })
+
+  it('resolves the connected TikTok account on the Moltology profile', async () => {
+    const account = { id: 'tiktok-account', platform: 'tiktok', profileId: DEFAULT_PROFILE_ID, status: 'connected' }
+    const pagination = { hasMore: false, nextCursor: null }
+    const spy = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(json({ data: [account], pagination }, 200))
+      .mockResolvedValueOnce(json({ data: [], pagination }, 200))
+
+    await expect(getConnectedTikTokAccountId()).resolves.toBe(account.id)
+    expect(Object.fromEntries(new URL(String(spy.mock.calls[0][0])).searchParams))
+      .toEqual({ profileId: DEFAULT_PROFILE_ID, platform: 'tiktok', status: 'connected' })
+    await expect(getConnectedTikTokAccountId()).rejects.toThrow('Expected one connected TikTok account')
+  })
+
+  it('requires consent and checks public visibility for a TikTok-only post', async () => {
+    const spy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(json({
+      platform: 'tiktok',
+      privacyLevels: [{ value: 'SELF_ONLY' }],
+    }, 200))
+    const options = {
+      platform: 'tiktok' as const,
+      videoPath: '/missing.mp4',
+      instagramCaption: 'Caption',
+      youtubeTitle: 'Title',
+      youtubeDescription: 'Description',
+      tiktokAccountId: 'tiktok-account',
+    }
+    await expect(queueDualReelAndShort(options)).rejects.toThrow('--tiktok-confirm')
+    expect(spy).not.toHaveBeenCalled()
+    await expect(queueDualReelAndShort({ ...options, tiktokConfirmed: true }))
+      .rejects.toThrow('does not allow public video posts')
+    expect(spy).toHaveBeenCalledOnce()
   })
 
   it('creates a post via Zernio REST API', async () => {

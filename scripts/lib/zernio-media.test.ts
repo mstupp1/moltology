@@ -102,21 +102,38 @@ describe('Zernio hosted publishing media', () => {
       .toEqual([hosted, secondHosted, hosted])
   })
 
-  it('uploads a reel once for both platforms', async () => {
+  it('uploads a reviewed short video once for all three platforms', async () => {
     const hostedVideo = 'https://media.zernio.com/temp/reel.mp4'
     const spy = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(json({
+        platform: 'tiktok',
+        privacyLevels: [{ value: 'PUBLIC_TO_EVERYONE' }],
+        postingLimits: { maxVideoDurationSec: 60, interactionSettings: { allow_comment: { enabled: true } } },
+      }))
       .mockResolvedValueOnce(startUpload(hostedVideo))
       .mockResolvedValueOnce(new Response(null))
       .mockResolvedValueOnce(completeUpload(hostedVideo))
       .mockResolvedValueOnce(json({ id: 'reel', status: 'scheduled' }))
-    await queueDualReelAndShort({
+    const result = await queueDualReelAndShort({
       videoUrl: `${origin}/videos/social/reels/a.mp4`, videoPath: path.join(tempDir, 'reel.mp4'),
       instagramCaption: 'Caption', youtubeTitle: 'Title', youtubeDescription: 'Description',
+      tiktokAccountId: 'tiktok-account', tiktokCaption: 'TikTok caption', tiktokConfirmed: true,
+      videoDurationSeconds: 30, firstComment: 'Instagram and YouTube comment',
     })
-    const payload = JSON.parse(spy.mock.calls[3][1]!.body as string)
-    expect(spy).toHaveBeenCalledTimes(4)
+    expect(spy.mock.calls[0][0]).toBe('https://api.zernio.com/v2/accounts/tiktok-account/publishing-limits?mediaType=video')
+    const payload = JSON.parse(spy.mock.calls[4][1]!.body as string)
+    expect(spy).toHaveBeenCalledTimes(5)
     expect(payload.mediaItems).toEqual([{ type: 'video', url: hostedVideo }])
-    expect(payload.platforms.map((p: { platform: string }) => p.platform)).toEqual(['instagram', 'youtube'])
+    expect(payload.platforms.map((p: { platform: string }) => p.platform)).toEqual(['instagram', 'youtube', 'tiktok'])
+    expect(payload.platforms[2]).toEqual({
+      platform: 'tiktok', accountId: 'tiktok-account', customContent: 'TikTok caption',
+      platformOptions: {
+        privacyLevel: 'PUBLIC_TO_EVERYONE', allowComment: true, allowDuet: false, allowStitch: false,
+        commercialContentType: 'brand_organic', contentPreviewConfirmed: true,
+        expressConsentGiven: true, videoMadeWithAi: true,
+      },
+    })
+    expect(result.tiktokPostId).toBe('reel')
   })
 
   it('stages a shared local cover image once for both YouTube thumbnail and Instagram Reel cover', async () => {
@@ -157,6 +174,8 @@ describe('Zernio hosted publishing media', () => {
     await queueInstagramPost({ mediaUrl: `${origin}/a.png`, mediaPath: '/missing', caption: 'Caption', dryRun: true })
     await queueInstagramCarousel({ mediaUrls: [`${origin}/a.png`], mediaPaths: ['/missing'], caption: 'Caption', dryRun: true })
     await queueDualReelAndShort({ videoUrl: `${origin}/a.mp4`, videoPath: '/missing', instagramCaption: 'Caption', youtubeTitle: 'Title', youtubeDescription: 'Description', dryRun: true })
+    const result = await queueDualReelAndShort({ videoPath: '/missing', instagramCaption: 'Caption', youtubeTitle: 'Title', youtubeDescription: 'Description', platform: 'tiktok', dryRun: true })
+    expect(result).toMatchObject({ tiktokPostId: expect.any(String), instagramPostId: undefined, youtubePostId: undefined })
     expect(spy).not.toHaveBeenCalled()
   })
 

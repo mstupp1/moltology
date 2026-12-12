@@ -12,6 +12,8 @@ Read the shared prerequisites and matching skill before any content pipeline, in
 - When a piece wears a benefit-page costume (a telehealth, energy drink, retreat... look), follow [costumes](costumes.md) and start from `npm run costumes:brief`.
 - Queue and publish through repo CLI scripts only, never Zernio MCP tools. [Publishing storage](../docs/social-publishing-storage.md) explains Zernio uploads and retries.
 
+For TikTok short videos, use the same reviewed export and the [TikTok queueing procedure](../docs/social-publishing-storage.md#queue-a-short-video-to-tiktok).
+
 ## Choose the matching skill
 
 Active automated social distribution is **3D character video** (`Ask the Oracle`, `Crab Logic`, `Molt Pod Reacts`, `Molt Pod` / comedy-conflict `Codex Lessons`) paired with native image gen (Codex / Antigravity) for backdrops, overlays, `scene.monitorImage` exhibits, and Monday blog dispatches (`blog-creator`). Image-only social tasks (`instagram-post-creator`, `instagram-carousel-creator`, `benthic-swipe-lab`) and standalone Gemini Omni reels (`reels-and-shorts-creator`) are **paused / on-demand only**.
