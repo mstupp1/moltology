@@ -5,11 +5,11 @@ export type LandingAuthCtaVariant = 'hero' | 'bottom'
 export function LandingAuthCtaSkeleton({ variant }: { variant: LandingAuthCtaVariant }) {
   return (
     <div
-      className={`flex flex-col sm:flex-row items-stretch sm:items-center gap-3.5 sm:gap-4 w-full sm:w-auto${variant === 'hero' ? ' min-h-[114px] sm:min-h-[54px]' : ''}`}
+      className={`flex sm:flex-row gap-3 sm:gap-4 w-full sm:w-auto ${variant === 'hero' ? 'flex-row' : 'flex-col'}`}
       data-testid={`${variant}-auth-skeleton`}
     >
-      <div className="w-full sm:w-[220px] min-h-[50px] sm:min-h-[54px] rounded-xl bg-white/[0.04] border border-white/[0.08] animate-pulse" />
-      <div className="w-full sm:w-[180px] min-h-[50px] sm:min-h-[54px] rounded-xl bg-white/[0.04] border border-white/[0.08] animate-pulse" />
+      <div className="w-full flex-1 sm:flex-none sm:w-44 min-h-[50px] sm:min-h-[54px] rounded-control bg-surface-1 border border-line-subtle motion-safe:animate-pulse" />
+      <div className="w-full flex-1 sm:flex-none sm:w-48 min-h-[50px] sm:min-h-[54px] rounded-control bg-surface-1 border border-line-subtle motion-safe:animate-pulse" />
     </div>
   )
 }

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DevicePreviewCarousel, PREVIEW_INTERVAL_MS } from './DevicePreviewCarousel'
 import { DEVICE_PREVIEW_LIBRARY } from './device-preview-library'
 
-let intersection: (entries: { isIntersecting: boolean }[]) => void
+let intersection: (entries: { isIntersecting: boolean; intersectionRatio: number }[]) => void
 let reduced = false
 let motionListener: () => void
 
@@ -25,7 +25,7 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks() })
 
 function enterViewport() {
-  act(() => intersection([{ isIntersecting: true }]))
+  act(() => intersection([{ isIntersecting: true, intersectionRatio: 1 }]))
 }
 function load(label: string) {
   fireEvent.load(screen.getByAltText(DEVICE_PREVIEW_LIBRARY.find((shot) => shot.label === label)!.alt))
@@ -43,16 +43,16 @@ describe('DevicePreviewCarousel', () => {
     expectActive('Dashboard')
   })
 
-  it('recognizes an SSR image that finished loading before hydration', () => {
-    vi.spyOn(HTMLImageElement.prototype, 'complete', 'get').mockReturnValue(true)
-    vi.spyOn(HTMLImageElement.prototype, 'naturalWidth', 'get').mockReturnValue(1280)
-    render(<DevicePreviewCarousel />)
+  it('waits for the active preview before fetching the next and skips it under reduced motion', () => {
+    const { container } = render(<DevicePreviewCarousel />)
+    act(() => intersection([{ isIntersecting: true, intersectionRatio: 0.2 }]))
+    load('Dashboard')
+    expect(container.querySelectorAll('img')).toHaveLength(1)
+    act(() => { reduced = true; motionListener() })
     enterViewport()
-    load('Community')
-    tick()
-    expectActive('Community')
-    fireEvent.click(screen.getByRole('button', { name: 'Show Dashboard screenshot' }))
-    expectActive('Dashboard')
+    expect(container.querySelectorAll('img')).toHaveLength(1)
+    act(() => { reduced = false; motionListener() })
+    expect(container.querySelectorAll('img')).toHaveLength(2)
   })
 
   it('waits for the next capture, cycles through every sector, and wraps around', () => {
@@ -88,6 +88,7 @@ describe('DevicePreviewCarousel', () => {
   it('keeps an in-flight preload mounted when another sector is selected', () => {
     render(<DevicePreviewCarousel />)
     enterViewport()
+    load('Dashboard')
     const preloadedImage = screen.getByAltText(DEVICE_PREVIEW_LIBRARY[1].alt)
     fireEvent.click(screen.getByRole('button', { name: 'Show Codex screenshot' }))
     load('Codex')
@@ -112,7 +113,7 @@ describe('DevicePreviewCarousel', () => {
     tick()
     expectActive('Dashboard')
     fireEvent.blur(region, { relatedTarget: null })
-    act(() => intersection([{ isIntersecting: false }]))
+    act(() => intersection([{ isIntersecting: false, intersectionRatio: 0 }]))
     tick()
     expectActive('Dashboard')
     enterViewport()
@@ -129,6 +130,7 @@ describe('DevicePreviewCarousel', () => {
   it('respects reduced motion, including a change while the page is open', () => {
     render(<DevicePreviewCarousel />)
     enterViewport()
+    load('Dashboard')
     load('Community')
     act(() => { reduced = true; motionListener() })
     tick()
@@ -141,6 +143,7 @@ describe('DevicePreviewCarousel', () => {
   it('skips a failed capture without fading into a blank frame', () => {
     render(<DevicePreviewCarousel />)
     enterViewport()
+    load('Dashboard')
     fireEvent.error(screen.getByAltText(DEVICE_PREVIEW_LIBRARY[1].alt))
     load('Oracle')
     tick()
