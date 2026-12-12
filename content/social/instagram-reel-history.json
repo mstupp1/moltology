@@ -3338,6 +3338,69 @@
         "graduationStrategy": "SS_PERFORMANCE"
       },
       "createdAt": "2026-12-11T19:15:28.408Z"
+    },
+    {
+      "id": "reel-1797114231516",
+      "topic": "The Soft-Shell Covenant (Codex SCR-013): Nell brings a twelve-step footnoted fix for Kit's December burnout; Moss shuts it down and explains guarding a friend's soft-shell window with quiet water and cocoa instead of unsolicited advice",
+      "hookHeadline": "I wrote a twelve-step fix for Kit's December burnout.",
+      "holidayOrEvent": "Christmas (strong)",
+      "relatedBlogSlug": null,
+      "characterArc": "moss, nell (animated 3D cast)",
+      "narrationScript": "I wrote a twelve-step fix for Kit's December burnout. Put the clipboard down, Nell. Her shell is still soft. It has footnotes! Step three fixes her holiday schedule. Advice hits an exhausted friend like a brick. So I just stand there? Offering zero fixes? Soft-Shell Covenant, Nell. Keep the water quiet while they recover. Bring cocoa. Ask nothing until tomorrow. Fine. Can I at least alphabetize the marshmallows? No.",
+      "series": "Codex Lessons",
+      "episode": 5,
+      "format": "animated-lesson",
+      "cast": [
+        "moss",
+        "nell"
+      ],
+      "stopper": "Nell in an elf hat, headset, and snowflake sweater boasting under a 9-word December burnout hook while deadpan Moss holds peppermint cocoa in a Christmas-lit Codex study.",
+      "callback": "Continues Codex Lessons conflict format after Ep. 4 (Moss and Sol on SCR-010), now pairing Moss with Nell in the Christmas Codex study and referencing Kit from Crab Logic Ep. 4.",
+      "loudness": 4,
+      "seasonalTreatment": "strong",
+      "setVariant": "christmas",
+      "wardrobe": [
+        "brass-reading-glasses",
+        "cable-knit-sweater",
+        "elf-hat",
+        "evergreen-cape",
+        "fleece-boots",
+        "holly-scarf",
+        "navy-pom-beanie",
+        "peppermint-cocoa",
+        "snow-boots",
+        "snowflake-sweater"
+      ],
+      "archivePath": "Social Archive/2026/12/reel-89694f57f95c47ef1bfcb025",
+      "zernioMediaUrls": [
+        "https://media.zernio.com/temp/1797114232854_714058819231c723_5a2e93b3a7eae932a1e5cd48ecf6870890612b0c57e469962922a3869d129245.mp4"
+      ],
+      "thumbnailUrl": null,
+      "s3ThumbKey": null,
+      "durationSeconds": 32.366667,
+      "status": "queued",
+      "scheduledFor": "2026-12-13T23:30:00.000Z",
+      "queueId": "6a84b7702421e968ac81f5bd",
+      "zernioInstagramPostId": "6b1dc97b4a40f2f4c6528cd6",
+      "zernioYouTubePostId": "6b1dc97b4a40f2f4c6528cd6",
+      "zernioPostId": "6b1dc97b4a40f2f4c6528cd6",
+      "zernioCommentId": null,
+      "isAiGenerated": false,
+      "containsSyntheticMedia": false,
+      "firstComment": "Read The Soft-Shell Covenant (SCR-013): https://moltology.org/codex/scr-013",
+      "caption": "Nell brought a twelve-step fix with footnotes for Kit's December burnout.\n\nWhen a friend just finished a brutal week, advice hits like a brick. Bring cocoa, keep the water quiet, and ask nothing until tomorrow.\n\nRead The Soft-Shell Covenant at moltology.org.",
+      "hashtags": [
+        "#CodexLessons",
+        "#HolidayBurnout",
+        "#Moltology"
+      ],
+      "ctaGoal": "codex",
+      "commentTriggerKeyword": "CODEX",
+      "commentTriggerUrl": "https://moltology.org/codex",
+      "trialParams": {
+        "graduationStrategy": "SS_PERFORMANCE"
+      },
+      "createdAt": "2026-12-12T22:23:57.850Z"
     }
   ]
 }
