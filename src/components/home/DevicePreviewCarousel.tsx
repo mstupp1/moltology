@@ -1,6 +1,7 @@
 import { HorizontalScroll } from '@/components/ui/HorizontalScroll'
 import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { Maximize2, Pause, Play } from 'lucide-react'
+import { useHydrated } from '@/hooks/useHydrated'
 import { getAssetUrl } from '@/lib/assets'
 import { DEVICE_PREVIEW_LIBRARY, devicePreviewPath } from './device-preview-library'
 
@@ -14,6 +15,7 @@ const ImageLightbox = React.lazy(() => import('@/components/ui/ImageLightbox').t
  * any capture opens full size in a lightbox.
  */
 export function DevicePreviewCarousel() {
+  const hydrated = useHydrated()
   const hostRef = useRef<HTMLDivElement>(null)
   const tabRowRef = useRef<HTMLDivElement>(null)
   const [active, setActive] = useState(0)
@@ -42,15 +44,6 @@ export function DevicePreviewCarousel() {
   }, [])
 
   useEffect(() => {
-    // The SSR image may finish loading before React attaches its load handler.
-    const image = hostRef.current?.querySelector('img')
-    if (image?.complete && image.naturalWidth > 0) {
-      if (typeof image.decode === 'function') void image.decode().then(() => markReady(0)).catch(() => undefined)
-      else markReady(0)
-    }
-  }, [markReady])
-
-  useEffect(() => {
     if (typeof window.matchMedia !== 'function') return
     const media = window.matchMedia('(prefers-reduced-motion: reduce)')
     const updateMotion = () => setReducedMotion(media.matches)
@@ -59,7 +52,10 @@ export function DevicePreviewCarousel() {
     updateVisibility()
     media.addEventListener('change', updateMotion)
     document.addEventListener('visibilitychange', updateVisibility)
-    const observer = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting), { threshold: 0.15 })
+    // Seeing the tabs alone shouldn't advance the dashboard before a visitor gets to it.
+    const observer = new IntersectionObserver(([entry]) => {
+      setVisible(entry.isIntersecting && entry.intersectionRatio >= 0.35)
+    }, { threshold: 0.35 })
     if (hostRef.current) observer.observe(hostRef.current)
     return () => {
       media.removeEventListener('change', updateMotion)
@@ -72,7 +68,7 @@ export function DevicePreviewCarousel() {
     // Keep in-flight pictures mounted even if a visitor selects another sector.
     // Removing an image during decode can cancel it and incorrectly mark it as failed.
     const candidates = requested === null ? [] : [requested]
-    if (visible) {
+    if (visible && pageVisible && !reducedMotion && !paused && (loaded.has(active) || failed.has(active))) {
       for (let offset = 0; offset < DEVICE_PREVIEW_LIBRARY.length; offset++) {
         const candidate = (next + offset) % DEVICE_PREVIEW_LIBRARY.length
         if (!failed.has(candidate)) { candidates.push(candidate); break }
@@ -82,7 +78,7 @@ export function DevicePreviewCarousel() {
       if (candidates.every((index) => previous.has(index))) return previous
       return new Set([...previous, ...candidates])
     })
-  }, [requested, visible, next, failed])
+  }, [requested, visible, pageVisible, reducedMotion, paused, loaded, active, next, failed])
 
   useEffect(() => {
     if (requested === null) return
@@ -131,21 +127,21 @@ export function DevicePreviewCarousel() {
           <button key={shot.id} type="button" aria-label={`Show ${shot.label} screenshot`} aria-pressed={active === index}
             disabled={failed.has(index)}
             onClick={() => { setPaused(true); setRequested(loaded.has(index) ? null : index); if (loaded.has(index)) setActive(index) }}
-            className={`shrink-0 whitespace-nowrap rounded-control px-2.5 py-2 text-xs transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-glow ${active === index ? 'bg-cyan-glow/10 text-cyan-glow' : 'text-ink-muted hover:text-ink-heading disabled:opacity-40'}`}>
+            className={`shrink-0 whitespace-nowrap rounded-control min-h-10 px-2.5 py-2 text-ui transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-glow ${active === index ? 'bg-cyan-glow/10 text-cyan-glow' : 'text-ink-body hover:text-ink disabled:opacity-40'}`}>
             {shot.label}
           </button>
         ))}
         </HorizontalScroll>
         {!reducedMotion && <button type="button" onClick={() => setPaused(!paused)}
           aria-label={paused ? 'Play screenshot rotation' : 'Pause screenshot rotation'}
-          className="shrink-0 mr-4 sm:mr-0 rounded-control p-2 text-ink-muted hover:text-ink-heading focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-glow">
+          className="shrink-0 mr-4 sm:mr-0 rounded-control p-3 text-ink-body hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-glow">
           {paused ? <Play size={14} aria-hidden="true" /> : <Pause size={14} aria-hidden="true" />}
         </button>}
       </div>
-      <p className="relative z-20 mx-auto mb-5 min-h-[2.5rem] sm:min-h-0 max-w-[34rem] px-2 text-center text-sm sm:text-base text-ink-body [text-wrap:balance]" aria-live={paused ? 'polite' : 'off'}>
+      <p className="relative z-20 mx-auto mb-4 min-h-[2.5rem] sm:min-h-0 max-w-3xl px-2 text-center text-sm sm:text-base text-ink-body [text-wrap:balance]" aria-live={paused ? 'polite' : 'off'}>
         {current.caption}
       </p>
-      <div className="group/frame relative mx-auto max-w-[340px] sm:max-w-none rounded-t-[2.25rem] sm:rounded-t-[1.25rem] border-[6px] sm:border border-b-0 border-surface-2 sm:border-cyan-300/25 ring-1 ring-cyan-300/25 sm:ring-0 bg-surface-1/95 shadow-[0_-20px_80px_rgba(0,195,255,0.18)] overflow-hidden">
+      <div className="group/frame relative mx-auto max-w-[340px] sm:max-w-none rounded-t-[2.25rem] sm:rounded-t-[1.25rem] border-[6px] sm:border border-b-0 border-surface-2 sm:border-line ring-1 ring-line sm:ring-0 bg-surface-1/95 overflow-hidden">
         <div className="sm:hidden absolute top-2 left-1/2 -translate-x-1/2 z-10 h-5 w-20 rounded-full bg-black" aria-hidden="true" />
         <div className="hidden sm:flex items-center gap-3 px-4 h-10 border-b border-line-subtle bg-surface-2">
           <div className="flex w-[76px] shrink-0 gap-1.5" aria-hidden="true">
@@ -163,8 +159,8 @@ export function DevicePreviewCarousel() {
         </div>
         <div className="relative aspect-[540/790] sm:aspect-[1280/600] overflow-hidden">
           {DEVICE_PREVIEW_LIBRARY.map((shot, index) => {
-            // Load the first image on SSR, then only the next capture and visited captures.
-            const shouldLoad = index === requested || mounted.has(index)
+            // Wait for a stable viewport before choosing a device. Full-resolution files belong to the lightbox.
+            const shouldLoad = hydrated && (index === requested || mounted.has(index))
             // Zoom into the capture's main panel on wider screens (see `focus` in the library).
             const zoom = {
               '--zw': `${100 / shot.focus.w}%`,
@@ -172,13 +168,11 @@ export function DevicePreviewCarousel() {
               '--zy': `${-shot.focus.y * 100}%`,
             } as React.CSSProperties
             return <picture key={shot.id} aria-hidden={index !== active}
-              className={`absolute inset-x-0 bottom-0 top-8 sm:top-0 transition-opacity duration-[900ms] ease-in-out motion-reduce:transition-none ${index === active ? 'opacity-100' : 'opacity-0'}`}>
+              className={`absolute inset-x-0 bottom-0 top-8 sm:top-0 transition-opacity duration-150 ease-in-out motion-reduce:transition-none ${index === active ? 'opacity-100' : 'opacity-0'}`}>
               {shouldLoad && <>
-                <source media="(max-width: 639px)" srcSet={`${getAssetUrl(devicePreviewPath(shot.id, 'mobile', true))} 540w, ${getAssetUrl(devicePreviewPath(shot.id, 'mobile'))} 1170w`} sizes="340px" width={540} height={1170} />
+                <source media="(max-width: 639px)" srcSet={getAssetUrl(devicePreviewPath(shot.id, 'mobile', true))} width={540} height={1170} />
                 <img src={getAssetUrl(devicePreviewPath(shot.id, 'desktop', true))}
-                  srcSet={`${getAssetUrl(devicePreviewPath(shot.id, 'desktop', true))} 1280w, ${getAssetUrl(devicePreviewPath(shot.id, 'desktop'))} 3520w`}
-                  sizes={`(min-width: 1280px) ${Math.round(1180 / shot.focus.w)}px, ${Math.round(94 / shot.focus.w)}vw`} alt={shot.alt}
-                  loading="eager" fetchPriority="low" decoding="async" width={1280} height={800}
+                  alt={shot.alt} loading="lazy" fetchPriority="low" decoding="async" width={1280} height={800}
                   onLoad={(event) => {
                     const image = event.currentTarget
                     if (typeof image.decode === 'function') void image.decode().then(() => markReady(index)).catch(() => undefined)

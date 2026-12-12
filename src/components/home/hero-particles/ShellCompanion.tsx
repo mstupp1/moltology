@@ -17,7 +17,7 @@ export const ShellCompanion: React.FC = () => {
     const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
 
     const boot = () => {
-      // Hidden below desktop widths, where the floating field manual pill and content need the edges.
+      // Only mount when the side margin can hold the whole shell.
       if (cancelled || getComputedStyle(frame).display === 'none') return
       import('./companion')
         .then(({ startShellCompanion }) => {
@@ -50,7 +50,7 @@ export const ShellCompanion: React.FC = () => {
     <div
       ref={frameRef}
       data-visible="false"
-      className="home-shell-companion fixed bottom-5 left-5 z-30 hidden lg:block pointer-events-none"
+      className="home-shell-companion fixed bottom-5 left-5 z-30 hidden min-[1660px]:block pointer-events-none"
       aria-hidden="true"
     >
       <canvas ref={canvasRef} className="h-[132px] w-[132px]" />
