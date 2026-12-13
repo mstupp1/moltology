@@ -3401,6 +3401,65 @@
         "graduationStrategy": "SS_PERFORMANCE"
       },
       "createdAt": "2026-12-12T22:23:57.850Z"
+    },
+    {
+      "id": "reel-1797190555739",
+      "topic": "Molt Pod Reacts Ep. 5: Juno and Vera react to Good Mythical Morning admitting stronger feelings for holiday sweet potato casserole than seeing family",
+      "hookHeadline": "He just picked holiday casserole over his own family.",
+      "holidayOrEvent": "Christmas (strong)",
+      "relatedBlogSlug": null,
+      "characterArc": "juno, vera (animated 3D cast)",
+      "narrationScript": "He just picked holiday casserole over his own family. That part is just calendar math. Wait. Hear what won. He ranked mashed yams above his own bloodline. He's right. Half of December dinner is surviving small talk for the sides. No! Family is the whole reef. Nobody shows up for a baking dish. Pull the marshmallows off and half those guests stay home.",
+      "series": "Molt Pod Reacts",
+      "episode": 5,
+      "format": "molt-pod-reaction",
+      "cast": [
+        "juno",
+        "vera"
+      ],
+      "loudness": 4,
+      "seasonalTreatment": "strong",
+      "setVariant": "christmas",
+      "wardrobe": [
+        "brass-reading-glasses",
+        "dark-sunglasses",
+        "evergreen-cape",
+        "santa-belt",
+        "santa-hat",
+        "snow-pom-beanie",
+        "snowflake-sweater",
+        "striped-sweater"
+      ],
+      "archivePath": "Social Archive/2026/12/reel-35fa0522ca4537a068989ba3",
+      "zernioMediaUrls": [
+        "https://media.zernio.com/temp/1797190557530_f88dbf64a981c022_624f817f67d9a9287edb8ca36c928c88fba048cec844f63262c3bfd6b82983e5.mp4"
+      ],
+      "thumbnailUrl": null,
+      "s3ThumbKey": null,
+      "durationSeconds": 35.9,
+      "status": "queued",
+      "scheduledFor": "2026-12-14T23:30:00.000Z",
+      "queueId": "6b0a417a494a7f556edd91b9",
+      "zernioInstagramPostId": "6b1ef3a090260c1e7c422241",
+      "zernioYouTubePostId": "6b1ef3a090260c1e7c422241",
+      "zernioPostId": "6b1ef3a090260c1e7c422241",
+      "zernioCommentId": null,
+      "isAiGenerated": false,
+      "containsSyntheticMedia": false,
+      "firstComment": "More crustacean logic: https://moltology.org",
+      "caption": "Picking sweet potato casserole over your own family on camera.\n\nJuno says family is the whole reef. Vera says pull the marshmallows off and half those guests stay home. Whose side are you on?\n\n#MoltPod #HolidayFood #Moltology",
+      "hashtags": [
+        "#MoltPod",
+        "#HolidayFood",
+        "#Moltology"
+      ],
+      "ctaGoal": "homepage",
+      "commentTriggerKeyword": "INITIATE",
+      "commentTriggerUrl": "https://moltology.org",
+      "trialParams": {
+        "graduationStrategy": "SS_PERFORMANCE"
+      },
+      "createdAt": "2026-12-13T19:36:03.417Z"
     }
   ]
 }
