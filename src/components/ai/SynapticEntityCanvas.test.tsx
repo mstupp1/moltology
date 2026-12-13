@@ -4,9 +4,89 @@ import { render, screen, fireEvent } from '@testing-library/react'
 import { SynapticEntityCanvas, computeCoreFraming } from './SynapticEntityCanvas'
 import { createOracleEntityBridge } from '@/lib/ai/oracle-entity-bridge'
 
+const gpu = vi.hoisted(() => ({
+  draw: vi.fn(),
+  size: vi.fn(),
+  dispose: vi.fn(),
+}))
+
+// Keep the real scene, camera and geometries. Only the GPU boundary needs a stand-in.
+vi.mock('three', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('three')>()),
+  WebGLRenderer: class {
+    render = gpu.draw
+    setDrawingBufferSize = gpu.size
+    dispose = gpu.dispose
+  },
+}))
+
 describe('SynapticEntityCanvas', () => {
   afterEach(() => {
     vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+    vi.clearAllMocks()
+    delete document.documentElement.dataset.lowPower
+  })
+
+  function mountScene(reduced: boolean) {
+    vi.stubGlobal('WebGL2RenderingContext', class {})
+    vi.stubGlobal('matchMedia', () => ({
+      matches: reduced,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }))
+    let next: FrameRequestCallback
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+      next = callback
+      return 1
+    })
+    const bridge = createOracleEntityBridge()
+    const view = render(<SynapticEntityCanvas bridge={bridge} coreSize={240} />)
+    const start = performance.now()
+    return { ...view, bridge, step: (ms: number) => next(start + ms) }
+  }
+
+  it('holds a still frame under reduced motion but repaints for chat and framing changes', () => {
+    const { step, bridge, rerender, unmount } = mountScene(true)
+    step(16)
+    step(116)
+    step(216)
+    expect(gpu.draw).toHaveBeenCalledTimes(1)
+    rerender(<SynapticEntityCanvas bridge={bridge} coreSize={128} />)
+    step(232)
+    expect(gpu.draw).toHaveBeenCalledTimes(2)
+    expect(gpu.size).toHaveBeenCalledTimes(1)
+    bridge.notifyStreamStart()
+    step(332)
+    expect(gpu.draw).toHaveBeenCalledTimes(3)
+    unmount()
+    expect(gpu.dispose).toHaveBeenCalledOnce()
+  })
+
+  it('keeps the paired orbits and the halo turning in opposite directions while idle', () => {
+    const { step, unmount } = mountScene(false)
+    step(16)
+    const scene = gpu.draw.mock.calls[0][0] as import('three').Scene
+    const halo = scene.getObjectByName('halo')!
+    const orbits = scene.getObjectByName('orbits')!
+    for (let i = 1; i <= 60; i++) {
+      const previousHalo = halo.rotation.z
+      const previousOrbits = orbits.rotation.z
+      step(16 + i * 50)
+      expect(halo.rotation.z).toBeLessThan(previousHalo)
+      expect(orbits.rotation.z).toBeGreaterThan(previousOrbits)
+    }
+    unmount()
+  })
+
+  it('limits low-power devices to one pixel per CSS pixel and 30 frames a second', () => {
+    vi.stubGlobal('devicePixelRatio', 3)
+    document.documentElement.dataset.lowPower = 'true'
+    const { step, unmount } = mountScene(false)
+    for (let i = 0; i < 120; i++) step((i * 1000) / 120)
+    expect(gpu.size).toHaveBeenCalledWith(expect.any(Number), expect.any(Number), 1)
+    expect(gpu.draw).toHaveBeenCalledTimes(30)
+    unmount()
   })
 
   it('renders the fallback orb in non-WebGL environments and does not register pointer movement handlers', () => {
@@ -43,7 +123,8 @@ describe('computeCoreFraming', () => {
     // Open space center is 140px from the top, 140px above the canvas middle.
     expect(framing.offsetY).toBeCloseTo(140, 5)
     const tiny = computeCoreFraming(320, 460, true, { top: 40, height: 48 })
-    const diameter = 0.6 * 460 * (Math.tan((22.5 * Math.PI) / 180) / Math.tan(((tiny.fov / 2) * Math.PI) / 180))
+    const diameter =
+      0.6 * 460 * (Math.tan((22.5 * Math.PI) / 180) / Math.tan(((tiny.fov / 2) * Math.PI) / 180))
     expect(diameter).toBeCloseTo(320 * 0.42, 0)
   })
 })

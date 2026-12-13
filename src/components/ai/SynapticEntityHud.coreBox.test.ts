@@ -9,8 +9,14 @@ describe('computeCoreBox', () => {
   })
 
   it('shrinks only when the open space is too short or narrow', () => {
-    expect(computeCoreBox(390, 500, { top: 40, height: 200 }).size).toBe(184)
+    expect(computeCoreBox(390, 500, { top: 40, height: 200 }).size).toBe(160)
     expect(computeCoreBox(300, 600, { top: 40, height: 400 }).size).toBe(210)
+  })
+
+  it('keeps the orb and its halo clear of the composer when the keyboard leaves little room', () => {
+    const box = computeCoreBox(375, 470, { top: 14, height: 48 })
+    expect(box.size).toBe(38)
+    expect(box.side).toBe(64)
   })
 
   it('centers the core in the open space and keeps the square inside the panel width', () => {

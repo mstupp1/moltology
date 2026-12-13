@@ -1147,7 +1147,7 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({
             {viewMode === 'entity' ? (
               <div ref={coreLayerRef} data-oracle-view="core" className="flex-1 min-h-0 flex flex-col">
               <SynapticEntityHud
-                deferCanvasMs={coreDive === 'in' ? CORE_DIVE_IN_MS : 0}
+                deferCanvasMs={coreDive === 'in' ? CORE_DIVE_IN_MS * 0.55 : 0}
                 bridge={entityBridge}
                 messages={messages}
                 isSending={isSending}
