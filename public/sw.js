@@ -1,7 +1,7 @@
 /* Moltology Command Hub service worker — network-first navigations, asset caching, notification click. */
 /* global self, caches, clients, fetch, Response */
 
-const VERSION = 'moltology-hub-v27-brand-592c42f128c6'
+const VERSION = 'moltology-hub-v27-brand-3ab710624a34'
 const BRAND_REVISION = VERSION.split('-brand-')[1]
 const PRECACHE = `${VERSION}-precache`
 const RUNTIME = `${VERSION}-runtime`

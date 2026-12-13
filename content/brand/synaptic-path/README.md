@@ -113,7 +113,7 @@ set share of each canvas, defined by ICON_LAYOUT in scripts/build-brand-assets.m
 | favicon.svg, favicon.ico (16/32/48), favicon.png (64) | Rounded, 20% radius, transparent corners | ~88% |
 | icon-192.png, icon-512.png (desktop "any") | Rounded, 22% radius, transparent corners | ~80% |
 | apple-touch-icon.png (180) | Full square; iOS supplies the corners | ~82% |
-| icon-maskable-512.png | Full square; extra clearance inside Android's 80% safe circle | ~72% |
+| icon-maskable-512.png | White emblem on a full abyss square; extra clearance inside Android's 80% safe circle | ~72% |
 | icon-monochrome-512.png | Transparent; single-color silhouette for clients that support it | ~72% |
 
 The favicon is framed tighter because browsers draw it at 16px. UI emblems and

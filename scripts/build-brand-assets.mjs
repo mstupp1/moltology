@@ -20,7 +20,7 @@ export const ICON_LAYOUT = {
   favicon: { scale: 0.92, radius: 0.2 },
   tile: { scale: 0.835, radius: 0.22 },
   apple: { scale: 0.86 },
-  maskable: { scale: launcherScale },
+  maskable: { scale: launcherScale, fill: '#ffffff' },
   monochrome: { scale: launcherScale },
 }
 
@@ -168,7 +168,8 @@ export async function buildBrandAssets() {
   const tileSvg = iconSvg(parts.icon, red, 512, { background: colors.abyss, ...ICON_LAYOUT.tile })
   const faviconSvg = iconSvg(parts.icon, red, 512, { background: colors.abyss, ...ICON_LAYOUT.favicon })
   const appleSvg = iconSvg(parts.icon, red, 512, { background: colors.abyss, scale: ICON_LAYOUT.apple.scale })
-  const maskableSvg = iconSvg(parts.icon, red, 512, { background: colors.abyss, scale: ICON_LAYOUT.maskable.scale })
+  const { fill: maskableFill, scale: maskableScale } = ICON_LAYOUT.maskable
+  const maskableSvg = iconSvg(parts.icon, maskableFill, 512, { background: colors.abyss, scale: maskableScale })
   const monochromeSvg = iconSvg(parts.icon, palettes.white.icon, 512, ICON_LAYOUT.monochrome)
   await fs.writeFile(path.join(KIT, 'app-icon.svg'), tileSvg)
   await fs.writeFile(path.join(ROOT, 'public/images/order_emblem.svg'), svg)

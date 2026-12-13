@@ -85,7 +85,10 @@ function checkTile(file, data, size, fit) {
   if (fit.rounded) assert(at(0, 0)[3] < 64 && at(size-1, size-1)[3] < 64, `${file}: tile corners must be rounded and transparent`)
   else for (let i = 3; i < data.length; i += 4) assert.equal(data[i], 255, `${file}: tile must be opaque`)
   for (const [x, y] of [[0, size>>1], [size>>1, 0], [size-1, size>>1], [size>>1, size-1]]) assert(near(at(x, y), tileRgb), `${file}: tile must reach the canvas edge in abyss`)
-  checkEmblemFit(file, size, fit, (i) => data[i+3] >= 128 && data[i]-data[i+1] >= (redRgb[0]-redRgb[1])/2)
+  checkEmblemFit(file, size, fit, (i) => {
+    if (fit.emblemRgb) return near(data.subarray(i, i+4), fit.emblemRgb, 16)
+    return data[i+3] >= 128 && data[i]-data[i+1] >= (redRgb[0]-redRgb[1])/2
+  })
 }
 const tileFit = { rounded: true, minHeight: 0.76, maxHeight: 0.84 }
 const faviconFit = { rounded: true, minHeight: 0.84, maxHeight: 0.92 }
@@ -96,7 +99,7 @@ for (const [file, size, fit] of [
   ['icon-192.png', 192, tileFit],
   ['icon-512.png', 512, tileFit],
   ['apple-touch-icon.png', 180, { minHeight: 0.8, maxHeight: 0.86 }],
-  ['icon-maskable-512.png', 512, launcherFit],
+  ['icon-maskable-512.png', 512, { ...launcherFit, emblemRgb: [255, 255, 255] }],
 ]) checkTile(file, await pixels(`public/images/pwa/${file}`, size), size, fit)
 const monochromeFile = 'public/images/pwa/icon-monochrome-512.png'
 const monochrome = await pixels(monochromeFile, 512)
