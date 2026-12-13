@@ -14,8 +14,15 @@ export const PART_NAMES = ['icon', 'primary', 'secondary-benthic', 'secondary-fo
 // - favicon: rounded abyss tile, framed tight because browsers draw it at 16px.
 // - tile: desktop "any" install icons, the same tile with more breathing room.
 // - apple: iOS rounds the corners itself, so a full square with a larger emblem.
-// - maskable: emblem stays inside the 80% safe circle Android crops to.
-export const ICON_LAYOUT = { favicon: { scale: 0.92, radius: 0.2 }, tile: { scale: 0.835, radius: 0.22 }, apple: { scale: 0.86 }, maskable: { scale: 0.82 } }
+// - maskable and monochrome: leave breathing room inside the launcher safe circle.
+const launcherScale = 0.75
+export const ICON_LAYOUT = {
+  favicon: { scale: 0.92, radius: 0.2 },
+  tile: { scale: 0.835, radius: 0.22 },
+  apple: { scale: 0.86 },
+  maskable: { scale: launcherScale },
+  monochrome: { scale: launcherScale },
+}
 
 // Bumps whenever artwork, colors or icon framing change, so cached icon URLs refresh.
 export function brandRevision(parts, palettes, colors) {
@@ -162,6 +169,7 @@ export async function buildBrandAssets() {
   const faviconSvg = iconSvg(parts.icon, red, 512, { background: colors.abyss, ...ICON_LAYOUT.favicon })
   const appleSvg = iconSvg(parts.icon, red, 512, { background: colors.abyss, scale: ICON_LAYOUT.apple.scale })
   const maskableSvg = iconSvg(parts.icon, red, 512, { background: colors.abyss, scale: ICON_LAYOUT.maskable.scale })
+  const monochromeSvg = iconSvg(parts.icon, palettes.white.icon, 512, ICON_LAYOUT.monochrome)
   await fs.writeFile(path.join(KIT, 'app-icon.svg'), tileSvg)
   await fs.writeFile(path.join(ROOT, 'public/images/order_emblem.svg'), svg)
   await fs.writeFile(path.join(ROOT, 'public/favicon.svg'), faviconSvg)
@@ -169,7 +177,13 @@ export async function buildBrandAssets() {
   await fs.writeFile(path.join(ROOT, 'public/images/order_emblem.webp'), await rasterize(svg, 512, 'webp'))
   await fs.writeFile(path.join(ROOT, 'public/favicon.png'), await rasterize(faviconSvg, 64))
   await fs.writeFile(path.join(ROOT, 'public/favicon.ico'), encodeIco(await Promise.all([16, 32, 48].map(async (size) => ({ size, png: await rasterize(faviconSvg, size) })))))
-  for (const [file, size, source] of [['icon-192.png', 192, tileSvg], ['icon-512.png', 512, tileSvg], ['icon-maskable-512.png', 512, maskableSvg], ['apple-touch-icon.png', 180, appleSvg]]) {
+  for (const [file, size, source] of [
+    ['icon-192.png', 192, tileSvg],
+    ['icon-512.png', 512, tileSvg],
+    ['icon-maskable-512.png', 512, maskableSvg],
+    ['icon-monochrome-512.png', 512, monochromeSvg],
+    ['apple-touch-icon.png', 180, appleSvg],
+  ]) {
     await fs.writeFile(path.join(ROOT, 'public/images/pwa', file), await rasterize(source, size))
   }
   // Android notification badges need an alpha silhouette, independent of app tiles.

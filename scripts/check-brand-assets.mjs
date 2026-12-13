@@ -66,33 +66,44 @@ await pixels('public/images/order_emblem.webp', 512)
 const hex = (value) => value.match(/\w{2}/g).map((pair) => parseInt(pair, 16))
 const tileRgb = hex(colors.abyss)
 const redRgb = hex(colors.crimson.aggro)
-function checkTile(file, data, size, { rounded, minHeight, maxHeight, safeCircle = false }) {
-  const at = (x, y) => data.subarray((y*size+x)*4, (y*size+x)*4+4)
-  const near = (px, rgb, tolerance = 6) => px[3] === 255 && rgb.every((value, i) => Math.abs(px[i]-value) <= tolerance)
-  if (rounded) assert(at(0, 0)[3] < 64 && at(size-1, size-1)[3] < 64, `${file}: tile corners must be rounded and transparent`)
-  else for (let i = 3; i < data.length; i += 4) assert.equal(data[i], 255, `${file}: tile must be opaque`)
-  for (const [x, y] of [[0, size>>1], [size>>1, 0], [size-1, size>>1], [size>>1, size-1]]) assert(near(at(x, y), tileRgb), `${file}: tile must reach the canvas edge in abyss`)
+function checkEmblemFit(file, size, { minHeight, maxHeight, maxRadius }, isEmblemPixel) {
   let minY = size, maxY = -1
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
-    const px = at(x, y)
-    if (px[3] < 128 || px[0]-px[1] < (redRgb[0]-redRgb[1])/2) continue
+    const i = (y*size+x)*4
+    if (!isEmblemPixel(i)) continue
     minY = Math.min(minY, y)
     maxY = Math.max(maxY, y)
-    if (safeCircle) assert(Math.hypot(x+0.5-size/2, y+0.5-size/2) < size*0.4, `${file}: emblem crosses maskable safe circle`)
+    if (maxRadius) assert(Math.hypot(x+0.5-size/2, y+0.5-size/2) < size*maxRadius, `${file}: emblem exceeds the allowed radius`)
   }
   const height = (maxY-minY+1)/size
-  assert(height >= minHeight && height <= maxHeight, `${file}: emblem fills ${(height*100).toFixed(0)}% of the tile height`)
+  assert(height >= minHeight && height <= maxHeight, `${file}: emblem fills ${(height*100).toFixed(0)}% of the canvas height`)
+}
+
+function checkTile(file, data, size, fit) {
+  const at = (x, y) => data.subarray((y*size+x)*4, (y*size+x)*4+4)
+  const near = (px, rgb, tolerance = 6) => px[3] === 255 && rgb.every((value, i) => Math.abs(px[i]-value) <= tolerance)
+  if (fit.rounded) assert(at(0, 0)[3] < 64 && at(size-1, size-1)[3] < 64, `${file}: tile corners must be rounded and transparent`)
+  else for (let i = 3; i < data.length; i += 4) assert.equal(data[i], 255, `${file}: tile must be opaque`)
+  for (const [x, y] of [[0, size>>1], [size>>1, 0], [size-1, size>>1], [size>>1, size-1]]) assert(near(at(x, y), tileRgb), `${file}: tile must reach the canvas edge in abyss`)
+  checkEmblemFit(file, size, fit, (i) => data[i+3] >= 128 && data[i]-data[i+1] >= (redRgb[0]-redRgb[1])/2)
 }
 const tileFit = { rounded: true, minHeight: 0.76, maxHeight: 0.84 }
 const faviconFit = { rounded: true, minHeight: 0.84, maxHeight: 0.92 }
+const launcherFit = { minHeight: 0.7, maxHeight: 0.73, maxRadius: 0.37 }
 checkTile('favicon.png', await pixels('public/favicon.png', 64), 64, faviconFit)
 assert.match(await read('public/favicon.svg'), new RegExp(`<rect [^>]*rx="[\\d.]+" fill="${colors.abyss}"/>`), 'favicon.svg must draw the rounded abyss tile')
 for (const [file, size, fit] of [
   ['icon-192.png', 192, tileFit],
   ['icon-512.png', 512, tileFit],
   ['apple-touch-icon.png', 180, { minHeight: 0.8, maxHeight: 0.86 }],
-  ['icon-maskable-512.png', 512, { minHeight: 0.76, maxHeight: 0.8, safeCircle: true }],
+  ['icon-maskable-512.png', 512, launcherFit],
 ]) checkTile(file, await pixels(`public/images/pwa/${file}`, size), size, fit)
+const monochromeFile = 'public/images/pwa/icon-monochrome-512.png'
+const monochrome = await pixels(monochromeFile, 512)
+checkEmblemFit(monochromeFile, 512, launcherFit, (i) => monochrome[i+3] > 0)
+for (let i = 0; i < monochrome.length; i += 4) {
+  if (monochrome[i+3] >= 128) assert(monochrome[i] > 250 && monochrome[i+1] > 250 && monochrome[i+2] > 250, 'Monochrome icon must use a single color')
+}
 const badge = await pixels('public/images/pwa/badge-96.png', 96)
 assert.equal(badge[3], 0, 'Notification badge must have a transparent canvas')
 for (let i = 0; i < badge.length; i += 4) if (badge[i+3] > 128) assert(badge[i] > 250 && badge[i+1] > 250 && badge[i+2] > 250)
@@ -111,6 +122,13 @@ for (const [i, size] of [16, 32, 48].entries()) {
   checkTile(`favicon.ico ${size}px`, canvas.getContext('2d').getImageData(0, 0, size, size).data, size, { ...faviconFit, minHeight: 0.8, maxHeight: 0.94 })
 }
 const manifest = JSON.parse(await read('public/manifest.webmanifest'))
+assert.deepEqual(manifest.icons.map(({ sizes, type, purpose }) => [sizes, type, purpose]), [
+  ['192x192', 'image/png', 'any'],
+  ['512x512', 'image/png', 'any'],
+  ['512x512', 'image/png', 'maskable'],
+  ['512x512', 'image/png', 'monochrome'],
+])
+assert.equal(manifest.icons.find(({ purpose }) => purpose === 'monochrome').src, `/images/pwa/icon-monochrome-512.png?v=${version}`)
 for (const icon of manifest.icons) {
   assert(icon.src.endsWith(`?v=${version}`), 'Manifest icon version is stale')
   await fs.access(path.join(ROOT, 'public', icon.src.split('?')[0]))
