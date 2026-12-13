@@ -1,7 +1,8 @@
 /* Moltology Command Hub service worker — network-first navigations, asset caching, notification click. */
 /* global self, caches, clients, fetch, Response */
 
-const VERSION = 'moltology-hub-v27-brand-58da5cd3ec3d'
+const VERSION = 'moltology-hub-v27-brand-592c42f128c6'
+const BRAND_REVISION = VERSION.split('-brand-')[1]
 const PRECACHE = `${VERSION}-precache`
 const RUNTIME = `${VERSION}-runtime`
 const PAGES = `${VERSION}-pages`
@@ -15,10 +16,14 @@ const PRECACHE_URLS = [
   '/images/order_emblem.png',
   '/images/order_emblem.svg',
   '/images/pwa/icon-192.png',
-  '/images/pwa/icon-512.png',
-  '/images/pwa/icon-maskable-512.png',
-  '/images/pwa/apple-touch-icon.png',
   '/images/pwa/badge-96.png',
+  ...[
+    '/images/pwa/icon-192.png',
+    '/images/pwa/icon-512.png',
+    '/images/pwa/icon-maskable-512.png',
+    '/images/pwa/icon-monochrome-512.png',
+    '/images/pwa/apple-touch-icon.png',
+  ].map((url) => `${url}?v=${BRAND_REVISION}`),
 ]
 
 /** Soft-guest + signed-in hub paths worth keeping for offline revisit. */

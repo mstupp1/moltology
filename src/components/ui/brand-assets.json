@@ -1,5 +1,5 @@
 {
-  "version": "58da5cd3ec3d",
+  "version": "592c42f128c6",
   "layout": {
     "favicon": {
       "scale": 0.92,
@@ -13,7 +13,10 @@
       "scale": 0.86
     },
     "maskable": {
-      "scale": 0.82
+      "scale": 0.75
+    },
+    "monochrome": {
+      "scale": 0.75
     }
   }
 }
