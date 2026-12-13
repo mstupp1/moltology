@@ -616,33 +616,22 @@ input[type="range"].dial-range:focus-visible {
   }
 }
 
-/* Core view toggle in the chat header: the core lights up after the dive lands. */
-.oracle-core-ignite {
-  animation: oracle-core-ignite 560ms cubic-bezier(0.3, 0.6, 0.2, 1) backwards;
-}
-@keyframes oracle-core-ignite {
-  from { transform: scale(0.15); opacity: 0.4; }
-  to { transform: scale(1); opacity: 1; }
-}
+/* The still covers lazy loading and shader compilation until the first draw. */
 .oracle-core-ignite-out {
   opacity: 0;
-  transform: scale(1.25);
-  transition: opacity 600ms ease, transform 600ms ease;
+  transition: opacity 220ms ease-out;
 }
-.oracle-core-canvas-in {
-  animation: oracle-core-canvas-in 700ms ease-out backwards;
-}
-@keyframes oracle-core-canvas-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
+.oracle-core-echo {
+  opacity: 0;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, transparent 72%, rgba(0, 195, 255, 0.12) 89%,
+    rgba(204, 248, 255, 0.82) 91%, rgba(0, 195, 255, 0.25) 92%, transparent 100%);
 }
 @media (prefers-reduced-motion: reduce) {
-  .oracle-core-ignite,
-  .oracle-core-canvas-in {
-    animation: none;
+  .oracle-core-ignite-out {
+    transition: none;
   }
 }
-
 
 /* Phone Oracle page: slides up out of the bottom bar's core when it opens. */
 @media (max-width: 639px) {

@@ -77,8 +77,10 @@ export interface CoreBox {
 /** Where and how big to draw the core inside a HUD of this size. */
 export function computeCoreBox(width: number, height: number, space: { top: number; height: number }): CoreBox {
   const open = space.height > 0 ? space.height : height * 0.5
-  const size = Math.max(96, Math.round(Math.min(CORE_SIZE_PX, open * 0.92, width * 0.7)))
-  const side = Math.round(Math.min(size * CORE_BOX_SCALE, Math.max(width, size)))
+  // Leave room for the two poles of the halo. In short spaces, bring the
+  // square's radial fade in too, so the orbits recede before the prompt text.
+  const size = Math.round(Math.min(CORE_SIZE_PX, open * 0.8, width * 0.7))
+  const side = Math.round(Math.min(size * CORE_BOX_SCALE, width, open * 4 / 3))
   const cy = space.height > 0 ? space.top + space.height / 2 : height / 2
   return { size, side, cx: width / 2, cy }
 }
@@ -101,7 +103,9 @@ export const SynapticEntityHud: React.FC<SynapticEntityHudProps> = ({
 }) => {
   // Read once at mount: later prop changes must not unmount a running canvas.
   const [canvasReady, setCanvasReady] = useState(() => deferCanvasMs <= 0)
-  const [stillVisible, setStillVisible] = useState(() => deferCanvasMs > 0)
+  const [stillVisible, setStillVisible] = useState(true)
+  const [painted, setPainted] = useState(false)
+  const onFirstFrame = React.useCallback(() => setPainted(true), [])
   const deferMsRef = useRef(deferCanvasMs)
   useEffect(() => {
     if (canvasReady) return
@@ -109,11 +113,11 @@ export const SynapticEntityHud: React.FC<SynapticEntityHudProps> = ({
     return () => window.clearTimeout(show)
   }, [canvasReady])
   useEffect(() => {
-    if (!canvasReady || !stillVisible) return
-    // The still fades out under the canvas fading in (see .oracle-core-ignite-out).
-    const hide = window.setTimeout(() => setStillVisible(false), 650)
+    if (!painted || !stillVisible) return
+    // Remove the still after its first-frame crossfade (see .oracle-core-ignite-out).
+    const hide = window.setTimeout(() => setStillVisible(false), 240)
     return () => window.clearTimeout(hide)
-  }, [canvasReady, stillVisible])
+  }, [painted, stillVisible])
   const [isHistoryOpen, setIsHistoryOpen] = useState(false)
   const [isCaptionMinimized, setIsCaptionMinimized] = useState(false)
   const liveScrollRef = useRef<HTMLDivElement>(null)
@@ -152,17 +156,6 @@ export const SynapticEntityHud: React.FC<SynapticEntityHudProps> = ({
     observer.observe(space)
     return () => observer.disconnect()
   }, [])
-
-  const ignitingStill = stillVisible ? (
-    <span
-      aria-hidden
-      className={`absolute inset-0 flex items-center justify-center ${canvasReady ? 'oracle-core-ignite-out' : ''}`}
-    >
-      <span className="oracle-core-ignite">
-        <OracleCoreGlyph size={Math.round((coreBox?.size ?? CORE_SIZE_PX) * 0.8)} quiet />
-      </span>
-    </span>
-  ) : null
 
   // Identify latest user message, latest assistant reply, and prior history turns
   const lastUserIndex = (() => {
@@ -211,23 +204,36 @@ export const SynapticEntityHud: React.FC<SynapticEntityHudProps> = ({
     >
       {/* 3D Procedural Synaptic Brain Backdrop */}
       <div className="absolute inset-0 z-0 overflow-hidden">
-        {canvasReady && coreBox && (
-          // Only a square around the core is drawn, with soft edges, instead of the whole panel.
-          <div
-            data-testid="synaptic-core-box"
-            className={`absolute oracle-core-box ${deferMsRef.current > 0 ? 'oracle-core-canvas-in' : ''}`}
-            style={{ left: coreBox.cx - coreBox.side / 2, top: coreBox.cy - coreBox.side / 2, width: coreBox.side, height: coreBox.side }}
-          >
-            <React.Suspense fallback={null}>
-              <LazySynapticEntityCanvas
-                bridge={bridge}
-                isCompact={isCompact || isPhone}
-                coreSize={coreBox.size}
-                className="w-full h-full"
-              />
-            </React.Suspense>
-          </div>
-        )}
+        <div data-core-flight className="absolute inset-0 pointer-events-none">
+          {coreBox && (
+            <div
+              data-testid="synaptic-core-box"
+              className="absolute oracle-core-box"
+              style={{ left: coreBox.cx - coreBox.side / 2, top: coreBox.cy - coreBox.side / 2, width: coreBox.side, height: coreBox.side }}
+            >
+              {canvasReady && (
+                <React.Suspense fallback={null}>
+                  <LazySynapticEntityCanvas
+                    bridge={bridge}
+                    isCompact={isCompact || isPhone}
+                    coreSize={coreBox.size}
+                    onFirstFrame={onFirstFrame}
+                    interactive
+                    className="w-full h-full !min-h-0"
+                  />
+                </React.Suspense>
+              )}
+              {stillVisible && (
+                <span
+                  aria-hidden
+                  className={`absolute inset-0 grid place-items-center ${painted ? 'oracle-core-ignite-out' : ''}`}
+                >
+                  <OracleCoreGlyph size={coreBox.size} quiet />
+                </span>
+              )}
+            </div>
+          )}
+        </div>
         {/* Subtle top/bottom vignette for HUD legibility */}
         <div
           aria-hidden="true"
@@ -331,16 +337,17 @@ export const SynapticEntityHud: React.FC<SynapticEntityHudProps> = ({
       )}
 
       {/* Spacer keeping the center of the 3D core unobstructed */}
-      <div ref={coreSpaceRef} data-testid="synaptic-core-space" className="relative flex-1 min-h-12 pointer-events-none">
-        {/* The core is centered in this space, so the still waits here too. */}
-        {ignitingStill}
+      <div ref={coreSpaceRef} data-core-space data-testid="synaptic-core-space" className="relative flex-1 min-h-12 pointer-events-none">
+        <div aria-hidden className="absolute inset-0 grid place-items-center">
+          <span data-core-echo className="oracle-core-echo" style={{ width: coreBox?.size, height: coreBox?.size }} />
+        </div>
       </div>
 
       {/* Lower-Third Live Conversational HUD + Docked Composer */}
-      <div className="relative z-10 flex flex-col gap-2 px-3 pb-2 pointer-events-none">
+      <div data-core-controls className="relative z-10 flex min-h-0 flex-col gap-2 px-3 pb-2 pointer-events-none">
         {!hasConversation ? (
           /* New Chat State: Compact Floating Prompt Shortcuts + Optional Guest Banner */
-          <div className="pointer-events-auto mx-auto w-full max-w-2xl flex flex-col gap-2.5">
+          <div className="pointer-events-auto mx-auto w-full max-w-2xl flex flex-col gap-2.5 overflow-y-auto">
             <div className="flex items-center justify-center gap-1.5 text-center">
               <span className="font-grotesk text-xs sm:text-sm font-medium text-ink-body">
                 Interface with the Synaptic Core
@@ -497,7 +504,7 @@ export const SynapticEntityHud: React.FC<SynapticEntityHudProps> = ({
         )}
 
         {/* Shared PromptInput Dock */}
-        <div className="pointer-events-auto mx-auto w-full max-w-2xl">{composer}</div>
+        <div className="pointer-events-auto mx-auto w-full max-w-2xl shrink-0">{composer}</div>
       </div>
     </div>
   )

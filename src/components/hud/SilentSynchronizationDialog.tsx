@@ -216,7 +216,7 @@ export function SilentSynchronizationDialog({
               <div className={`relative grid size-20 shrink-0 place-items-center rounded-full border border-cyan-glow/40 bg-surface-1 sm:size-24 ${running ? 'silent-sync-pulse shadow-md shadow-cyan-glow/20' : ''}`}>
                 {showCanvas ? (
                   <Suspense fallback={<span className="size-9 rounded-full bg-cyan-glow/15" />}>
-                    <div className="pointer-events-none absolute -inset-3">
+                    <div className="oracle-core-box absolute -inset-3">
                       <SynapticEntityCanvas bridge={bridge} isCompact className="h-full w-full !min-h-0" />
                     </div>
                   </Suspense>
