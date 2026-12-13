@@ -17,7 +17,7 @@ import { buildTimeline, castLook, castOf, groundingReport, lessonProblems, reelD
 import { rehearse, type FrameClip } from '../src/lib/avatar3d/rehearse'
 import { voiceLesson } from './lib/character-animation/voices'
 import { mixSfxIntoAudio } from './lib/character-animation/sfx'
-import { renderFrames } from './lib/character-animation/render'
+import { checkCachedFrames, renderFrames } from './lib/character-animation/render'
 import { defaultBackdrop, headlineOverlays, normaliseBackdrop, OUT_H, OUT_W, renderBrollPlaceholderCard, renderBrollSceneClip, renderForumMonitorCard, renderHeadlineCards, renderMonitorCard, renderMonitorImageCard, renderMonitorVideoScene, renderOutroText, renderSceneClip, renderSourceClipScene, renderStillSceneClip, setFrameSize } from './lib/character-animation/compose'
 import { tokenizeScriptText } from './lib/tts-engine'
 import { fileDataUrl, sampleBackdropLight, setArtFiles, textureUrls } from './lib/character-animation/set-art'
@@ -300,7 +300,9 @@ async function main() {
         : defaultBackdrop(path.join(outDir, 'backdrop.png'), lesson.set)
 
   const framesDir = path.join(outDir, 'frames')
-  if (!args.reuseFrames) {
+  if (args.reuseFrames) {
+    checkCachedFrames(framesDir, timeline)
+  } else {
     fs.rmSync(framesDir, { recursive: true, force: true })
     console.log(`🦀 Rendering ${timeline.frames} frames at ${width}x${height} (${(timeline.frames / FPS).toFixed(1)}s)...`)
     const done = await renderFrames(timeline, {
@@ -331,6 +333,8 @@ async function main() {
       fs.rmSync(outroDir, { recursive: true, force: true })
       console.log('👋 Rendering outro...')
       await renderFrames(outroTimeline, { outDir: outroDir })
+    } else {
+      checkCachedFrames(outroDir, outroTimeline)
     }
     const backdrop = await setBackdrop()
     outroVideo = await renderSceneClip({
@@ -527,6 +531,7 @@ async function main() {
   // Regular subtitles start at the first body word: the hook is the big headline only.
   const result = await compositeReel({
     videoClips: clips,
+    animationScenes: !wide,
     clipDurations: durations,
     voiceoverPath: mixedAudio,
     words: words.slice(hookCount),
@@ -587,6 +592,9 @@ async function main() {
   )
   fs.writeFileSync(path.join(outDir, 'draft.json'), JSON.stringify(reelDraftFrom(lesson), null, 2))
   console.log(`\n✅ ${final} (${result.durationSeconds.toFixed(1)}s)\n   checks: ${path.join(outDir, 'checks')}\n   draft:  ${path.join(outDir, 'draft.json')}`)
+  if (args.scale < 1 || args.maxSeconds) {
+    console.warn('Preview only. Render without --scale or --max-seconds before uploading.')
+  }
 }
 
 main().catch((err) => {

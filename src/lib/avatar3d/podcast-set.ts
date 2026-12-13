@@ -11,8 +11,11 @@ import {
   BoxGeometry,
   CanvasTexture,
   Color,
+  CubicBezierCurve3,
   CylinderGeometry,
   Group,
+  InstancedMesh,
+  Matrix4,
   Mesh,
   MeshBasicMaterial,
   MeshPhysicalMaterial,
@@ -21,10 +24,12 @@ import {
   SphereGeometry,
   SRGBColorSpace,
   TorusGeometry,
+  TubeGeometry,
   Vector3,
   type Material,
   type Object3D,
 } from 'three'
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import type { Character3D } from './character'
 
 export interface DressMember {
@@ -38,6 +43,7 @@ export interface DressMember {
 
 const DARK = '#1b1d21'
 const METAL = '#3a3d44'
+const BRASS = '#d9a35b'
 
 const mat = (color: string, roughness = 0.55, metalness = 0.1) => new MeshStandardMaterial({ color, roughness, metalness })
 
@@ -110,7 +116,7 @@ function deskShadowTexture(): CanvasTexture | null {
 /** A cylinder from a to b. */
 function rod(a: Vector3, b: Vector3, radius: number, material: Material): Mesh {
   const length = a.distanceTo(b)
-  const mesh = new Mesh(new CylinderGeometry(radius, radius, length, 10), material)
+  const mesh = new Mesh(new CylinderGeometry(radius, radius, length, 20), material)
   mesh.position.copy(a).add(b).multiplyScalar(0.5)
   mesh.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), b.clone().sub(a).normalize())
   return shadowed(mesh)
@@ -148,7 +154,7 @@ function headphones(rise: number, behindHead = false): Group {
   }
   group.add(shadowed(new Mesh(band, shell)))
   for (const side of [1, -1]) {
-    const cup = new Mesh(new CylinderGeometry(0.34, 0.34, 0.22, 28), shell)
+    const cup = new Mesh(new CylinderGeometry(0.34, 0.34, 0.22, 64), shell)
     cup.rotation.z = Math.PI / 2
     cup.position.set(side * 1.08, -0.02, 0)
     group.add(shadowed(cup))
@@ -157,7 +163,11 @@ function headphones(rise: number, behindHead = false): Group {
     cushion.position.set(side * 0.98, -0.02, 0)
     group.add(cushion)
     // Small amber ring on the outside of each cup: the studio's accent.
-    const ring = new Mesh(new TorusGeometry(0.2, 0.025, 8, 24), new MeshStandardMaterial({ color: '#f5b93a', emissive: new Color('#7a4a08'), roughness: 0.4 }))
+    const rim = new Mesh(new TorusGeometry(0.313, 0.023, 12, 64), mat(BRASS, 0.3, 0.72))
+    rim.rotation.y = Math.PI / 2
+    rim.position.set(side * 1.19, -0.02, 0)
+    group.add(rim)
+    const ring = new Mesh(new TorusGeometry(0.2, 0.019, 12, 48), new MeshStandardMaterial({ color: '#f5b93a', emissive: new Color('#7a4a08'), roughness: 0.4 }))
     ring.rotation.y = Math.PI / 2
     ring.position.set(side * 1.2, -0.02, 0)
     group.add(ring)
@@ -175,14 +185,24 @@ function boomMic(mouth: Vector3, base: Vector3, side: number, deskY: number): Gr
   const head = new Vector3(mouth.x + side * 0.28, Math.max(deskY + 0.14, mouth.y - 0.18), mouth.z + 0.24)
   const aim = mouth.clone().sub(head).normalize()
   const mic = new Group()
-  const capsule = new Mesh(new CylinderGeometry(0.075, 0.068, 0.28, 18), body)
+  const capsule = new Mesh(new CylinderGeometry(0.075, 0.068, 0.28, 48), body)
   capsule.rotation.x = Math.PI / 2
   mic.add(shadowed(capsule))
-  const foam = new Mesh(new SphereGeometry(0.085, 16, 12), mat('#111215', 0.95))
-  foam.scale.set(1, 1, 0.75)
+  const brass = mat(BRASS, 0.29, 0.75)
+  const foam = new Mesh(new SphereGeometry(0.085, 40, 24), new MeshPhysicalMaterial({
+    color: '#242631', roughness: 0.94, sheen: 0.8, sheenColor: '#696975',
+  }))
+  foam.scale.set(1, 1, 0.95)
   foam.position.z = 0.15
   mic.add(foam)
-  const yoke = new Mesh(new TorusGeometry(0.09, 0.012, 6, 16, Math.PI), metal)
+  for (const z of [-0.135, -0.105, 0.08]) {
+    const ring = new Mesh(new TorusGeometry(z > 0 ? 0.075 : 0.069, 0.005, 10, 48), z === -0.105 ? metal : brass)
+    ring.position.z = z
+    mic.add(ring)
+  }
+  // Recessed tail connector and strain relief where the boom meets the mic.
+  mic.add(rod(new Vector3(0, 0, -0.14), new Vector3(0, 0, -0.18), 0.034, metal))
+  const yoke = new Mesh(new TorusGeometry(0.09, 0.012, 10, 32, Math.PI), metal)
   yoke.rotation.z = Math.PI
   mic.add(yoke)
   mic.position.copy(head)
@@ -193,13 +213,58 @@ function boomMic(mouth: Vector3, base: Vector3, side: number, deskY: number): Gr
   const elbow = new Vector3(base.x, Math.max(base.y + 0.28, tail.y + 0.22), base.z)
   group.add(rod(base, elbow, 0.022, metal))
   group.add(rod(elbow, tail, 0.018, metal))
-  const clamp = new Mesh(new BoxGeometry(0.1, 0.08, 0.1), metal)
+  const cable = new CubicBezierCurve3(tail, tail.clone().add(new Vector3(side * 0.1, -0.13, 0.04)),
+    elbow.clone().add(new Vector3(-side * 0.05, -0.06, 0)), elbow)
+  group.add(new Mesh(new TubeGeometry(cable, 32, 0.007, 8), body))
+  const clamp = new Mesh(new RoundedBoxGeometry(0.1, 0.08, 0.1, 3, 0.012), metal)
   clamp.position.copy(base)
   group.add(shadowed(clamp))
-  const knuckle = new Mesh(new SphereGeometry(0.035, 10, 8), metal)
-  knuckle.position.copy(elbow)
-  group.add(knuckle)
+  group.add(rod(elbow.clone().setZ(elbow.z - 0.03), elbow.clone().setZ(elbow.z + 0.03), 0.045, metal))
+  group.add(rod(elbow, elbow.clone().setZ(elbow.z + 0.034), 0.025, brass))
   return group
+}
+
+/** Fluted walnut either side of an enamel sound-wave medallion. Fit the
+ * joinery to the actual desk so it also works for a solo guest or a trio. */
+function deskFront(width: number, height: number): Group {
+  const front = new Group()
+  front.name = 'podcast:joinery'
+  const brass = mat(BRASS, 0.32, 0.74)
+  const half = width / 2
+  const ribs = Math.floor(half / 0.105)
+  const pitch = half / ribs
+  const slats = new InstancedMesh(
+    new RoundedBoxGeometry(pitch * 0.79, height - 0.025, 0.045, 3, 0.012),
+    mat('#78452f', 0.48, 0.08), ribs * 2,
+  )
+  for (let i = 0; i < ribs * 2; i++) {
+    slats.setMatrixAt(i, new Matrix4().makeTranslation((i + 0.5) * pitch - half, 0, 0.018))
+    slats.setColorAt(i, new Color().setScalar(0.85 + 0.15 * Math.sin(i * 14.7)))
+  }
+  front.add(shadowed(slats))
+  for (const side of [-1, 1]) {
+    const rail = new Mesh(new RoundedBoxGeometry(width, 0.022, 0.055, 2, 0.006), brass)
+    rail.position.set(0, side * (height - 0.022) / 2, 0.02)
+    front.add(rail)
+  }
+  const r = Math.min(0.27, height * 0.41)
+  const badge = new Mesh(new CylinderGeometry(r, r, 0.05, 72), mat('#133039', 0.32, 0.35))
+  badge.rotation.x = Math.PI / 2
+  badge.position.z = 0.055
+  front.add(shadowed(badge))
+  for (const scale of [1, 0.85]) {
+    const ring = new Mesh(new TorusGeometry(r * scale, scale === 1 ? 0.016 : 0.005, 10, 72), brass)
+    ring.position.z = 0.08
+    front.add(ring)
+  }
+  const bars = new MeshStandardMaterial({ color: '#ffdb85', emissive: '#b86916', roughness: 0.32 })
+  for (let i = -3; i <= 3; i++) {
+    const h = r * [1.13, 0.54, 0.78, 0.28][Math.abs(i)]
+    const bar = new Mesh(new RoundedBoxGeometry(r * 0.1, h, 0.022, 3, 0.011), bars)
+    bar.position.set(i * r * 0.19, 0, 0.09)
+    front.add(bar)
+  }
+  return front
 }
 
 /** Dark matte leather studio chair behind a seated cast member. */
@@ -288,17 +353,17 @@ export function dressPodcast(members: DressMember[]): Group {
   panel.position.set(centreX, plinthH + panelH / 2, frontZ - 0.09)
   props.add(shadowed(panel))
 
-  // Two blackened steel end frames plus recessed vertical ribs for broadcast-desk depth.
+  const joinery = deskFront(width - 0.26, panelH)
+  joinery.position.set(centreX, plinthH + panelH / 2, frontZ - 0.06)
+  props.add(joinery)
+
+  // Blackened steel end frames.
   const steel = mat('#16171a', 0.4, 0.6)
   for (const end of [-1, 1]) {
     const x = centreX + end * (width / 2 - 0.1)
     const frame = new Mesh(new BoxGeometry(0.05, deskY - 0.035, depth - 0.12), steel)
     frame.position.set(x, (deskY - 0.035) / 2, centreZ)
     props.add(shadowed(frame))
-
-    const rib = new Mesh(new BoxGeometry(0.035, panelH, 0.025), steel)
-    rib.position.set(centreX + end * (width * 0.22), plinthH + panelH / 2, frontZ - 0.055)
-    props.add(shadowed(rib))
   }
 
   // Contact ambient-occlusion shadow anchoring the desk footprint to the floorboards.

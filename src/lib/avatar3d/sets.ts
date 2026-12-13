@@ -21,7 +21,7 @@ import {
   type Texture,
 } from 'three'
 import { dressPodcast, type DressMember } from './podcast-set'
-import { dressMoltmatch } from './moltmatch-set'
+import { dressMoltmatch, moltmatchTheatre } from './moltmatch-set'
 
 export const SET_NAMES = [
   'codex-study',
@@ -122,7 +122,7 @@ function radial(size: number, stops: [number, string][]): HTMLCanvasElement {
 
 /** A floor disc that fades out at the edge, so it melts into the painting behind it. */
 function floor(color: string, paint: ReturnType<typeof artLoader>, radius = 3.2): Mesh {
-  const c = new Color(color)
+  const c = new Color(color).convertLinearToSRGB()
   const rgb = `${Math.round(c.r * 255)},${Math.round(c.g * 255)},${Math.round(c.b * 255)}`
   const tint = new CanvasTexture(radial(256, [[0, `rgba(${rgb},1)`], [0.55, `rgba(${rgb},0.85)`], [1, `rgba(${rgb},0)`]]))
   tint.colorSpace = SRGBColorSpace
@@ -138,11 +138,44 @@ function floor(color: string, paint: ReturnType<typeof artLoader>, radius = 3.2)
   return mesh
 }
 
-/** The painted background as a card at the back of the scene, unlit so it keeps its own light. */
+/** Focus on the cast. Sample only the painting, so the blur cannot pull a bright
+ * antenna into the wall or smear the edges of an overlay. Work in linear light.
+ * The floor under the feet stays in focus even on a shadow-only set. */
+function backdropMaterial() {
+  const material = new MeshBasicMaterial({ toneMapped: false, depthWrite: false })
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `
+      #ifdef USE_MAP
+        vec2 uv = vMapUv;
+        float backWall = smoothstep(0.30, 0.49, uv.y);
+        float distanceToCast = max(0.1, 1.0 / gl_FragCoord.w - ${Math.abs(PLATE.z).toFixed(2)});
+        float closeUp = 1.0 - smoothstep(4.0, 17.0, distanceToCast);
+        vec2 dimensions = vec2(textureSize(map, 0));
+        float radius = mix(0.0012, 0.0042, closeUp) * dimensions.y;
+        float lod = max(0.0, log2(max(radius, 1.0)) - 0.6);
+        vec2 stepUV = vec2(radius * 0.54) / dimensions;
+        vec3 soft = textureLod(map, uv, lod).rgb * 0.2;
+        soft += textureLod(map, uv + stepUV, lod).rgb * 0.2;
+        soft += textureLod(map, uv - stepUV, lod).rgb * 0.2;
+        soft += textureLod(map, uv + vec2(stepUV.x, -stepUV.y), lod).rgb * 0.2;
+        soft += textureLod(map, uv - vec2(stepUV.x, -stepUV.y), lod).rgb * 0.2;
+        vec4 plate = texture2D(map, uv);
+        // Let the lamps bloom into a darker wall, retaining their own colour.
+        vec3 spill = textureLod(map, uv, lod + 2.5).rgb;
+        vec3 wall = soft * mix(0.79, 0.68, closeUp) + vec3(0.002, 0.004, 0.008);
+        wall += spill * smoothstep(0.13, 0.6, max(spill.r, max(spill.g, spill.b))) * 0.38;
+        diffuseColor *= vec4(mix(plate.rgb, wall, backWall), plate.a);
+      #endif
+    `)
+  }
+  return material
+}
+
+/** The painted background as a card at the back of the scene. */
 function plateCard(paint: ReturnType<typeof artLoader>, art: SetArt): { mesh: Mesh; setPlate: (key: string | null) => void } | null {
   const sceneEntries = Object.entries(art.scenePlates ?? {}).filter(([, url]) => Boolean(url))
   if (!art.plate && !sceneEntries.length) return null
-  const material = new MeshBasicMaterial({ toneMapped: false, depthWrite: false })
+  const material = backdropMaterial()
   const height = PLATE.width * (16 / 9)
   const mesh = new Mesh(new PlaneGeometry(PLATE.width, height), material)
   mesh.position.set(0, PLATE.centreY, PLATE.z)
@@ -196,7 +229,9 @@ export function buildSet(name: SetName, art: SetArt = {}): BuiltSet {
   const paint = artLoader(art)
   const card = plateCard(paint, art)
   if (card) root.add(card.mesh)
-  if (!art.shadowOnlyFloor) {
+  if (name === 'moltmatch-stage' && !card && !art.floor && !art.shadowOnlyFloor) {
+    root.add(moltmatchTheatre())
+  } else if (!art.shadowOnlyFloor) {
     root.add(floor(spec.floor, paint, name === 'moltmatch-stage' ? 6.4 : 3.2))
     if (spec.rug) {
       const rugMat = new MeshStandardMaterial({ color: spec.rug, roughness: 0.95 })
