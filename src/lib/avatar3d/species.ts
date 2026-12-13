@@ -550,7 +550,7 @@ function addLegs(rig: Rig, l: LegLayout): Wearable['leg'] {
     rig.add(`foot${tag}`, 'shell', merge([jointBall(r * 1.05), foot(l.footWidth, l.footLength, ankle.y)]))
     rig.addSocket(`foot${tag}`, `foot${tag}`, ankle, r, footQ)
   }
-  return { radius: l.radius, thigh: l.hip.distanceTo(l.knee), shin: l.knee.distanceTo(l.ankle), ankle: l.ankle.y, footLength: l.footLength }
+  return { radius: l.radius, thigh: l.hip.distanceTo(l.knee), shin: l.knee.distanceTo(l.ankle), ankle: l.ankle.y, footWidth: l.footWidth, footLength: l.footLength }
 }
 
 /** The two short walking legs on each side: three thin segments ending in a point. */

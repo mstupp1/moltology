@@ -120,8 +120,14 @@ export function renderStill(look: Avatar3DLook, px: number, shot: StillShot = 'p
     const piece = getEquipmentVisual(look.equipment?.[slot]?.visualKey ?? '')
     if (piece?.shape === 'gauntlet') view = { yaw: slot === 'claws-1' ? 0.22 : -0.22, zoom: 1.02 }
   }
-  stage.focus(slot, view?.zoom)
-  const close = slot ? stage.character()?.focusOf(slot) : null
+  // Neckwear shares the belt slot, but the waist crop cuts off the collar
+  // and the ends of a scarf. Centre the whole drape on the torso.
+  const motif = slot === 'belt' && look.equipment?.belt ? getEquipmentVisual(look.equipment.belt.visualKey)?.motif : undefined
+  const neckwear = motif === 'scarf' || motif === 'stole' || motif === 'lanyard'
+  const focus = neckwear ? 'carapace' : slot
+  if (neckwear) view = { yaw: 0.15, zoom: 0.84 }
+  stage.focus(focus, view?.zoom)
+  const close = focus ? stage.character()?.focusOf(focus) : null
   stage.setYaw(close ? (view?.yaw ?? close.yaw) : 0)
   stage.renderStill(0)
   const url = drawn === px ? stage.snapshot() : downscale(entry.canvas, px)
