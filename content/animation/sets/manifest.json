@@ -84,5 +84,11 @@
       "key": "animation/sets/reef-breakroom/variants/christmas/plate.jpg",
       "sha": "22d0ddb441ca"
     }
+  },
+  "codex-study@christmas": {
+    "plate": {
+      "key": "animation/sets/codex-study/variants/christmas/plate.jpg",
+      "sha": "a7619a85b399"
+    }
   }
 }
