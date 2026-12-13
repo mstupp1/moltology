@@ -20,7 +20,7 @@ import { usePwaInstall } from '@/hooks/usePwaInstall'
 import { useAuthSession } from '@/hooks/useAuthSession'
 import { getAssetUrl } from '@/lib/assets'
 
-const UNDERWATER_BACKGROUND = '/images/hud/underwater-looking-up-hq-v2.webp'
+const UNDERWATER_BACKGROUND = '/images/hud/underwater-clear-v3.webp'
 const SCENE_CAUSTICS = '/images/scene-caustics.webp'
 
 const LazyCommandPalette = React.lazy(() =>
