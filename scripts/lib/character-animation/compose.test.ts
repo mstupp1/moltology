@@ -5,7 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { createCanvas } from '@napi-rs/canvas'
-import { renderBrollPlaceholderCard, renderForumMonitorCard, renderStillSceneClip } from './compose'
+import { OUT_H, OUT_W, renderBrollPlaceholderCard, renderForumMonitorCard, renderSceneClip, renderStillSceneClip, setFrameSize } from './compose'
 import { checkCachedFrames } from './render'
 import { compositeReel } from '../reel-compositor'
 
@@ -19,6 +19,56 @@ function readPngSize(file: string): { signature: string; width: number; height: 
 }
 
 describe('character animation compose cards', () => {
+  it('diffuses the cast into the set, keeps grain subtle and leaves graphics clean', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'molt-film-'))
+    const [width, height] = [OUT_W, OUT_H]
+    try {
+      setFrameSize(640, 360)
+      const backdrop = path.join(dir, 'backdrop.png')
+      const png = path.join(dir, 'title.png')
+      const canvas = createCanvas(640, 360)
+      const ctx = canvas.getContext('2d')
+      ctx.fillStyle = '#808080'
+      ctx.fillRect(0, 0, 640, 360)
+      ctx.fillStyle = 'black'
+      ctx.fillRect(0, 0, 256, 360)
+      fs.writeFileSync(backdrop, canvas.toBuffer('image/png'))
+
+      // White bars in the cast and title layers, each against black.
+      ctx.clearRect(0, 0, 640, 360)
+      ctx.fillStyle = 'white'
+      ctx.fillRect(256, 0, 128, 360)
+      const frame = canvas.toBuffer('image/png')
+      for (let i = 0; i < 8; i++) fs.writeFileSync(path.join(dir, `0000${i}.png`), frame)
+      ctx.clearRect(0, 0, 640, 360)
+      ctx.fillRect(32, 0, 96, 360)
+      fs.writeFileSync(png, canvas.toBuffer('image/png'))
+      const clip = await renderSceneClip({
+        framesDir: dir, backdrop, fps: 30, count: 8, start: 0, outPath: path.join(dir, 'stage.mp4'),
+        overlays: [{ png, from: 0, to: 1 }],
+      })
+      const pixels = execFileSync('ffmpeg', [
+        '-v', 'error', '-i', clip, '-vf', 'crop=640:32:0:128', '-pix_fmt', 'gray', '-f', 'rawvideo', 'pipe:1',
+      ])
+      expect(pixels.length).toBe(640 * 32 * 8)
+      const strip = (x: number, w: number) => pixels.filter((_, i) => i % 640 >= x && i % 640 < x + w)
+      const mean = (data: Buffer) => data.reduce((sum, value) => sum + value, 0) / data.length
+      expect(mean(strip(40, 64))).toBeGreaterThan(251)
+      expect(mean(strip(302, 32))).toBeLessThan(249)
+      expect(mean(strip(251, 3))).toBeGreaterThan(mean(strip(128, 3)) + 15)
+
+      // A static midtone should vary a little between frames without visible snow.
+      const gray = strip(448, 128)
+      expect(Math.abs(mean(gray) - 128)).toBeLessThan(4)
+      const changes = gray.subarray(128 * 32).map((value, i) => Math.abs(value - gray[i]))
+      expect(mean(changes)).toBeGreaterThan(0.1)
+      expect(mean(changes)).toBeLessThan(4)
+    } finally {
+      setFrameSize(width, height)
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
+  }, 30000)
+
   it('rejects preview frames and incomplete sequences on reuse', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'molt-cache-'))
     try {
