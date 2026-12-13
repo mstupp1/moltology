@@ -7,6 +7,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { AvatarAccessory } from '../avatar/traits'
 import type { HeadWear } from '../gear/types'
 import type { Rig, SocketInfo } from './rig'
+import { loftDetail } from './loft'
 import { visorEdgeMaterial, visorGlassMaterial, workedSurface } from './materials'
 
 export interface GearItem {
@@ -537,21 +538,38 @@ const HEAD_GEAR: Record<HeadWear, (socket?: SocketInfo, c?: GearColours, rig?: R
   halo: (_s, c, rig) =>
     item('head', (add) => {
       const { y, z, radius, tilt } = haloFit(rig)
-      const gold = new Color(c?.trim ?? '#ffe7a3')
-      const glow = new Color(c?.accent ?? '#ffd76a')
-      const place = (geo: Mesh['geometry']) => {
-        geo.rotateX(Math.PI / 2 + tilt)
-        geo.translate(0, y, z)
-        return geo
+      // A rolled gold channel around a luminous filament. Give the silhouette
+      // its own polished edges instead of drawing a second transparent shell.
+      const rim = metal(c?.material ?? '#efa83c', 0.29)
+      const light = new MeshPhysicalMaterial({
+        color: c?.trim ?? '#fff4ba', emissive: c?.accent ?? '#ffbf42',
+        emissiveIntensity: 1.5, roughness: 0.25, clearcoat: 0.6,
+      })
+      const place = (geo: BufferGeometry) => geo.rotateX(tilt).translate(0, y, z)
+      const segments = loftDetail() < 1 ? 48 : 64
+      const band = new LatheGeometry([
+        new Vector2(radius - 0.08, -0.09), new Vector2(radius + 0.06, -0.09),
+        new Vector2(radius + 0.1, -0.065), new Vector2(radius + 0.08, -0.036),
+        new Vector2(radius + 0.08, 0.036), new Vector2(radius + 0.1, 0.065),
+        new Vector2(radius + 0.06, 0.09), new Vector2(radius - 0.08, 0.09),
+        new Vector2(radius - 0.1, 0.05), new Vector2(radius - 0.1, -0.05),
+        new Vector2(radius - 0.08, -0.09),
+      ], segments)
+      const bands = [place(band)]
+      const inlay = [
+        place(new TorusGeometry(radius + 0.085, 0.042, 6, segments).rotateX(Math.PI / 2)),
+        place(new TorusGeometry(radius - 0.21, 0.035, 6, segments).rotateX(Math.PI / 2)),
+      ]
+      // Four little diamond settings bridge the two rings.
+      for (let i = 0; i < 4; i++) {
+        const a = i * Math.PI / 2
+        const setting = (r: number, depth: number) => place(new SphereGeometry(1, 4, 2)
+          .scale(r, r * 1.26, depth).translate(0, 0, radius).rotateY(a))
+        bands.push(setting(0.21, 0.27))
+        inlay.push(setting(0.13, 0.31))
       }
-      // A bright core ring, a soft glow round it, and a fine inner ring for a second highlight.
-      const core = add(place(new TorusGeometry(radius, 0.09, 16, 96)), new MeshPhysicalMaterial({ color: gold, emissive: glow, emissiveIntensity: 1.8, metalness: 0.3, roughness: 0.25, clearcoat: 1 }))
-      core.castShadow = false
-      const haze = add(place(new TorusGeometry(radius, 0.24, 12, 96)), new MeshPhysicalMaterial({ color: glow, emissive: glow, emissiveIntensity: 1.4, transparent: true, opacity: 0.3, depthWrite: false, roughness: 1 }))
-      haze.castShadow = false
-      haze.receiveShadow = false
-      const inner = add(place(new TorusGeometry(radius * 0.86, 0.028, 8, 72)), new MeshPhysicalMaterial({ color: gold, emissive: glow, emissiveIntensity: 1.4, roughness: 0.3 }))
-      inner.castShadow = false
+      add(mergeGeometries(bands), rim).castShadow = false
+      add(mergeGeometries(inlay), light).castShadow = false
     }),
   beanie: (_s, c) =>
     item('head', (add) => {
@@ -1369,8 +1387,10 @@ function haloFit(rig: Rig | undefined): { y: number; z: number; radius: number; 
   if (!socket?.at || !wear) return fallback
   const r = socket.radius
   const top = (wear.head.top - socket.at.y) / r
-  const y = top + 1.05
-  const z = -0.1
+  // A crab raises its pincers beside the feelers in cheer and flex. Float
+  // above the short antenna arch so the ring clears both raised thumbs.
+  const y = top + (wear.race === 'crab' ? 1.95 : 1.05)
+  const z = wear.race === 'crab' ? -0.35 : -0.1
   const tilt = 0.22
   // Sample the antenna and find where it crosses the ring's (tipped) plane.
   const curve = new CatmullRomCurve3(wear.antenna.path.map((p) => p.clone().sub(socket.at!).divideScalar(r)))

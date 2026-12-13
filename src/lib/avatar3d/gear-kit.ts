@@ -131,7 +131,7 @@ export class Kit {
     // shared normals. Hash each used source vertex once instead of re-hashing
     // all three corners of every triangle in a second mergeVertices pass.
     const remap = new Int32Array(pos.count).fill(-1)
-    const welded = new Map<string, number>()
+    const welded = new Map<number | string, number>()
     const quantize = (x: number) => Math.trunc(x * 1e4 + 0.5)
     const verts: number[] = []
     const tris: number[] = []
@@ -143,7 +143,14 @@ export class Kit {
           const x = moved[i * 3]
           const y = moved[i * 3 + 1]
           const z = moved[i * 3 + 2]
-          const key = `${quantize(x)},${quantize(y)},${quantize(z)}`
+          // Pack three signed 17-bit coordinates into an exact JS integer.
+          // Oversized props fall back to the full key instead of wrapping.
+          const qx = quantize(x)
+          const qy = quantize(y)
+          const qz = quantize(z)
+          const key = Math.max(Math.abs(qx), Math.abs(qy), Math.abs(qz)) < 65536
+            ? (qx * 131072 + qy) * 131072 + qz
+            : `${qx},${qy},${qz}`
           let next = welded.get(key)
           if (next === undefined) {
             next = verts.length / 3
@@ -161,6 +168,26 @@ export class Kit {
     geo.setIndex(tris)
     geo.computeVertexNormals()
     this.add(bone, tone, geo)
+  }
+
+  /** A glove covers an entire rigid part. Offset its existing closed surface
+   * directly and skip the hidden shell in both the bake and the draw pass. */
+  cover(bone: string, tone: Tone, lift: number): void {
+    const mesh = this.rig.mesh(bone, 'shell')
+    if (!mesh) return
+    const geo = new BufferGeometry()
+    const pos = mesh.geometry.getAttribute('position').clone()
+    const normal = mesh.geometry.getAttribute('normal').clone()
+    for (let i = 0; i < pos.count; i++) {
+      pos.setXYZ(i, pos.getX(i) + lift * normal.getX(i), pos.getY(i) + lift * normal.getY(i), pos.getZ(i) + lift * normal.getZ(i))
+    }
+    geo.setAttribute('position', pos)
+    geo.setAttribute('normal', normal)
+    geo.setIndex(mesh.geometry.getIndex()!.clone())
+    this.add(bone, tone, geo)
+    const visible = mesh.visible
+    mesh.visible = false
+    this.undo.push(() => { mesh.visible = visible })
   }
 
   /**

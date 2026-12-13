@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { AVATAR_ACCESSORIES, AVATAR_ANTENNAE, AVATAR_BUILDS, AVATAR_CLAWS, AVATAR_HEAD_SHAPES, AVATAR_MOUTHS, AVATAR_POSES, AVATAR_RACES, AVATAR_TEMPERAMENTS, SHELL_MARKINGS, SHELL_PALETTES } from '../avatar/traits'
-import { Quaternion, Vector3, type Mesh, type Object3D } from 'three'
+import { Box3, Quaternion, Vector3, type Mesh, type Object3D } from 'three'
 import { EQUIPMENT_VISUALS } from '../avatar/equipment'
 import { STARTER_CHARACTER_EQUIPMENT } from '../avatar/starter-equipment'
 import type { EquippedAppearance } from '../character-appearance'
@@ -147,6 +147,50 @@ describe('avatar3d', () => {
     const count = (meshes: Mesh[]) => meshes.reduce((sum, mesh) => sum + mesh.geometry.index!.count / 3, 0)
     expect(character.triangles()).toBe(count(character.rig.meshes) + count(gear))
     character.dispose()
+  })
+
+  it.each(AVATAR_RACES)('fits each %s glove independently and skips the covered shell', (race) => {
+    for (const tag of ['L', 'R']) {
+      const equipment = { [tag === 'L' ? 'claws-1' : 'claws-2']: { visualKey: 'creator-mitten', rarity: 'common' } } as EquippedAppearance
+      const character = withLoftDetail(0.7, () => buildCharacter({ ...baselineLook(race), equipment }))
+      const opposite = tag === 'L' ? 'R' : 'L'
+      for (const part of ['claw', 'thumb']) {
+        const shell = character.rig.mesh(part + tag)!
+        const bare = character.rig.mesh(part + opposite)!
+        expect(shell.visible).toBe(false)
+        expect(bare.visible).toBe(true)
+        expect(shell.geometry.index!.count).toBeLessThan(bare.geometry.index!.count)
+        const glove = gearMeshes(character.root).find((m) => m.parent === shell.parent && m.name.endsWith(':cloth'))!
+        expect(glove.geometry.index!.count).toBe(shell.geometry.index!.count)
+        const inside = shell.geometry.getAttribute('position')
+        const outside = glove.geometry.getAttribute('position')
+        const d = new Vector3().fromBufferAttribute(inside, 0).distanceTo(new Vector3().fromBufferAttribute(outside, 0))
+        expect(d).toBeGreaterThan(0.015)
+      }
+      character.dispose()
+    }
+  })
+
+  it.each(AVATAR_RACES)('frames the %s halo in portraits and draws it in two opaque batches', (race) => {
+    for (const detail of [1, 0.7]) {
+      const look = baselineLook(race)
+      const hat = detail === 1
+        ? { accessory: 'halo' as const }
+        : { equipment: { head: { visualKey: 'creator-halo', rarity: 'common' } } as EquippedAppearance }
+      const character = withLoftDetail(detail, () => buildCharacter({ ...look, ...hat }))
+      const halo = gearMeshes(character.root)
+      expect(halo).toHaveLength(2)
+      expect(halo.every((m) => !Array.isArray(m.material) && !m.material.transparent)).toBe(true)
+      const triangles = halo.reduce((sum, m) => sum + m.geometry.index!.count / 3, 0)
+      expect(triangles).toBeLessThan(detail === 1 ? 3000 : 2300)
+      character.root.updateMatrixWorld(true)
+      const top = Math.max(...halo.map((mesh) => new Box3().setFromObject(mesh).max.y))
+      expect(character.portrait.y + character.portrait.size / 2).toBeGreaterThan(top)
+      const focus = character.focusOf('head')!
+      // The stage leaves 8% padding around a slot close-up.
+      expect(focus.at.y + focus.size * 1.08 / 2).toBeGreaterThan(top)
+      character.dispose()
+    }
   })
 
   it.each(AVATAR_RACES)('keeps the %s starter outfit within budget with both arms shaded independently', (race) => {

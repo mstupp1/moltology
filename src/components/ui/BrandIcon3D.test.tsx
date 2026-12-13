@@ -1,8 +1,9 @@
 import React from 'react'
+import { DataTexture } from 'three'
 import { render, screen } from '@testing-library/react'
 import { renderToString } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { BrandIcon3D, createBrandEmblemGeometry, parseBrandIconShapes } from './BrandIcon3D'
+import { BrandIcon3D, createBrandEmblemGeometry, emblemMaterials, parseBrandIconShapes } from './BrandIcon3D'
 
 describe('BrandIcon3D', () => {
   it('parses the canonical 3-part Synaptic Path emblem into centered 3D shapes', () => {
@@ -24,21 +25,31 @@ describe('BrandIcon3D', () => {
     geo.dispose()
   })
 
-  it('runs the enamel gradient in opposite directions on the centre and wings', () => {
+  it('projects one continuous enamel texture over the centre and both wings', () => {
     const geo = createBrandEmblemGeometry()
     const { position, uv } = geo.attributes
     const caps = geo.groups.filter((g) => g.materialIndex === 0)
     expect(caps).toHaveLength(3)
-    for (const [part, group] of caps.entries()) {
-      let low = group.start
-      let high = group.start
+    for (const group of caps) {
+      let error = 0
       for (let i = group.start; i < group.start + group.count; i++) {
-        if (position.getY(i) < position.getY(low)) low = i
-        if (position.getY(i) > position.getY(high)) high = i
+        error = Math.max(error, Math.abs(uv.getX(i) - position.getX(i) / 100 - 0.5), Math.abs(uv.getY(i) - position.getY(i) / 100 - 0.5))
       }
-      const change = uv.getX(high) - uv.getX(low)
-      expect(part === 0 ? change : -change).toBeGreaterThan(0.75)
+      expect(error).toBeLessThan(1e-6)
     }
+    const [face, bevel] = emblemMaterials()
+    expect(face.map).toBeInstanceOf(DataTexture)
+    const { width, height, data } = (face.map as DataTexture).image
+    expect(height).toBeGreaterThan(1)
+    // Different hues on either side of the mark at the same height.
+    const rgb = (u: number) => {
+      const i = (Math.floor(height * 0.4) * width + Math.floor(width * u)) * 4
+      return Array.from(data!.slice(i, i + 3))
+    }
+    expect(rgb(0.12)).not.toEqual(rgb(0.88))
+    face.map!.dispose()
+    face.dispose()
+    bevel.dispose()
     geo.dispose()
   })
 

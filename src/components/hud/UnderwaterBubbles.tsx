@@ -38,15 +38,15 @@ export const BUBBLE_VENTS = [
 const VENT_SHARE = 0.65
 
 /**
- * Bubble sprites. The glass bubble comes pre-lit three ways (scripts/brand/bake-bubble-light.py):
+ * Bubble sprites. The glass bubble comes pre-lit three ways (scripts/brand/bake-bubble-light.mjs):
  * `glassLit` in the light shafts, `glass` in open water, `glassShade` at the dark edges.
  */
 export const BUBBLE_SPRITES = {
-  glass: '/images/bubbles/glass.webp',
-  glassLit: '/images/bubbles/glass-lit.webp',
-  glassShade: '/images/bubbles/glass-shade.webp',
-  soft: '/images/bubbles/glass-soft.webp',
-  bead: '/images/bubbles/bead.webp',
+  glass: '/images/bubbles/glass.webp?v=2',
+  glassLit: '/images/bubbles/glass-lit.webp?v=2',
+  glassShade: '/images/bubbles/glass-shade.webp?v=2',
+  soft: '/images/bubbles/glass-soft.webp?v=2',
+  bead: '/images/bubbles/bead.webp?v=2',
 } as const
 
 /** Maps a point in the painting to the screen, matching background-size: cover. */
@@ -128,9 +128,9 @@ export interface BubbleRise {
 /** Picks where a bubble starts, how big it is and how it rises. Pure, given a random source. */
 export function planBubbleRise(width: number, height: number, random: () => number = Math.random): BubbleRise {
   const phone = width < PHONE_MAX_WIDTH
-  let x: number
-  let y: number
-  let z: number // depth: 0 far .. 1 near
+  let x = 0
+  let y = 0
+  let z = 0 // depth: 0 far .. 1 near
   if (random() < VENT_SHARE) {
     const totalWeight = BUBBLE_VENTS.reduce((sum, vent) => sum + vent.weight, 0)
     let pick = random() * totalWeight
@@ -145,24 +145,28 @@ export function planBubbleRise(width: number, height: number, random: () => numb
     ;[x, y] = mapScenePoint(vent.x, vent.y, width, height)
     x += (random() - 0.5) * 18
     z = 0.2 + random() * 0.45 // vents sit in the middle distance
-  } else {
-    x = random() * width
+  }
+  // Cover-cropping can put all but the sub outside a phone. Spend those
+  // rises in open water instead of piling every stream on the remaining vent.
+  if (x < 12 || x > width - 12 || y <= 0 || y > height) {
+    const margin = Math.min(width / 4, 26)
+    x = margin + random() * (width - 2 * margin)
     y = height + 30
     z = random()
   }
 
   // Mostly small and medium bubbles, a few big near ones.
   const roll = random()
-  let size = roll < 0.4 ? 10 + random() * 10 : roll < 0.82 ? 22 + random() * 32 : 52 + random() * 50
-  size *= (0.6 + z * 0.6) * (phone ? 0.85 : 1)
+  const diameter = roll < 0.38 ? 12 + random() * 10 : roll < 0.87 ? 24 + random() * 26 : 52 + random() * 30
+  const size = Math.max(9, diameter * (0.65 + z * 0.48) * (phone ? 0.78 : 1))
 
   const light = sceneLightAt(x, y * 0.5, width, height)
-  // A bubble rises straight up, so the shaft it starts in is the light it carries: pick the
+  // The path stays close to its starting light shaft, so pick the
   // glass baked for that light once, here, and nothing changes while it moves.
   const glass: BubbleRise['sprite'] = light > 0.55 ? 'glassLit' : light < 0.12 ? 'glassShade' : 'glass'
-  const sprite: BubbleRise['sprite'] = z < 0.3 || size > 70 ? 'soft' : size < 14 ? 'bead' : glass
+  const sprite: BubbleRise['sprite'] = size < 16 ? 'bead' : z < 0.24 || size > 74 ? 'soft' : glass
   const opacity = Math.min(0.9, 0.36 + z * 0.42 + light * 0.35)
-  const speed = (26 + size * 1.1 + random() * 20) * (0.55 + z * 0.6) // px per second
+  const speed = (29 + size * 0.82 + random() * 14) * (0.67 + z * 0.5) // px per second
   const distance = y + size + 20
 
   return {
@@ -173,16 +177,42 @@ export function planBubbleRise(width: number, height: number, random: () => numb
     opacity,
     distance,
     durationMs: (distance / speed) * 1000,
-    sway: 2 + z * 7 + (size < 14 ? 2 : 0),
-    swayMs: 1400 + random() * 1800,
+    sway: 3 + z * 5 + size * 0.065,
+    swayMs: 3200 + random() * 2600,
   }
 }
 
+/** Sample a slow cross-current and a quicker wobble once per rise. The compositor
+ * interpolates the whole path on the image, with no second layer or frame loop. */
+export function bubbleKeyframes(plan: BubbleRise, phase: number): Keyframe[] {
+  const { size, sway, durationMs, swayMs, distance, opacity } = plan
+  const cycles = durationMs / swayMs
+  const steps = Math.min(48, Math.max(12, Math.ceil(cycles * 8)))
+  const fade = Math.min(0.22, (size + 60) / distance)
+  return Array.from({ length: steps + 1 }, (_, i) => {
+    const t = i / steps
+    const wave = Math.sin(phase + t * cycles * 2 * Math.PI)
+    const drift = Math.sin(phase + t * 4) - Math.sin(phase)
+    const dx = sway * (wave + drift * 1.6)
+    const scale = 0.85 + 0.15 * t
+    const squash = wave * Math.min(0.043, size / 1200)
+    return {
+      transform: `translate3d(${dx.toFixed(2)}px,${(-distance * t).toFixed(2)}px,0) scale(${(scale + squash).toFixed(3)},${(scale - squash).toFixed(3)})`,
+      opacity: opacity * Math.min(1, t / 0.07, (1 - t) / fade),
+    }
+  })
+}
+
 interface BubbleNode {
-  wrap: HTMLDivElement
   img: HTMLImageElement
   rise?: Animation
-  sway?: Animation
+}
+
+function stop(node: BubbleNode) {
+  if (!node.rise) return
+  node.rise.onfinish = null
+  node.rise.cancel()
+  node.rise = undefined
 }
 
 export function UnderwaterBubbles({
@@ -198,15 +228,9 @@ export function UnderwaterBubbles({
   useEffect(() => {
     pausedRef.current = paused
     const syncPlayback = () => {
-      const shouldPause = pausedRef.current || (typeof document !== 'undefined' && document.hidden)
       for (const node of nodesRef.current) {
-        if (shouldPause) {
-          node.rise?.pause()
-          node.sway?.pause()
-        } else {
-          node.rise?.play()
-          node.sway?.play()
-        }
+        if (paused || document.hidden) node.rise?.pause()
+        else node.rise?.play()
       }
     }
     syncPlayback()
@@ -219,95 +243,75 @@ export function UnderwaterBubbles({
     const layer = layerRef.current
     if (!layer || typeof layer.animate !== 'function') return
 
-    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ?? false
-    let width = layer.clientWidth || window.innerWidth
-    let height = layer.clientHeight || window.innerHeight
+    const motion = window.matchMedia?.('(prefers-reduced-motion: reduce)')
+    const nodes = nodesRef.current
+    let width: number
+    let height: number
 
-    const launch = (node: BubbleNode, midway: boolean) => {
+    const launch = (node: BubbleNode, progress = 0) => {
+      stop(node)
       const plan = planBubbleRise(width, height)
-      const { wrap, img } = node
-      wrap.style.width = wrap.style.height = `${plan.size.toFixed(1)}px`
-      wrap.style.left = `${(plan.x - plan.size / 2).toFixed(1)}px`
-      wrap.style.top = `${(plan.y - plan.size / 2).toFixed(1)}px`
+      const { img } = node
+      img.style.width = img.style.height = `${plan.size.toFixed(1)}px`
+      img.style.left = `${(plan.x - plan.size / 2).toFixed(1)}px`
+      img.style.top = `${(plan.y - plan.size / 2).toFixed(1)}px`
       const src = getAssetUrl(BUBBLE_SPRITES[plan.sprite])
       if (img.getAttribute('src') !== src) img.src = src
-
-      node.rise?.cancel()
-      node.sway?.cancel()
-      if (reduceMotion) {
-        wrap.style.opacity = String(plan.opacity)
-        wrap.style.transform = `translate3d(0,${(-Math.random() * plan.y).toFixed(1)}px,0)`
+      if (motion?.matches) {
+        img.style.opacity = String(plan.opacity)
+        img.style.transform = `translateY(${((1 - progress) * Math.min(plan.y, height) - plan.y).toFixed(1)}px)`
         return
       }
+      img.style.opacity = ''
+      img.style.transform = ''
+      node.rise = img.animate(bubbleKeyframes(plan, Math.random() * Math.PI * 2), {
+        duration: plan.durationMs,
+        fill: 'both',
+      })
+      if (progress) node.rise.currentTime = progress * plan.durationMs
+      node.rise.onfinish = () => launch(node)
+      if (pausedRef.current || document.hidden) node.rise.pause()
+    }
 
-      // Fade in leaving the vent, fade out just under the surface.
-      const fadeOut = Math.min(0.97, 1 - 110 / plan.distance)
-      node.rise = wrap.animate(
-        [
-          { transform: 'translate3d(0,0,0)', opacity: 0 },
-          { transform: `translate3d(0,${-plan.distance * 0.06}px,0)`, opacity: plan.opacity, offset: 0.06 },
-          { transform: `translate3d(0,${-plan.distance * fadeOut}px,0)`, opacity: plan.opacity, offset: fadeOut },
-          { transform: `translate3d(0,${-plan.distance}px,0)`, opacity: 0 },
-        ],
-        { duration: plan.durationMs, easing: 'linear', fill: 'both' },
-      )
-      if (midway) node.rise.currentTime = Math.random() * plan.durationMs * 0.95
-      node.rise.onfinish = () => launch(node, false)
-
-      node.sway = img.animate(
-        [{ transform: `translate3d(${-plan.sway}px,0,0)` }, { transform: `translate3d(${plan.sway}px,0,0)` }],
-        {
-          duration: plan.swayMs,
-          direction: 'alternate',
-          iterations: Infinity,
-          easing: 'ease-in-out',
-          delay: -Math.random() * plan.swayMs,
-        },
-      )
-      if (pausedRef.current || document.hidden) {
-        node.rise.pause()
-        node.sway.pause()
+    const populate = () => {
+      width = layer.clientWidth || window.innerWidth
+      height = layer.clientHeight || window.innerHeight
+      const count = pickBubbleCount(bubbleCount, readDeviceHints())
+      while (nodes.length && nodes.length > count) {
+        const node = nodes.pop()!
+        stop(node)
+        node.img.remove()
       }
+      while (nodes.length < count) {
+        const img = document.createElement('img')
+        img.className = 'scene-bubble'
+        img.alt = ''
+        img.decoding = 'async'
+        img.draggable = false
+        layer.appendChild(img)
+        nodes.push({ img })
+      }
+      // Stagger the first wave so even a ten-bubble phone fills the scene.
+      nodes.forEach((node, i) => launch(node, 0.06 + 0.82 * (i + Math.random()) / nodes.length))
     }
-
-    const count = pickBubbleCount(bubbleCount, readDeviceHints())
-    const nodes: BubbleNode[] = []
-    for (let i = 0; i < count; i++) {
-      const wrap = document.createElement('div')
-      wrap.className = 'scene-bubble'
-      const img = document.createElement('img')
-      img.alt = ''
-      img.decoding = 'async'
-      img.draggable = false
-      wrap.appendChild(img)
-      layer.appendChild(wrap)
-      const node = { wrap, img }
-      nodes.push(node)
-      launch(node, true)
-    }
-    nodesRef.current = nodes
-
+    populate()
+    motion?.addEventListener('change', populate)
     let resizeTimeout: ReturnType<typeof setTimeout>
     const handleResize = () => {
       clearTimeout(resizeTimeout)
-      resizeTimeout = setTimeout(() => {
-        width = layer.clientWidth || window.innerWidth
-        height = layer.clientHeight || window.innerHeight
-        for (const node of nodes) launch(node, true)
-      }, 150)
+      resizeTimeout = setTimeout(populate, 150)
     }
     window.addEventListener('resize', handleResize, { passive: true })
 
     return () => {
       clearTimeout(resizeTimeout)
       window.removeEventListener('resize', handleResize)
+      motion?.removeEventListener('change', populate)
       for (const node of nodes) {
-        if (node.rise) node.rise.onfinish = null
-        node.rise?.cancel()
-        node.sway?.cancel()
-        node.wrap.remove()
+        stop(node)
+        node.img.remove()
       }
-      nodesRef.current = []
+      nodes.length = 0
     }
   }, [bubbleCount, disabled])
 

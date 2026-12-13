@@ -148,6 +148,8 @@ export interface ClawGeometry {
   palm: BufferGeometry
   /** Undecorated pincer surface in unit coordinates, for mounting gauntlet fittings. */
   palmSurface: Loft
+  /** Smooth geometry underneath a glove, without teeth or shell spines. */
+  smooth: { palm: BufferGeometry; finger: BufferGeometry }
   /** Moving finger, in the hinge's local space. */
   finger: BufferGeometry
   hinge: Vector3
@@ -156,7 +158,7 @@ export interface ClawGeometry {
 }
 
 /** A unit-length pincer (1 from wrist to tip). Scale it to size on the bone. */
-export function claw(style: ClawStyle): ClawGeometry {
+export function claw(style: ClawStyle, bothGloved = false): ClawGeometry {
   const b = style.bulk
   const reach = style.reach
   const palmSpine = spineFrame(
@@ -224,6 +226,20 @@ export function claw(style: ClawStyle): ClawGeometry {
     ao: (k) => 0.72 + 0.28 * smooth(0, fingerSpine.length * 0.2, k.d),
   })
 
+  // A glove follows the smooth surfaces. Teeth and shell spines would be
+  // hidden inside it and get duplicated on its outer surface by the fitter.
+  const glove = {
+    palm: surface(palmLoft.geometry, { bump: 1 }),
+    finger: surface(fingerLoft.geometry, { bump: 1 }),
+  }
+  const base = {
+    palmSurface: palmLoft,
+    smooth: glove,
+    hinge,
+    grip: new Vector3(0.02, -0.42 - 0.3 * reach, 0),
+  }
+  if (bothGloved) return { ...base, ...glove }
+
   // Rounded teeth along the two edges that meet.
   const tooth = (r: number, at: Vector3) => placed(withAo(new SphereGeometry(r, 10, 8), 0.95), at, undefined, new Vector3(1, 1.25, 0.9))
   // Bigger knobs alternate with small ones, shrinking toward the tip.
@@ -239,11 +255,9 @@ export function claw(style: ClawStyle): ClawGeometry {
   const spines = [0.18, 0.28, 0.38, 0.48].flatMap((s, i) => [knob(s, Math.PI - 0.35, 0.036 - i * 0.004), knob(s + 0.05, Math.PI + 0.35, 0.032 - i * 0.004)])
 
   return {
-    palmSurface: palmLoft,
-    palm: merge([surface(palmLoft.geometry, { bump: 1 }), ...palmTeeth, ...spines.map((g) => surface(g, { bump: 1 }))]),
-    finger: merge([surface(fingerLoft.geometry, { bump: 1 }), ...fingerTeeth]),
-    hinge,
-    grip: new Vector3(0.02, -0.42 - 0.3 * reach, 0),
+    ...base,
+    palm: merge([glove.palm, ...palmTeeth, ...spines.map((g) => surface(g, { bump: 1 }))]),
+    finger: merge([glove.finger, ...fingerTeeth]),
   }
 }
 
