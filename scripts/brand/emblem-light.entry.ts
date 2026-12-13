@@ -79,12 +79,12 @@ function loadTexture(url: string): Promise<THREE.Texture> {
 }
 
 async function bakeMotion(renderer: THREE.WebGLRenderer, capUrl: string, bevelUrl: string) {
-  const [cap, bevel] = await Promise.all([loadTexture(capUrl), loadTexture(bevelUrl)])
+  const [capLight, bevelLight] = await Promise.all([loadTexture(capUrl), loadTexture(bevelUrl)])
   const scene = new THREE.Scene()
-  const materials = emblemMaterials()
-  materials[0].matcap = cap
-  materials[1].matcap = bevel
-  const mesh = new THREE.Mesh(createBrandEmblemGeometry(), materials)
+  const { face, bevel, setFlow } = emblemMaterials()
+  face.matcap = capLight
+  bevel.matcap = bevelLight
+  const mesh = new THREE.Mesh(createBrandEmblemGeometry(), [face, bevel])
   scene.add(mesh)
   const camera = new THREE.PerspectiveCamera(32, 1, 1, 500)
   camera.position.set(0, 0, 198)
@@ -92,7 +92,9 @@ async function bakeMotion(renderer: THREE.WebGLRenderer, capUrl: string, bevelUr
   renderer.toneMappingExposure = 1.05
   renderer.setClearColor(0x000000, 0)
 
-  function renderPose({ x, y, z }: ReturnType<typeof emblemTurntablePose>) {
+  function renderPose(pose: typeof emblemTurntablePose, t: number, period: number) {
+    const { x, y, z } = pose(t)
+    setFlow(t, period)
     mesh.rotation.set(x, y, z)
     renderer.render(scene, camera)
   }
@@ -104,7 +106,7 @@ async function bakeMotion(renderer: THREE.WebGLRenderer, capUrl: string, bevelUr
   strip.height = frameSize
   const ctx = strip.getContext('2d')!
   for (let i = 0; i < frames; i++) {
-    renderPose(emblemTurntablePose(i / frames))
+    renderPose(emblemTurntablePose, i / frames, EMBLEM_TURNTABLE.seconds)
     ctx.drawImage(renderer.domElement, i * frameSize, 0)
   }
 
@@ -113,7 +115,7 @@ async function bakeMotion(renderer: THREE.WebGLRenderer, capUrl: string, bevelUr
   return {
     strip: strip.toDataURL('image/webp', 0.82),
     spin: Array.from({ length: spinFrames }, (_, i) => {
-      renderPose(emblemSpinPose(i / spinFrames))
+      renderPose(emblemSpinPose, i / spinFrames, EMBLEM_SPIN.seconds)
       return renderer.domElement.toDataURL('image/png')
     }),
     spinFps: EMBLEM_SPIN.fps,

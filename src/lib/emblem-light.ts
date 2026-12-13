@@ -8,7 +8,7 @@
  * - Spin: the footer's animated WebP and the matching reduced-motion still.
  */
 /** Bump after re-baking: /images/* is cached for a year. */
-const BAKE_VERSION = 5
+const BAKE_VERSION = 6
 
 export const EMBLEM_MATCAP = {
   cap: `/images/emblem/matcap-cap.webp?v=${BAKE_VERSION}`,

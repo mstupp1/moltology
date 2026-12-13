@@ -1,5 +1,6 @@
 import React from 'react'
-import { DataTexture } from 'three'
+import { DataTexture, ShaderLib, type Vector2, type WebGLRenderer } from 'three'
+import { EMBLEM_SPIN, EMBLEM_TURNTABLE } from '@/lib/emblem-light'
 import { render, screen } from '@testing-library/react'
 import { renderToString } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
@@ -37,7 +38,7 @@ describe('BrandIcon3D', () => {
       }
       expect(error).toBeLessThan(1e-6)
     }
-    const [face, bevel] = emblemMaterials()
+    const { face, bevel } = emblemMaterials()
     expect(face.map).toBeInstanceOf(DataTexture)
     const { width, height, data } = (face.map as DataTexture).image
     expect(height).toBeGreaterThan(1)
@@ -51,6 +52,27 @@ describe('BrandIcon3D', () => {
     face.dispose()
     bevel.dispose()
     geo.dispose()
+  })
+
+  it('moves the enamel without uploading new pixels and closes both baked loops', () => {
+    const { face, bevel, setFlow } = emblemMaterials()
+    const shader = { ...ShaderLib.matcap, uniforms: {} } as Parameters<typeof face.onBeforeCompile>[0]
+    face.onBeforeCompile(shader, {} as WebGLRenderer)
+    expect(shader.fragmentShader).toContain('texture2D(map, p)')
+    const flow: Vector2 = shader.uniforms.enamelFlow.value
+    const version = face.map!.version
+    for (const period of [undefined, EMBLEM_TURNTABLE.seconds, EMBLEM_SPIN.seconds]) {
+      setFlow(0, period)
+      const start = flow.clone()
+      setFlow(0.25, period)
+      expect(flow.distanceTo(start)).toBeGreaterThan(0)
+      setFlow(1, period)
+      expect(flow.distanceTo(start)).toBeCloseTo(0)
+    }
+    expect(face.map!.version).toBe(version)
+    face.map!.dispose()
+    face.dispose()
+    bevel.dispose()
   })
 
   it('renders a decorative 3D container with 2D vector fallback when WebGL is unavailable', () => {
