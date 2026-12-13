@@ -29,7 +29,7 @@ export const STORY_MEDIA = {
   greatMelt: aboutImage('great-melt', true),
   clearancePath: aboutImage('clearance-path', true),
   softStart: aboutImage('soft-start', true),
-  appBackground: { src: getAssetUrl('/images/hud/underwater-looking-up-hq-v2.webp') },
+  appBackground: { src: getAssetUrl('/images/hud/underwater-clear-v3.webp') },
   specimen: aboutImage('specimen'),
   metricShell: aboutImage('metric-shell'),
   metricGrip: aboutImage('metric-grip'),
