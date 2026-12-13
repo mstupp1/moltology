@@ -100,11 +100,37 @@ export function createBrandEmblemGeometry(): THREE.ExtrudeGeometry {
     bevelThickness: 1.25,
     bevelSize: 1.4,
     bevelOffset: -0.35,
-    bevelSegments: 6,
-    curveSegments: 28,
+    bevelSegments: 4,
+    curveSegments: 10,
   })
   geo.translate(0, 0, -extrudeDepth / 2)
+  // The central flame warms toward its crown. Reverse the reflection on both
+  // wings, so the tips stay distinct even at the 56px sign-in size. Project
+  // across the whole face to avoid bands along the cap triangulation.
+  const { position, uv } = geo.attributes
+  for (const group of geo.groups) {
+    if (group.materialIndex !== 0) continue
+    const centre = group.start === 0
+    for (let i = group.start; i < group.start + group.count; i++) {
+      const y = position.getY(i)
+      const x = position.getX(i)
+      const t = centre ? 0.51 + (y - 0.32 * x) / 100 : 0.31 - (y + 0.16 * x) / 76
+      uv.setXY(i, t, 0.5)
+    }
+  }
   return geo
+}
+
+/** Enamel under neutral studio reflections. The live mark and both baked
+ * animations use the same small colour ramp and polished edge material. */
+export function emblemMaterials() {
+  const stops = [0x760e37, 0xa50c39, 0xda1336, 0xf62e29, 0xff4930, 0xff712e, 0xffae47, 0xffdc86]
+  const pixels = new Uint8Array(stops.flatMap((c) => [c >> 16, (c >> 8) & 255, c & 255, 255]))
+  const enamel = new THREE.DataTexture(pixels, stops.length, 1)
+  enamel.colorSpace = THREE.SRGBColorSpace
+  enamel.minFilter = enamel.magFilter = THREE.LinearFilter
+  enamel.needsUpdate = true
+  return [new THREE.MeshMatcapMaterial({ map: enamel }), new THREE.MeshMatcapMaterial()]
 }
 
 function canUseWebGL(): boolean {
@@ -115,7 +141,7 @@ function canUseWebGL(): boolean {
 
 /**
  * Interactive Three.js 3D Synaptic Path emblem extruded directly from `brand-geometry.json`.
- * Features crimson enamel faces and polished wine-red bevels, shaded from baked matcaps,
+ * Features graduated coral enamel and polished bevels, shaded from baked matcaps,
  * gentle orbital motion, and pointer-responsive tilt, with automatic 2D vector fallback.
  */
 export function BrandIcon3D({
@@ -168,8 +194,8 @@ export function BrandIcon3D({
 
       // Baked light (npm run emblem:bake): the face and bevel each sample a lit sphere,
       // so the same studio reflections appear in the live mesh and pre-rendered animations.
-      const capMaterial = new THREE.MeshMatcapMaterial({ color: 0xffffff })
-      const bevelMaterial = new THREE.MeshMatcapMaterial({ color: 0xffffff })
+      const [capMaterial, bevelMaterial] = emblemMaterials()
+      textures.push(capMaterial.map!)
       materials.push(capMaterial, bevelMaterial)
 
       emblemGeo = createBrandEmblemGeometry()
@@ -213,6 +239,10 @@ export function BrandIcon3D({
           loader.load(
             url,
             (texture) => {
+              if (disposed) {
+                texture.dispose()
+                return
+              }
               texture.colorSpace = THREE.SRGBColorSpace
               material.matcap = texture
               material.needsUpdate = true

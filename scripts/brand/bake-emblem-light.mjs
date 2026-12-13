@@ -59,7 +59,7 @@ try {
   const delay = spin.map((_, i) => frameTime(i + 1) - frameTime(i))
   const spinWebp = await sharp(Buffer.concat(framePixels), {
     raw: { width: spinSize, height: spinSize * spin.length, channels: 4, pageHeight: spinSize },
-  }).webp({ delay, loop: 0, quality: 68, alphaQuality: 70 }).toBuffer()
+  }).webp({ delay, loop: 0, quality: 61, alphaQuality: 70, effort: 6 }).toBuffer()
   const stillWebp = await sharp(fromDataUrl(spin[0])).webp({ quality: 88 }).toBuffer()
   await mkdir(outDir, { recursive: true })
   for (const [file, data] of [

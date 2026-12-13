@@ -70,6 +70,16 @@ function torsoArmour(kit: Kit, wear: Wearable): void {
   // Keep the ribs inside the breastplate even on a crab's much shorter torso.
   const spanY = top - (crab ? wear.torso.belt + 0.025 : bottom)
   const mid = top - spanY / 2
+  // A turned neckline sweeps from the central keel to the side fasteners.
+  // Dip under the chin on short crab torsos.
+  const fastener = Math.min(1.15, reach - 0.25)
+  const yoke = Array.from({ length: 21 }, (_, i) => {
+    const u = (i - 10) / 10
+    const t = Math.abs(u)
+    const dip = 0.05 + 0.01 * t - 0.02 * Math.sin(Math.PI * t)
+    return onBody(host, top - dip, u * fastener, lift).at
+  })
+  kit.addWorld(bone, 'trim', tube(yoke, crab ? 0.009 : 0.013, 32))
   if (motif === 'rib') {
     for (let i = 0; i < 3; i++) {
       const y = top - 0.07 - i * ((top - bottom - 0.1) / 2.4)
@@ -83,15 +93,17 @@ function torsoArmour(kit: Kit, wear: Wearable): void {
     if (motif === 'vent') {
       for (let i = 0; i < 4; i++) {
         const phi = s * (0.42 + i * 0.16)
-        kit.addWorld(bone, 'accent', seam(host, [mid + 0.05, phi], [mid - 0.03, phi + s * 0.05], lift + 0.001, 0.008, 3))
+        const start = crab ? top - 0.058 : mid + 0.05
+        kit.addWorld(bone, 'accent', seam(host, [start, phi], [mid - 0.03, phi + s * 0.05], lift + 0.001, 0.008, 3))
       }
     } else {
       for (let i = 0; i < 3; i++) {
-        const y = top - spanY * (0.25 + i * 0.2)
-        kit.addWorld(bone, 'accent', seam(host, [y, s * 0.3], [y - spanY * 0.1, s * 0.91], lift + 0.001, n > 2 ? 0.008 : 0.006, 5))
+        const y = top - spanY * (crab ? 0.41 + i * 0.17 : 0.32 + i * 0.2)
+        const end = s * (0.94 - i * 0.09)
+        kit.addWorld(bone, 'accent', seam(host, [y, s * 0.3], [y - spanY * 0.1, end], lift + 0.001, n > 2 ? 0.008 : 0.006, 5))
       }
     }
-    const bolt = onBody(host, top - 0.06, s * Math.min(1.15, reach - 0.25), lift)
+    const bolt = onBody(host, top - 0.06, s * fastener, lift)
     kit.addWorld(bone, 'trim', stud(bolt.at, bolt.normal, 0.016))
   }
   if (n >= 2) {
@@ -472,15 +484,25 @@ function antennaGear(kit: Kit, wear: Wearable): void {
       panels(kit, curve, at, t, s)
       continue
     }
-    const sleeve = new CylinderGeometry(t * 1.5, t * 1.75, t * 2.4, 16)
+    const sleeve = new LatheGeometry([
+      new Vector2(1.8, -1.2), new Vector2(1.8, -0.65), new Vector2(1.36, 0.08),
+      new Vector2(1.35, 0.8), new Vector2(1.52, 1), new Vector2(1.45, 1.2), new Vector2(0.8, 1.2),
+    ], 16).scale(t, t, t)
     kit.addWorld(at(0.05), 'plate', placed(sleeve, curve.getPointAt(0.05), alongY(curve.getTangentAt(0.05))))
     ring(0.1, t * 1.6, t * 0.4, 'trim')
     const bands = n >= 3 ? [0.32, 0.5, 0.68] : n >= 1 ? [0.36, 0.6] : [0.45]
     for (const u of bands) ring(u, t * (1.25 - u * 0.6), t * 0.3, 'trim')
     const end = curve.getPointAt(1)
-    kit.addWorld(at(1), 'accent', placed(new SphereGeometry(t * (0.85 + n * 0.14), 16, 12), end))
+    const dir = curve.getTangentAt(1)
+    const radius = t * (0.85 + n * 0.14)
+    // Seat the lens in a flared ferrule. Both ride the last flexible link.
+    const cup = new LatheGeometry([
+      new Vector2(0.42, -1.4), new Vector2(0.7, -1.4), new Vector2(0.75, -1),
+      new Vector2(1.08, -0.58), new Vector2(1.08, -0.32), new Vector2(0.9, -0.22),
+    ], 14).scale(radius, radius, radius)
+    kit.addWorld(at(1), 'trim', placed(cup, end, alongY(dir)))
+    kit.addWorld(at(1), 'accent', placed(new SphereGeometry(radius, 14, 10), end))
     if (motif === 'crown') {
-      const dir = curve.getTangentAt(1)
       for (let i = 0; i < 3; i++) {
         const prong = new ConeGeometry(t * 0.34, t * 2.6, 8)
         prong.translate(0, t * 1.5, 0)

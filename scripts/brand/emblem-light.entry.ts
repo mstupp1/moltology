@@ -1,7 +1,7 @@
 /**
  * Browser half of `npm run emblem:bake`. Bakes the 3D emblem's lighting once:
  *
- * - Two matcaps (a lit ball per material: the enamel face and the polished, wine-red bevel).
+ * - Two matcaps (a lit ball per material: the enamel face and the polished bevel).
  *   A warm softbox gives the face a broad reflection. A cool strip catches the bevel.
  *   BrandIcon3D reads these instead of lighting the mesh every frame.
  * - A strip for GlowEmblem's CSS rock and PNG frames for the footer's animated WebP.
@@ -10,7 +10,7 @@
  * the returned data URLs into the WebP files in public/images/emblem/.
  */
 import * as THREE from 'three'
-import { createBrandEmblemGeometry } from '../../src/components/ui/BrandIcon3D'
+import { createBrandEmblemGeometry, emblemMaterials } from '../../src/components/ui/BrandIcon3D'
 import { EMBLEM_SPIN, EMBLEM_TURNTABLE, emblemSpinPose, emblemTurntablePose } from '../../src/lib/emblem-light'
 
 const MATCAP_SIZE = 256
@@ -28,8 +28,8 @@ function darkStudio(): THREE.Scene {
     scene.add(mesh)
   }
   box(0xffdbc6, 8, 3.2, 1.5, -1.8, 1.25, 4)
-  box(0x9ecaff, 7, 0.7, 5, 3.3, -0.6, 1.8)
-  box(0xffad8f, 4, 5, 0.4, 0, 4, -1)
+  box(0x42ffed, 9, 1.15, 5, 3.3, -0.6, 1.8)
+  box(0xffb642, 6, 5, 0.4, 0, 4, -1)
   return scene
 }
 
@@ -38,7 +38,7 @@ function addRig(scene: THREE.Scene) {
   const lights: [number, number, [number, number, number]][] = [
     [0xffeadf, 2.1, [-50, 60, 85]],
     [0xffb8a8, 0.6, [80, 15, 60]],
-    [0x9ecaff, 0.85, [85, -40, -25]],
+    [0x48d8ed, 1.5, [85, -40, -25]],
     [0xff453a, 0.5, [-30, -90, 40]],
   ]
   for (const [color, intensity, pos] of lights) {
@@ -81,10 +81,10 @@ function loadTexture(url: string): Promise<THREE.Texture> {
 async function bakeMotion(renderer: THREE.WebGLRenderer, capUrl: string, bevelUrl: string) {
   const [cap, bevel] = await Promise.all([loadTexture(capUrl), loadTexture(bevelUrl)])
   const scene = new THREE.Scene()
-  const mesh = new THREE.Mesh(createBrandEmblemGeometry(), [
-    new THREE.MeshMatcapMaterial({ matcap: cap }),
-    new THREE.MeshMatcapMaterial({ matcap: bevel }),
-  ])
+  const materials = emblemMaterials()
+  materials[0].matcap = cap
+  materials[1].matcap = bevel
+  const mesh = new THREE.Mesh(createBrandEmblemGeometry(), materials)
   scene.add(mesh)
   const camera = new THREE.PerspectiveCamera(32, 1, 1, 500)
   camera.position.set(0, 0, 198)
@@ -131,8 +131,8 @@ async function run() {
   const cap = bakeMatcap(
     renderer,
     new THREE.MeshPhysicalMaterial({
-      color: 0xd62630,
-      emissive: 0x9d081d,
+      color: 0xe9e5ee,
+      emissive: 0xfff1e8,
       emissiveIntensity: 0.12,
       roughness: 0.36,
       clearcoat: 0.68,
@@ -144,7 +144,7 @@ async function run() {
   const bevel = bakeMatcap(
     renderer,
     new THREE.MeshPhysicalMaterial({
-      color: 0x730c23,
+      color: 0x611431,
       emissive: 0x3a0410,
       emissiveIntensity: 0.15,
       roughness: 0.23,

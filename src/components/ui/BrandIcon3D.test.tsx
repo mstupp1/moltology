@@ -24,6 +24,24 @@ describe('BrandIcon3D', () => {
     geo.dispose()
   })
 
+  it('runs the enamel gradient in opposite directions on the centre and wings', () => {
+    const geo = createBrandEmblemGeometry()
+    const { position, uv } = geo.attributes
+    const caps = geo.groups.filter((g) => g.materialIndex === 0)
+    expect(caps).toHaveLength(3)
+    for (const [part, group] of caps.entries()) {
+      let low = group.start
+      let high = group.start
+      for (let i = group.start; i < group.start + group.count; i++) {
+        if (position.getY(i) < position.getY(low)) low = i
+        if (position.getY(i) > position.getY(high)) high = i
+      }
+      const change = uv.getX(high) - uv.getX(low)
+      expect(part === 0 ? change : -change).toBeGreaterThan(0.75)
+    }
+    geo.dispose()
+  })
+
   it('renders a decorative 3D container with 2D vector fallback when WebGL is unavailable', () => {
     const { container } = render(<BrandIcon3D size={96} aria-hidden="true" />)
     expect(screen.queryByRole('img')).not.toBeInTheDocument()

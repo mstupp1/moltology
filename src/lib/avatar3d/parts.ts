@@ -109,7 +109,8 @@ export function limbSegment(length: number, r0: number, r1: number, opts: Segmen
         { d: -r0 * 0.7, r: 0 },
         { d: 0, r: r0 * 0.9 },
         { d: length * 0.28, r: r0 * 1.1 },
-        { d: length * 0.68, r: r1 },
+        { d: length * 0.58, r: r1 },
+        { d: length * 0.7, r: r1 * 0.93 },
         // A single rolled lip, narrowing into the joint membrane underneath.
         ...(opts.cuff ? [
           { d: length * 0.8, r: r1 * 1.13 },
@@ -313,6 +314,30 @@ export function spike(height: number, radius: number): BufferGeometry {
   }).geometry
 }
 
+/** A shell spine grows out of a rolled root and hooks toward the back.
+ * Its local +Y follows the shell normal, with -Z toward the rear. */
+export function shellSpine(height: number, radius: number): BufferGeometry {
+  return loft({
+    keys: [
+      { d: -radius * 0.72, r: radius * 1.15 },
+      { d: 0, r: radius * 1.12 },
+      { d: height * 0.13, r: radius * 1.03 },
+      { d: height * 0.23, r: radius * 0.82 },
+      { d: height * 0.55, r: radius * 0.57, z: -height * 0.08 },
+      { d: height * 0.91, r: radius * 0.18, z: -height * 0.27 },
+      { d: height, r: 0, z: -height * 0.36 },
+    ],
+    frame: uprightFrame,
+    rows: 13,
+    radial: 16,
+    shape: (k, theta) => {
+      const flute = 1 + 0.09 * Math.cos(3 * theta) * smooth(0, height * 0.4, k.d)
+      return [k.r * flute * Math.cos(theta), k.r * flute * Math.sin(theta)]
+    },
+    ao: (k) => 0.61 + 0.39 * smooth(0, height * 0.45, k.d),
+  }).geometry
+}
+
 /** A tapering tube along a path: antennae and curled feelers. */
 export function taperedTube(points: Vector3[], r0: number, r1: number, rows = 32): BufferGeometry {
   const spine = spineFrame(points)
@@ -404,27 +429,30 @@ export function bellyPlates(host: Loft, o: BellyOptions): BufferGeometry {
   for (let i = 0; i < rows; i++) {
     const t = i / (rows - 1)
     // The seams dip at the centre and turn up at either side.
-    const dip = (s1 - s0) * 0.32 * Math.sin(t * Math.PI) / o.plates
+    const dip = (s1 - s0) * 0.56 * Math.sin(t * Math.PI) / o.plates
     // The panel closes to a rounded point at both ends.
     const close = Math.pow(Math.sin(Math.PI * Math.min(t * 3.2, 0.5)), 0.6) * Math.pow(Math.sin(Math.PI * Math.min((1 - t) * 2.2, 0.5)), 0.7)
     const spread = (o.spreadTop + (o.spreadBottom - o.spreadTop) * t) * close
-    const f = (t * o.plates) % 1
-    const plate = i === rows - 1 ? 0 : Math.pow(Math.sin(Math.PI * Math.min(Math.max(f, 0.001), 0.999)), 0.45)
+    // A recessed upper seam and a rounded lower roll, like overlapping scales.
+    const f = (i % perPlate) / perPlate
+    const plate = smooth(0, 0.52, f) * smooth(1, 0.8, f)
     for (let j = 0; j <= cols; j++) {
       const a = (j / cols) * 2 - 1
       const theta = Math.PI / 2 - a * spread
-      const s = s0 + (s1 - s0) * t + dip * (0.5 - a * a)
+      const keel = Math.exp(-22 * a * a)
+      const s = s0 + (s1 - s0) * t + dip * (0.32 + 0.18 * keel - a * a)
       host.point(s, theta, p)
       host.normal(s, theta, n)
       const edge = Math.pow(Math.max(1 - a * a, 0), 0.35)
       // The rim rests just on the shell rather than sinking into it: a panel that dives under the
       // shell meets it wherever their triangles cross, a jagged stair-step edge. Lying on top, its
       // own smooth outline is the edge.
-      const h = Math.max(o.lift * 0.08, o.lift * (edge * (0.35 + 0.65 * plate) * (0.4 + 0.6 * close) - 0.3))
+      const roll = edge * close * (0.14 + plate * (0.58 + 0.2 * keel))
+      const h = o.lift * (0.13 + roll)
       p.addScaledVector(n, h)
       positions.set([p.x, p.y, p.z], vi * 3)
-      const ao = 0.5 + 0.5 * Math.min(1, plate * 1.2) * (0.55 + 0.45 * edge)
-      colors.set([ao, ao, ao], vi * 3)
+      const ao = 0.39 + 0.61 * smooth(0, 0.46, f) * (0.45 + 0.55 * edge)
+      colors.set([ao, 1, 0], vi * 3)
       uvs.set([j / cols, t], vi * 2)
       vi++
     }

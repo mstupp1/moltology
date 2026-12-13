@@ -167,6 +167,28 @@ describe('avatar3d', () => {
     }
   })
 
+  it.each(AVATAR_RACES)('keeps the %s headset at eye level and the bow above the crown', (race) => {
+    for (const headShape of AVATAR_HEAD_SHAPES) {
+      const equipment: EquippedAppearance = {
+        head: { visualKey: 'creator-bow', rarity: 'common' },
+        face: { visualKey: 'creator-headset', rarity: 'common' },
+      }
+      const character = buildCharacter({ ...baselineLook(race), equipment, headShape })
+      const { head } = character.rig.wear!
+      const ears = character.rig.sockets.get('ears')!
+      expect(Math.abs(ears.at!.y - head.eyeY)).toBeLessThan(head.eyeRadius * 0.35)
+      expect(gearMeshes(ears.node)).toHaveLength(4)
+      const seat = character.rig.sockets.get('head')!
+      const loops = gearMeshes(seat.node)[0].geometry
+      loops.computeBoundingBox()
+      const box = loops.boundingBox!
+      expect(seat.at!.y + box.max.y * seat.radius).toBeGreaterThan(head.top + seat.radius * 0.4)
+      expect(box.min.x).toBeLessThan(0)
+      expect(box.max.x).toBeGreaterThan(1)
+      character.dispose()
+    }
+  })
+
   it('wears a hat on head and eyewear or headset on face simultaneously without errors', () => {
     for (const race of AVATAR_RACES) {
       for (const faceKey of ['wire-reading-glasses', 'creator-headset'] as const) {
