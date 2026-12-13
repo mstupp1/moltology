@@ -1075,16 +1075,20 @@ export function buildTimeline(
     // pair high above an empty floor.
     const isHookTwo = i === 0 && Boolean(options.hookLift) && scene.shot === 'two'
     const hook = i === 0 && options.hookLift ? options.hookLift * (scene.shot === 'two' ? 0.8 : 1) : 0
-    // While the studio monitor plays above (y 288..920), aim higher so the cast & desk sit below it.
-    const monitorLift = monitorLayout ? (scene.shot === 'two' ? 1.02 : 1.05) : 0
+    // Leave a lane between the monitor (y 288..920) and the hosts' eyes
+    // for subtitles at y 1180. Silent source clips can keep the desk in view.
+    const monitorPairLift = hasMonitorOverlay && portrait ? 1.94 : 1.02
+    const monitorLift = monitorLayout ? (scene.shot === 'two' ? monitorPairLift : 1.05) : 0
     const isBachelorsFocus = focus === 'bachelors'
     const isMoltmatchAll = activeSet === 'moltmatch-stage' && focus === 'all' && (scene.shot === 'two' || scene.shot === 'wide')
     const isPodcastTwo = activeSet === 'podcast-studio' && !monitorLayout && scene.shot === 'two' && !isHookTwo
     const isPortraitTwo = portrait && !monitorLayout && !isBachelorsFocus && !isMoltmatchAll && scene.shot === 'two' && !isHookTwo
     const twoLift = isPodcastTwo ? PODCAST_TWO_LIFT : isPortraitTwo ? TWO_LIFT : 0
-    // At the podcast desk a single-speaker shot aims lower, so the mouth sits above the subtitle band
-    // (centred at 61% of the height) instead of under it; the desk fills the bottom of the frame.
-    const deskDrop = activeSet === 'podcast-studio' && i > 0 && !monitorLayout && scene.shot !== 'two' && focus !== 'all' ? DESK_SHOT_DROP : 0
+    // Seated presenters and contestants stand lower behind their furniture.
+    // Keep the mouth above the subtitle band at 61% of frame height.
+    const single = i > 0 && !monitorLayout && scene.shot !== 'two' && focus !== 'all'
+    const podium = portrait && activeSet === 'moltmatch-stage' && cast.some((m) => m.id === focus && m.at.startsWith('podium-'))
+    const deskDrop = single && activeSet === 'podcast-studio' ? DESK_SHOT_DROP : single && podium ? 0.3 : 0
     const lift = isBachelorsFocus
       ? hook + (portrait ? 0.38 : 0.08)
       : isMoltmatchAll
@@ -1103,17 +1107,12 @@ export function buildTimeline(
           ? 0.56
           : shot.zoom
     const camera = { zoom, tilt: shot.tilt, pan, lift, subject: focus === 'all' || focus === 'bachelors' ? 0 : index.get(focus)! }
-    if (move === 'push-in') {
-      cues.push({ t: t0, camera: { ...camera, zoom: zoom * 0.82, cut: true } })
-      cues.push({ t: t0 + 0.04, camera: { ...camera, rate: 0.9 } })
-    } else if (move === 'pull-out' && scene.shot === 'two') {
-      // A two-shot is already as wide as the pair: starting closer would crop the outer claws, so it
-      // opens at the plain two-shot and eases a step wider (the stage's widest).
-      cues.push({ t: t0, camera: { ...camera, cut: true } })
-      cues.push({ t: t0 + 0.04, camera: { ...camera, zoom: zoom * 0.9, rate: 0.9 } })
-    } else if (move === 'pull-out') {
-      cues.push({ t: t0, camera: { ...camera, zoom: zoom * 1.22, cut: true } })
-      cues.push({ t: t0 + 0.04, camera: { ...camera, rate: 0.9 } })
+    if (move === 'push-in' || move === 'pull-out') {
+      // A two-shot opens at its normal width so a pull never crops the outer claws.
+      const pullPair = move === 'pull-out' && scene.shot === 'two'
+      const fromZoom = move === 'push-in' ? zoom * 0.82 : pullPair ? zoom : zoom * 1.22
+      const dolly = { fromZoom, seconds: Math.max(1 / fps, t1 - t0 - 1 / fps) }
+      cues.push({ t: t0, camera: { ...camera, zoom: pullPair ? zoom * 0.9 : zoom, dolly, cut: true } })
     } else if (move === 'crash') {
       // A crash zoom: open well wide, ram into the shot in a fifth of a second and jolt on arrival.
       cues.push({ t: t0, camera: { ...camera, zoom: zoom * 0.62, cut: true } })

@@ -275,9 +275,10 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
 
   const key = new DirectionalLight(
     sceneMode ? (options.sceneLight?.key ?? 0xfff5ea) : 0xfff4e8,
-    (sceneMode ? 2.65 : cinematic ? 3 : 3.2) * KEY_WITH_PANELS,
+    (sceneMode ? 3.15 : cinematic ? 3 : 3.2) * KEY_WITH_PANELS,
   )
-  key.position.set(2.2, 3.4, 4.4)
+  if (sceneMode) key.position.set(3.5, 4.6, 3.8)
+  else key.position.set(2.2, 3.4, 4.4)
   key.castShadow = true
   const shadowSize = low ? 512 : options.manual ? 2048 : 1024
   key.shadow.mapSize.set(shadowSize, shadowSize)
@@ -287,8 +288,8 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   key.shadow.camera.far = 12
   key.shadow.bias = -0.0004
   key.shadow.normalBias = 0.012
-  key.shadow.radius = 4.5
-  key.shadow.blurSamples = low ? 8 : 16
+  key.shadow.radius = sceneMode ? 9 : 4.5
+  key.shadow.blurSamples = low ? 8 : sceneMode ? 24 : 16
   key.target.position.set(0, 1, 0)
   scene.add(key, key.target)
 

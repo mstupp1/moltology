@@ -3,6 +3,7 @@ import path from 'node:path'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { createCanvas, loadImage } from '@napi-rs/canvas'
+import { ANIMATION_COLOR, ANIMATION_YUV, checkAnimationMaster, SCENE_ENCODE } from './character-animation/encode'
 import { captureComposite } from './composite-renderer'
 import { WordBoundaryEvent, chunkWordsIntoPhrases } from './tts-engine'
 import { loadCharacterImage, CharacterKey } from './character-overlay'
@@ -38,6 +39,8 @@ export function getColorGradingFilter(preset?: ColorGradingPreset | string): str
 
 export interface CompositeReelOptions {
   videoClips: string[] // Array of local video paths
+  /** Frame-counted 1080x1920 30fps scene clips from anim:create, including any animated outro. */
+  animationScenes?: boolean
   /** Per-scene on-screen durations (e.g. cut on narration beats). Must match videoClips; otherwise scenes split evenly. */
   clipDurations?: number[]
   voiceoverPath: string
@@ -439,6 +442,7 @@ export async function renderCtaOutroVideo(
     ctaBadge?: string
     ctaActionText?: string
     ctaTexture?: 'chitin' | 'hex' | 'alloy' | 'carbon' | 'basalt' | 'circuit' | 'none' | string
+    animationScenes?: boolean
     customImagePath?: string
   } = {}
 ): Promise<string> {
@@ -465,17 +469,10 @@ export async function renderCtaOutroVideo(
     '-i',
     'anullsrc=channel_layout=stereo:sample_rate=48000',
     '-vf',
-    'scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps=30,format=yuv420p,fade=t=in:st=0:d=0.25',
+    `scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps=30,${options.animationScenes ? 'format=rgb24,' + ANIMATION_YUV : 'format=yuv420p'},fade=t=in:st=0:d=0.25`,
     '-t',
     durationSeconds.toString(),
-    '-c:v',
-    'libx264',
-    '-c:a',
-    'aac',
-    '-b:a',
-    '192k',
-    '-pix_fmt',
-    'yuv420p',
+    ...(options.animationScenes ? [...SCENE_ENCODE, '-an'] : ['-c:v', 'libx264', '-c:a', 'aac', '-b:a', '192k', '-pix_fmt', 'yuv420p']),
     '-shortest',
     '-r',
     '30',
@@ -833,8 +830,12 @@ export async function compositeReel(options: CompositeReelOptions): Promise<Comp
   // 2. Normalize video clips to exact target duration with contextual color grading
   const normalizedClips: string[] = []
   const gradingOpt = options.colorGrading || 'auto'
+  // The animation renderer already scaled and timed every shot. Normalizing
+  // again softens fine details and can add frames of silence at each join.
+  const animation = Boolean(options.animationScenes && beatDurations && gradingOpt === 'none')
+  if (animation) normalizedClips.push(...options.videoClips)
 
-  for (let i = 0; i < options.videoClips.length; i++) {
+  for (let i = 0; !animation && i < options.videoClips.length; i++) {
     const normPath = path.join(tempDir, `norm-clip-${i}.mp4`)
     let clipPreset: string | undefined
 
@@ -856,8 +857,10 @@ export async function compositeReel(options: CompositeReelOptions): Promise<Comp
   // 3. Generate CTA Outro Video
   const ctaDuration = options.ctaDurationSeconds ?? 2.5
   if (ctaDuration > 0) {
-    const outroVideoPath = path.join(tempDir, 'cta-outro.mp4')
-    if (options.customOutroVideoPath && fs.existsSync(options.customOutroVideoPath)) {
+    let outroVideoPath = path.join(tempDir, 'cta-outro.mp4')
+    if (animation && options.customOutroVideoPath) {
+      outroVideoPath = options.customOutroVideoPath
+    } else if (options.customOutroVideoPath && fs.existsSync(options.customOutroVideoPath)) {
       console.log(`   • Normalizing animated CTA outro clip (${ctaDuration}s)...`)
       await normalizeVideoClip(options.customOutroVideoPath, outroVideoPath, ctaDuration, 'none', false)
     } else {
@@ -874,6 +877,7 @@ export async function compositeReel(options: CompositeReelOptions): Promise<Comp
           ctaActionText: options.ctaActionText,
           ctaTexture: options.ctaTexture,
           customImagePath: options.customOutroImagePath,
+          animationScenes: animation,
         }
       )
     }
@@ -895,10 +899,7 @@ export async function compositeReel(options: CompositeReelOptions): Promise<Comp
     '0',
     '-i',
     concatListPath,
-    '-c:v',
-    'libx264',
-    '-pix_fmt',
-    'yuv420p',
+    ...(animation ? ['-map', '0:v:0', '-c:v', 'copy'] : ['-c:v', 'libx264', '-pix_fmt', 'yuv420p']),
     baseVideoPath,
   ])
 
@@ -963,6 +964,11 @@ export async function compositeReel(options: CompositeReelOptions): Promise<Comp
   const videoWithOverlaysPath = path.join(tempDir, 'video-with-overlays.mp4')
   console.log(`   • Compositing brand watermark + kinetic captions onto video (streamlined 2-layer pipeline)...`)
 
+  const deliveryEncode = animation
+    ? ['-preset', 'medium', '-crf', '16', ...ANIMATION_COLOR]
+    : ['-preset', 'fast', '-crf', '22']
+  const overlayColor = animation ? 'scale=out_color_matrix=bt709:out_range=tv,format=yuva420p' : 'null'
+  const watermark = `[1:v]${overlayColor}[mark];[0:v][mark]overlay=0:0:enable='between(t,0,${totalSceneDuration})'`
   if (overlayEvents.length === 0) {
     await runFfmpeg([
       '-y',
@@ -973,17 +979,14 @@ export async function compositeReel(options: CompositeReelOptions): Promise<Comp
       '-i',
       watermarkPngPath,
       '-filter_complex',
-      `[0:v][1:v]overlay=0:0:enable='between(t,0,${totalSceneDuration})'[out]`,
+      `${watermark}[out]`,
       '-map',
       '[out]',
       '-t',
       totalVideoDuration.toString(),
       '-c:v',
       'libx264',
-      '-preset',
-      'fast',
-      '-crf',
-      '22',
+      ...deliveryEncode,
       '-pix_fmt',
       'yuv420p',
       '-r',
@@ -1040,17 +1043,14 @@ export async function compositeReel(options: CompositeReelOptions): Promise<Comp
       '-i',
       concatFilePath,
       '-filter_complex',
-      `[0:v][1:v]overlay=0:0:enable='between(t,0,${totalSceneDuration})'[v1];[v1][2:v]overlay=0:0:shortest=1:enable='${CAPTION_ENABLE_EXPRESSION}'[out]`,
+      `${watermark}[v1];[2:v]${overlayColor}[captions];[v1][captions]overlay=0:0:shortest=1:enable='${CAPTION_ENABLE_EXPRESSION}'[out]`,
       '-map',
       '[out]',
       '-t',
       totalVideoDuration.toString(),
       '-c:v',
       'libx264',
-      '-preset',
-      'fast',
-      '-crf',
-      '22',
+      ...deliveryEncode,
       '-pix_fmt',
       'yuv420p',
       '-r',
@@ -1149,6 +1149,7 @@ export async function compositeReel(options: CompositeReelOptions): Promise<Comp
     ])
   }
 
+  if (animation) checkAnimationMaster(finalOutputPath, Math.round((totalSceneDuration + ctaDuration) * 30))
   const stats = fs.statSync(finalOutputPath)
   const duration = await getMediaDuration(finalOutputPath)
 

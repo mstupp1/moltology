@@ -101,14 +101,17 @@ export const LIGHT_RECIPES: Record<StageLighting, LightRecipe> = {
     ],
   },
   scene: {
-    room: 0.24,
+    room: 0.17,
     sky: 0xe6f2f6,
     ground: 0x3b352d,
-    hemi: 0.36,
+    hemi: 0.3,
     lobes: [
-      { from: [-3.2, 1.8, 2.6], color: 0xdce8f4, intensity: 0.45, sharpness: 5 },
-      { from: [-2.6, 2.8, -2.4], color: 0xbce6f2, intensity: 1.8, sharpness: 10 },
-      { from: [3.0, 1.8, -1.8], color: 0xffe4c4, intensity: 0.9, sharpness: 8 },
+      // Cool window opposite the key, a narrow backlight and a warm hair light.
+      // Keep the sources behind the cast so the face retains a shadow side.
+      { from: [-3.2, 1.8, 2.6], color: 0xaacbff, intensity: 0.38, sharpness: 5 },
+      { from: [-2.8, 2.0, -3.2], color: 0x80e2ff, intensity: 4.8, sharpness: 18 },
+      { from: [2.4, 3.2, -2.8], color: 0xffbc78, intensity: 2.8, sharpness: 13 },
+      { from: [0.4, -2.6, 1.2], color: 0xffbea1, intensity: 0.24, sharpness: 4 },
     ],
   },
 }
@@ -169,7 +172,9 @@ export function bakedLightTexture(lighting: StageLighting, sceneLight?: SceneLig
     const sky = useCustom ? new Color(0xeef4f7).lerp(new Color(sceneLight!.sky), 0.65) : new Color(recipe.sky)
     const ground = useCustom ? new Color(0x3a3530).lerp(new Color(sceneLight!.ground), 0.7) : new Color(recipe.ground)
     const lobes = recipe.lobes.map((l, idx) => {
-      const baseColor = useCustom && idx === 1 ? new Color(l.color).lerp(new Color(sceneLight!.sky), 0.5) : new Color(l.color)
+      const baseColor = new Color(l.color)
+      if (useCustom && idx === 1) baseColor.lerp(new Color(sceneLight!.sky), 0.25)
+      if (useCustom && idx === 3) baseColor.lerp(new Color(sceneLight!.ground), 0.55)
       return {
         dir: new Vector3(...l.from).normalize(),
         // Peak radiance of a lobe whose total over the sphere is the light's intensity.

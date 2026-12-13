@@ -53,6 +53,24 @@ export interface RenderFramesOptions {
   onProgress?: (done: number, total: number, msPerFrame: number) => void
 }
 
+/** FFmpeg will happily upscale a preview or hold the last good frame across
+ * a missing sequence. Check PNG headers before reusing a cached render. */
+export function checkCachedFrames(dir: string, { width, height, frames }: Pick<AnimationTimeline, 'width' | 'height' | 'frames'>) {
+  const header = Buffer.alloc(24)
+  for (let i = 0; i < frames; i++) {
+    const file = path.join(dir, `${String(i).padStart(5, '0')}.png`)
+    const fail = () => new Error(`Expected a ${width}x${height} frame at ${file}. Render again without --reuse-frames.`)
+    if (!fs.existsSync(file)) throw fail()
+    const fd = fs.openSync(file, 'r')
+    try {
+      if (fs.readSync(fd, header) !== header.length || header.toString('ascii', 1, 4) !== 'PNG' ||
+          header.readUInt32BE(16) !== width || header.readUInt32BE(20) !== height) throw fail()
+    } finally {
+      fs.closeSync(fd)
+    }
+  }
+}
+
 async function launchChrome() {
   const { chromium } = await import('playwright-core')
   const software = process.platform === 'linux'

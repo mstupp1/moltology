@@ -43,9 +43,20 @@ export interface CameraCue {
   lift?: number
   /** How quickly the camera glides there (6 snappy, 1 a slow creep). */
   rate?: number
+  /** Ease from this framing to zoom over the shot. Another camera cue interrupts the move. */
+  dolly?: { fromZoom: number; seconds: number }
   cut?: boolean
   /** Cast index the shot is on; close shots aim at that member's head (default 0). */
   subject?: number
+}
+
+/** Interpolate distance, which is inversely proportional to zoom. Start and
+ * settle at rest, with the same travel time at any playback frame rate. */
+export function dollyZoom(camera: CameraCue, elapsed: number): number {
+  if (!camera.dolly || camera.dolly.seconds <= 0) return camera.zoom
+  const t = Math.max(0, Math.min(1, elapsed / camera.dolly.seconds))
+  const u = t * t * (3 - 2 * t)
+  return 1 / ((1 - u) / camera.dolly.fromZoom + u / camera.zoom)
 }
 
 export interface TimelineCue {
@@ -174,10 +185,14 @@ export function timelinePlayer(stage: TimelineStage, timeline: AnimationTimeline
         .filter((m): m is { character: NonNullable<typeof m.character>; x: number; z: number; mark: string | undefined } => Boolean(m.character))
     )
   }
+  let dolly: { start: number; camera: CameraCue } | null = null
   const apply = (cue: TimelineCue) => {
     const who = cue.who ?? 0
     const character = stage.member(who)
-    if (cue.camera) stage.setCamera(cue.camera)
+    if (cue.camera) {
+      dolly = cue.camera.dolly ? { start: cue.t, camera: cue.camera } : null
+      if (!dolly) stage.setCamera(cue.camera)
+    }
     if (cue.pose) character?.setPose(cue.pose, cue.snap)
     if (cue.face) character?.setFace(cue.face, cue.snap)
     if (cue.react) character?.react(cue.react.kind, cue.react.side)
@@ -195,6 +210,13 @@ export function timelinePlayer(stage: TimelineStage, timeline: AnimationTimeline
       if (at) walks[who] = { fromX: at.x, fromZ: at.z, toX: cue.walk.x, toZ: cue.walk.z ?? at.z, arc: cue.walk.arc ?? 0, start: cue.t, seconds: Math.max(0.2, cue.walk.seconds), sideways: Boolean(cue.walk.sideways) }
     }
   }
+  const moveCamera = (t: number) => {
+    if (!dolly) return
+    const { camera, start } = dolly
+    // The zoom already contains the easing. Bypass the stage's extra glide.
+    stage.setCamera({ ...camera, zoom: dollyZoom(camera, t - start), cut: true })
+    if (t - start >= camera.dolly!.seconds) dolly = null
+  }
   return {
     /** Resolves when the set's art has loaded; wait for it before the first frame. */
     ready: set?.ready ?? Promise.resolve(),
@@ -205,6 +227,7 @@ export function timelinePlayer(stage: TimelineStage, timeline: AnimationTimeline
         drawn++
         const t = drawn * dt
         while (next < cues.length && cues[next].t <= t + 1e-6) apply(cues[next++])
+        moveCamera(t)
         // Walks: move each walker along its path and tell its legs how fast it is going.
         walks.forEach((w, m) => {
           if (!w) return

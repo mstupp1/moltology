@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { dollyZoom } from '../../../src/lib/avatar3d/scripted'
 import { buildTimeline, castLook, castOf, estimateWords, groundingReport, lessonProblems, narrationOf, offStageX, reelDraftFrom, sceneWindows, talkFromWords, type Lesson } from './lesson'
 import { segmentsOf } from './voices'
 import { talkFromSamples } from './talk'
@@ -10,6 +11,31 @@ const dialogue: Lesson = JSON.parse(fs.readFileSync(path.resolve('content/animat
 const sketch: Lesson = JSON.parse(fs.readFileSync(path.resolve('content/animation/examples/walking-forward.json'), 'utf8'))
 
 describe('animated lessons', () => {
+  it('eases camera travel over the spoken line and keeps pull-out pairs in frame', () => {
+    const lesson: Lesson = {
+      ...dialogue,
+      scenes: dialogue.scenes.map((scene, i) => {
+        if (i === 1) return { ...scene, move: 'push-in' }
+        if (i === 2) return { ...scene, shot: 'two', move: 'pull-out' }
+        return scene
+      }),
+    }
+    const looks = Object.fromEntries(castOf(lesson).map((c) => [c.id, castLook(c.id)]))
+    const { timeline, windows } = buildTimeline(lesson, looks, estimateWords(narrationOf(lesson)), [[], []], {
+      width: 1080, height: 1920, fps: 30,
+    })
+    const [push, pull] = timeline.cues.flatMap((c) => c.camera?.dolly ? [c.camera] : [])
+    const duration = windows[1].end - windows[1].start - 1 / 30
+    expect(push.dolly?.seconds).toBeCloseTo(duration)
+    const start = dollyZoom(push, 0)
+    expect(start).toBeLessThan(push.zoom)
+    expect(dollyZoom(push, duration)).toBeCloseTo(push.zoom)
+    expect(dollyZoom(push, duration / 2)).toBeCloseTo(2 / (1 / start + 1 / push.zoom))
+    expect(dollyZoom(push, duration * 0.1) - start).toBeLessThan((push.zoom - start) * 0.05)
+    expect(dollyZoom(pull, 0)).toBeCloseTo(0.56)
+    expect(dollyZoom(pull, 100)).toBeLessThan(0.56)
+  })
+
   it('accepts the example lesson and resolves its host from the cast', () => {
     expect(lessonProblems(example)).toEqual([])
     const look = castLook(example.host)
@@ -529,7 +555,7 @@ describe('animated lessons', () => {
     })
     const camMonitor = timeline.cues.find((c) => c.t === windows[1].start && c.camera)!.camera!
     expect(camMonitor.cut).toBe(true)
-    expect(camMonitor.lift).toBeGreaterThan(0.9)
+    expect(camMonitor.lift).toBeGreaterThan(1.8)
     expect(camMonitor.zoom).toBe(0.56)
     const camAfter = timeline.cues.find((c) => c.t === windows[2].start && c.camera)!.camera!
     expect(camAfter.cut).toBe(true)

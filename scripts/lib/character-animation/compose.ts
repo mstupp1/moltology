@@ -9,6 +9,7 @@ import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { createCanvas, loadImage, type SKRSContext2D } from '@napi-rs/canvas'
 import type { WordBoundaryEvent } from '../tts-engine'
+import { ANIMATION_YUV, SCENE_ENCODE } from './encode'
 import type { ForumCard, ForumCardEntry } from './lesson'
 
 const execFileAsync = promisify(execFile)
@@ -856,7 +857,7 @@ function appendTimedOverlays(
 ) {
   overlays.forEach((ov, i) => {
     inputs.push('-loop', '1', '-framerate', String(fps), '-i', ov.png)
-    chain.push(`[v${i}][${firstOverlayInputIndex + i}:v]overlay=0:0:enable='between(t,${ov.from.toFixed(3)},${ov.to.toFixed(3)})'[v${i + 1}]`)
+    chain.push(`[v${i}][${firstOverlayInputIndex + i}:v]overlay=0:0:format=rgb:enable='between(t,${ov.from.toFixed(3)},${ov.to.toFixed(3)})'[v${i + 1}]`)
   })
 }
 
@@ -873,21 +874,14 @@ async function encodeSceneVideo(
     '-y',
     ...inputs,
     '-filter_complex',
-    chain.join(';'),
+    [...chain, `[${finalLabel}]${ANIMATION_YUV}[video]`].join(';'),
     '-map',
-    `[${finalLabel}]`,
+    '[video]',
     '-frames:v',
     String(count),
     '-r',
     String(fps),
-    '-c:v',
-    'libx264',
-    '-preset',
-    'medium',
-    '-crf',
-    '18',
-    '-pix_fmt',
-    'yuv420p',
+    ...SCENE_ENCODE,
     outPath,
   ])
   return outPath
@@ -918,7 +912,7 @@ export async function renderSceneClip(o: SceneClipOptions): Promise<string> {
   const inputs = ['-loop', '1', '-framerate', String(o.fps), '-i', o.backdrop, '-framerate', String(o.fps), '-start_number', String(o.start), '-i', path.join(o.framesDir, '%05d.png')]
   const overlays = o.overlays ?? []
   const fit = `scale=${OUT_W}:${OUT_H}:force_original_aspect_ratio=increase,crop=${OUT_W}:${OUT_H}`
-  const chain = [`[0:v]${fit},setsar=1[bg]`, `[1:v]scale=${OUT_W}:${OUT_H}:flags=lanczos,format=rgba[ch]`, `[bg][ch]overlay=0:0:format=auto[v0]`]
+  const chain = [`[0:v]${fit},setsar=1[bg]`, `[1:v]scale=${OUT_W}:${OUT_H}:flags=lanczos,format=rgba[ch]`, `[bg][ch]overlay=0:0:format=rgb[v0]`]
   appendTimedOverlays(inputs, chain, overlays, 2, o.fps)
   return encodeSceneVideo(inputs, chain, `v${overlays.length}`, o.fps, o.count, o.outPath)
 }
@@ -946,13 +940,13 @@ async function renderStudioMonitorClip(o: SharedMonitorVideoOptions): Promise<st
   const fadeOutStart = Math.max(0, sceneDur - 0.18)
   const chain: string[] = o.insetOnly
     ? [`[0:v]${fit},setsar=1[stage]`]
-    : [`[0:v]${fit},setsar=1[bg]`, `[1:v]scale=${OUT_W}:${OUT_H}:flags=lanczos,format=rgba[ch]`, `[bg][ch]overlay=0:0:format=auto[stage]`]
+    : [`[0:v]${fit},setsar=1[bg]`, `[1:v]scale=${OUT_W}:${OUT_H}:flags=lanczos,format=rgba[ch]`, `[bg][ch]overlay=0:0:format=rgb[stage]`]
   const padFilter = o.loop ? '' : `,tpad=stop_mode=clone:stop_duration=${o.padSeconds}`
   chain.push(
     `[2:v]scale=${OUT_W}:${OUT_H}:flags=lanczos,format=rgba[mon]`,
     `[3:v]setpts=PTS-STARTPTS,fps=${o.fps},scale=960:540:force_original_aspect_ratio=increase,crop=960:540,setsar=1${padFilter},format=rgba[clip]`,
-    `[mon][clip]overlay=60:304:format=auto:eof_action=repeat,fade=t=in:st=0:d=0.14:alpha=1,fade=t=out:st=${fadeOutStart.toFixed(3)}:d=0.18:alpha=1[monlayer]`,
-    `[stage][monlayer]overlay=0:0:format=auto[v0]`,
+    `[mon][clip]overlay=60:304:format=rgb:eof_action=repeat,fade=t=in:st=0:d=0.14:alpha=1,fade=t=out:st=${fadeOutStart.toFixed(3)}:d=0.18:alpha=1[monlayer]`,
+    `[stage][monlayer]overlay=0:0:format=rgb[v0]`,
   )
   appendTimedOverlays(inputs, chain, overlays, 4, o.fps)
   return encodeSceneVideo(inputs, chain, `v${overlays.length}`, o.fps, o.count, o.outPath)

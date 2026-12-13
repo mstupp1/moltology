@@ -6,15 +6,20 @@
  */
 import {
   BoxGeometry,
+  BufferAttribute,
   CanvasTexture,
   Color,
   CylinderGeometry,
+  CircleGeometry,
   Group,
+  InstancedMesh,
+  Matrix4,
   Mesh,
   MeshBasicMaterial,
   MeshPhysicalMaterial,
   MeshStandardMaterial,
   PlaneGeometry,
+  RingGeometry,
   SphereGeometry,
   SRGBColorSpace,
   TorusGeometry,
@@ -22,6 +27,7 @@ import {
   type Material,
   type Object3D,
 } from 'three'
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import type { DressMember } from './podcast-set'
 
 const NAVY = '#111930'
@@ -46,6 +52,67 @@ function rod(a: Vector3, b: Vector3, radius: number, material: Material): Mesh {
   mesh.position.copy(a).add(b).multiplyScalar(0.5)
   mesh.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), b.clone().sub(a).normalize())
   return shadowed(mesh)
+}
+
+/** The permanent soundstage behind the movable furniture. Leave it out when
+ * the director supplies a painted set. The folds and bulbs parallax on moves. */
+export function moltmatchTheatre(): Group {
+  const group = new Group()
+  group.name = 'moltmatch:theatre'
+  const folds = new PlaneGeometry(28, 14, 840, 20)
+  const p = folds.attributes.position
+  const wash = new BufferAttribute(new Float32Array(p.count * 3), 3)
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i)
+    const y = p.getY(i)
+    const phase = x * 9 + 0.35 * Math.sin(x * 3 + y * 0.35)
+    p.setZ(i, 0.12 * Math.cos(phase) + 0.026 * Math.sin(2 * phase) + 0.018 * x * x)
+    // Two pools of overhead light taper to indigo in the flies and at the hem.
+    const light = Math.exp(-0.32 * (Math.abs(x) - 2.6) ** 2 - 0.34 * (y + 4.2) ** 2)
+    wash.setXYZ(i, 0.12 + light, 0.22 + light, 0.48 + light * 0.52)
+  }
+  folds.setAttribute('color', wash)
+  folds.computeVertexNormals()
+  const velvet = new MeshPhysicalMaterial({
+    color: '#601433', vertexColors: true, roughness: 0.94, sheen: 0.36, sheenColor: '#693355', sheenRoughness: 0.68,
+  })
+  const curtain = new Mesh(folds, velvet)
+  curtain.position.set(0, 6.95, -4.5)
+  group.add(curtain)
+
+  const brass = mat('#e8ae58', 0.3, 0.72)
+  const enamel = mat('#142245', 0.33, 0.34)
+  const bulbs = new MeshStandardMaterial({ color: '#fff2ca', emissive: '#ffb85a', emissiveIntensity: 3 })
+  const radius = 3.72
+  const arch = new Group()
+  arch.position.set(0.18, 0, -3)
+  for (const offset of [-0.36, -0.15, 0, 0.15]) {
+    const rail = new Mesh(new TorusGeometry(radius + offset, offset === 0 ? 0.155 : 0.033, 16, 160, Math.PI), offset === 0 ? enamel : brass)
+    rail.position.z = offset === 0 ? 0 : 0.07
+    arch.add(rail)
+  }
+  const count = 49
+  const lights = new InstancedMesh(new SphereGeometry(0.055, 20, 12), bulbs, count)
+  for (let i = 0; i < count; i++) {
+    const angle = Math.PI * i / (count - 1)
+    lights.setMatrixAt(i, new Matrix4().makeTranslation(radius * Math.cos(angle), radius * Math.sin(angle), 0.16))
+  }
+  arch.add(lights)
+  group.add(arch)
+
+  const deck = new Mesh(new PlaneGeometry(30, 30), new MeshStandardMaterial({
+    color: '#18213c', roughness: 0.58, metalness: 0.24, envMapIntensity: 0.26,
+  }))
+  deck.rotation.x = -Math.PI / 2
+  deck.receiveShadow = true
+  group.add(deck)
+  for (const r of [4.05, 4.28, 4.38, 6.2]) {
+    const inlay = new Mesh(new RingGeometry(r, r + (r === 4.28 ? 0.055 : 0.025), 192), r === 4.28 ? bulbs : brass)
+    inlay.rotation.x = -Math.PI / 2
+    inlay.position.set(-0.68, 0.001, -0.3)
+    group.add(inlay)
+  }
+  return group
 }
 
 function mouthAnchor(member: DressMember): Vector3 {
@@ -332,11 +399,11 @@ function buildPodium(
   group.add(shadowed(plinth))
 
   const shaftH = Math.max(0.45, podiumY - 0.1)
-  const shaft = new Mesh(new BoxGeometry(width - 0.08, shaftH, depth - 0.06), bodyMat)
+  const shaft = new Mesh(new RoundedBoxGeometry(width - 0.08, shaftH, depth - 0.06, 4, 0.055), bodyMat)
   shaft.position.set(x, 0.06 + shaftH / 2, frontZ)
   group.add(shadowed(shaft))
 
-  const topDeck = new Mesh(new BoxGeometry(width + 0.06, 0.06, depth + 0.08), trimMat)
+  const topDeck = new Mesh(new RoundedBoxGeometry(width + 0.06, 0.06, depth + 0.08, 3, 0.022), trimMat)
   topDeck.position.set(x, podiumY - 0.01, frontZ)
   group.add(shadowed(topDeck))
 
@@ -352,9 +419,17 @@ function buildPodium(
   const badgeMat = badgeTex
     ? new MeshBasicMaterial({ map: badgeTex, toneMapped: false })
     : new MeshStandardMaterial({ color: accent, emissive: new Color(accent), emissiveIntensity: 0.5 })
-  const badge = new Mesh(new PlaneGeometry(0.44, 0.44), badgeMat)
+  const badge = new Mesh(new CircleGeometry(0.208, 64), badgeMat)
   badge.position.set(x, Math.max(0.36, podiumY - 0.34), frontZ + (depth - 0.06) / 2 + 0.012)
   group.add(badge)
+  const bezel = new Mesh(new TorusGeometry(0.207, 0.014, 12, 64), brass)
+  bezel.position.copy(badge.position)
+  group.add(shadowed(bezel))
+  for (const side of [-1, 1]) {
+    const fluting = new Mesh(new RoundedBoxGeometry(0.024, shaftH, 0.026, 2, 0.009), brass)
+    fluting.position.set(x + side * 0.308, shaft.position.y, frontZ + 0.19)
+    group.add(shadowed(fluting))
+  }
 
   // Glossy red buzzer dome on top right corner of podium
   const buzzerBase = new Mesh(new CylinderGeometry(0.085, 0.095, 0.025, 18), brass)
@@ -369,8 +444,8 @@ function buildPodium(
 
   // Gooseneck mic angled cleanly toward the bachelor's mouth
   const base = new Vector3(x - 0.24, podiumY + 0.02, frontZ - 0.04)
-  const elbow = new Vector3(x - 0.18, Math.max(podiumY + 0.18, worldMouth.y - 0.14), frontZ - 0.14)
-  const tip = new Vector3(x - 0.08, Math.max(podiumY + 0.2, worldMouth.y - 0.1), worldMouth.z + 0.22)
+  const elbow = new Vector3(x - 0.24, Math.max(podiumY + 0.1, worldMouth.y - 0.22), frontZ - 0.14)
+  const tip = new Vector3(x - 0.19, Math.max(podiumY + 0.14, worldMouth.y - 0.18), worldMouth.z + 0.22)
   group.add(rod(base, elbow, 0.014, chrome))
   group.add(rod(elbow, tip, 0.012, brass))
   const micHead = new Mesh(new SphereGeometry(0.042, 12, 10), mat('#151820', 0.85, 0.15))
@@ -387,7 +462,7 @@ function buildMarquee(): Group {
   const signW = 3.85
   const signH = 0.92
   const x = 0.18
-  const y = 2.95
+  const y = 3.38
   const z = -1.25
 
   const cabinet = new Mesh(new BoxGeometry(signW + 0.18, signH + 0.16, 0.16), mat(NAVY, 0.4, 0.4))
@@ -409,10 +484,10 @@ function buildMarquee(): Group {
   face.rotation.x = 0.06
   group.add(face)
 
-  // Slender overhead rigging rods up out of frame
+  // Carry the sign back to the arch instead of ending the wires in mid-air.
   const rigMat = mat(DARK_METAL, 0.4, 0.75)
   for (const dx of [-signW * 0.38, signW * 0.38]) {
-    group.add(rod(new Vector3(x + dx, y + signH / 2, z), new Vector3(x + dx, y + 2.4, z), 0.025, rigMat))
+    group.add(rod(new Vector3(x + dx, y, z), new Vector3(x + dx, y, -3), 0.04, rigMat))
   }
   return group
 }
