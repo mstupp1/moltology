@@ -104,29 +104,52 @@ export function createBrandEmblemGeometry(): THREE.ExtrudeGeometry {
     curveSegments: 10,
   })
   geo.translate(0, 0, -extrudeDepth / 2)
-  // The central flame warms toward its crown. Reverse the reflection on both
-  // wings, so the tips stay distinct even at the 56px sign-in size. Project
-  // across the whole face to avoid bands along the cap triangulation.
+  // Project the entire mark onto the same square. Both faces and all three
+  // contours see the same flowing colour, independent of cap triangulation.
   const { position, uv } = geo.attributes
   for (const group of geo.groups) {
     if (group.materialIndex !== 0) continue
-    const centre = group.start === 0
     for (let i = group.start; i < group.start + group.count; i++) {
-      const y = position.getY(i)
-      const x = position.getX(i)
-      const t = centre ? 0.51 + (y - 0.32 * x) / 100 : 0.31 - (y + 0.16 * x) / 76
-      uv.setXY(i, t, 0.5)
+      uv.setXY(i, position.getX(i) / 100 + 0.5, position.getY(i) / 100 + 0.5)
     }
   }
   return geo
 }
 
-/** Enamel under neutral studio reflections. The live mark and both baked
- * animations use the same small colour ramp and polished edge material. */
+// A fold of violet light runs through the coral enamel below a gold crest.
+// Bend the colour field once in texture space, keeping the live shader and
+// the motion bake to one bilinear lookup, even on very long cap triangles.
+const ENAMEL_SIZE = 96
+function auroraEnamel() {
+  const stops = [
+    0x9c0e45, 0xf02135, 0xff8039, 0xff3039, 0xd00e63, 0x7621b5, 0xae6bff,
+    0xfa3190, 0xfa1939, 0xff4628, 0xff8a30, 0xffda75, 0xff7931, 0xec1d31,
+  ]
+  const pixels = new Uint8Array(ENAMEL_SIZE * ENAMEL_SIZE * 4)
+  let i = 0
+  for (let row = 0; row < ENAMEL_SIZE; row++) {
+    const y = (row + 0.5) / ENAMEL_SIZE
+    for (let col = 0; col < ENAMEL_SIZE; col++) {
+      const x = (col + 0.5) / ENAMEL_SIZE
+      const fold = 0.15 * Math.sin(6 * x + 2.8 * y - 2.3) + 0.062 * Math.sin(12 * x - 4 * y + 0.8)
+      const t = Math.min(stops.length - 1, Math.max(0, 1.45 + 11 * (y + 0.62 * (x - 0.5) + fold)))
+      const a = stops[Math.floor(t)]
+      const b = stops[Math.ceil(t)]
+      const f = t - Math.floor(t)
+      for (let shift = 16; shift >= 0; shift -= 8) {
+        pixels[i++] = Math.round(((a >> shift) & 255) * (1 - f) + ((b >> shift) & 255) * f)
+      }
+      pixels[i++] = 255
+    }
+  }
+  return pixels
+}
+
+let enamelPixels: Uint8Array | undefined
+
 export function emblemMaterials() {
-  const stops = [0x760e37, 0xa50c39, 0xda1336, 0xf62e29, 0xff4930, 0xff712e, 0xffae47, 0xffdc86]
-  const pixels = new Uint8Array(stops.flatMap((c) => [c >> 16, (c >> 8) & 255, c & 255, 255]))
-  const enamel = new THREE.DataTexture(pixels, stops.length, 1)
+  enamelPixels ??= auroraEnamel()
+  const enamel = new THREE.DataTexture(enamelPixels, ENAMEL_SIZE, ENAMEL_SIZE)
   enamel.colorSpace = THREE.SRGBColorSpace
   enamel.minFilter = enamel.magFilter = THREE.LinearFilter
   enamel.needsUpdate = true
@@ -141,7 +164,7 @@ function canUseWebGL(): boolean {
 
 /**
  * Interactive Three.js 3D Synaptic Path emblem extruded directly from `brand-geometry.json`.
- * Features graduated coral enamel and polished bevels, shaded from baked matcaps,
+ * Features aurora enamel and polished bevels, shaded from baked matcaps,
  * gentle orbital motion, and pointer-responsive tilt, with automatic 2D vector fallback.
  */
 export function BrandIcon3D({
@@ -202,11 +225,7 @@ export function BrandIcon3D({
       const emblemMesh = new THREE.Mesh(emblemGeo, [capMaterial, bevelMaterial])
       scene.add(emblemMesh)
 
-      const reduceMotion =
-        typeof window.matchMedia === 'function' &&
-        window.matchMedia('(prefers-reduced-motion: reduce)').matches
-
-      const shouldAnimate = animate && !reduceMotion
+      const motion = window.matchMedia?.('(prefers-reduced-motion: reduce)')
 
       // Initial angled 3D pose so extruded walls & bevels are immediately visible
       emblemMesh.rotation.set(initialRotateX, initialRotateY, 0)
@@ -215,22 +234,30 @@ export function BrandIcon3D({
       let onScreen = true
       let loaded = false
       let tick: ((now: number) => void) | null = null
-      const resume = () => {
-        if (!tick || frameId || !loaded || !onScreen || document.hidden) return
+      const syncAnimation = () => {
+        if (!tick || !loaded) return
+        if (!onScreen || document.hidden || motion?.matches) {
+          if (frameId) window.cancelAnimationFrame(frameId)
+          frameId = 0
+          return
+        }
+        if (frameId) return
         frameId = window.requestAnimationFrame(tick)
       }
       const observer =
         typeof IntersectionObserver === 'function'
           ? new IntersectionObserver(([entry]) => {
               onScreen = entry?.isIntersecting ?? true
-              resume()
+              syncAnimation()
             })
           : null
       observer?.observe(canvas)
-      document.addEventListener('visibilitychange', resume)
+      document.addEventListener('visibilitychange', syncAnimation)
+      motion?.addEventListener('change', syncAnimation)
       stopWatching = () => {
+        motion?.removeEventListener('change', syncAnimation)
         observer?.disconnect()
-        document.removeEventListener('visibilitychange', resume)
+        document.removeEventListener('visibilitychange', syncAnimation)
       }
 
       const loader = new THREE.TextureLoader()
@@ -259,13 +286,13 @@ export function BrandIcon3D({
           loaded = true
           renderer.render(scene, camera)
           setWebglReady(true)
-          resume()
+          syncAnimation()
         })
         .catch(() => {
           // Keeps the flat vector emblem.
         })
 
-      if (shouldAnimate) {
+      if (animate) {
         const startTime = performance.now()
         let currentPointerX = 0
         let currentPointerY = 0
@@ -284,7 +311,7 @@ export function BrandIcon3D({
 
           renderer?.render(scene, camera)
           frameId = 0
-          resume()
+          syncAnimation()
         }
       }
     } catch {

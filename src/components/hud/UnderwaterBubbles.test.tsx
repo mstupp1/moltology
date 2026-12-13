@@ -4,6 +4,7 @@ import { render, screen } from '@testing-library/react'
 import {
   BUBBLE_VENTS,
   UnderwaterBubbles,
+  bubbleKeyframes,
   mapScenePoint,
   pickBubbleCount,
   planBubbleRise,
@@ -80,6 +81,29 @@ describe('planBubbleRise', () => {
     expect(fromVent / 400).toBeLessThan(0.8)
   })
 
+  it('moves cropped vent streams into visible water without crowding the sub', () => {
+    const random = seeded(11)
+    for (const [width, height] of [[390, 844], [320, 640], [1500, 370]]) {
+      const plans = Array.from({ length: 200 }, () => planBubbleRise(width, height, random))
+      expect(plans.every(({ x, y }) => x >= 0 && x <= width && y > 0 && y <= height + 30)).toBe(true)
+      expect(plans.filter(({ x }) => Math.abs(x / width - 0.5) > 0.2).length).toBeGreaterThan(60)
+    }
+  })
+
+  it('samples a bounded, fading path even on a short landscape viewport', () => {
+    for (const height of [240, 844, 2160]) {
+      const plan = planBubbleRise(844, height, seeded(3))
+      const frames = bubbleKeyframes(plan, 0.5)
+      expect(frames.length).toBeLessThanOrEqual(49)
+      expect(frames[0].opacity).toBe(0)
+      expect(frames.at(-1)?.opacity).toBe(0)
+      expect(frames.some((f) => f.opacity === plan.opacity)).toBe(true)
+      const paths = frames.map((f) => String(f.transform).match(/translate3d\(([-.\d]+)px,([-.\d]+)px/)!)
+      expect(new Set(paths.map((p) => p[1])).size).toBeGreaterThan(5)
+      expect(paths.slice(1).every((p, i) => Number(p[2]) < Number(paths[i][2]))).toBe(true)
+    }
+  })
+
   it('uses the soft sprite for far bubbles and beads for tiny ones', () => {
     const random = seeded(3)
     const sprites = new Set<string>()
@@ -125,12 +149,13 @@ describe('UnderwaterBubbles', () => {
     vi.restoreAllMocks()
   })
 
-  it('renders one image per bubble, each with a rise and a sway', () => {
+  it('combines rise and sway on one image and one animation per bubble', () => {
     render(<UnderwaterBubbles bubbleCount={12} className="custom-bubble-class" />)
     const layer = screen.getByTestId('underwater-bubbles')
     expect(layer).toHaveClass('custom-bubble-class')
     expect(layer.querySelectorAll('img')).toHaveLength(12)
-    expect(animations).toHaveLength(24)
+    expect(layer.querySelectorAll('*')).toHaveLength(12)
+    expect(animations).toHaveLength(12)
   })
 
   it('starts a new rise when a bubble reaches the surface', () => {
@@ -138,7 +163,7 @@ describe('UnderwaterBubbles', () => {
     const firstRise = animations[0]
     firstRise.onfinish?.()
     expect(firstRise.cancel).toHaveBeenCalled()
-    expect(animations).toHaveLength(6)
+    expect(animations).toHaveLength(3)
   })
 
   it('pauses every animation while covered and plays them again after', () => {
@@ -153,9 +178,25 @@ describe('UnderwaterBubbles', () => {
     stubReducedMotion(true)
     render(<UnderwaterBubbles bubbleCount={5} />)
     expect(animations).toHaveLength(0)
-    const wraps = screen.getByTestId('underwater-bubbles').querySelectorAll<HTMLElement>('.scene-bubble')
-    expect(wraps).toHaveLength(5)
-    expect(Number(wraps[0].style.opacity)).toBeGreaterThan(0)
+    const bubbles = screen.getByTestId('underwater-bubbles').querySelectorAll<HTMLElement>('.scene-bubble')
+    expect(bubbles).toHaveLength(5)
+    expect(Number(bubbles[0].style.opacity)).toBeGreaterThan(0)
+  })
+
+  it('cancels active rises immediately when the motion preference changes', () => {
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
+    vi.stubGlobal('matchMedia', () => motion)
+    const { unmount } = render(<UnderwaterBubbles bubbleCount={2} />)
+    const change = vi.mocked(motion.addEventListener).mock.calls[0][1] as () => void
+    Object.assign(motion, { matches: true })
+    change()
+    expect(animations).toHaveLength(2)
+    expect(animations.every((a) => a.cancel.mock.calls.length === 1 && a.onfinish === null)).toBe(true)
+    Object.assign(motion, { matches: false })
+    change()
+    expect(animations).toHaveLength(4)
+    unmount()
+    expect(motion.removeEventListener).toHaveBeenCalledWith('change', change)
   })
 
   it('renders nothing when disabled', () => {

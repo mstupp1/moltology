@@ -272,58 +272,53 @@ function legArmour(kit: Kit, wear: Wearable): void {
   const { radius: r, thigh, shin, ankle, footLength } = wear.leg
   const { motif, construction: n } = kit.visual
   for (const { tag } of SIDES) {
-    // Greave down the shin, a little prouder in front.
-    kit.puff(`shin${tag}`, 'plate', (p, _w, nm) => (0.018 + 0.008 * Math.max(nm.z, 0)) * within(p.y, -shin * 0.86, -shin * 0.14, 0.03))
-    kit.puff(`shin${tag}`, 'trim', (p, _w, nm) => 0.03 * Math.min(above(p.y, -r * 0.95, r * 0.3), above(nm.z, -0.15, 0.35)))
+    // A flared knee and rolled ankle surround a tapered greave. The rails and
+    // the illuminated inlays follow the same profile, including on small stills.
+    const bone = `shin${tag}`
+    const radius = (t: number) => r * (1.48 - 0.42 * (t - 0.25))
+    const sleeve = (tone: Tone, profile: [number, number][]) => {
+      const rings = profile.map(([t, offset]) => new Vector2(radius(t) + offset * r, -t * shin))
+      kit.add(bone, tone, new LatheGeometry(rings, 20, Math.PI))
+    }
+    sleeve('plate', [[0.89, -0.22], [0.86, 0.12], [0.78, 0.12], [0.72, 0], [0.26, 0], [0.21, -0.05], [0.2, -0.46]])
+    sleeve('trim', [[0.27, -0.12], [0.24, 0.08], [0.2, 0.1], [0.17, 0.03], [0.17, -0.64]])
+    sleeve('trim', [[0.84, 0.08], [0.83, 0.18], [0.78, 0.18], [0.77, 0.08]])
+    const around = (angle: number, t: number) => v(Math.sin(angle) * radius(t), -shin * t, Math.cos(angle) * radius(t))
+    for (const side of [-1, 1]) {
+      const angle = side * 1.06
+      const axis = v(Math.sin(angle), 0, Math.cos(angle))
+      kit.add(bone, 'trim', stud(around(angle, 0.29), axis, r * 0.31, r * 0.31, r * 0.16))
+      if (motif === 'rib') {
+        kit.add(bone, 'trim', tube([around(angle, 0.29), around(angle * 0.89, 0.51), around(angle * 0.68, 0.76)], r * 0.1, 10))
+      }
+      if (motif === 'vent') {
+        for (const a of [1.35, 1.68, 2.01]) {
+          kit.add(bone, 'accent', tube([around(side * a, 0.38), around(side * (a + 0.14), 0.57)], r * 0.09, 6))
+        }
+      }
+    }
+    const rows = n > 2 ? 3 : 2
+    for (let i = 0; i < rows; i++) {
+      const t = 0.4 + i * 0.125
+      const chevron = [-0.69, -0.34, 0, 0.34, 0.69].map((a) => around(a, t + 0.04 - 0.14 * Math.abs(a)))
+      kit.add(bone, 'accent', tube(chevron, r * 0.104, 12))
+    }
     // The toe domes rise almost to the ankle. Follow their tops and turn the plate up
     // over the instep, leaving the underside flat and the ankle free to roll.
     kit.puff(`foot${tag}`, 'plate', (p, _w, nm) => 0.016 * Math.min(below(p.y, ankle * 0.24, ankle * 0.28), above(nm.y, -0.45, 0.3)))
     if (n > 2) kit.puff(`foot${tag}`, 'trim', (p, _w, nm) => 0.024 * Math.min(above(p.z, footLength * 0.42, 0.04), above(nm.y, -0.45, 0.3)))
     if (n > 0) kit.puff(`thigh${tag}`, 'plate', (p, _w, nm) => 0.018 * Math.min(within(p.y, -thigh * 0.8, -thigh * 0.22, 0.03), above(nm.z, -0.35, 0.3)))
-
-    const around = (a: number, y: number) => {
-      const radius = r * (1.12 - 0.2 * smooth(0.28, 0.68, -y / shin)) + 0.018 + 0.008 * Math.max(0, Math.cos(a))
-      return v(Math.sin(a) * radius, y, Math.cos(a) * radius)
-    }
-    for (let i = 0; i < (n > 2 ? 3 : 2); i++) {
-      const y = -shin * (0.34 + i * 0.13)
-      kit.add(`shin${tag}`, 'accent', tube([around(-0.62, y + 0.022), around(-0.3, y + 0.004), around(0, y - 0.012), around(0.3, y + 0.004), around(0.62, y + 0.022)], 0.006, 16))
-    }
-    if (motif === 'rib') {
-      for (const t of [0.22, 0.8]) {
-        const ring = new TorusGeometry(r * 1.05 + 0.02, 0.009, 8, 24)
-        ring.rotateX(Math.PI / 2)
-        ring.translate(0, -shin * t, 0)
-        kit.add(`shin${tag}`, 'trim', ring)
-      }
-    }
-    if (motif === 'vent') {
-      for (const a of [1.25, 1.55, 1.85]) kit.add(`shin${tag}`, 'accent', tube([around(a, -shin * 0.36), around(a + 0.08, -shin * 0.5)], 0.006, 6))
-      for (const a of [-1.25, -1.55, -1.85]) kit.add(`shin${tag}`, 'accent', tube([around(a, -shin * 0.36), around(a - 0.08, -shin * 0.5)], 0.006, 6))
-    }
   }
 }
 
 function clawGear(kit: Kit, wear: Wearable, tag: 'L' | 'R'): void {
   const { motif, construction: n } = kit.visual
-  const { clawSize: S, claw: style, fore, radius: r } = wear.arm
+  const { clawSize: S, claw: style, fore } = wear.arm
   const bone = `claw${tag}`
   if (motif === 'hammer') return hammer(kit, wear, tag)
   if (motif === 'tape') return taped(kit, wear, tag)
   const soft = motif === 'mitten'
   const lift = motif === 'crusher' ? 0.034 : motif === 'slim' ? 0.016 : 0.022
-  const cover = soft ? 2 : motif === 'slim' ? 0.62 : 0.52
-  kit.puff(bone, soft ? 'cloth' : 'plate', (p) => lift * above(p.y, -cover * S, 0.06 * S))
-  if (soft || n > 0) kit.puff(`thumb${tag}`, soft ? 'cloth' : 'plate', (p) => lift * 0.9 * (soft ? 1 : above(p.y, -0.3 * S * style.reach, 0.05 * S)))
-  // Cuff where the gauntlet meets the forearm.
-  kit.puff(`forearm${tag}`, 'trim', (p) => 0.02 * below(p.y, -fore * 0.76, 0.02))
-  if (soft) {
-    const cuff = new TorusGeometry(r * 1.5, r * 0.42, 10, 24)
-    cuff.rotateX(Math.PI / 2)
-    cuff.translate(0, -0.03 * S, 0)
-    kit.add(bone, 'trim', cuff)
-    return
-  }
   // Use the same palm, mirror and scale as the rig. Centring studs on an estimated
   // bounding box left the inner pair floating clear of the wrist on small claws.
   const mount = (s: number, angle: number) => {
@@ -335,18 +330,63 @@ function clawGear(kit: Kit, wear: Wearable, tag: 'L' | 'R'): void {
     }
     return { at: at.addScaledVector(normal, lift), normal }
   }
+  // Gloves cover both fingers completely. The cuff and embroidery are soft
+  // trim, and the thumb still opens on its own hinge.
+  if (soft) {
+    kit.cover(bone, 'cloth', lift)
+    kit.cover(`thumb${tag}`, 'cloth', lift * 0.9)
+    const cuff = new LatheGeometry([
+      new Vector2(0.14, -0.096), new Vector2(0.225, -0.096), new Vector2(0.24, -0.075),
+      new Vector2(0.23, -0.048), new Vector2(0.21, 0.028), new Vector2(0.21, 0.048),
+      new Vector2(0.19, 0.066), new Vector2(0.12, 0.066), new Vector2(0.1, 0),
+    ], 48)
+    const pos = cuff.attributes.position
+    for (let i = 0; i < pos.count; i++) {
+      const rib = 1 + 0.045 * Math.cos(16 * Math.atan2(pos.getX(i), pos.getZ(i)))
+      pos.setXYZ(i, pos.getX(i) * rib, pos.getY(i), pos.getZ(i) * rib)
+    }
+    cuff.computeVertexNormals()
+    // The palm slopes out from the wrist. Tip the turnback with it and
+    // flare the lower lip so the knuckles cannot poke through the knit.
+    const width = 0.25 + 0.7 * style.bulk
+    kit.add(bone, 'soft', cuff.scale(S * width, S, S).rotateZ(tag === 'L' ? 0.34 : -0.34))
+    for (const face of [1, -1]) {
+      const at = (s: number, offset: number) => mount(s, face * (Math.PI / 2 + offset)).at
+      // Three raised darts on a leather glove. Mittens get a woven diamond.
+      if (n > 0) {
+        for (const a of [-0.34, 0, 0.34]) {
+          kit.add(bone, 'soft', tube([at(0.23, a), at(0.33, a), at(0.46, a * 1.2)], S * 0.012, 9))
+        }
+      } else {
+        const diamond = [at(0.25, 0), at(0.35, 0.38), at(0.45, 0), at(0.35, -0.38)]
+        kit.add(bone, 'soft', new TubeGeometry(new CatmullRomCurve3(diamond, true, 'catmullrom', 0.14), 16, S * 0.017, 6, true))
+        const centre = mount(0.35, face * Math.PI / 2)
+        kit.add(bone, 'soft', stud(centre.at, centre.normal, S * 0.035))
+      }
+    }
+    return
+  }
+  const cover = motif === 'slim' ? 0.62 : 0.52
+  kit.puff(bone, 'plate', (p) => lift * above(p.y, -cover * S, 0.06 * S))
+  if (n > 0) kit.puff(`thumb${tag}`, 'plate', (p) => lift * 0.9 * above(p.y, -0.3 * S * style.reach, 0.05 * S))
+  // Cuff where the gauntlet meets the forearm.
+  kit.puff(`forearm${tag}`, 'trim', (p) => 0.02 * below(p.y, -fore * 0.76, 0.02))
   for (const face of [1, -1]) {
     const theta = face * Math.PI / 2
-    const size = (0.057 + n * 0.003) * S
+    const size = (0.073 + n * 0.003) * S
     inset(kit, bone, mount(0.34, theta), size, size * 1.32, false)
     for (const offset of [-0.58, 0.58]) {
       const { at, normal } = mount(0.21, theta + offset)
       kit.add(bone, 'trim', stud(at, normal, 0.022 * S))
     }
+    // A shorter return on the thumb side leaves room for the hinge.
+    const returnRail = [0.21, 0.29, 0.36, 0.43].map((s, i) =>
+      mount(s, theta - face * [0.58, 0.74, 0.68, 0.4][i]).at)
+    kit.add(bone, 'trim', tube(returnRail, S * 0.018, 10))
     // Swept rails frame the inset and turn around the outside knuckle.
     const rail = [0.21, 0.29, 0.36, 0.43, 0.48].map((s, i) =>
       mount(s, theta + face * [0.58, 0.72, 0.74, 0.62, 0.33][i]).at)
-    kit.add(bone, motif === 'slim' ? 'accent' : 'trim', tube(rail, S * (0.013 + n * 0.002), 15))
+    kit.add(bone, motif === 'slim' ? 'accent' : 'trim', tube(rail, S * (0.021 + n * 0.002), 13))
   }
   if (motif === 'crusher') {
     for (const s of [0.24, 0.34, 0.44]) {

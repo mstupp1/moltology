@@ -4,6 +4,7 @@
  * one hidden stage draws each picture once and hands back an image. Results are kept, so the same
  * picture is never drawn twice.
  */
+import { getEquipmentVisual } from '../avatar/equipment'
 import type { Avatar3DLook } from './look'
 import { withLoftDetail } from './loft'
 import { createStage, type Stage } from './stage'
@@ -112,7 +113,13 @@ export function renderStill(look: Avatar3DLook, px: number, shot: StillShot = 'p
   withLoftDetail(detail, () => stage.setLook(shown(look, shot), entry.detail !== detail))
   entry.detail = detail
   const slot = shot.startsWith('gear:') ? shot.slice(5) : null
-  const view = slot ? ICON_VIEW[slot] : undefined
+  // Show the broad decorated face of a gauntlet. Held items still need
+  // the side view and extra room above the grip.
+  let view = slot ? ICON_VIEW[slot] : undefined
+  if (slot === 'claws-1' || slot === 'claws-2') {
+    const piece = getEquipmentVisual(look.equipment?.[slot]?.visualKey ?? '')
+    if (piece?.shape === 'gauntlet') view = { yaw: slot === 'claws-1' ? 0.22 : -0.22, zoom: 1.02 }
+  }
   stage.focus(slot, view?.zoom)
   const close = slot ? stage.character()?.focusOf(slot) : null
   stage.setYaw(close ? (view?.yaw ?? close.yaw) : 0)

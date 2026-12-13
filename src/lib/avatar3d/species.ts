@@ -487,8 +487,12 @@ interface ArmLayout {
 function addArms(rig: Rig, look: Avatar3DLook, a: ArmLayout): Wearable['arm'] {
   const style = CLAW_STYLES[look.claws]
   const size = a.clawSize * look.armScale
-  const parts = claw(style)
+  const mitten = (slot: 'claws-1' | 'claws-2') => getEquipmentVisual(look.equipment?.[slot]?.visualKey ?? '')?.motif === 'mitten'
+  const left = mitten('claws-1')
+  const right = mitten('claws-2')
+  const pair = claw(style, left && right)
   for (const { s, tag } of SIDES) {
+    const parts = (tag === 'L' ? left : right) ? pair.smooth : pair
     const shoulder = sided(a.shoulder, s)
     const elbow = sided(a.elbow, s)
     const wrist = sided(a.wrist, s)
@@ -511,13 +515,13 @@ function addArms(rig: Rig, look: Avatar3DLook, a: ArmLayout): Wearable['arm'] {
     rig.add(`claw${tag}`, 'shell', merge([jointBall(r * 0.9), fit(parts.palm)]))
     addSleeve(rig, `forearm${tag}`, `claw${tag}`, r * 1.02)
     const local = (p: Vector3) => v(flip ? -p.x : p.x, p.y, p.z).multiplyScalar(size)
-    const hinge = local(parts.hinge).applyQuaternion(clawQ).add(wrist)
+    const hinge = local(pair.hinge).applyQuaternion(clawQ).add(wrist)
     rig.addBone(`thumb${tag}`, `claw${tag}`, hinge, { quaternion: clawQ })
     rig.add(`thumb${tag}`, 'shell', fit(parts.finger))
-    rig.addSocket(`claw${tag}`, `claw${tag}`, local(parts.grip).applyQuaternion(clawQ).add(wrist), size * 0.2, clawQ)
+    rig.addSocket(`claw${tag}`, `claw${tag}`, local(pair.grip).applyQuaternion(clawQ).add(wrist), size * 0.2, clawQ)
     rig.addSocket(`wrist${tag}`, `forearm${tag}`, wrist, r * 1.2, aimQuaternion(wrist.clone().sub(elbow)))
   }
-  return { radius: a.radius, upper: a.shoulder.distanceTo(a.elbow), fore: a.elbow.distanceTo(a.wrist), clawSize: size, claw: style, palm: parts.palmSurface }
+  return { radius: a.radius, upper: a.shoulder.distanceTo(a.elbow), fore: a.elbow.distanceTo(a.wrist), clawSize: size, claw: style, palm: pair.palmSurface }
 }
 
 interface LegLayout {

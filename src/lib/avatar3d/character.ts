@@ -6,6 +6,7 @@
 import { Box3, BufferAttribute, Mesh, Quaternion, SkinnedMesh, Vector3, Vector4, type Group, type Material, type Object3D, type WebGLRenderer } from 'three'
 import type { AvatarPose, AvatarTemperament } from '../avatar/traits'
 import { equipAll } from './equipment'
+import { getEquipmentVisual } from '../avatar/equipment'
 import { shapeKey, type Avatar3DLook } from './look'
 import { loftDetail } from './loft'
 import { bakeOcclusion, prepareBake, type BakeOptions } from './bake'
@@ -410,6 +411,7 @@ export function buildCharacter(look: Avatar3DLook): Character3D {
   }
 
   const gear = equipAll(rig, look.equipment, look.accessory)
+  const hat = look.equipment?.head ? getEquipmentVisual(look.equipment.head.visualKey)?.hat : look.accessory
   const stature = applyStature(rig, look.heightScale, built.height)
   // The bendy parts are built once the legs have their final length.
   rig.finalizeSkinned(materials)
@@ -1954,12 +1956,20 @@ export function buildCharacter(look: Avatar3DLook): Character3D {
     occluders.update()
   }
 
+  const portrait = portraitFrame(rig, built.height, stature.scale, Boolean(look.equipment?.head) || look.accessory !== 'none', stature.lift)
+  // A halo floats above the usual hat allowance. Leave room for its outer
+  // edge inside the circular crop while keeping the eyes near the centre.
+  if (hat === 'halo') {
+    portrait.y += 0.21 * stature.scale
+    portrait.size = Math.max(portrait.size, 1.39 * stature.scale)
+  }
+
   const character: Character3D = {
     root: rig.root,
     rig,
     look,
     height: (built.height + stature.lift) * stature.scale,
-    portrait: portraitFrame(rig, built.height, stature.scale, Boolean(look.equipment?.head) || look.accessory !== 'none', stature.lift),
+    portrait,
     focusOf(slot) {
       const spec = FOCUS[slot]
       if (!spec) return null
@@ -1982,7 +1992,9 @@ export function buildCharacter(look: Avatar3DLook): Character3D {
         n++
       }
       if (!n) return null
-      return { at: sum.divideScalar(n), size: spec.size * stature.scale, yaw: spec.yaw }
+      sum.divideScalar(n)
+      if (slot === 'head' && hat === 'halo') sum.y += 0.14 * stature.scale
+      return { at: sum, size: spec.size * stature.scale, yaw: spec.yaw }
     },
     setPose(next, immediate = false) {
       pose = next
