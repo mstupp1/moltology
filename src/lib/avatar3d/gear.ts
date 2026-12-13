@@ -555,63 +555,101 @@ const HEAD_GEAR: Record<HeadWear, (socket?: SocketInfo, c?: GearColours, rig?: R
     }),
   beanie: (_s, c) =>
     item('head', (add) => {
-      const knit = cloth(c?.material ?? '#2f7ff0')
-      const dome = new SphereGeometry(1.1, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2)
-      dome.scale(1, 1.05, 1)
-      add(dome, knit)
-      const cuff = new TorusGeometry(1.08, 0.17, 12, 40)
-      cuff.rotateX(Math.PI / 2)
-      cuff.translate(0, 0.08, 0)
-      add(cuff, cloth(c ? darker(c.material, 0.3) : '#1c4fb8'))
-      const pom = new SphereGeometry(0.26, 16, 12)
-      pom.translate(0, 1.3, 0)
-      add(pom, cloth(c?.trim ?? '#e4f2ff'))
-    }),
-  bow: (_s, c) =>
-    item('head', (add) => {
-      const ribbon = cloth(c?.material ?? '#ff5a8a')
-      for (const side of [1, -1]) {
-        const loop = new SphereGeometry(0.42, 18, 12)
-        loop.scale(1, 0.72, 0.42)
-        loop.rotateZ(side * 0.35)
-        loop.translate(side * 0.44 + 0.45, 0.36, 0.25)
-        add(loop, ribbon)
+      // Shallow gathered folds on the crown, tighter ribs on the folded cuff.
+      // Start the lathe seam at the back. The knit stays a single mesh per colour.
+      const knit = (points: [number, number][], ribs: number, depth: number) => {
+        const geo = new LatheGeometry(points.map(([r, h]) => new Vector2(r, h)), ribs * 4, Math.PI)
+        const p = geo.attributes.position
+        for (let i = 0; i < p.count; i++) {
+          const angle = Math.atan2(p.getX(i), p.getZ(i))
+          const gather = 1 + depth * Math.cos(angle * ribs + p.getY(i) * 1.5)
+          p.setXYZ(i, p.getX(i) * gather, p.getY(i), p.getZ(i) * gather - 0.14 * Math.max(0, p.getY(i) - 0.4))
+        }
+        geo.computeVertexNormals()
+        return geo
       }
-      const knot = new SphereGeometry(0.17, 14, 10)
-      knot.translate(0.45, 0.33, 0.3)
-      add(knot, cloth(c?.trim ?? '#e0356b'))
+      add(knit([[1.06, 0.05], [1.12, 0.34], [1.08, 0.56], [0.94, 0.82], [0.69, 1.05], [0.36, 1.19], [0, 1.22]], 12, 0.025),
+        workedSurface(new MeshPhysicalMaterial({ color: c?.material ?? '#2f7ff0', roughness: 0.92 }), 'knit'))
+      add(knit([[1, 0.1], [1.06, -0.04], [1.18, -0.04], [1.23, 0.04], [1.23, 0.28], [1.19, 0.35], [1.09, 0.38], [1, 0.33]], 32, 0.018),
+        felt(c ? darker(c.material, 0.3) : '#1c4fb8'))
+      const pom = new SphereGeometry(0.32, 24, 16)
+      const p = pom.attributes.position
+      const v = new Vector3()
+      for (let i = 0; i < p.count; i++) {
+        v.fromBufferAttribute(p, i)
+        v.multiplyScalar(1 + 0.12 * Math.sin(36 * v.x) * Math.cos(40 * v.y) * Math.cos(35 * v.z))
+        p.setXYZ(i, v.x, v.y + 1.42, v.z - 0.16)
+      }
+      pom.computeVertexNormals()
+      add(pom, felt(c?.trim ?? '#e4f2ff'))
+    }),
+  bow: (_s, c, rig) =>
+    item('head', (add) => {
+      const ribbon = felt(c?.material ?? '#ff5a8a')
+      const seat = rig?.sockets.get('head')
+      const height = seat?.at && rig?.wear ? (rig.wear.head.top - seat.at.y) / seat.radius : 0.35
+      // Gather each loop into the knot, flaring out to a rolled, hollow return.
+      // Tilt the whole ribbon together and pin the knot just forward of the feelers.
+      const pin = (g: BufferGeometry) => g.rotateZ(-0.22).translate(0.36, height + 0.105, 0.56)
+      for (const side of [1, -1]) {
+        const loop = new LatheGeometry([
+          new Vector2(0.08, 0), new Vector2(0.2, 0.22), new Vector2(0.39, 0.54),
+          new Vector2(0.43, 0.76), new Vector2(0.38, 0.84), new Vector2(0.3, 0.8),
+          new Vector2(0.24, 0.63), new Vector2(0, 0.14),
+        ], 24)
+        const p = loop.attributes.position
+        for (let i = 0; i < p.count; i++) {
+          const r = p.getY(i)
+          const fold = 1 - 0.58 * Math.exp(-95 * p.getX(i) ** 2) * (1 - r)
+          p.setXYZ(i, p.getX(i), r, p.getZ(i) * 0.6 * fold)
+        }
+        loop.computeVertexNormals()
+        add(pin(loop.rotateZ(-side * 1.35)), ribbon)
+      }
+      add(pin(new SphereGeometry(0.225, 16, 12).scale(0.88, 1.14, 1.06)), felt(c?.trim ?? '#d42561'))
     }),
   headset: (socket, c, rig) =>
     item('ears', (add) => {
       const dark = gloss(c ? darker(c.material, 0.35) : '#1c2430')
-      // Arch over the crown when bare, or wrap behind the nape when a hat or helmet sits on top.
-      const band = new TorusGeometry(1.04, 0.07, 10, 40, Math.PI)
-      if (headOccupied(rig)) {
-        band.rotateX(-Math.PI / 2)
-        band.scale(1, 1, 1.08)
-        band.rotateX(-0.18)
-      } else {
-        band.scale(1, ((socket?.rise ?? socket?.radius ?? 1) / (socket?.radius ?? 1)) * 1.06, 1)
-      }
+      const pad = felt(c ? darker(c.material, 0.62) : '#101822')
+      const trim = metal(c?.trim ?? '#86a9bf', 0.34)
+      const light = new MeshPhysicalMaterial({ color: c?.accent ?? '#22d3ee', emissive: c?.accent ?? '#22d3ee', emissiveIntensity: 0.65, roughness: 0.4 })
+      const behind = headOccupied(rig)
+      const rise = socket?.rise && socket.radius ? socket.rise / socket.radius : 1
+      const band = new TorusGeometry(1.09, 0.065, 10, 36, Math.PI)
+      band.scale(1, behind ? 1 : Math.max(0.6, rise + 0.12) / 1.09, 1.65)
+      if (behind) band.rotateX(-Math.PI / 2 - 0.18)
       add(band, dark)
+      // Padded oval ear seals, stepped cups and inset dials. Reuse each finish
+      // across both sides so the socket batcher can draw the pair together.
       for (const side of [1, -1]) {
-        const cup = new CylinderGeometry(0.26, 0.26, 0.16, 24)
-        cup.rotateZ(Math.PI / 2)
-        cup.translate(side * 1.04, 0, 0)
-        add(cup, dark)
-        const pad = new TorusGeometry(0.2, 0.06, 8, 24)
-        pad.rotateY(Math.PI / 2)
-        pad.translate(side * 1.12, 0, 0)
-        add(pad, new MeshPhysicalMaterial({ color: new Color(c?.accent ?? '#22d3ee'), emissive: new Color(c ? darker(c.accent, 0.5) : '#0e7f92'), roughness: 0.4 }))
+        const ring = (r: number, tube: number, x: number) =>
+          new TorusGeometry(r, tube, 8, 24).rotateY(Math.PI / 2).scale(1, 1.12, 1).translate(side * x, 0, 0)
+        add(ring(0.23, 0.087, 1.018), pad)
+        const cup = new LatheGeometry([
+          new Vector2(0, 1.055), new Vector2(0.26, 1.055), new Vector2(0.29, 1.09),
+          new Vector2(0.28, 1.19), new Vector2(0.23, 1.25), new Vector2(0.16, 1.26),
+          new Vector2(0.13, 1.24), new Vector2(0.1, 1.27), new Vector2(0, 1.28),
+        ], 24)
+        add(cup.rotateZ(-side * Math.PI / 2).scale(1, 1.12, 1), dark)
+        add(ring(0.28, 0.018, 1.17), trim)
+        add(ring(0.19, 0.027, 1.26), light)
       }
-      const boom = new CylinderGeometry(0.028, 0.028, 0.8, 8)
-      boom.rotateX(Math.PI / 2)
-      boom.rotateY(-0.5)
-      boom.translate(0.86, -0.22, 0.36)
-      add(boom, dark)
-      const mic = new SphereGeometry(0.08, 12, 10)
-      mic.translate(0.67, -0.22, 0.71)
-      add(mic, dark)
+      const head = rig?.wear?.head
+      const mic = new Vector3(0.58, -0.4, 1.04)
+      if (socket?.at && head) {
+        const shell = head.loft
+        const point = shell.point(shell.sAt(head.mouthY + 0.025), 0.89)
+        mic.copy(point).sub(socket.at).divideScalar(socket.radius)
+        mic.z += 0.18
+      }
+      const arm = new CatmullRomCurve3([
+        new Vector3(1.17, -0.12, 0.15), new Vector3(1.12, mic.y * 0.8, mic.z * 0.54),
+        new Vector3(0.91, mic.y, mic.z * 0.88), mic,
+      ])
+      add(new TubeGeometry(arm, 16, 0.028, 8), trim)
+      add(new SphereGeometry(0.092, 16, 10).scale(1.5, 1, 1).translate(mic.x, mic.y, mic.z), pad)
+      add(new TorusGeometry(0.09, 0.012, 6, 16).rotateY(Math.PI / 2).translate(mic.x + 0.04, mic.y, mic.z), light)
     }),
   visor: (_s, c, rig) =>
     item('face', (add) => {

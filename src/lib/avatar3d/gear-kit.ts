@@ -127,7 +127,12 @@ export class Kit {
       lift[i] = amount(p, w, n)
       p.addScaledVector(n, lift[i]).toArray(moved, i * 3)
     }
+    // Weld the position-only plate as we remap it. Poles and UV seams need
+    // shared normals. Hash each used source vertex once instead of re-hashing
+    // all three corners of every triangle in a second mergeVertices pass.
     const remap = new Int32Array(pos.count).fill(-1)
+    const welded = new Map<string, number>()
+    const quantize = (x: number) => Math.trunc(x * 1e4 + 0.5)
     const verts: number[] = []
     const tris: number[] = []
     for (let t = 0; t < index.count; t += 3) {
@@ -135,8 +140,17 @@ export class Kit {
       for (let j = t; j < t + 3; j++) {
         const i = index.getX(j)
         if (remap[i] < 0) {
-          remap[i] = verts.length / 3
-          verts.push(moved[i * 3], moved[i * 3 + 1], moved[i * 3 + 2])
+          const x = moved[i * 3]
+          const y = moved[i * 3 + 1]
+          const z = moved[i * 3 + 2]
+          const key = `${quantize(x)},${quantize(y)},${quantize(z)}`
+          let next = welded.get(key)
+          if (next === undefined) {
+            next = verts.length / 3
+            welded.set(key, next)
+            verts.push(x, y, z)
+          }
+          remap[i] = next
         }
         tris.push(remap[i])
       }
@@ -145,9 +159,8 @@ export class Kit {
     const geo = new BufferGeometry()
     geo.setAttribute('position', new BufferAttribute(new Float32Array(verts), 3))
     geo.setIndex(tris)
-    const welded = mergeVertices(geo, 1e-4)
-    welded.computeVertexNormals()
-    this.add(bone, tone, welded)
+    geo.computeVertexNormals()
+    this.add(bone, tone, geo)
   }
 
   /**

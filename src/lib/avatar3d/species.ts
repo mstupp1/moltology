@@ -6,6 +6,7 @@
  */
 import { CatmullRomCurve3, Matrix4, Quaternion, SphereGeometry, TorusGeometry, Vector3 } from 'three'
 import type { AvatarAntennae, AvatarBuild, AvatarClaws, AvatarHeadShape, AvatarMouth } from '../avatar/traits'
+import { getEquipmentVisual } from '../avatar/equipment'
 import type { Expression } from '../avatar/parts'
 import { loft, superellipse, uprightFrame, withLoftDetail, type Loft, type LoftKey } from './loft'
 import {
@@ -21,7 +22,7 @@ import {
   mirrorX,
   placed,
   ridge,
-  spike,
+  shellSpine,
   surfacePatch,
   tailLobe,
   taperedTube,
@@ -683,11 +684,11 @@ function carapaceRelief(base: number, height: number, crab: boolean) {
   return {
     shape: (k: LoftKey, theta: number): [number, number] => {
       const [x, z] = superellipse(k, theta)
-      const scale = 1 - 0.04 * seams(k, theta)
+      const scale = 1 - 0.075 * seams(k, theta)
       return [x * scale, z * scale]
     },
     ao: (k: LoftKey, _s: number, theta: number) =>
-      1 - (crab ? 0.26 : 0.2) * Math.max(0, Math.min(1, 1 - (k.d - base - 0.02) / (crab ? 0.2 : 0.16))) - 0.24 * seams(k, theta),
+      1 - (crab ? 0.26 : 0.2) * Math.max(0, Math.min(1, 1 - (k.d - base - 0.02) / (crab ? 0.2 : 0.16))) - 0.42 * seams(k, theta),
   }
 }
 
@@ -823,8 +824,8 @@ export function buildLobster(rig: Rig, look: Avatar3DLook): SpeciesBuild {
   const seat = carapace.key(carapace.sAt(top - 0.085))
   rig.addSocket('head', 'chest', v(0, seat.d, seat.z ?? 0), seat.r)
   rig.addSocket('face', 'chest', carapace.point(carapace.sAt(1.515), Math.PI / 2), 0.26)
-  const ear = carapace.key(carapace.sAt(1.5))
-  rig.addSocket('ears', 'chest', v(0, 1.5, ear.z ?? 0), ear.r, undefined, top - 1.5)
+  const ear = carapace.key(carapace.sAt(fit.y(1.5)))
+  rig.addSocket('ears', 'chest', v(0, ear.d, ear.z ?? 0), ear.r, undefined, top - ear.d)
   rig.addSocket('back', 'chest', carapace.point(carapace.sAt(1.35), -Math.PI / 2), 0.26)
   rig.addSocket('chest', 'pelvis', abdomen.point(abdomen.sAt(1.0), Math.PI / 2), 0.2)
   rig.addSocket('waist', 'pelvis', v(0, 0.7, -0.07), 0.14)
@@ -906,14 +907,18 @@ export function buildCrab(rig: Rig, look: Avatar3DLook): SpeciesBuild {
     [1.36, -36, 0.13],
     [1.2, -42, 0.12],
   ]
+  const faceGear = getEquipmentVisual(look.equipment?.face?.visualKey ?? '')?.faceGear
+  const earPads = faceGear === 'headset' || faceGear === 'headset_mic' || look.accessory === 'headset'
   for (const { s } of SIDES) {
     for (const [y, angle, h] of spikes) {
+      // The two lateral spines fold flat beneath the ear pads.
+      if (earPads && Math.abs(angle) < 20) continue
       const theta = s === 1 ? deg(angle) : Math.PI - deg(angle)
       const sp = shell.sAt(fit.y(y))
       const at = shell.point(sp, theta)
       const n = shell.normal(sp, theta)
       n.y += 0.2
-      rig.addWorld('chest', 'shell', placed(spike(h, 0.074), at, alongY(n)))
+      rig.addWorld('chest', 'shell', placed(shellSpine(h, 0.074), at, alongY(n)))
     }
   }
 
@@ -966,7 +971,8 @@ export function buildCrab(rig: Rig, look: Avatar3DLook): SpeciesBuild {
 
   rig.addSocket('head', 'chest', v(0, shell.key(0).d - 0.035, 0.02), 0.2)
   rig.addSocket('face', 'chest', shell.point(shell.sAt(1.315), Math.PI / 2), 0.4)
-  rig.addSocket('ears', 'chest', v(0, 1.3, 0), shell.key(shell.sAt(1.3)).r, undefined, shell.key(0).d - 1.3)
+  const ear = shell.key(shell.sAt(fit.y(1.3)))
+  rig.addSocket('ears', 'chest', v(0, ear.d, ear.z ?? 0), ear.r, undefined, shell.key(0).d - ear.d)
   rig.addSocket('back', 'chest', shell.point(shell.sAt(1.25), -Math.PI / 2), 0.4)
   rig.addSocket('chest', 'pelvis', under.point(under.sAt(0.9), Math.PI / 2), 0.2)
   rig.addSocket('waist', 'pelvis', v(0, 0.78, 0), 0.16)
