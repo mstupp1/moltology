@@ -3,7 +3,7 @@
  * and helpers for placing things on the body's surface. Every shape builder (armour in
  * equipment.ts, and any new shape file) is written against these.
  */
-import { BufferAttribute, BufferGeometry, CatmullRomCurve3, Color, Matrix4, Mesh, MeshPhysicalMaterial, Skeleton, SkinnedMesh, SphereGeometry, Vector3, type Bone, type Material } from 'three'
+import { BufferAttribute, BufferGeometry, CatmullRomCurve3, Color, Matrix4, Mesh, MeshPhysicalMaterial, Skeleton, SkinnedMesh, SphereGeometry, TubeGeometry, Vector3, type Bone, type Material } from 'three'
 import { workedSurface } from './materials'
 import type { GearSurface } from './textures'
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
@@ -170,6 +170,28 @@ export class Kit {
     this.add(bone, tone, geo)
   }
 
+  /** Visit the dressed torso in rest space. The carapace slot mounts before
+   * belts. Rigid panels are bone-local and skinned skirts are already in
+   * character space. The point is reused between calls. */
+  eachTorsoPoint(bone: string, visit: (p: Vector3) => void): void {
+    const { position, quaternion } = this.rig.restWorldOf(bone)
+    const p = new Vector3()
+    const scan = (mesh: Mesh, local: boolean) => {
+      const pos = mesh.geometry.getAttribute('position')
+      for (let i = 0; i < pos.count; i++) {
+        p.fromBufferAttribute(pos, i)
+        if (local) p.applyQuaternion(quaternion).add(position)
+        visit(p)
+      }
+    }
+    for (const mesh of this.rig.bone(bone).children) {
+      if (mesh instanceof Mesh && mesh.visible) scan(mesh, true)
+    }
+    for (const mesh of this.rig.root.children) {
+      if (mesh instanceof SkinnedMesh && mesh.name.startsWith('gear:')) scan(mesh, false)
+    }
+  }
+
   /** A glove covers an entire rigid part. Offset its existing closed surface
    * directly and skip the hidden shell in both the bake and the draw pass. */
   cover(bone: string, tone: Tone, lift: number): void {
@@ -185,6 +207,13 @@ export class Kit {
     geo.setAttribute('normal', normal)
     geo.setIndex(mesh.geometry.getIndex()!.clone())
     this.add(bone, tone, geo)
+    this.hideShell(bone)
+  }
+
+  /** Closed shoes replace the whole foot, including its individual toes. */
+  hideShell(bone: string): void {
+    const mesh = this.rig.mesh(bone)
+    if (!mesh) return
     const visible = mesh.visible
     mesh.visible = false
     this.undo.push(() => { mesh.visible = visible })
@@ -367,6 +396,11 @@ export function fromFront(host: Loft, rest: Vector3): number {
 }
 
 export const tube = (points: Vector3[], r: number, rows = 24) => taperedTube(points, r, r, rows)
+
+/** Closed trim with no tapered ends or break at the join. */
+export function piping(points: Vector3[], radius: number) {
+  return new TubeGeometry(new CatmullRomCurve3(points, true), points.length * 2, radius, radius > 0.02 ? 12 : 8, true)
+}
 
 /** A line on the body's surface between two (height, angle) ends. */
 export function seam(host: Loft, from: [number, number], to: [number, number], lift: number, r: number, steps = 7): BufferGeometry {

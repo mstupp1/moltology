@@ -43,7 +43,7 @@ export interface Wearable {
   torso: { loft: Loft; bone: string; top: number; bottom: number; belt: number }
   head: { loft: Loft; bone: string; top: number; eyeY: number; eyeRadius: number; /** Where the mouth line sits on this head shape, so cloth stops below it. */ mouthY: number }
   arm: { radius: number; upper: number; fore: number; clawSize: number; claw: ClawStyle; palm: Loft }
-  leg: { radius: number; thigh: number; shin: number; ankle: number; footLength: number }
+  leg: { radius: number; thigh: number; shin: number; ankle: number; footWidth: number; footLength: number }
   /** The left antenna's path in character space, and its thickness at the base. */
   antenna: { path: Vector3[]; thick: number }
 }

@@ -1,13 +1,13 @@
 /**
- * Cloth gear: garments over the torso and arms, and shoes. Like armour, every panel is the body's
+ * Cloth gear: garments over the torso and arms, and neckwear. Like armour, every panel is the body's
  * own surface pushed out a little (Kit.puff), so it fits every species and build; a coat adds a
- * skirt that hangs below the torso. Fittings (lapels, buttons, cuffs, belts, laces) sit on that
+ * skirt that hangs below the torso. Fittings (lapels, buttons, cuffs, belts, scarves) sit on that
  * surface in the trim colour, and never glow.
  */
 import { BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, Matrix4, Quaternion, SphereGeometry, TorusGeometry, Vector3 } from 'three'
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { Loft } from './loft'
-import { Kit, SIDES, above, below, fromFront, onBody, seam, smooth, stud, tube, v, within } from './gear-kit'
+import { Kit, SIDES, above, below, fromFront, onBody, piping, seam, smooth, stud, tube, v, within } from './gear-kit'
 import { lookQuaternion, type Wearable } from './rig'
 import { placed } from './parts'
 import { SWIMMERETS } from './species'
@@ -40,8 +40,7 @@ export function garment(kit: Kit, wear: Wearable): void {
     for (const leg of [1, 2]) kit.tuck(`sideLeg${leg}a${tag}`)
   }
 
-  // The body, all the way round, from just under the belt line up to the neck. The belly
-  // plates are a separate layer, so they are covered too.
+  // The body, all the way round, from just under the belt line up to the neck.
   const hem = Math.min(bottom, belt) - 0.04
   const height = top - hem
   // Quilted channels: the fill bulges between stitch lines every 7.5 cm.
@@ -57,7 +56,7 @@ export function garment(kit: Kit, wear: Wearable): void {
   const vBottom = motif === 'wrap' ? hem + height * 0.58 : openCollar ? hem + height * 0.7 : hem + height * (n >= 4 ? 0.42 : 0.46)
   const opening = (y: number) =>
     lapelled ? 0.8 * Math.pow(smooth(vBottom, top, y), 0.8) : motif === 'wrap' ? 0.55 * smooth(vBottom, top, y) : openCollar ? 0.42 * smooth(vBottom, top, y) : 0
-  const covered = (w: Vector3) => above(fromFront(host, w), opening(w.y), 0.03)
+  const covered = (w: Vector3) => (vee && w.y > vBottom ? above(fromFront(host, w), opening(w.y), 0.03) : 1)
   // What shows in the V: a dark knit under a coat, a pressed shirt under a jacket, a soft layer under a wrap.
   const under = motif === 'coat' || motif === 'robe' ? 'dark' : 'soft'
   const print = kit.visual.print
@@ -65,17 +64,20 @@ export function garment(kit: Kit, wear: Wearable): void {
   // On a crab the belly plates reach up under the mouth: the cloth stops at the neckline.
   const underNeck = wear.race === 'crab' ? (w: Vector3) => below(w.y, neck.y(fromFront(host, w)), 0.02) : () => 1
   for (const slot of ['shell', 'belly'] as const) {
-    const lift = (slot === 'shell' ? bodyLift : bodyLift - 0.002)
+    // Closed fronts span the ridges in one sheet. A second copy over every
+    // belly plate would bury zips, knit cables and prints in the fabric.
+    if (slot === 'belly' && (!vee || motif === 'shirt')) continue
+    const lift = slot === 'shell' ? bodyLift : bodyLift - 0.002
     // Each cut is signed. Multiplying two negative cuts puts cloth back above the
     // collar in the open V. Clip the lining at the same neckline as the outer layer.
-    kit.puff(bone, 'fabric', (_p, w) => lift * quilt(w.y) * Math.min(above(w.y, hem, 0.025), covered(w), underNeck(w)), slot)
+    kit.puff(bone, 'fabric', (_p, w) => (vee ? lift : Math.max(LIFT, lift * quilt(w.y))) * Math.min(above(w.y, hem, 0.025), covered(w), underNeck(w)), slot)
     if (vee && motif !== 'shirt') {
       kit.puff(bone, under, (_p, w) => LIFT * 0.55 * Math.min(above(w.y, vBottom - 0.03, 0.02), 1 - covered(w), underNeck(w)), slot)
     }
   }
   if (print) {
     // The print stops short of the neck, the hem and the open V.
-    const keep = (y: number, phi: number) => y < top - 0.03 && above(Math.abs(phi), opening(y) + 0.05, 0.001) > 0
+    const keep = (y: number, phi: number) => y < Math.min(top, neck.y(Math.abs(phi))) - 0.03 && (!vee || Math.abs(phi) > opening(y) + 0.05)
     printOn((tone, geo) => kit.addWorld(bone, tone, geo), print, bodyPlace(wear, bodyLift + 0.002, keep), -1.2, 1.2, hem + 0.035, top - 0.03)
   }
   if (wear.race === 'crab') {
@@ -137,12 +139,11 @@ export function garment(kit: Kit, wear: Wearable): void {
   }
 
   if (motif === 'tank') {
-    // Two bold stripes round the chest.
-    for (const t of [0.62, 0.74]) {
-      const y = hem + height * t
-      const ring: Vector3[] = []
-      for (let i = 0; i <= 40; i++) ring.push(onBody(host, y, -Math.PI + (i / 40) * Math.PI * 2, LIFT + 0.003).at)
-      kit.addWorld(bone, 'trim', tube(ring, 0.016, 120))
+    // A crab has only a narrow strip between neckline and belt.
+    const crab = wear.race === 'crab'
+    const stripes = crab ? [neck.y(0) - 0.064, neck.y(0) - 0.03] : [hem + height * 0.62, hem + height * 0.74]
+    for (const y of stripes) {
+      kit.addWorld(bone, 'trim', piping(ringAt(wear, y, LIFT + 0.003).slice(0, -1), crab ? 0.012 : 0.016))
     }
     return
   }
@@ -244,7 +245,7 @@ function collarLine(wear: Wearable, motif: string): Neckline {
     const { eyeY, eyeRadius, mouthY } = wear.head
     // Under the face, and always well clear of the mouth: a round or small head puts the mouth
     // lower, and cloth lifted off the underside of the dome reads higher than it sits.
-    const front = Math.min(eyeY - eyeRadius * (motif === 'tank' ? 2.6 : 2.25), mouthY - MOUTH_CLEAR)
+    const front = Math.min(eyeY - eyeRadius * 2.25, mouthY - MOUTH_CLEAR)
     const back = front + (motif === 'tank' ? 0.1 : 0.2)
     y = (phi) => front + (back - front) * smooth(0.5, 2.3, phi)
   } else {
@@ -446,7 +447,10 @@ function skirt(kit: Kit, wear: Wearable, hem: number, drop: number, edges: 'trim
     return onBody(host, top, phi > Math.PI ? phi - Math.PI * 2 : phi, LIFT + 0.004).at
   })
   const legs = legLines(kit)
-  const room = wear.leg.radius * 1.25 + 0.035
+  // Above the thigh centre line the rounded hip still fills the skirt.
+  const hips = SIDES.map(({ tag }) => kit.rig.restWorldOf('thigh' + tag).position)
+  const hipRadius = wear.leg.radius * 1.25
+  const room = hipRadius + 0.035
   let prev: number[] = []
   for (let r = 0; r <= rows; r++) {
     const t = r / rows
@@ -459,6 +463,14 @@ function skirt(kit: Kit, wear: Wearable, hem: number, drop: number, edges: 'trim
       const ux = dx / base
       const uz = dz / base
       let need = base * (1 + 0.32 * t * t + 0.05 * t)
+      for (const hip of hips) {
+        const dy = y - hip.y
+        if (dy <= 0 || dy >= hipRadius) continue
+        const along = (hip.x - cx) * ux + (hip.z - cz) * uz
+        const off = (hip.x - cx) * uz - (hip.z - cz) * ux
+        const reachSq = hipRadius ** 2 - dy ** 2 - off ** 2
+        if (reachSq > 0) need = Math.max(need, along + Math.sqrt(reachSq) + 0.018)
+      }
       for (const at of legs) {
         const leg = at(y)
         if (!leg) continue
@@ -563,76 +575,6 @@ function legLines(kit: Kit): ((y: number) => Vector3 | null)[] {
       },
     ]
   })
-}
-
-/**
- * Shoes: `clog` (a rounded slip-on with a thick sole), `hi-top` (up over the ankle, laced),
- * `boot` (to mid-calf: a cuff at 1, buckled straps at 2, a heavy toe cap and sole at 3) or
- * `sandal` (a sole and straps, the foot left bare).
- */
-export function shoes(kit: Kit, wear: Wearable): void {
-  const { ankle, shin, footLength } = wear.leg
-  const { motif, construction: n } = kit.visual
-  const hiTop = motif === 'hi-top'
-  const R = wear.leg.radius + 0.03
-  for (const { tag } of SIDES) {
-    if (motif === 'sandal') {
-      // A sole under the foot and three straps over it, all in the main colour, the buckle in trim.
-      kit.puff(`foot${tag}`, 'paint', (_p, _w, nm) => 0.03 * above(-nm.y, 0.6, 0.15))
-      kit.puff(`foot${tag}`, 'trim', (_p, _w, nm) => 0.045 * above(-nm.y, 0.75, 0.15))
-      for (const z of [footLength * 0.45, footLength * 0.1]) {
-        kit.puff(`foot${tag}`, 'paint', (p, _w, nm) => 0.016 * Math.min(within(p.z, z - 0.018, z + 0.018, 0.008), above(nm.y, -0.4, 0.2)))
-      }
-      kit.puff(`foot${tag}`, 'paint', (p) => 0.016 * Math.min(within(p.y, -ankle * 0.55, -ankle * 0.3, 0.01), below(p.z, footLength * 0.05, 0.02)))
-      continue
-    }
-    // Upper over the whole foot.
-    kit.puff(`foot${tag}`, 'paint', () => 0.022)
-    // Sole: the underside, pushed further.
-    kit.puff(`foot${tag}`, 'trim', (_p, _w, nm) => (motif === 'boot' && n >= 3 ? 0.06 : 0.04) * above(-nm.y, 0.55, 0.2))
-    if (motif === 'boot') {
-      // The shaft up the shin to mid-calf.
-      const topY = -shin * 0.5
-      kit.puff(`shin${tag}`, 'paint', (p) => 0.026 * below(p.y, topY, 0.03))
-      if (n >= 1) {
-        // A thick turned cuff at the top (in the accent colour: fleece, fur or a contrast band).
-        const cuff = new TorusGeometry(R + 0.012, 0.03, 10, 28)
-        cuff.rotateX(Math.PI / 2)
-        cuff.translate(0, topY - 0.01, 0)
-        kit.add(`shin${tag}`, 'soft', cuff)
-      }
-      if (n >= 2) {
-        for (const y of [-shin * 0.62, -shin * 0.8]) {
-          const strap = new TorusGeometry(R + 0.006, 0.01, 6, 28)
-          strap.rotateX(Math.PI / 2)
-          strap.translate(0, y, 0)
-          kit.add(`shin${tag}`, 'dark', strap)
-          kit.add(`shin${tag}`, 'trim', stud(v(R * 0.75, y, R * 0.7), v(0.75, 0, 0.7), 0.018, 0.016, 0.008))
-        }
-      }
-      if (n >= 3) {
-        // A heavy metal toe cap.
-        kit.puff(`foot${tag}`, 'trim', (p, _w, nm) => 0.034 * Math.min(above(p.z, footLength * 0.35, 0.04), above(nm.y, -0.45, 0.3)))
-      }
-      continue
-    }
-    if (hiTop) {
-      kit.puff(`shin${tag}`, 'paint', (p) => 0.022 * below(p.y, -shin * 0.72, 0.03))
-      // Laces up the front.
-      for (let i = 0; i < 3; i++) {
-        const y = -shin * (0.8 + i * 0.06)
-        kit.add(`shin${tag}`, 'accent', tube([v(-R * 0.4, y, R * 0.92), v(0, y - 0.006, R * 1.02), v(R * 0.4, y, R * 0.92)], 0.006, 8))
-      }
-      if (n >= 2) {
-        // Stickers on the heel.
-        kit.add(`shin${tag}`, 'trim', stud(v(0, -shin * 0.86, -R), v(0, 0, -1), 0.03))
-        kit.add(`shin${tag}`, 'accent', stud(v(R * 0.6, -shin * 0.8, -R * 0.75), v(0.6, 0, -0.8), 0.022))
-      }
-    } else {
-      // A strap across the back of the heel.
-      kit.puff(`foot${tag}`, 'trim', (p) => 0.03 * Math.min(below(p.z, -footLength * 0.1, 0.03), within(p.y, -ankle * 0.6, -ankle * 0.2, 0.02)))
-    }
-  }
 }
 
 /** Where a print mark lands: a point on the cloth and the way out of it, or nothing off the cloth. */
@@ -779,10 +721,13 @@ function campShirt(kit: Kit, wear: Wearable, hem: number, vBottom: number, openi
 function pufferDetails(kit: Kit, wear: Wearable, hem: number, neck: Neckline): void {
   const { loft: host, bone, top } = wear.torso
   const { construction: n } = kit.visual
-  kit.addWorld(neck.bone, 'fabric', tube(neck.ring(0.05), 0.05, 160))
-  kit.addWorld(neck.bone, 'fabric', tube(neck.ring(0.045).map((p) => p.clone().add(v(0, 0.04, 0))), 0.04, 160))
-  kit.addWorld(bone, 'trim', seam(host, [top, 0], [hem + 0.01, 0], 0.058, 0.007, 10))
-  const pull = onBody(host, top - 0.05, 0, 0.064)
+  // Keep the full height of both padded rolls under a crab's tongue.
+  const drop = wear.race === 'crab' ? 0.085 : 0
+  kit.addWorld(neck.bone, 'fabric', piping(neck.ring(0.05, drop).slice(0, -1), 0.05))
+  kit.addWorld(neck.bone, 'fabric', piping(neck.ring(0.045, drop).slice(0, -1).map((p) => p.add(v(0, 0.04, 0))), 0.04))
+  const zipTop = Math.min(top, neck.y(0) - drop)
+  kit.addWorld(bone, 'trim', seam(host, [zipTop, 0], [hem + 0.01, 0], 0.058, 0.007, 10))
+  const pull = onBody(host, zipTop - 0.05, 0, 0.064)
   kit.addWorld(bone, 'trim', stud(pull.at, pull.normal, 0.012, 0.028, 0.008))
   kit.addWorld(bone, 'fabric', tube(ringAt(wear, hem + 0.02, 0.05), 0.026, 120))
   if (n >= 2) {
@@ -903,44 +848,94 @@ function diveSuit(kit: Kit, wear: Wearable, hem: number, neck: Neckline): void {
 /** Neckwear sits over any garment, so it rides out past the cloth (as belts do). */
 const OVER = 0.05
 
-/**
- * A knit scarf: wound twice round the neck, two ends hanging down the front, fringed. A `stripes`
- * print bands it in the trim colour; construction 2 and up adds the fringe.
- */
-export function scarf(kit: Kit, wear: Wearable): void {
-  const neck = collarLine(wear, 'scarf')
-  const { construction: n } = kit.visual
-  const striped = kit.visual.print === 'stripes'
-  const lift = OVER + 0.02
-  // Two turns round the neck, the second a little higher and looser.
-  for (const [rise, extra, r] of [[0.0, 0, 0.05], [0.05, 0.02, 0.046]] as const) {
-    kit.addWorld(neck.bone, 'fabric', tube(neck.ring(lift + extra).map((p) => p.clone().add(v(0, rise, 0))), r, 160))
+/** A crab's head curves back behind its belly. Let neckwear bridge the two
+ * surfaces and hang from the front of the dressed body, including thick knits. */
+function neckwear(kit: Kit, wear: Wearable) {
+  const neck = collarLine(wear, kit.visual.motif)
+  const crab = wear.race === 'crab'
+  let front = 0
+  kit.eachTorsoPoint(wear.torso.bone, (p) => {
+    if (p.y >= wear.torso.belt) front = Math.max(front, p.z)
+  })
+  front += crab ? 0.034 : 0.014
+  const seat = (phi: number, lift: number, drop = 0) => {
+    const angle = Math.abs(phi)
+    const p = onBody(neck.host, neck.y(angle), phi, lift).at
+    // Bring the centre out over the belly without widening the shoulders.
+    const blend = 1 - smooth(0.2, 1.15, angle)
+    p.z += Math.max(0, front - p.z) * blend
+    p.y -= drop * blend
+    return p
   }
-  // The ends: flat knit strips from the knot at the front left, one longer than the other.
-  const start = onBody(neck.host, neck.y(0.25) - 0.02, 0.25, lift + 0.05)
-  kit.addWorld(neck.bone, 'fabric', stud(start.at, start.normal, 0.06, 0.055, 0.05))
-  const { loft: host, bone } = wear.torso
-  const fromY = wear.race === 'crab' ? wear.torso.top : wear.torso.top - 0.04
-  for (const [phi, len, sway] of [[0.2, 0.36, 0.06], [0.42, 0.28, 0.1]] as const) {
-    const steps = 10
+  const band = (gap: number, lift: number, drop: number) => Array.from({ length: 49 }, (_, i) => {
+    const phi = gap + (2 * Math.PI - 2 * gap) * i / 48
+    return seat(phi > Math.PI ? phi - 2 * Math.PI : phi, lift, drop)
+  })
+  return { crab, bone: neck.bone, front, seat, band }
+}
+
+/** A loop with a metal clip and a rigid card. Keep the two ends of the
+ * lanyard attached to the clip even when the upper body turns. */
+export function lanyard(kit: Kit, wear: Wearable): void {
+  const { crab, bone, front, band } = neckwear(kit, wear)
+  const strap = band(0.53, 0.07, 0)
+  const shoulder = strap[0]
+  const clip = v(0, shoulder.y - (crab ? 0.09 : 0.155), Math.max(front, shoulder.z) + 0.018)
+  const mid = shoulder.clone().lerp(clip, 0.5)
+  mid.z = clip.z
+  kit.addWorld(bone, 'fabric', tube([clip, mid, ...strap, v(-mid.x, mid.y, mid.z), clip], 0.012, 128))
+  const box = (tone: 'trim' | 'soft' | 'paint' | 'dark', w: number, h: number, d: number, x: number, y: number, z: number) =>
+    kit.addWorld(bone, tone, new BoxGeometry(w, h, d).translate(clip.x + x, clip.y + y, clip.z + z))
+  box('soft', 0.124, 0.148, 0.012, 0, -0.094, 0)
+  box('paint', 0.125, 0.036, 0.015, 0, -0.037, 0)
+  box('trim', 0.026, 0.048, 0.018, 0, -0.012, 0.005)
+  kit.addWorld(bone, 'trim', stud(clip.clone().add(v(0, 0, 0.008)), v(0, 0, 1), 0.019))
+  box('dark', 0.082, 0.009, 0.004, 0, -0.094, 0.007)
+  box('dark', 0.056, 0.009, 0.004, -0.013, -0.12, 0.007)
+}
+
+/** A hanging strip continues down past the body instead of folding back
+ * underneath it. Adjacent colour blocks share the exact same cross-section. */
+function hangingStrip(start: Vector3, length: number, sway: number, fall: number) {
+  const point = (t: number) => start.clone().add(v(sway * smooth(0, 1, t), -length * t, fall * smooth(0, 1, t)))
+  const block = (a: number, b: number, depth = 0.022) => {
+    const geo = new BoxGeometry(0.096, 1, depth)
+    const pos = geo.getAttribute('position')
+    const top = point(a)
+    const bottom = point(b)
+    for (let i = 0; i < pos.count; i++) {
+      const p = pos.getY(i) > 0 ? top : bottom
+      pos.setXYZ(i, p.x + pos.getX(i), p.y, p.z + pos.getZ(i))
+    }
+    geo.computeVertexNormals()
+    return geo
+  }
+  const fringe = (kit: Kit, bone: string) => {
+    const end = point(1)
+    for (let k = 0; k < 6; k++) {
+      kit.addWorld(bone, 'fabric', placed(new CylinderGeometry(0.006, 0.004, 0.044, 6), end.clone().add(v((k - 2.5) * 0.016, -0.022, 0))))
+    }
+  }
+  return { block, fringe }
+}
+
+export function scarf(kit: Kit, wear: Wearable): void {
+  const { crab, bone, seat, band } = neckwear(kit, wear)
+  const drop = crab ? 0.062 : 0
+  for (const [rise, lift, radius] of [[0, 0.07, 0.05], [0.05, 0.09, 0.046]]) {
+    kit.addWorld(bone, 'fabric', piping(band(0, lift, drop).slice(0, -1).map((p) => p.add(v(0, rise, 0))), radius))
+  }
+  const knot = seat(0.23, 0.09, drop).add(v(0, 0, 0.05))
+  kit.addWorld(bone, 'fabric', stud(knot, v(0, 0, 1), 0.076, 0.06, 0.05))
+  for (const s of [-1, 1]) {
+    const start = knot.clone().add(v(s * 0.034, -0.016, -s * 0.015))
+    const len = (s < 0 ? 0.36 : 0.28) * (crab ? 0.83 : 1)
+    const strip = hangingStrip(start, len, s * 0.034, crab ? -0.024 : -0.065)
+    const steps = s < 0 ? 10 : 8
     for (let i = 0; i < steps; i++) {
-      const t0 = i / steps
-      const t1 = (i + 1) / steps
-      const a = onBody(host, fromY - len * t0, phi + sway * t0, lift + 0.03 + t0 * 0.02)
-      const b = onBody(host, fromY - len * t1, phi + sway * t1, lift + 0.03 + t1 * 0.02)
-      const q = lookQuaternion(a.normal)
-      const mid = a.at.clone().lerp(b.at, 0.5)
-      const strip = new BoxGeometry(0.1, a.at.distanceTo(b.at) + 0.004, 0.026)
-      kit.addWorld(bone, striped && i % 3 === 1 ? 'seam' : 'fabric', placed(strip, mid, q))
+      kit.addWorld(bone, kit.visual.print === 'stripes' && i % 3 === 1 ? 'seam' : 'fabric', strip.block(i / steps, (i + 1) / steps))
     }
-    if (n >= 2) {
-      const end = onBody(host, fromY - len, phi + sway, lift + 0.05)
-      const q = lookQuaternion(end.normal)
-      for (let k = 0; k < 6; k++) {
-        const x = -0.042 + (k / 5) * 0.084
-        kit.addWorld(bone, 'fabric', placed(new CylinderGeometry(0.006, 0.004, 0.05, 6), end.at.clone().add(v(x, -0.03, 0).applyQuaternion(q)), q))
-      }
-    }
+    if (kit.visual.construction >= 2) strip.fringe(kit, bone)
   }
 }
 
@@ -1155,46 +1150,21 @@ const KENTE: ('fabric' | 'seam' | 'soft' | '#16130f')[] = ['fabric', 'seam', 'fa
  * black, each block crossed by a narrow stripe. Construction 2 and up adds a fringe at both ends.
  */
 export function stole(kit: Kit, wear: Wearable): void {
-  const neck = collarLine(wear, 'stole')
-  const crab = wear.race === 'crab'
-  const { construction: n } = kit.visual
-  const lift = OVER + 0.015
-  const tone = (t: (typeof KENTE)[number], b: string, geo: BufferGeometry) => (t.startsWith('#') ? kit.addFixedWorld(b, t as `#${string}`, geo) : kit.addWorld(b, t as 'fabric', geo))
-  const band: Vector3[] = []
-  for (let i = 0; i <= 40; i++) {
-    const phi = 0.32 + (i / 40) * (Math.PI * 2 - 0.64)
-    const a = phi > Math.PI ? phi - Math.PI * 2 : phi
-    // On a crab the band lies on the underside of the face, so it drops below the neckline to
-    // keep the mouth clear; the hanging ends start below it.
-    band.push(onBody(neck.host, neck.y(Math.abs(a)) + (crab ? -0.05 : 0.005), a, lift).at)
-  }
-  kit.addWorld(neck.bone, 'fabric', tube(band, 0.03, 120))
-  const { loft: host, bone } = wear.torso
-  const fromY = crab ? Math.min(wear.torso.top, neck.y(0.3)) - 0.09 : wear.torso.top - 0.03
-  const len = Math.max(0.32, Math.min(0.5, fromY - wear.torso.bottom + 0.04))
-  const steps = 12
-  for (const s of [1, -1]) {
-    const phi = s * 0.3
+  const { crab, bone, front, band } = neckwear(kit, wear)
+  const collar = band(crab ? 0.2 : 0.3, 0.069, crab ? 0.034 : 0)
+  kit.addWorld(bone, 'fabric', tube(collar, 0.03, 120))
+  for (const start of [collar[0], collar[collar.length - 1]]) {
+    const strip = hangingStrip(v(start.x, start.y, Math.max(front, start.z) + 0.014), crab ? 0.31 : 0.42, 0, crab ? 0 : -0.046)
+    const steps = 12
     for (let i = 0; i < steps; i++) {
-      const t0 = i / steps
-      const t1 = (i + 1) / steps
-      const a = onBody(host, fromY - len * t0, phi, lift + 0.02 + t0 * 0.015)
-      const b = onBody(host, fromY - len * t1, phi, lift + 0.02 + t1 * 0.015)
-      const q = lookQuaternion(a.normal)
-      const mid = a.at.clone().lerp(b.at, 0.5)
-      const block = KENTE[i % KENTE.length]
-      tone(block, bone, placed(new BoxGeometry(0.1, a.at.distanceTo(b.at) + 0.003, 0.018), mid, q))
-      // A narrow stripe across the block in a contrasting colour.
-      const stripe = block === 'fabric' ? '#16130f' : 'fabric'
-      tone(stripe, bone, placed(new BoxGeometry(0.104, 0.008, 0.02), mid, q))
+      const colour = KENTE[i % KENTE.length]
+      const block = strip.block(i / steps, (i + 1) / steps)
+      if (colour === '#16130f') kit.addFixedWorld(bone, colour, block)
+      else kit.addWorld(bone, colour, block)
+      const stripe = strip.block((i + 0.39) / steps, (i + 0.61) / steps, 0.025)
+      if (colour === 'fabric') kit.addFixedWorld(bone, '#16130f', stripe)
+      else kit.addWorld(bone, 'fabric', stripe)
     }
-    if (n >= 2) {
-      const end = onBody(host, fromY - len, phi, lift + 0.04)
-      const q = lookQuaternion(end.normal)
-      for (let k = 0; k < 6; k++) {
-        const x = -0.042 + (k / 5) * 0.084
-        kit.addWorld(bone, 'fabric', placed(new CylinderGeometry(0.005, 0.004, 0.04, 6), end.at.clone().add(v(x, -0.024, 0).applyQuaternion(q)), q))
-      }
-    }
+    if (kit.visual.construction >= 2) strip.fringe(kit, bone)
   }
 }

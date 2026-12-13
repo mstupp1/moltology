@@ -15,8 +15,9 @@ import { parseVariantKey } from '../gear-variants'
 import { GEAR_PIECE_BY_KEY } from '../gear/catalog'
 import type { GearShape } from '../gear/types'
 import { equipAccessory, equipHat, type GearItem } from './gear'
-import { Kit, SIDES, above, below, bevel, fromFront, onBody, seam, smooth, stud, tube, v, within, type Tone } from './gear-kit'
-import { cape, garment, scarf, shoes, stole } from './gear-cloth'
+import { Kit, SIDES, above, below, bevel, fromFront, onBody, piping, seam, smooth, stud, tube, v, within, type Tone } from './gear-kit'
+import { cape, garment, lanyard, scarf, stole } from './gear-cloth'
+import { shoes } from './gear-shoes'
 import { heldProp } from './gear-props'
 import { alongY, placed, spike } from './parts'
 import { lookQuaternion, type Rig, type Wearable } from './rig'
@@ -40,11 +41,6 @@ function inset(kit: Kit, bone: string, mount: { at: Vector3; normal: Vector3 }, 
     kit.add(bone, 'trim', seat)
     kit.add(bone, 'accent', lens)
   }
-}
-
-/** Closed piping has no tapered ends or break at the back of the character. */
-function piping(points: Vector3[], radius: number) {
-  return new TubeGeometry(new CatmullRomCurve3(points, true), points.length * 2, radius, 8, true)
 }
 
 function torsoArmour(kit: Kit, wear: Wearable): void {
@@ -140,8 +136,54 @@ function torsoArmour(kit: Kit, wear: Wearable): void {
   }
 }
 
+/** Measure a taut belt round the dressed waist. Each direction gives a
+ * supporting line outside the shell, belly, coat skirt and raised fasteners.
+ * Intersecting those lines with a ray gives the radius for any fitting. */
+function waist(kit: Kit, wear: Wearable, half: number) {
+  const { bone, belt: y, loft } = wear.torso
+  const centre = loft.key(loft.sAt(y)).z ?? 0
+  const planes = Array.from({ length: 32 }, (_, i) => {
+    const angle = i * Math.PI / 16
+    return { x: Math.sin(angle), z: Math.cos(angle), distance: 0 }
+  })
+  kit.eachTorsoPoint(bone, (p) => {
+    if (Math.abs(p.y - y) > half + 0.006) return
+    for (const a of planes) a.distance = Math.max(a.distance, a.x * p.x + a.z * (p.z - centre))
+  })
+  const radius = (x: number, z: number) => {
+    let r = Infinity
+    for (const a of planes) {
+      const cos = a.x * x + a.z * z
+      if (cos > 0) r = Math.min(r, (a.distance + 0.012) / cos)
+    }
+    return r
+  }
+  const mount = (phi: number, dy = 0, lift = 0) => {
+    const normal = v(Math.sin(phi), 0, Math.cos(phi))
+    const at = v(0, y + dy, centre).addScaledVector(normal, radius(normal.x, normal.z) + lift)
+    return { at, normal }
+  }
+  const strap = (tone: Tone) => {
+    const profile = [[-0.045, -half], [-0.006, -half], [0, -half + 0.006], [0, half - 0.006], [-0.006, half], [-0.045, half]]
+    const band = new LatheGeometry(profile.map(([dr, h]) => new Vector2(1 + dr, h)), 48)
+    const pos = band.getAttribute('position')
+    for (let i = 0; i < pos.count; i++) {
+      const angle = Math.floor(i / profile.length) * Math.PI / 24
+      const p = mount(angle, pos.getY(i), profile[i % profile.length][0]).at
+      pos.setXYZ(i, p.x, p.y, p.z)
+    }
+    band.computeVertexNormals()
+    kit.addWorld(bone, 'plate', band)
+    for (const edge of [half - 0.006, -half + 0.006]) {
+      const pts = Array.from({ length: 48 }, (_, i) => mount(i * Math.PI / 24, edge).at)
+      kit.addWorld(bone, tone, piping(pts, tone === 'trim' ? 0.007 : 0.003))
+    }
+  }
+  return { mount, strap }
+}
+
 function belt(kit: Kit, wear: Wearable): void {
-  const { loft: host, bone, belt: y } = wear.torso
+  const { bone } = wear.torso
   const { motif, construction: n } = kit.visual
   if (motif === 'cord') return cordSash(kit, wear)
   if (motif === 'dress') return dressBelt(kit, wear)
@@ -151,50 +193,43 @@ function belt(kit: Kit, wear: Wearable): void {
   if (motif === 'cape') return cape(kit, wear)
   if (motif === 'stole') return stole(kit, wear)
   const half = 0.036 + n * 0.003
-  const lift = 0.046
-  kit.puff(bone, 'plate', (_p, w) => lift * within(w.y, y - half, y + half, 0.014))
-  for (const edge of [half - 0.006, -half + 0.006]) {
-    const pts: Vector3[] = []
-    for (let i = 0; i < 40; i++) pts.push(onBody(host, y + edge, Math.PI - (i / 40) * Math.PI * 2, lift * 0.82).at)
-    kit.addWorld(bone, 'trim', piping(pts, 0.008))
-  }
-  const front = onBody(host, y, 0, lift)
+  const { mount, strap } = waist(kit, wear, half)
+  strap('trim')
+  const front = mount(0)
   const size = 0.05 + n * 0.005
   inset(kit, bone, front, size, size * 0.95)
   for (const { s } of SIDES) {
-    const bolt = onBody(host, y, s * 0.85, lift)
+    const bolt = mount(s * 0.85)
     kit.addWorld(bone, 'trim', stud(bolt.at, bolt.normal, 0.013))
     if (motif === 'vent') {
-      for (const phi of [0.46, 0.6]) kit.addWorld(bone, 'accent', seam(host, [y + half * 0.5, s * phi], [y - half * 0.5, s * phi], lift + 0.001, 0.006, 2))
+      for (const phi of [0.46, 0.6]) kit.addWorld(bone, 'accent', tube([mount(s * phi, half * 0.5).at, mount(s * phi, -half * 0.5).at], 0.006, 8))
     }
     if (n >= 2) {
-      const side = onBody(host, y - (n === 4 ? 0.012 : 0), s * 1.3, lift)
+      const side = mount(s * 1.3, n === 4 ? -0.012 : 0)
       kit.addWorld(bone, 'plate', stud(side.at, side.normal, n === 4 ? 0.05 : 0.038, n === 4 ? 0.062 : 0.048, 0.022))
       kit.addWorld(bone, 'accent', stud(side.at.clone().addScaledVector(side.normal, 0.017), side.normal, 0.008, 0.026, 0.008))
     }
-    if (n === 3) kit.addWorld(bone, 'accent', seam(host, [y + half * 0.6, s * 0.36], [y - half * 0.3, s * 0.14], lift + 0.001, 0.006, 3))
+    if (n === 3) kit.addWorld(bone, 'accent', tube([mount(s * 0.36, half * 0.6).at, mount(s * 0.25, half * 0.15).at, mount(s * 0.14, -half * 0.3).at], 0.006, 10))
   }
 }
 
-/** Belts sit over whatever garment is worn, so their parts ride out past the cloth. */
-const OVER_CLOTH = 0.05
-
 /** Two cords twisted round the waist, knotted at the left hip, the ends left hanging with tassels. */
 function cordSash(kit: Kit, wear: Wearable): void {
-  const { loft: host, bone, belt: y } = wear.torso
+  const { bone } = wear.torso
+  const { mount } = waist(kit, wear, 0.022)
   for (const k of [0, Math.PI]) {
     const pts: Vector3[] = []
     for (let i = 0; i <= 160; i++) {
       const phi = Math.PI - (i / 160) * Math.PI * 2
       const twist = phi * 9 + k
-      pts.push(onBody(host, y + 0.011 * Math.sin(twist), phi, OVER_CLOTH - 0.012 + 0.007 * Math.cos(twist)).at)
+      pts.push(mount(phi, 0.011 * Math.sin(twist), 0.007 * Math.cos(twist)).at)
     }
     kit.addWorld(bone, 'fabric', tube(pts, 0.011, 320))
   }
-  const knot = onBody(host, y, 0.75, OVER_CLOTH + 0.006)
+  const knot = mount(0.75, 0, 0.01)
   kit.addWorld(bone, 'fabric', stud(knot.at, knot.normal, 0.03, 0.028, 0.026))
   for (const [dphi, len] of [[-0.05, 0.2], [0.07, 0.16]]) {
-    const pts = [0, 0.5, 1].map((t) => onBody(host, y - 0.02 - len * t, 0.75 + dphi * (1 + t), OVER_CLOTH + 0.01 + t * 0.015).at)
+    const pts = [0, 0.5, 1].map((t) => mount(0.75 + dphi * (1 + t), -0.02 - len * t, 0.013 + t * 0.015).at)
     kit.addWorld(bone, 'fabric', tube(pts, 0.009, 16))
     const end = pts[2]
     const tassel = new CylinderGeometry(0.012, 0.022, 0.05, 10)
@@ -207,15 +242,11 @@ function cordSash(kit: Kit, wear: Wearable): void {
  * pilgrim belt with a big square buckle.
  */
 function dressBelt(kit: Kit, wear: Wearable, wide = false): void {
-  const { loft: host, bone, belt: y } = wear.torso
+  const { bone } = wear.torso
   const half = wide ? 0.045 : 0.024
-  kit.puff(bone, 'plate', (_p, w) => OVER_CLOTH * within(w.y, y - half, y + half, 0.01))
-  for (const edge of [half - 0.005, -half + 0.005]) {
-    const pts: Vector3[] = []
-    for (let i = 0; i < 40; i++) pts.push(onBody(host, y + edge, Math.PI - (i / 40) * Math.PI * 2, OVER_CLOTH * 0.9).at)
-    kit.addWorld(bone, 'seam', piping(pts, 0.003))
-  }
-  const front = onBody(host, y, 0, OVER_CLOTH + 0.006)
+  const { mount, strap } = waist(kit, wear, half)
+  strap('seam')
+  const front = mount(0, 0, 0.008)
   const q = lookQuaternion(front.normal)
   const w = wide ? 0.13 : 0.085
   const h = wide ? 0.12 : 0.07
@@ -229,43 +260,9 @@ function dressBelt(kit: Kit, wear: Wearable, wide = false): void {
     kit.addWorld(bone, 'plate', placed(new BoxGeometry(w, h, 0.008), front.at.clone().add(v(0, 0, -0.004).applyQuaternion(q)), q))
     kit.addWorld(bone, 'trim', placed(new BoxGeometry(0.01, h * 0.9, 0.01), front.at.clone().add(v(0, 0, 0.004).applyQuaternion(q)), q))
   } else kit.addWorld(bone, 'trim', placed(new BoxGeometry(w * 0.7, 0.007, 0.01), front.at.clone().add(v(0, 0, 0.004).applyQuaternion(q)), q))
-  const keeper = onBody(host, y, 0.32, OVER_CLOTH + 0.004)
+  const keeper = mount(0.4, 0, 0.004)
   const kq = lookQuaternion(keeper.normal)
   kit.addWorld(bone, 'plate', placed(new BoxGeometry(0.018, half * 2.4, 0.01), keeper.at, kq))
-}
-
-/**
- * A lanyard: a strap round the back of the neck, down both sides of the chest to a badge on a clip.
- * On a crab it hangs from under the face, over the shell.
- */
-function lanyard(kit: Kit, wear: Wearable): void {
-  const crab = wear.race === 'crab'
-  const host = crab ? wear.head.loft : wear.torso.loft
-  const bone = crab ? wear.head.bone : wear.torso.bone
-  const neckFront = crab ? wear.head.eyeY - wear.head.eyeRadius * 2.25 : wear.torso.top - 0.03
-  const neck = (phi: number) => (crab ? neckFront + 0.2 * smooth(0.5, 2.3, phi) : neckFront)
-  const badgeY = neckFront - (crab ? 0.15 : Math.min(0.3, (wear.torso.top - wear.torso.belt) * 0.45))
-  const lift = OVER_CLOTH
-  const pts: Vector3[] = []
-  // Down the right side to the clip, round the back of the neck, and down the left side.
-  for (let i = 0; i <= 6; i++) pts.push(onBody(host, badgeY + 0.05 + (neck(0.55) - badgeY - 0.05) * (i / 6), -0.08 - 0.47 * Math.pow(i / 6, 1.4), lift).at)
-  for (let i = 1; i < 24; i++) {
-    const phi = -0.55 - (i / 24) * (Math.PI * 2 - 1.1)
-    const a = phi < -Math.PI ? phi + Math.PI * 2 : phi
-    pts.push(onBody(host, neck(Math.abs(a)), a, lift).at)
-  }
-  for (let i = 6; i >= 0; i--) pts.push(onBody(host, badgeY + 0.05 + (neck(0.55) - badgeY - 0.05) * (i / 6), 0.08 + 0.47 * Math.pow(i / 6, 1.4), lift).at)
-  kit.addWorld(bone, 'fabric', tube(pts, 0.01, 160))
-  const clip = onBody(host, badgeY + 0.045, 0, lift + 0.006)
-  kit.addWorld(bone, 'trim', stud(clip.at, clip.normal, 0.016, 0.022, 0.01))
-  const badge = onBody(host, badgeY - 0.04, 0, lift + 0.01)
-  const q = lookQuaternion(badge.normal)
-  kit.addWorld(bone, 'soft', placed(new BoxGeometry(0.11, 0.14, 0.008), badge.at, q))
-  kit.addWorld(bone, 'paint', placed(new BoxGeometry(0.11, 0.035, 0.01), badge.at.clone().add(v(0, 0.052, 0).applyQuaternion(q)), q))
-  for (const [x, lw] of [[0, 0.07], [-0.012, 0.05]] as const) {
-    const at = badge.at.clone().add(v(x, x ? -0.04 : -0.015, 0.005).applyQuaternion(q))
-    kit.addWorld(bone, 'dark', placed(new BoxGeometry(lw, 0.008, 0.004), at, q))
-  }
 }
 
 function legArmour(kit: Kit, wear: Wearable): void {

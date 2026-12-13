@@ -171,6 +171,79 @@ describe('avatar3d', () => {
     }
   })
 
+  it.each(AVATAR_RACES)('plants %s shoes at the bare foot height and restores covered feet on removal', (race) => {
+    for (const visualKey of ['soft-sole-clogs', 'street-hi-tops', 'lead-sole-boots', 'rope-sandals']) {
+      const equipment: EquippedAppearance = { legs: { visualKey, rarity: 'common' } }
+      const character = withLoftDetail(0.7, () => buildCharacter({ ...baselineLook(race), equipment }))
+      const { rig } = character
+      for (const tag of ['L', 'R']) {
+        const foot = rig.mesh('foot' + tag)!
+        expect(foot.visible).toBe(visualKey === 'rope-sandals')
+        const shoe = gearMeshes(foot.parent!)
+        const box = new Box3()
+        for (const m of shoe) {
+          m.geometry.computeBoundingBox()
+          box.union(m.geometry.boundingBox!)
+        }
+        expect(box.min.y).toBeCloseTo(-rig.wear!.leg.ankle, 5)
+        expect(box.max.z).toBeGreaterThan(rig.wear!.leg.footLength * 0.84)
+      }
+      character.dispose()
+      expect(rig.mesh('footL')!.visible).toBe(true)
+      expect(rig.mesh('footR')!.visible).toBe(true)
+    }
+  })
+
+  it.each(AVATAR_RACES)('keeps a %s badge in front of the hoodie in every pose', (race) => {
+    const equipment: EquippedAppearance = {
+      carapace: { visualKey: 'zip-hoodie', rarity: 'common' },
+      belt: { visualKey: 'badge-lanyard', rarity: 'common' },
+    }
+    for (const build of AVATAR_BUILDS) {
+      const c = buildCharacter({ ...baselineLook(race), build, equipment })
+      const gear = gearMeshes(c.root)
+      const badge = gear.find((m) => m.name.startsWith('gear:badge-lanyard:') && m.name.endsWith(':soft'))!
+      const pelvis = c.rig.bone('pelvis')
+      const hoodie = gear.filter((m) => m.parent === pelvis && m.name.startsWith('gear:zip-hoodie:'))
+      const front = Math.max(...hoodie.map((m) => {
+        m.geometry.computeBoundingBox()
+        return m.geometry.boundingBox!.max.z
+      }))
+      for (const pose of AVATAR_POSES) {
+        c.setPose(pose, true)
+        c.update(0, 0, false)
+        c.root.updateMatrixWorld(true)
+        const toPelvis = pelvis.matrixWorld.clone().invert().multiply(badge.matrixWorld)
+        const card = badge.geometry.getAttribute('position')
+        let back = Infinity
+        for (let i = 0; i < card.count; i++) back = Math.min(back, new Vector3().fromBufferAttribute(card, i).applyMatrix4(toPelvis).z)
+        expect(back, build + ' ' + pose).toBeGreaterThan(front)
+      }
+      c.dispose()
+    }
+  })
+
+  it.each(AVATAR_RACES)('fits the %s buckle outside the Santa suit fur', (race) => {
+    const equipment: EquippedAppearance = {
+      carapace: { visualKey: 'santa-suit', rarity: 'common' },
+      belt: { visualKey: 'santa-belt', rarity: 'common' },
+    }
+    const c = buildCharacter({ ...baselineLook(race), equipment })
+    const gear = gearMeshes(c.root)
+    const fur = gear.find((m) => m.name === 'gear:santa-suit:pelvis:soft')!
+    const frame = gear.find((m) => m.name === 'gear:santa-belt:pelvis:trim')!
+    const waist = c.rig.wear!.torso.belt - c.rig.restWorldOf('pelvis').position.y
+    const pos = fur.geometry.getAttribute('position')
+    let front = -Infinity
+    for (let i = 0; i < pos.count; i++) {
+      if (Math.abs(pos.getY(i) - waist) < 0.045) front = Math.max(front, pos.getZ(i))
+    }
+    expect(front).toBeGreaterThan(0)
+    frame.geometry.computeBoundingBox()
+    expect(frame.geometry.boundingBox!.min.z).toBeGreaterThan(front)
+    c.dispose()
+  })
+
   it.each(AVATAR_RACES)('frames the %s halo in portraits and draws it in two opaque batches', (race) => {
     for (const detail of [1, 0.7]) {
       const look = baselineLook(race)
