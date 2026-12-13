@@ -13,7 +13,7 @@ export interface BrandIcon3DProps {
   'aria-hidden'?: boolean | 'true' | 'false'
   /** Optional className on the wrapper container. */
   className?: string
-  /** Whether to animate a gentle continuous 3D tilt/rotation when motion is allowed. */
+  /** Animate the tilt and flowing enamel when motion is allowed. */
   animate?: boolean
   /** The emblem in its own light, as GlowEmblem: a soft red halo and glow behind the mark. */
   glow?: boolean
@@ -131,8 +131,8 @@ function auroraEnamel() {
     const y = (row + 0.5) / ENAMEL_SIZE
     for (let col = 0; col < ENAMEL_SIZE; col++) {
       const x = (col + 0.5) / ENAMEL_SIZE
-      const fold = 0.15 * Math.sin(6 * x + 2.8 * y - 2.3) + 0.062 * Math.sin(12 * x - 4 * y + 0.8)
-      const t = Math.min(stops.length - 1, Math.max(0, 1.45 + 11 * (y + 0.62 * (x - 0.5) + fold)))
+      const fold = 0.125 * Math.sin(6 * x + 2.8 * y - 2.3) + 0.05 * Math.sin(12 * x - 4 * y + 0.8)
+      const t = Math.min(stops.length - 1, Math.max(0, 1.35 + 10.6 * (y + 0.46 * (x - 0.5) + fold)))
       const a = stops[Math.floor(t)]
       const b = stops[Math.ceil(t)]
       const f = t - Math.floor(t)
@@ -147,13 +147,39 @@ function auroraEnamel() {
 
 let enamelPixels: Uint8Array | undefined
 
+// Circulate the enamel independently of the rock. Short baked loops travel a
+// smaller distance so the colours still drift slowly and meet at the seam.
+const FLOW_SECONDS = 14
 export function emblemMaterials() {
   enamelPixels ??= auroraEnamel()
   const enamel = new THREE.DataTexture(enamelPixels, ENAMEL_SIZE, ENAMEL_SIZE)
   enamel.colorSpace = THREE.SRGBColorSpace
   enamel.minFilter = enamel.magFilter = THREE.LinearFilter
   enamel.needsUpdate = true
-  return [new THREE.MeshMatcapMaterial({ map: enamel }), new THREE.MeshMatcapMaterial()]
+  const face = new THREE.MeshMatcapMaterial({ map: enamel })
+  const flow = new THREE.Vector2(0, -1)
+  face.onBeforeCompile = (shader) => {
+    shader.uniforms.enamelFlow = { value: flow }
+    // Bend the lookup in two directions, letting the second current follow
+    // the first. Only the pigment moves, leaving the matcap reflections intact.
+    shader.fragmentShader = `uniform vec2 enamelFlow;\n` + shader.fragmentShader.replace(
+      '#include <map_fragment>',
+      `
+        vec2 p = vMapUv;
+        float across = 7.5 * p.y - 2.0 * p.x;
+        p.x += 0.14 * dot(enamelFlow, vec2(cos(across), sin(across)));
+        float along = 6.5 * p.x + 3.5 * p.y;
+        p.y += 0.12 * dot(enamelFlow, vec2(sin(along), cos(along)));
+        diffuseColor *= texture2D(map, p);
+      `,
+    )
+  }
+
+  function setFlow(progress: number, period = FLOW_SECONDS) {
+    const angle = progress * Math.PI * 2
+    flow.set(Math.sin(angle), -Math.cos(angle)).multiplyScalar(period / FLOW_SECONDS)
+  }
+  return { face, bevel: new THREE.MeshMatcapMaterial(), setFlow }
 }
 
 function canUseWebGL(): boolean {
@@ -217,7 +243,7 @@ export function BrandIcon3D({
 
       // Baked light (npm run emblem:bake): the face and bevel each sample a lit sphere,
       // so the same studio reflections appear in the live mesh and pre-rendered animations.
-      const [capMaterial, bevelMaterial] = emblemMaterials()
+      const { face: capMaterial, bevel: bevelMaterial, setFlow } = emblemMaterials()
       textures.push(capMaterial.map!)
       materials.push(capMaterial, bevelMaterial)
 
@@ -233,12 +259,14 @@ export function BrandIcon3D({
       // Only draw while the emblem is on screen and the tab is visible.
       let onScreen = true
       let loaded = false
+      let previousTime: number | undefined
       let tick: ((now: number) => void) | null = null
       const syncAnimation = () => {
         if (!tick || !loaded) return
         if (!onScreen || document.hidden || motion?.matches) {
           if (frameId) window.cancelAnimationFrame(frameId)
           frameId = 0
+          previousTime = undefined
           return
         }
         if (frameId) return
@@ -293,12 +321,15 @@ export function BrandIcon3D({
         })
 
       if (animate) {
-        const startTime = performance.now()
+        let elapsed = 0
         let currentPointerX = 0
         let currentPointerY = 0
 
         tick = (now: number) => {
-          const elapsed = (now - startTime) * 0.001
+          // Resume from the last visible frame after a hidden tab or reduced motion.
+          elapsed += (now - (previousTime ?? now)) * 0.001
+          previousTime = now
+          setFlow(elapsed / FLOW_SECONDS)
 
           currentPointerX += (pointerTargetRef.current.x - currentPointerX) * 0.08
           currentPointerY += (pointerTargetRef.current.y - currentPointerY) * 0.08
