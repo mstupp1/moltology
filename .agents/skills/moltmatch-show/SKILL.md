@@ -20,6 +20,7 @@ Read before writing:
 - `STYLE_GUIDE.md` (Rule 6: roast habits/bad takes, never people; BAN 6: deadpan sincere, never wink).
 - `BRAND_BIBLE.md` (cast voices, ≤ 2 Moltology terms per short).
 - The [writing playbook](../../../content/writing-playbook.md): loudness 4, concrete hooks, boredom check.
+- **Required [opening sticker](../animated-lessons/references/lesson-format.md#opening-sticker).** Write 3–6 everyday words without cast names or lore. Generate one scenario-specific transparent `hookSticker` with oversized lettering, measure the smallest letters and inspect all `checks/hook-120x*.png` crops at actual size before queueing.
 - The [creative direction](../../../content/creative-direction.md) playbook: MoltMatch series row and phone readability.
 - [Lesson format](../../animated-lessons/references/lesson-format.md): `moltmatch-stage`, marks (`stool`, `podium-1..3`, `host`), `focus: "bachelors"`, and `scene.sfx`.
 - [Annual content calendar](../../../content/annual-content-calendar.md#3d-character-video-adaptations-3-dial-system) + `npm run social:continuity`: check recent casts, hooks, and active seasonal wardrobe.
@@ -42,7 +43,7 @@ Read before writing:
 
 Target **22–34 seconds** (**55–85 words** across **6–9 scenes**) with `"format": "short"`, `"set": "moltmatch-stage"`, `"outro": "none"`, `"turnGap": 0.16`, `"tail": 0.45`, `"bgVolume": 0`, `"loudness": 4`, and `"ctaGoal": "moltmatch"`.
 
-1. **Cold open (Scene 1):** Open straight on the `stool` contestant asking the Moltology + dating question (`line === hookHeadline`, < 14 words). No "Welcome back to MoltMatch" preamble—drop `applause-short` under Scene 1 so it feels clipped straight from live TV.
+1. **Cold open (Scene 1):** Open straight on the `stool` contestant asking a familiar dating question (`line === hookHeadline`, 3–6 words, e.g. “Who texts at 2 AM?”). No "Welcome back to MoltMatch" preamble—drop `applause-short` under Scene 1 so it feels clipped straight from live TV.
 2. **Podium 1 (`medium`, `move: "cut"`):** Baseline sensible answer + `ding` at end.
 3. **Podium 2 (`medium`, `move: "cut"`):** Try-hard Moltology/routine overkill + `audience-laugh` or `buzzer` at end.
 4. **Podium 3 (`shot: "two"`, `focus: "bachelors"`, `move: "cut"`):** Keeps all 3 podiums in frame so #1 and #2 react (`doubletake` / `recoil` / `jawdrop`) as #3 drops the spiciest answer + `audience-ooh` (or `record-scratch`) on the twist word.

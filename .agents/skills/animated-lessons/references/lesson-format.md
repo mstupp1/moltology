@@ -1,6 +1,6 @@
 # Lesson format
 
-A lesson is one JSON file. `npm run anim:create` checks it before rendering and stops on problems (`--force` renders anyway, for tests only).
+A lesson is one JSON file. `npm run anim:create` checks it before rendering and stops on problems. Reserve `--silent --force` for rehearsal.
 
 ## Fields
 
@@ -19,13 +19,39 @@ A lesson is one JSON file. `npm run anim:create` checks it before rendering and 
 | `handheld` | Optional camera drift: `1` (default, a slow handheld float so held shots never look locked off), `0` locked off (Molt Pod reactions and any episode with a monitor scene default to `0` so the monitor stays put), up to `2` for a nervier feel |
 | `codex` | `{ id, title, url }` when teaching a passage |
 | `forumThread` | Optional `{ url, slug?, board?, title? }` forwarded to `draft.json` when featuring a `/forum` thread |
-| `hookHeadline` | Scene 1's whole line, under 14 words |
+| `hookHeadline` | All of scene 1, spoken exactly as printed. Use 3–6 everyday words. |
+| `hookSticker` | Required for finished portrait shorts. See [Opening sticker](#opening-sticker) for the PNG, line breaks and measurement. |
 | `backdrop` | Optional 9:16 image, relative to the lesson file; overrides the set's painted plate. When set without `floor`, `anim:create` uses a transparent shadow-catcher floor and samples `'scene'` lighting from the plate |
 | `floor` | Optional square floor tile, relative to the lesson file; replaces the set's floor so the ground matches a custom backdrop (snow under a winter plate) |
 | `scenes` | Six to ten scenes (`6–12` for multi-cast `short`, `4–10` for `sketch`, `5–12` for `reaction`; below) |
 | `caption`, `hashtags`, `firstComment`, `youtubeTitle`, `youtubeDescription`, `youtubeTags`, `ctaGoal` | Platform copy, same rules as reels |
 | `isAiGenerated`, `containsSyntheticMedia` | Optional booleans forwarded to `draft.json`; deterministic 3D renders default to `false`, whereas episodes using `brollVideo` or `monitorVideo` default both to `true` (`containsSyntheticMedia` falls back to `isAiGenerated` when omitted) |
 | `outro` | Optional finished outro image; without it the host waves under "Read the full passage at moltology.org" |
+
+## Opening sticker
+
+Use one custom illustrated sticker for every portrait 3D short, sketch and reaction, including game shows and narrator openings. It replaces the word-by-word headline from frame zero through the last spoken hook word. Regular subtitles begin with the first body word. Long-form clips have no sticker.
+
+1. **Write for a stranger.** Aim for 3–4 words, six at most. Name an everyday object or action and give it a twist. Skip cast names, show titles, ranks, community terms, unexplained references and jargon. Move context into scene 2. Use sentence case and one or two lines, at most 16 characters each including spaces and punctuation. Read it aloud. The entire first line of dialogue must match the sticker. “Gift cards are homework.” works without knowing who ranked them.
+2. **Make a new cutout for the scene.** Follow the [native image provider order](../../../../docs/assets-and-media.md#native-image-provider). Generate a single transparent PNG beside the lesson, ideally 1536×768 with a tight margin. Keep the lettering and white die-cut rim consistent across the feed. Vary the silhouette, color and one recognizable prop with the joke. Keep the prompt and export with the draft. Example prompt:
+
+   > One wide 2:1 die-cut vinyl sticker on true transparency. A red gift card with a small bow at one end. Print exactly “Gift cards are” above “homework.” Make both lines huge, thick and equally readable, simple open letterforms in warm ivory against deep red. Let lettering fill almost the entire face. Clear word spacing, strong dark keyline, clean white cut edge. Keep the bow small and outside the letters. No other text, logos, characters, busy patterns or background.
+
+3. **Measure the type.** On the source PNG, measure the smallest ordinary lowercase body (such as the height of an “o” on the smaller line) in pixels, excluding outlines, shadows, ascenders and descenders. Use the main body of a digit or capital for a line without lowercase. Supply that actual measurement as `minLetterHeightPx`. The number below is illustrative. Copy the visible lines exactly into `lines`.
+
+   ```json
+   {
+     "hookHeadline": "Gift cards are homework.",
+     "hookSticker": {
+       "path": "./gift-card.png",
+       "lines": ["Gift cards are", "homework."],
+       "minLetterHeightPx": 180
+     }
+   }
+   ```
+
+4. **Check before voicing.** Run `npm run anim:create -- --lesson tmp/anim-next/lesson.json --silent --check` with the sticker attached. The renderer trims transparency and fits the art proportionally inside x=120–900, y=460–900 at 1080×1920. Visible width must reach 720px without upscaling. Aim for 100–110px letter bodies after placement, minimum 90px (10px at 120px tile width). If small, shorten the line, enlarge the type or simplify the prop. Never count the outline or inflate the measurement. Reserve scene 1 for the sticker. Older examples without art can still rehearse silently.
+5. **Block queueing on the phone proof.** Read `checks/hook-120x160.png` (profile grid), `hook-120x150.png` and `hook-120x120.png` at actual size without zoom or sound. Every word must read immediately, including small connecting words. Verify spelling and punctuation against the audio and script, high contrast, clean edges and no overlap with faces, antennae or controls. Inspect the full frame, mid-hook, last hook word and first body phrase for a clean handoff. The CLI checks declared measurements and copy, so visually check the actual pixels. Fix failures and repeat before queueing.
 
 ## Scene fields
 
@@ -166,7 +192,7 @@ Before any frame is drawn, `anim:create` rehearses the whole timeline in Node (a
 - Output is 1080x1920 at 30 fps (or 1920x1080 for 16:9 long-form clips).
 - Portrait `two` shots (`zoom: 0.56`, `lift: 0.52` on standing sets, `0.65` in `podcast-studio`) and `two`/`wide` camera tilts (`0.10–0.11` rad) anchor cast feet in the lower floor zone (`~71%` down) so characters stand on the painted floor rather than floating over walls; `anim:create` writes projected foot/plate metrics to `grounding.json` and per-scene stills to `checks/scene-NN.jpg`.
 - Scripted clips render with `'scene'` lighting (backdrop-sampled upper sky/rim, floor bounce, key warmth, and exposure, with per-foot contact AO decals and baked AO for every cast member) instead of neon portrait studio rims.
-- The hook headline sits inside x 120-900, y 460-900 at 80 to 104px. The opening shot aims higher so the cast stands below the headline; that framing holds for all of scene 1 and changes on the cut to scene 2 (scene 2 always cuts in), so the frame never slides. Keep scene 1 short after the hook.
+- The [opening sticker](#opening-sticker) occupies the hook safe box. The opening shot aims higher so the cast stands below the headline; that framing holds for all of scene 1 and changes on the cut to scene 2 (scene 2 always cuts in), so the frame never slides. Keep scene 1 short after the hook.
 - Regular subtitles sit at y 1180 (from the reel compositor). In a medium or close shot the host's face is above them; in an extreme close-up the subtitles cross the mouth, so keep extreme shots short.
 - With a cast, everyone shares one key light; a set's lamp adds a warm pool. Marks stand at ±1.05 so two characters' claws have room to gesture without crowding each other; the two shot fits them, and a three-character cast fits too, but tightly.
 - On a cut, a character whose pose changes opens the new shot already in it (no blend), so a limb never sweeps across the frame or through a neighbour at the cut. A glide still blends.

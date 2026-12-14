@@ -19,6 +19,7 @@ Read before writing:
 
 - `STYLE_GUIDE.md` (voice and bans, especially BAN 6: commit to the bit, never wink) and `BRAND_BIBLE.md` (world rules and cast).
 - The [writing playbook](../../../content/writing-playbook.md): loudness 4–5, concrete hooks, boredom check, cut list.
+- **Required [opening sticker](../animated-lessons/references/lesson-format.md#opening-sticker).** Write 3–6 everyday words without cast names or lore. Generate one scenario-specific transparent `hookSticker` with oversized lettering, measure the smallest letters and inspect all `checks/hook-120x*.png` crops at actual size before queueing.
 - The [creative direction](../../../content/creative-direction.md) playbook: series voice, cast jobs, phone readability.
 - [Lesson format](../../animated-lessons/references/lesson-format.md): exact JSON fields (`monitorImage`, `overlay`, `backdrop`, `speaker: "narrator"`, shots, reactions, clipping checks).
 - [Reels production reference](../../reels-and-shorts-creator/references/production.md) for caption/disclosure/archive/queue guardrails.
@@ -43,7 +44,7 @@ Always check `npm run social:continuity` and pick the **next format in rotation*
 - **Settings:** `series: "Shell Check 3D"`, `format: "sketch"` (or `"short"` if >65 words), `set: "podcast-studio"`, `outro: "none"`, `turnGap: 0.16`, `tail: 0.35`, `bgVolume: 0`, `loudness: 4`, `queueId: "6b10f0a6904f9044c99cc13c"`.
 - **Cast:** `vera` (`left`) and `bo` (`right`) (or `juno` + `vera`) at the `podcast-studio` desk.
 - **Visual centerpiece (`scene.monitorImage`):** Generate a clean, high-contrast **16:9 tier list, red-flag scorecard, or comparison graphic** using the [native image provider order](../../../docs/assets-and-media.md#native-image-provider) (keep text legible at phone scale, zero gibberish) and mount it inside the studio monitor on scenes 2+ via `"monitorImage": { "path": "tmp/anim-next/tier-card.png", "label": "Shell Check · Tier List" }`.
-- **Shape:** Hook line (`scene 1`, no `monitorImage`) → display the `monitorImage` scorecard while Vera and Bo argue over **one intentionally spicy/debatable placement** → hard cut on Vera's final verdict.
+- **Shape:** Sticker hook (`scene 1`, no `monitorImage`) → display the `monitorImage` scorecard while Vera and Bo argue over **one intentionally spicy/debatable placement** → hard cut on Vera's final verdict.
 - **Engagement hook:** Designed to spark *"No way X is C-tier"* comments.
 
 ### 3. `3D Field Notes` (18–25s · Off-Screen Wildlife Narrator)
