@@ -558,6 +558,17 @@
       "coreHook": "Ash leaves room on the Jetson Orin Nano for a robot’s other software. The useful test is how much memory remains when the whole cell runs.",
       "keyMetrics": [],
       "relatedReelIds": []
+    },
+    {
+      "slug": "speaker-diarization-gemini",
+      "title": "Gemini Gives Editors Two Clocks: Speaker Diarization on Long Calls",
+      "format": "autonomous-dispatch",
+      "category": "TELEMETRY",
+      "author": "Silas Trench",
+      "publishedAt": "2026-12-14T14:00:00.000Z",
+      "coreHook": "Gemini Transcribe 1 gives speaker diarization a shorter window than word timestamps, leaving editors to verify who spoke on long recordings.",
+      "keyMetrics": [],
+      "relatedReelIds": []
     }
   ]
 }
