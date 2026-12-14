@@ -800,6 +800,98 @@ describe('avatar3d', () => {
     }
   })
 
+  it.each(AVATAR_RACES)('keeps raised %s pincers outside the sun hat in every pose', (race) => {
+    const character = buildCharacter({
+      ...baselineLook(race), headShape: 'wide',
+      equipment: { head: { visualKey: 'wide-brim-sun-hat', rarity: 'uncommon' } },
+    })
+    const { rig } = character
+    const seat = rig.sockets.get('head')!
+    const brim = Math.max(...gearMeshes(seat.node).map((mesh) => {
+      mesh.geometry.computeBoundingBox()
+      return mesh.geometry.boundingBox!.max.x
+    }))
+    expect(character.focusOf('head')!.size).toBeGreaterThan(2 * brim * seat.radius)
+    const p = new Vector3()
+    for (const pose of AVATAR_POSES) {
+      character.setPose(pose, true)
+      character.update(0, 0, false)
+      character.root.updateMatrixWorld(true)
+      const toHat = seat.node.matrixWorld.clone().invert()
+      let nearest = Infinity
+      for (const name of ['clawL', 'clawR', 'thumbL', 'thumbR']) {
+        const mesh = rig.mesh(name)!
+        const transform = toHat.clone().multiply(mesh.matrixWorld)
+        const pos = mesh.geometry.attributes.position
+        for (let i = 0; i < pos.count; i++) {
+          p.fromBufferAttribute(pos, i).applyMatrix4(transform).divideScalar(seat.radius)
+          if (Math.abs(p.y) < 0.2) nearest = Math.min(nearest, Math.hypot(p.x, p.z))
+        }
+      }
+      expect(nearest, pose).toBeGreaterThan(brim)
+    }
+    character.dispose()
+  })
+
+  it.each(AVATAR_RACES)('fits %s frames between the eyelids and the smile under brimmed hats', (race) => {
+    const eyeShapes = Object.keys(EYE_STRETCH) as (keyof typeof EYE_STRETCH)[]
+    const outfits = [
+      ['wide-brim-sun-hat', 'tide-shades'],
+      ['bucket-hat', 'tortoiseshell-glasses'],
+      ['six-panel-cap', 'wire-reading-glasses'],
+    ]
+    for (const [hat, glasses] of outfits) {
+      for (const [i, headShape] of AVATAR_HEAD_SHAPES.entries()) {
+        const character = buildCharacter({
+          ...baselineLook(race), headShape, build: AVATAR_BUILDS[i % AVATAR_BUILDS.length],
+          eyeShape: eyeShapes[i % eyeShapes.length], mouth: 'tongue',
+          equipment: { head: { visualKey: hat, rarity: 'common' }, face: { visualKey: glasses, rarity: 'common' } },
+        })
+        const { rig } = character
+        const face = rig.sockets.get('face')!
+        const seat = rig.sockets.get('head')!
+        const label = `${race} ${headShape} ${hat} ${glasses}`
+        const smile = rig.mesh('mouthLine', 'mouth')!.geometry.getAttribute('restPos')
+        let smileTop = -Infinity
+        for (let j = 0; j < smile.count; j++) smileTop = Math.max(smileTop, smile.getY(j))
+        const frames = gearMeshes(face.node)
+        const lenses = frames.filter((m) => !Array.isArray(m.material) && m.material.transparent)
+        expect(lenses, label).toHaveLength(2)
+        const p = new Vector3()
+        let low = Infinity
+        let high = -Infinity
+        let nearest = Infinity
+        const eye = rig.restWorldOf('eyeSocketL')
+        const inv = eye.quaternion.clone().invert()
+        const eyeScale = rig.bone('eyeSocketL').scale
+        for (const mesh of frames) {
+          const pos = mesh.geometry.attributes.position
+          for (let j = 0; j < pos.count; j++) {
+            p.fromBufferAttribute(pos, j).multiplyScalar(face.radius).add(face.at!)
+            low = Math.min(low, p.y)
+            high = Math.max(high, p.y)
+            // Check both mirrored halves against the same oriented eye.
+            p.x = Math.abs(p.x)
+            p.sub(eye.position).applyQuaternion(inv).divide(eyeScale)
+            nearest = Math.min(nearest, p.length())
+          }
+        }
+        expect(low, label).toBeGreaterThan(smileTop)
+        expect(nearest, label).toBeGreaterThan(rig.wear!.head.eyeRadius * 1.08)
+        let brim = Infinity
+        for (const mesh of gearMeshes(seat.node)) {
+          const pos = mesh.geometry.attributes.position
+          for (let j = 0; j < pos.count; j++) {
+            if (pos.getZ(j) > 1) brim = Math.min(brim, seat.at!.y + pos.getY(j) * seat.radius)
+          }
+        }
+        expect(Number.isFinite(brim), label).toBe(true)
+        expect(brim, label).toBeGreaterThan(high)
+        character.dispose()
+      }
+    }
+  }, 30_000)
+
   it('fits clear visors over every species, head shape, and eye shape without covering the mouth', () => {
     const eyeShapes = Object.keys(EYE_STRETCH) as (keyof typeof EYE_STRETCH)[]
     for (const visualKey of ['soft-shell-visor', 'holo-glass-visor'] as const) {
