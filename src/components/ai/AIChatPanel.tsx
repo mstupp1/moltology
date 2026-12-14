@@ -49,12 +49,9 @@ import { LoadMoreButton } from '@/components/ui/LoadMoreButton'
 import { streamOracleChat } from '../../lib/ai/stream-oracle-chat-client'
 import { createOracleEntityBridge, type OracleEntityBridge } from '@/lib/ai/oracle-entity-bridge'
 import {
-  CORE_DIVE_IN_MS,
   canPlayCoreMotion,
-  diveIntoCore,
   fadeInChat,
   fadeOutChat,
-  surfaceFromCore,
 } from '@/lib/ai/oracle-core-dive'
 import { useSafeOracle, OracleMode } from '../hud/OracleContext'
 import { getOracleDefaultModelId, canUseOracleChatModel, getOracleModel, DEFAULT_ORACLE_PLACEHOLDER, type OracleAccessTier } from '../../lib/ai/oracle-models'
@@ -303,19 +300,23 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({
   }
   const entityBridge = entityBridgeRef.current
 
-  // Core view toggle motion ("surface / dive in"): in core view the toggle shrinks the
-  // core into the header button and reveals the full conversation; going back dives out.
-  const coreToggleRef = useRef<HTMLButtonElement>(null)
   const coreLayerRef = useRef<HTMLDivElement>(null)
   const coreSwitchingRef = useRef(false)
-  const [coreDive, setCoreDive] = useState<'in' | 'out' | null>(null)
+  const [viewFade, setViewFade] = useState<'core' | 'conversation' | null>(null)
+  const [replyMinimizeSignal, setReplyMinimizeSignal] = useState(0)
+  const replyGuardRef = useRef({ canMinimize: false })
+
+  const triggerReplyMinimize = useCallback(() => {
+    if (replyGuardRef.current.canMinimize) setReplyMinimizeSignal((n) => n + 1)
+  }, [])
 
   const handleDraftChange = useCallback(
     (nextDraft: string) => {
       setDraft(nextDraft)
       entityBridge.notifyUserTyping(nextDraft.length)
+      if (nextDraft.length > 0) triggerReplyMinimize()
     },
-    [entityBridge]
+    [entityBridge, triggerReplyMinimize]
   )
 
   const [isAwayFromBottom, setIsAwayFromBottom] = useState(false)
@@ -492,7 +493,7 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({
         }
         setMessages([])
         setViewMode('core')
-        setCoreDive(null)
+        setViewFade(null)
         coreSwitchingRef.current = false
       }
     },
@@ -547,7 +548,7 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({
         console.warn('Failed to load thread messages:', err)
         setMessages([])
         setViewMode('core')
-        setCoreDive(null)
+        setViewFade(null)
         coreSwitchingRef.current = false
       })
   }, [activeThreadId, userId, isMounted, isGuest, selectedModelId])
@@ -878,7 +879,7 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({
     setErrorMessage(null)
     setActiveSkillId(null)
     setViewMode('core')
-    setCoreDive(null)
+    setViewFade(null)
     coreSwitchingRef.current = false
     if (chatsLayout === 'takeover') closeChats(false)
   }
@@ -895,11 +896,12 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({
   const showConversation = !chatsOpen || chatsLayout === 'column'
   const isNewChat = !hasUserMessages && !activeThreadId
   const effectiveViewMode: OracleViewMode = isNewChat ? 'core' : viewMode
+  replyGuardRef.current.canMinimize = effectiveViewMode === 'core' && !isNewChat && !isSending
 
   useEffect(() => {
     if (isNewChat && viewMode !== 'core') {
       setViewMode('core')
-      setCoreDive(null)
+      setViewFade(null)
       coreSwitchingRef.current = false
     }
   }, [isNewChat, viewMode])
@@ -911,7 +913,7 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({
       if (canPlayCoreMotion(chatView)) {
         coreSwitchingRef.current = true
         await fadeOutChat(chatView)
-        setCoreDive('in')
+        setViewFade('core')
       }
       setViewMode('core')
       return
@@ -920,24 +922,22 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({
     const layer = coreLayerRef.current
     if (canPlayCoreMotion(layer)) {
       coreSwitchingRef.current = true
-      await surfaceFromCore(layer, coreToggleRef.current)
-      setCoreDive('out')
+      await fadeOutChat(layer)
+      setViewFade('conversation')
     }
     setViewMode('conversation')
   }, [effectiveViewMode, isNewChat])
 
   useLayoutEffect(() => {
-    if (!coreDive) return
-    if (coreDive === 'in' && effectiveViewMode === 'core' && coreLayerRef.current) {
-      void diveIntoCore(coreLayerRef.current, coreToggleRef.current).finally(() => {
-        coreSwitchingRef.current = false
-      })
-    } else {
-      if (coreDive === 'out') fadeInChat(rootRef.current?.querySelector('[data-oracle-view="chat"]') ?? null)
-      coreSwitchingRef.current = false
-    }
-    setCoreDive(null)
-  }, [coreDive, effectiveViewMode])
+    if (!viewFade) return
+    const target =
+      viewFade === 'core'
+        ? coreLayerRef.current
+        : rootRef.current?.querySelector('[data-oracle-view="chat"]') ?? null
+    fadeInChat(target)
+    coreSwitchingRef.current = false
+    setViewFade(null)
+  }, [viewFade, effectiveViewMode])
 
   // Narrow panels (phones, popout, sidebar) keep the prompt box docked at the bottom
   // from the first message, so it sits above the keyboard and never jumps after sending.
@@ -1003,15 +1003,15 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({
         activeSkill={activeSkill}
         onPickSkill={setActiveSkillId}
         onClearSkill={() => setActiveSkillId(null)}
+        onUserFocus={triggerReplyMinimize}
       />
     </div>
   )
   const headerButton = headerIconButtonClasses(isPhone)
   const windowControls = (
     <>
-      {!isNewChat && (
+      {!isNewChat && effectiveViewMode === 'conversation' && (
         <OracleEntityModeToggle
-          ref={coreToggleRef}
           viewMode={effectiveViewMode}
           onToggle={handleToggleViewMode}
           touch={isPhone}
@@ -1140,7 +1140,6 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({
             {effectiveViewMode === 'core' ? (
               <div ref={coreLayerRef} data-oracle-view="core" className="flex-1 min-h-0 flex flex-col">
                 <SynapticEntityHud
-                  deferCanvasMs={coreDive === 'in' ? CORE_DIVE_IN_MS * 0.55 : 0}
                   bridge={entityBridge}
                   messages={messages}
                   isSending={isSending}
@@ -1160,6 +1159,7 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({
                   onEditFailed={handleEditFailed}
                   onOpenAuthModal={() => setIsAuthModalOpen(true)}
                   composer={composer('floating')}
+                  minimizeSignal={replyMinimizeSignal}
                   continueChat={
                     isNewChat && latestChat && !(chatsOpen && chatsLayout === 'column')
                       ? { title: latestChat.title || 'Untitled chat', onOpen: () => handleSelectThread(latestChat.id) }

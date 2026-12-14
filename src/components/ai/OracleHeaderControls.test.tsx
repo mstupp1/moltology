@@ -45,20 +45,20 @@ describe('OracleModeMenu', () => {
 })
 
 describe('OracleEntityModeToggle', () => {
-  it('offers to read full conversation in core view and return to core in conversation view', () => {
+  it('offers Full conversation in core view and Exit full conversation in conversation view', () => {
     const onToggle = vi.fn()
     const { rerender } = render(<OracleEntityModeToggle viewMode="core" onToggle={onToggle} />)
 
-    const toConversation = screen.getByRole('button', { name: 'Read full conversation' })
+    const toConversation = screen.getByRole('button', { name: 'Full conversation' })
     expect(toConversation).toHaveAttribute('data-view', 'core')
     expect(toConversation).not.toHaveAttribute('aria-pressed')
     fireEvent.click(toConversation)
     expect(onToggle).toHaveBeenCalledTimes(1)
 
     rerender(<OracleEntityModeToggle viewMode="conversation" onToggle={onToggle} />)
-    const backToCore = screen.getByRole('button', { name: 'Back to core' })
+    const backToCore = screen.getByRole('button', { name: 'Exit full conversation' })
     expect(backToCore).toHaveAttribute('data-view', 'conversation')
-    expect(backToCore.querySelector('[data-testid="oracle-core-glyph"]')).not.toBeNull()
+    expect(backToCore.querySelector('[data-testid="oracle-core-glyph"]')).toBeNull()
     fireEvent.click(backToCore)
     expect(onToggle).toHaveBeenCalledTimes(2)
   })

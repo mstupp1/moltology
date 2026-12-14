@@ -907,7 +907,7 @@ describe('AIChatPanel Core & Full Conversation Mode', () => {
     expect(screen.queryByTestId('oracle-more-ideas')).not.toBeInTheDocument()
   })
 
-  it('toggles between 3D Core and Full Conversation while preserving draft and conversation state, and resets on New chat', async () => {
+  it('toggles between 3D Core and Full Conversation from card controls while keeping draft and state, and resets on New chat', async () => {
     render(<AIChatPanel userId="usr_valid_user" />)
 
     expect(screen.queryByTestId('oracle-core-toggle')).not.toBeInTheDocument()
@@ -923,22 +923,32 @@ describe('AIChatPanel Core & Full Conversation Mode', () => {
       expect(screen.getByText(/Stage 3 Exoshell requires complete chitin hardening/i)).toBeInTheDocument()
     })
 
-    // Draft is preserved and header toggle now invites reading the full conversation
+    // No Query label, no Focus Core eye button, and no top-right toggle while in Core view
+    expect(screen.queryByText(/^Query$/i)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Minimize response HUD/i })).not.toBeInTheDocument()
+    expect(screen.queryByTestId('oracle-core-toggle')).not.toBeInTheDocument()
+
+    // Draft is preserved and the card header places Full conversation right beside Minimize
     expect(screen.getByRole('textbox', { name: 'Message' })).toHaveValue('Protocol status check')
-    const toConversation = screen.getByRole('button', { name: 'Read full conversation' })
-    fireEvent.click(toConversation)
+    const expandFullBtn = screen.getByTestId('entity-expand-full')
+    expect(screen.getByTestId('entity-minimize-card').nextElementSibling).toBe(expandFullBtn)
+    fireEvent.click(expandFullBtn)
 
     expect(screen.queryByTestId('synaptic-entity-hud')).not.toBeInTheDocument()
+    const chatView = document.querySelector('[data-oracle-view="chat"]') as HTMLElement
+    expect(chatView).toBeInTheDocument()
+    expect(within(chatView).queryByTestId('oracle-core-glyph')).not.toBeInTheDocument()
+    expect(within(chatView).getByText('SYNAPTIC ORACLE').parentElement).toHaveClass('sr-only')
     expect(screen.getByText('What is Moltology and why should I molt?')).toBeInTheDocument()
     expect(screen.getByText(/Stage 3 Exoshell requires complete chitin hardening/i)).toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: 'Message' })).toHaveValue('Protocol status check')
 
-    // Return to Core via Back to core
-    fireEvent.click(screen.getByRole('button', { name: 'Back to core' }))
+    // Return to Core via Exit full conversation
+    fireEvent.click(screen.getByRole('button', { name: 'Exit full conversation' }))
     expect(screen.getByTestId('synaptic-entity-hud')).toBeInTheDocument()
 
     // Toggle back to Full Conversation, then click New chat to verify return to Core start screen
-    fireEvent.click(screen.getByRole('button', { name: 'Read full conversation' }))
+    fireEvent.click(screen.getByTestId('entity-expand-full'))
     expect(screen.queryByTestId('synaptic-entity-hud')).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: /^New chat$/i }))
@@ -949,7 +959,86 @@ describe('AIChatPanel Core & Full Conversation Mode', () => {
     expect(screen.queryByTestId('oracle-core-toggle')).not.toBeInTheDocument()
   })
 
-  it('replaces the cramped context drawer with a Full conversation pill and shows skills and read cards in Core', async () => {
+  it('keeps a preselected thread expanded on mount and opens newly switched threads expanded', async () => {
+    const { getAIThreadsFn, getAIMessagesFn } = await import('@/lib/server/api')
+    ;(getAIThreadsFn as any).mockResolvedValue([
+      { id: 'thread-a', title: 'Alpha shell' },
+      { id: 'thread-b', title: 'Beta pincer' },
+    ])
+    ;(getAIMessagesFn as any).mockImplementation(async ({ data }: { data: { threadId: string } }) => {
+      if (data.threadId === 'thread-b') {
+        return [
+          { id: 'b1', role: 'user', content: 'Beta question' },
+          { id: 'b2', role: 'assistant', content: 'Beta response' },
+        ]
+      }
+      return [
+        { id: 'a1', role: 'user', content: 'Alpha question' },
+        { id: 'a2', role: 'assistant', content: '**Alpha** [response](/codex)' },
+      ]
+    })
+
+    // Mounting a preselected thread keeps the card expanded (mount autoFocus must not minimize)
+    const preselected = render(<AIChatPanel userId="usr_valid_user" threadId="thread-a" />)
+    await waitFor(() => {
+      expect(screen.getByTestId('entity-live-turn-card')).toBeInTheDocument()
+      expect(screen.getByText('Alpha question')).toBeInTheDocument()
+    })
+    preselected.unmount()
+
+    // Uncontrolled panel: open thread-a from Chats, test minimize/auto-minimize/expand, then switch to thread-b
+    render(<AIChatPanel userId="usr_valid_user" />)
+    fireEvent.click(screen.getByRole('button', { name: 'Open chats' }))
+    fireEvent.click(await screen.findByRole('button', { name: /Alpha shell/i }))
+    await waitFor(() => {
+      expect(screen.getByTestId('entity-live-turn-card')).toBeInTheDocument()
+      expect(screen.getByText('Alpha question')).toBeInTheDocument()
+    })
+
+    // Clicking Minimize collapses the card into the bar directly above the text box with Show & Full conversation controls
+    fireEvent.click(screen.getByTestId('entity-minimize-card'))
+    expect(screen.queryByTestId('entity-live-turn-card')).not.toBeInTheDocument()
+    const bar = screen.getByTestId('entity-minimized-bar')
+    expect(bar).toHaveTextContent('Alpha response')
+    expect(within(bar).getByRole('button', { name: 'Show reply' })).toBeInTheDocument()
+    expect(within(bar).getByTestId('entity-expand-full')).toBeInTheDocument()
+
+    // Clicking the bar expands the card again
+    fireEvent.click(within(bar).getByRole('button', { name: 'Expand reply' }))
+    expect(screen.getByTestId('entity-live-turn-card')).toBeInTheDocument()
+
+    // Focusing the text box to reply auto-minimizes the current conversation
+    const box = screen.getByRole('textbox', { name: 'Message' })
+    fireEvent.focus(box)
+    expect(screen.queryByTestId('entity-live-turn-card')).not.toBeInTheDocument()
+    expect(screen.getByTestId('entity-minimized-bar')).toBeInTheDocument()
+
+    // Expanding again and typing a follow-up also auto-minimizes; sending expands the new reply
+    fireEvent.click(screen.getByRole('button', { name: 'Show reply' }))
+    expect(screen.getByTestId('entity-live-turn-card')).toBeInTheDocument()
+    fireEvent.change(box, { target: { value: 'Follow up question' } })
+    expect(screen.getByTestId('entity-minimized-bar')).toBeInTheDocument()
+
+    fireEvent.keyDown(box, { key: 'Enter' })
+    await waitFor(() => {
+      expect(screen.getByTestId('entity-live-turn-card')).toBeInTheDocument()
+      expect(screen.getByText('Follow up question')).toBeInTheDocument()
+      expect(screen.getByText(/Stage 3 Exoshell requires complete chitin hardening/i)).toBeInTheDocument()
+    })
+
+    // Typing minimizes again, then switching threads in Chats opens the new thread expanded
+    fireEvent.change(box, { target: { value: 'Draft before switch' } })
+    expect(screen.getByTestId('entity-minimized-bar')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Open chats' }))
+    fireEvent.click(await screen.findByRole('button', { name: /Beta pincer/i }))
+    await waitFor(() => {
+      expect(screen.getByTestId('entity-live-turn-card')).toBeInTheDocument()
+      expect(screen.getByText('Beta question')).toBeInTheDocument()
+      expect(screen.getByText('Beta response')).toBeInTheDocument()
+    })
+  })
+
+  it('shows skills, read cards, and Full conversation control beside Minimize in Core mode', async () => {
     const { getAIMessagesFn, getOracleCardsFn } = await import('@/lib/server/api')
     ;(getOracleCardsFn as any).mockResolvedValue({
       forum: [],
@@ -984,8 +1073,9 @@ describe('AIChatPanel Core & Full Conversation Mode', () => {
     expect(await screen.findByTestId('oracle-read-cards')).toBeInTheDocument()
     expect(screen.queryByTestId('entity-context-drawer')).not.toBeInTheDocument()
 
-    const fullConversationPill = screen.getByRole('button', { name: /Full conversation · 2 earlier/i })
-    fireEvent.click(fullConversationPill)
+    const expandFullBtn = screen.getByTestId('entity-expand-full')
+    expect(expandFullBtn).toHaveAttribute('title', 'Full conversation (2 earlier)')
+    fireEvent.click(expandFullBtn)
 
     expect(screen.queryByTestId('synaptic-entity-hud')).not.toBeInTheDocument()
     expect(screen.getByText('First benthic query')).toBeInTheDocument()

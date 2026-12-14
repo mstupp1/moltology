@@ -3,10 +3,10 @@ import { Link } from '@tanstack/react-router'
 import {
   AlertCircle,
   ArrowUpRight,
-  Eye,
-  EyeOff,
+  ChevronUp,
   History,
-  MessageSquareText,
+  Maximize2,
+  Minus,
   ScrollText,
   Shield,
   UserPlus,
@@ -36,6 +36,16 @@ const LazySynapticEntityCanvas = React.lazy(() =>
 
 const FOCUS =
   'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow'
+
+function plainPreviewText(text: string): string {
+  return text
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/[*_~>#]+/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
 
 export interface EntityHudMessage {
   id: string
@@ -76,6 +86,8 @@ export interface SynapticEntityHudProps {
   deferCanvasMs?: number
   /** On a fresh core view, one quiet chip to pick the latest chat back up. */
   continueChat?: { title: string; onOpen: () => void } | null
+  /** Incrementing this minimizes the live reply card when the member goes to type a reply. */
+  minimizeSignal?: number
 }
 
 /** The core's diameter on every surface, unless the open space is shorter. */
@@ -126,6 +138,7 @@ export const SynapticEntityHud: React.FC<SynapticEntityHudProps> = ({
   composer,
   deferCanvasMs = 0,
   continueChat = null,
+  minimizeSignal = 0,
 }) => {
   // Read once at mount: later prop changes must not unmount a running canvas.
   const [canvasReady, setCanvasReady] = useState(() => deferCanvasMs <= 0)
@@ -260,8 +273,35 @@ export const SynapticEntityHud: React.FC<SynapticEntityHudProps> = ({
 
   const priorMessages = lastUserIndex > 0 ? messages.slice(0, lastUserIndex) : []
   const hasConversation = messages.length > 0
-  const showFullConversationShortcut =
-    Boolean(onOpenFullConversation) && (priorMessages.length > 0 || hasEarlierMessages)
+  const fullConversationTitle =
+    priorMessages.length > 0
+      ? `Full conversation (${priorMessages.length} earlier)`
+      : hasEarlierMessages
+        ? 'Full conversation (earlier messages available)'
+        : 'Full conversation'
+  const latestTurnKey = `${latestUserMsg?.id ?? ''}:${latestAssistantMsg?.id ?? ''}`
+  const prevTurnKeyRef = useRef('')
+  const prevMinimizeSignalRef = useRef(minimizeSignal)
+
+  useEffect(() => {
+    if (isNewChat) {
+      prevTurnKeyRef.current = ''
+      setIsCaptionMinimized(false)
+      return
+    }
+    if (hasConversation && latestTurnKey !== prevTurnKeyRef.current) {
+      prevTurnKeyRef.current = latestTurnKey
+      setIsCaptionMinimized(false)
+    }
+  }, [isNewChat, hasConversation, latestTurnKey])
+
+  useEffect(() => {
+    if (minimizeSignal === prevMinimizeSignalRef.current) return
+    prevMinimizeSignalRef.current = minimizeSignal
+    if (!isNewChat && hasConversation && !isSending) {
+      setIsCaptionMinimized(true)
+    }
+  }, [minimizeSignal, isNewChat, hasConversation, isSending])
 
   // Keep live streaming response scrolled to bottom unless user scrolled up inside the card
   useLayoutEffect(() => {
@@ -413,48 +453,6 @@ export const SynapticEntityHud: React.FC<SynapticEntityHudProps> = ({
         />
       )}
 
-      {/* Floating conversation controls */}
-      <div className="relative z-10 flex items-center justify-end gap-2 px-3 pt-2.5 pb-1 pointer-events-none">
-        {!isNewChat && hasConversation && (
-          <div className="pointer-events-auto flex items-center gap-1.5">
-            {showFullConversationShortcut && (
-              <button
-                type="button"
-                onClick={onOpenFullConversation}
-                className={`inline-flex items-center gap-1.5 rounded-full bg-surface-1/75 backdrop-blur-md border border-line-subtle hover:border-line hover:bg-surface-2 px-2.5 py-1 text-2xs font-medium text-ink-body hover:text-ink transition-colors cursor-pointer ${FOCUS}`}
-              >
-                <MessageSquareText className="w-3.5 h-3.5 text-cyan-glow shrink-0" aria-hidden="true" />
-                <span>
-                  {priorMessages.length > 0
-                    ? `Full conversation · ${priorMessages.length} earlier`
-                    : 'Full conversation'}
-                </span>
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={() => setIsCaptionMinimized((prev) => !prev)}
-              aria-label={isCaptionMinimized ? 'Show response HUD' : 'Minimize response HUD'}
-              title={isCaptionMinimized ? 'Show response HUD' : 'Minimize response HUD'}
-              className={`inline-flex items-center gap-1 rounded-full bg-surface-1/75 backdrop-blur-md border border-line-subtle hover:border-line hover:bg-surface-2 px-2.5 py-1 text-2xs font-medium text-ink-muted hover:text-ink transition-colors cursor-pointer ${FOCUS}`}
-            >
-              {isCaptionMinimized ? (
-                <>
-                  <Eye className="w-3.5 h-3.5 text-cyan-glow" />
-                  <span className="hidden sm:inline">Show HUD</span>
-                </>
-              ) : (
-                <>
-                  <EyeOff className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">Focus Core</span>
-                </>
-              )}
-            </button>
-          </div>
-        )}
-      </div>
-
       {/* Spacer keeping the center of the 3D core unobstructed */}
       <div
         ref={coreSpaceRef}
@@ -548,40 +546,123 @@ export const SynapticEntityHud: React.FC<SynapticEntityHudProps> = ({
             )}
           </div>
         ) : hasConversation ? (
-          /* Active Conversation State: Live Turn Teleprompter Card */
-          !isCaptionMinimized && (
+          /* Active Conversation State: Live Turn Card or Compact Minimized Bar Above Composer */
+          isCaptionMinimized ? (
+            <div
+              data-testid="entity-minimized-bar"
+              className="pointer-events-auto mx-auto w-full max-w-2xl flex items-center gap-1 rounded-card bg-surface-1/80 backdrop-blur-md border border-line-subtle hover:border-line pl-3 pr-1.5 py-1.5 shadow-menu transition-colors"
+            >
+              <button
+                type="button"
+                onClick={() => setIsCaptionMinimized(false)}
+                aria-label="Expand reply"
+                aria-expanded={false}
+                className={`min-w-0 flex-1 flex items-center gap-2 py-0.5 text-left cursor-pointer rounded-control ${FOCUS}`}
+              >
+                {latestUserMsg?.failedError ? (
+                  <>
+                    <AlertCircle className="w-3.5 h-3.5 text-crimson-text shrink-0" aria-hidden="true" />
+                    <span className="truncate text-xs text-crimson-text">{latestUserMsg.failedError}</span>
+                  </>
+                ) : isSending && !latestAssistantMsg?.content ? (
+                  <>
+                    <span className="w-1.5 h-1.5 rounded-full bg-cyan-glow animate-pulse shrink-0" aria-hidden="true" />
+                    <span className="truncate text-xs text-ink-muted">Aligning synaptic pathways…</span>
+                  </>
+                ) : (
+                  <span className="truncate text-xs text-ink-body">
+                    {latestAssistantMsg?.content
+                      ? plainPreviewText(latestAssistantMsg.content)
+                      : latestUserMsg?.content || 'Latest reply'}
+                  </span>
+                )}
+              </button>
+              <div className="flex items-center gap-0.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setIsCaptionMinimized(false)}
+                  aria-label="Show reply"
+                  title="Show reply"
+                  className={`inline-flex items-center justify-center w-6 h-6 rounded-control text-ink-muted hover:text-ink hover:bg-surface-2 transition-colors cursor-pointer ${FOCUS}`}
+                >
+                  <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+                {onOpenFullConversation && (
+                  <button
+                    type="button"
+                    onClick={onOpenFullConversation}
+                    aria-label="Full conversation"
+                    title={fullConversationTitle}
+                    data-testid="entity-expand-full"
+                    className={`inline-flex items-center justify-center w-6 h-6 rounded-control text-ink-muted hover:text-ink hover:bg-surface-2 transition-colors cursor-pointer ${FOCUS}`}
+                  >
+                    <Maximize2 className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+            </div>
+          ) : (
             <div
               data-testid="entity-live-turn-card"
               className="pointer-events-auto mx-auto w-full max-w-2xl rounded-card bg-surface-1/80 backdrop-blur-md border border-line-subtle shadow-menu overflow-hidden select-text"
             >
-              {/* Latest User Prompt Chip */}
-              {latestUserMsg && (
+              {/* Latest Prompt + Window Controls (Minimize / Full height) */}
+              {(latestUserMsg || latestAssistantMsg) && (
                 <div className="flex items-start justify-between gap-2 border-b border-line-subtle bg-surface-2/50 px-3 py-2">
                   <div className="min-w-0 flex-1">
-                    <span className="eyebrow mr-2 font-mono">Query</span>
-                    <span className="text-xs text-ink line-clamp-2">{latestUserMsg.content}</span>
-                    {latestUserMsg.failedError && (
-                      <p
-                        role="alert"
-                        className="mt-1 flex items-center gap-1.5 text-2xs text-crimson-text"
-                      >
-                        <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                        <span>{latestUserMsg.failedError}</span>
-                      </p>
+                    {latestUserMsg ? (
+                      <>
+                        <p className="text-xs font-medium text-ink line-clamp-2">{latestUserMsg.content}</p>
+                        {latestUserMsg.failedError && (
+                          <p
+                            role="alert"
+                            className="mt-1 flex items-center gap-1.5 text-2xs text-crimson-text"
+                          >
+                            <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                            <span>{latestUserMsg.failedError}</span>
+                          </p>
+                        )}
+                      </>
+                    ) : (
+                      <p className="text-xs font-medium text-ink-muted">Oracle reply</p>
                     )}
                   </div>
-                  {latestUserMsg.failedError && (
-                    <div className="flex items-center gap-1 shrink-0">
-                      <MessageRetryButton onRetry={() => onRetryFailed(latestUserMsg.id)} />
+                  <div className="flex items-center gap-0.5 shrink-0">
+                    {latestUserMsg?.failedError && (
+                      <>
+                        <MessageRetryButton onRetry={() => onRetryFailed(latestUserMsg.id)} />
+                        <button
+                          type="button"
+                          onClick={() => onEditFailed(latestUserMsg.id)}
+                          className={`inline-flex items-center h-7 px-1.5 rounded-control text-2xs text-ink-muted hover:text-ink hover:bg-surface-2 transition-colors cursor-pointer ${FOCUS}`}
+                        >
+                          Edit
+                        </button>
+                      </>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setIsCaptionMinimized(true)}
+                      aria-label="Minimize conversation"
+                      title="Minimize"
+                      data-testid="entity-minimize-card"
+                      className={`inline-flex items-center justify-center w-6 h-6 rounded-control text-ink-muted hover:text-ink hover:bg-surface-2 transition-colors cursor-pointer ${FOCUS}`}
+                    >
+                      <Minus className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+                    {onOpenFullConversation && (
                       <button
                         type="button"
-                        onClick={() => onEditFailed(latestUserMsg.id)}
-                        className={`inline-flex items-center h-7 px-1.5 rounded-control text-2xs text-ink-muted hover:text-ink hover:bg-surface-2 transition-colors cursor-pointer ${FOCUS}`}
+                        onClick={onOpenFullConversation}
+                        aria-label="Full conversation"
+                        title={fullConversationTitle}
+                        data-testid="entity-expand-full"
+                        className={`inline-flex items-center justify-center w-6 h-6 rounded-control text-ink-muted hover:text-ink hover:bg-surface-2 transition-colors cursor-pointer ${FOCUS}`}
                       >
-                        Edit
+                        <Maximize2 className="w-3.5 h-3.5" aria-hidden="true" />
                       </button>
-                    </div>
-                  )}
+                    )}
+                  </div>
                 </div>
               )}
 
