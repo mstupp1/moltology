@@ -367,8 +367,8 @@ input[type="range"].dial-range:focus-visible {
   }
 }
 
-/* The baked core and paired orbits share a center. The body occupies half
-   each texture, leaving room for the halo to travel outside the button. */
+/* The small icon is a close-up of the glass. Only the full-size loading
+   and fallback views need the halo and the separately turning orbits. */
 .oracle-core {
   position: relative;
   display: inline-block;
@@ -379,65 +379,51 @@ input[type="range"].dial-range:focus-visible {
 }
 .oracle-core__art {
   position: absolute;
-  inset: -27%;
+  inset: -5%;
   transition: transform 640ms cubic-bezier(0.2, 0.75, 0.3, 1), opacity 300ms ease;
 }
-.oracle-core[data-full-size] .oracle-core__art {
-  inset: -50%;
-}
 .oracle-core__art::before,
-.oracle-core__art::after {
+.oracle-core[data-full-size] .oracle-core__art::after {
   content: '';
   position: absolute;
   inset: 0;
   background: center / contain no-repeat;
 }
 .oracle-core__art::before {
+  background-image: url('/images/oracle-core-mini.webp');
+}
+.oracle-core[data-full-size] .oracle-core__art {
+  inset: -50%;
+}
+.oracle-core[data-full-size] .oracle-core__art::before {
   background-image: url('/images/oracle-core-body.webp');
 }
-.oracle-core__art::after {
+.oracle-core[data-full-size] .oracle-core__art::after {
   background-image: url('/images/oracle-core-orbits.webp');
   mix-blend-mode: screen;
-  transition: transform 520ms ease, opacity 360ms ease;
 }
 /* On narrow canvases pull the rings inside the same radial fade as the live ones. */
 .oracle-core-box .oracle-core[data-full-size] .oracle-core__art::after {
   inset: max(0px, 50% - 53cqw);
 }
 .oracle-core[data-dimmed] .oracle-core__art {
-  opacity: 0.64;
-  transform: scale(0.88);
+  opacity: 0.7;
+  transform: scale(0.96);
 }
 /* When the live core takes over, leave a little of its light in the socket. */
 .oracle-core[data-drain] .oracle-core__art {
   opacity: 0.54;
-  transform: scale(0.39);
-}
-.oracle-core[data-drain] .oracle-core__art::after {
-  opacity: 0;
-  transform: scale(0.5);
-}
-.oracle-core[data-beacon]::before,
-.oracle-core[data-beacon]::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border: 1px solid rgb(120 210 255 / 60%);
-  border-radius: 50%;
+  transform: scale(0.3);
 }
 @media (prefers-reduced-motion: no-preference) {
   .oracle-core:not([data-quiet]) .oracle-core__art::before {
     animation: oracle-core-turn 60s linear infinite reverse var(--oracle-motion, running);
   }
-  .oracle-core:not([data-quiet]) .oracle-core__art::after {
+  .oracle-core[data-full-size]:not([data-quiet]) .oracle-core__art::after {
     animation: oracle-core-turn 28s linear infinite var(--oracle-motion, running);
   }
-  .oracle-core[data-beacon]::before,
-  .oracle-core[data-beacon]::after {
-    animation: oracle-core-beacon 1.8s ease-out infinite var(--oracle-motion, running);
-  }
-  .oracle-core[data-beacon]::after {
-    animation-delay: -0.6s;
+  .oracle-core[data-beacon] .oracle-core__art {
+    animation: oracle-core-beacon 1.8s ease-in-out infinite var(--oracle-motion, running);
   }
 }
 @keyframes oracle-core-turn {
@@ -445,8 +431,7 @@ input[type="range"].dial-range:focus-visible {
   to { rotate: 360deg; }
 }
 @keyframes oracle-core-beacon {
-  from { transform: scale(0.9); opacity: 1; }
-  to { transform: scale(1.8); opacity: 0; }
+  50% { scale: 1.075; }
 }
 /* Don't run a second idle animation under the open Oracle or in power saver. */
 :root[data-low-power='true'] .oracle-core,
@@ -454,8 +439,7 @@ input[type="range"].dial-range:focus-visible {
   --oracle-motion: paused;
 }
 @media (prefers-reduced-motion: reduce) {
-  .oracle-core__art,
-  .oracle-core__art::after {
+  .oracle-core__art {
     transition: none;
   }
 }
