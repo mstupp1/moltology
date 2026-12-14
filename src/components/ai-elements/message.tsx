@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { Check, Copy, RotateCcw } from 'lucide-react'
 import { MarkdownRenderer } from '../ui/MarkdownRenderer'
-import { OracleCoreGlyph } from '../ai/OracleCoreGlyph'
 import { BrandAwareImage } from '../ui/BrandMark'
 import { UserAvatar } from '../UserAvatar'
 import type { LobsterAvatarConfig } from '@/lib/lobster-avatar'
@@ -72,7 +71,7 @@ export const Message: React.FC<MessageProps> = ({
     }
 
     if (!avatarSrc) {
-      return <OracleCoreGlyph size={16} quiet />
+      return null
     }
 
     return (
@@ -92,14 +91,8 @@ export const Message: React.FC<MessageProps> = ({
       className={`group/message flex flex-col w-full ${isUser ? 'items-end' : 'items-start'} ${className}`}
       {...props}
     >
-      {/* Member turns read as a plain bubble, like most chat apps; the name stays for screen readers. */}
-      <div
-        className={
-          isUser
-            ? 'sr-only'
-            : 'eyebrow flex items-center gap-1.5 mb-1.5'
-        }
-      >
+      {/* Both member and assistant turns omit visible sender headers; the name stays for screen readers. */}
+      <div className="sr-only">
         {renderAvatar()}
         <span>{effectiveSenderLabel}</span>
       </div>

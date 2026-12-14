@@ -338,4 +338,14 @@ describe('PromptInput skills', () => {
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Skills' })).not.toBeInTheDocument()
   })
+
+  it('ignores initial mount autoFocus for onUserFocus and fires when the user focuses the box', () => {
+    const onUserFocus = vi.fn()
+    render(<PromptInput onSubmit={vi.fn()} autoFocus onUserFocus={onUserFocus} />)
+    expect(onUserFocus).not.toHaveBeenCalled()
+
+    const box = screen.getByRole('textbox', { name: 'Message' })
+    fireEvent.focus(box)
+    expect(onUserFocus).toHaveBeenCalledTimes(1)
+  })
 })

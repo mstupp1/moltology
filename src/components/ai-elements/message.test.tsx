@@ -112,17 +112,16 @@ describe('Message Component Avatar Rendering', () => {
     expect(screen.getByTestId('custom-avatar')).toBeInTheDocument()
   })
 
-  it('keeps the Oracle still and decorative beside the assistant name', () => {
+  it('keeps the assistant sender name screen-reader-only with no reply icon', () => {
     render(
       <Message from="assistant" senderLabel="SYNAPTIC ORACLE">
         <div>Oracle wisdom transmission</div>
       </Message>
     )
 
-    const glyph = screen.getByTestId('oracle-core-glyph')
-    expect(glyph).toHaveAttribute('data-quiet', 'true')
-    expect(glyph).toHaveAttribute('aria-hidden', 'true')
-    expect(screen.getByText('SYNAPTIC ORACLE')).toBeInTheDocument()
+    expect(screen.queryByTestId('oracle-core-glyph')).not.toBeInTheDocument()
+    const label = screen.getByText('SYNAPTIC ORACLE')
+    expect(label.parentElement).toHaveClass('sr-only')
   })
 
   it('renders MessageThinkingDots with accessible role and animation dots', async () => {

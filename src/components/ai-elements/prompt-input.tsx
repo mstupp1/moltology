@@ -251,6 +251,8 @@ export interface PromptInputProps {
   activeSkill?: { id: string; name: string } | null
   onPickSkill?: (skillId: string) => void
   onClearSkill?: () => void
+  /** Fires when the user focuses the input (never from initial mount autoFocus). */
+  onUserFocus?: () => void
 }
 
 export const PromptInput: React.FC<PromptInputProps> = ({
@@ -275,6 +277,7 @@ export const PromptInput: React.FC<PromptInputProps> = ({
   activeSkill = null,
   onPickSkill,
   onClearSkill,
+  onUserFocus,
 }) => {
   const lengthFeedbackId = useId()
   const [localText, setLocalText] = useState('')
@@ -290,6 +293,7 @@ export const PromptInput: React.FC<PromptInputProps> = ({
   }
 
   const textareaRef = useRef<HTMLTextAreaElement>(null)
+  const autoFocusingRef = useRef(false)
   const skillListId = useId()
   const canPickSkills = Boolean(skills?.length && onPickSkill)
   const slashQuery = canPickSkills ? readSlashQuery(text) : null
@@ -368,7 +372,9 @@ export const PromptInput: React.FC<PromptInputProps> = ({
     if (!autoFocus) return
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
     if (!window.matchMedia('(pointer: coarse)').matches) {
+      autoFocusingRef.current = true
       textareaRef.current?.focus()
+      autoFocusingRef.current = false
     }
   }, [autoFocus])
 
@@ -627,6 +633,9 @@ export const PromptInput: React.FC<PromptInputProps> = ({
           ref={textareaRef}
           value={text}
           onChange={(e) => setText(e.target.value)}
+          onFocus={() => {
+            if (!autoFocusingRef.current) onUserFocus?.()
+          }}
           onKeyDown={handleKeyDown}
           placeholder={dictation.isListening ? 'Listening...' : placeholder}
           disabled={disabled}

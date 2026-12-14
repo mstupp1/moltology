@@ -3,7 +3,8 @@ import {
   Check,
   ChevronsUpDown,
   Fullscreen,
-  MessageSquareText,
+  Maximize2,
+  Minimize2,
   PanelRight,
   PictureInPicture2,
   type LucideIcon,
@@ -15,7 +16,6 @@ import {
   HudDropdownMenuItem,
 } from '@/components/ui/HudDropdownMenu'
 import type { OracleMode } from '../hud/OracleContext'
-import { OracleCoreGlyph } from './OracleCoreGlyph'
 
 export type OracleDisplayMode = Exclude<OracleMode, 'closed'>
 export type OracleViewMode = 'core' | 'conversation'
@@ -49,14 +49,12 @@ interface OracleEntityModeToggleProps {
 }
 
 /**
- * Full-conversation toggle in the Oracle header. In core view it shows a message icon
- * to read the full conversation (shrinking the core into this button via oracle-core-dive);
- * in conversation view it shows a still of the core to dive back in.
+ * Full-conversation toggle using standard window expand/collapse controls.
  */
 export const OracleEntityModeToggle = React.forwardRef<HTMLButtonElement, OracleEntityModeToggleProps>(
   function OracleEntityModeToggle({ viewMode, onToggle, touch = false }, ref) {
     const isConversation = viewMode === 'conversation'
-    const label = isConversation ? 'Back to core' : 'Read full conversation'
+    const label = isConversation ? 'Exit full conversation' : 'Full conversation'
     return (
       <button
         ref={ref}
@@ -66,21 +64,13 @@ export const OracleEntityModeToggle = React.forwardRef<HTMLButtonElement, Oracle
         aria-label={label}
         title={label}
         data-testid="oracle-core-toggle"
-        className={`${headerIconButtonClasses(touch)} group relative`}
+        className={`${headerIconButtonClasses(touch)} relative`}
       >
-        <span
-          className={`absolute inset-0 grid place-items-center transition-[opacity,transform] duration-200 motion-reduce:transition-none ${
-            isConversation ? 'opacity-100 scale-100 group-hover:scale-110' : 'opacity-0 scale-50'
-          }`}
-        >
-          <OracleCoreGlyph size={touch ? 24 : 20} quiet />
-        </span>
-        <MessageSquareText
-          aria-hidden="true"
-          className={`w-4 h-4 transition-[opacity,transform] duration-200 motion-reduce:transition-none ${
-            isConversation ? 'opacity-0 scale-50' : 'opacity-100 scale-100'
-          }`}
-        />
+        {isConversation ? (
+          <Minimize2 aria-hidden="true" className="w-4 h-4" />
+        ) : (
+          <Maximize2 aria-hidden="true" className="w-4 h-4" />
+        )}
       </button>
     )
   },
