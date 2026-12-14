@@ -21,6 +21,7 @@ Read before writing:
 - `STYLE_GUIDE.md` (especially Rule 6: roast the habit/idea, never the person; and BAN 6: never wink or break the bit).
 - `BRAND_BIBLE.md` (world terms and cast voices).
 - The [writing playbook](../../../content/writing-playbook.md): loudness 3–4, concrete hooks, boredom check, cut list.
+- **Required [opening sticker](../animated-lessons/references/lesson-format.md#opening-sticker).** Write 3–6 everyday words without cast names or lore. Generate one scenario-specific transparent `hookSticker` with oversized lettering, measure the smallest letters and inspect all `checks/hook-120x*.png` crops at actual size before queueing.
 - The [creative direction](../../../content/creative-direction.md) playbook: Molt Pod series rules and phone readability.
 - [Lesson format](../../animated-lessons/references/lesson-format.md): camera shots, poses, reactions, acting, and clipping checks.
 - [Reels production reference](../../reels-and-shorts-creator/references/production.md) for caption/disclosure/archive/queue guardrails.
@@ -72,7 +73,7 @@ npm run anim:clip -- transcript <youtube-url> --from 0 --to 300
 4. Author `tmp/anim-next/reaction.json` (see `content/animation/examples/heated-eyelid-protocol.json` for a complete structure):
    - `"format": "reaction"`, `"loudness": 4` (or `3`), `"set": "podcast-studio"`, `"series": "Molt Pod Reacts"`, `"episode": <n>`, `"outro": "none"`, `"turnGap": 0.22`, `"tail": 0.35`, `"bgVolume": 0`, `"queueId": "6b0a417a494a7f556edd91b9"` (do not include `"tag"`).
    - **Cast:** `host: "juno"`, `cast: [{ "id": "juno", "at": "left" }, { "id": "vera", "at": "right" }]` (optionally add a `center` guest if the bit needs three).
-   - **Scene 1 (Spoken Hook):** `juno` on `two`, `line` === `hookHeadline` (< 14 words, concrete, sets up why the clip is absurd). Scene 1 can never be a `sourceClip`.
+   - **Scene 1 (Spoken Hook):** `juno` on `two`, `line` === `hookHeadline` (3–6 everyday words that set up the absurdity). Scene 1 can never be a `sourceClip`.
    - **Clip scenes (`sourceClip`):** `line: ""`, `shot: "two"` (or `"wide"`), `sourceClip: { path, start: 0, duration, attribution, url, publishedAt, transcript }`. Cast defaults to `look: "up"` watching the studio monitor below it (`y > 920`). Put `"vera": { "acting": "none", "pose": "rest" }` or subtle reaction in `act` so she watches deadpan.
    - **Commentary beat (40–80 spoken words total across 5–9 scenes, ~24–36s runtime):** Alternate crisp `close` shots on Vera and Juno reacting directly to what just played, with faces (`skeptical`, `deadpan`, `shocked`) on whoever listens and reactions on the punchline words (`doubletake`, `jawdrop`, `sigh`, `stare`, `snap`). End on a **sharp deadpan verdict or unresolved split between Juno and Vera** (e.g., Vera takes one extreme stance, Juno disagrees or doubles down), never a mild productivity tip—give viewers something to quote or pick sides on in the comments.
    - **Copy:** Sentence-case `caption` crediting the video/topic naturally, max 3 hashtags, `firstComment: "More crustacean logic: https://moltology.org"`, `ctaGoal: "homepage"`, and clean YouTube title/description with `#shorts`.

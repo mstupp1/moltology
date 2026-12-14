@@ -39,8 +39,8 @@ blank page. Keep one-offs to at most one in four pieces.
 
 Rules:
 
-- **Name and number.** Put the series in the draft as `series`, the episode number as
-  `episode`, and show both small on the cover or the first second ("Field Notes · 07").
+- **Name and number.** Record `series` and `episode` in the draft. For portrait 3D shorts keep
+  them off the opening frame. Elsewhere show both small on the cover or first second ("Field Notes · 07").
 - **Same cover system per series.** Each series keeps one cover layout (headline zone, where
   the character sits, the accent colour, the series tag). Covers change their scene and line,
   never their system. This is what makes the grid read as one account.
@@ -164,7 +164,8 @@ about a third. Sizes are CSS pixels on the 1x 1080-wide canvas the composite ren
 - **Shorten, don't shrink.** When a line doesn't fit, cut words. Set `minSize` on every
   text layer that can auto-fit so the renderer can't shrink it below these minimums. The
   renderer warns when a layer can fall under them.
-- **Exact text goes through the renderer.** Headlines, lists, scripts and numbers are drawn
+- **Portrait 3D video openings.** Use the [illustrated hook sticker](../.agents/skills/animated-lessons/references/lesson-format.md#opening-sticker) in place of the usual cover headline and highlight.
+- **For other formats, exact text goes through the renderer.** Headlines, lists, scripts and numbers are drawn
   by the composite renderer. The image generator may draw text that's part of the scene (a sticky note,
   a sign), and that text is decoration, never the message. Check it for gibberish.
 - **One highlight per line.** One word in the accent colour, never a whole sentence.
@@ -237,7 +238,7 @@ characters have been overused, and repeated hooks. Use it to:
 
 Run it before queueing, after the writing playbook's boredom check. Make a contact sheet of
 the finished frames, scaled so each frame is 390px wide (for reels, stills of frame zero, the
-hook's last word and the outro), and judge only that sheet:
+hook's last word and the outro), and judge that sheet. For portrait 3D shorts also inspect the 120px-wide sticker crops at actual size:
 
 - [ ] The cover headline reads in under two seconds at this size, with no squinting.
 - [ ] All body text is readable at this size. If you have to zoom, it fails.
@@ -245,7 +246,7 @@ hook's last word and the outro), and judge only that sheet:
 - [ ] The cover has a stopper you can name.
 - [ ] Characters are doing their job and look like themselves on every frame.
 - [ ] The frames look like one place: same light, grade and accent.
-- [ ] The series tag and cover system match the earlier episodes, so it would sit in the grid
+- [ ] The cover system and any series tag match the earlier episodes, so it would sit in the grid
       next to them without looking like it came from another account.
 - [ ] Hide the text: every frame still shows something happening.
 

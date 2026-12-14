@@ -20,6 +20,7 @@ import { mixSfxIntoAudio } from './lib/character-animation/sfx'
 import { checkCachedFrames, renderFrames } from './lib/character-animation/render'
 import { defaultBackdrop, headlineOverlays, normaliseBackdrop, OUT_H, OUT_W, renderBrollPlaceholderCard, renderBrollSceneClip, renderForumMonitorCard, renderHeadlineCards, renderMonitorCard, renderMonitorImageCard, renderMonitorVideoScene, renderOutroText, renderSceneClip, renderSourceClipScene, renderStillSceneClip, setFrameSize } from './lib/character-animation/compose'
 import { tokenizeScriptText } from './lib/tts-engine'
+import { renderHookSticker, writeHookProofs } from './lib/character-animation/hook-sticker'
 import { fileDataUrl, sampleBackdropLight, setArtFiles, textureUrls } from './lib/character-animation/set-art'
 import { SHOTS } from '../src/lib/avatar3d/scripted'
 import { finishMouthCheck, mouthCheckLabels, mouthCheckLesson } from './lib/character-animation/mouth-check'
@@ -76,7 +77,7 @@ function parseArgs(argv: string[]): Args {
   --reuse-frames    Skip the 3D render and reuse frames/ from the last run
   --out-dir <dir>   Default tmp/anim-<lesson id>
   --no-art          Ignore the set's painted art kit (plain colours, drawn backdrop)
-  --force           Render even if the lesson check finds problems
+  --force           Allow lesson problems for tests only (use --silent for portrait shorts)
   --check           Voice, plan and rehearse only (acting + clipping report), no frames
   --allow-clipping  Render even if the rehearsal finds body parts passing through each other
   --mouth-check     Lip sync check instead of the lesson: face close-ups on each speaker with the
@@ -173,14 +174,20 @@ async function main() {
   const args = parseArgs(process.argv.slice(2))
   const lessonPath = path.resolve(args.lesson)
   const lesson: Lesson = JSON.parse(fs.readFileSync(lessonPath, 'utf8'))
-  const problems = lessonProblems(lesson)
+  const requireHookSticker = lesson.format !== 'clip' && lesson.aspect !== '16:9' &&
+    !args.silent && !args.mouthCheck && !args.framesOnly
+  const problems = lessonProblems(lesson, { requireHookSticker })
   if (problems.length) {
     console.log(`⚠️  Lesson check:\n${problems.map((p) => `   • ${p}`).join('\n')}`)
-    if (!args.force) throw new Error('Fix the lesson (or pass --force for a test render)')
+    if (!args.force || requireHookSticker) throw new Error('Fix the lesson (use --silent --force for a test render)')
   }
   const outDir = path.resolve(args.outDir ?? path.join('tmp', `anim-${lesson.id}`))
   fs.mkdirSync(outDir, { recursive: true })
   const rel = (p: string) => path.resolve(path.dirname(lessonPath), p)
+  // Check the actual file and projected type size before spending anything on voice or frames.
+  const sticker = lesson.hookSticker
+    ? await renderHookSticker(lesson.hookSticker, path.dirname(lessonPath), path.join(outDir, 'hook-sticker.png'))
+    : undefined
 
   const isSketch = lesson.format === 'sketch'
   const isReaction = lesson.format === 'reaction'
@@ -352,7 +359,11 @@ async function main() {
   console.log('🎞️  Building scene clips...')
   const defaultSet = await setBackdrop()
   const hookCount = lesson.hookHeadline ? tokenizeScriptText(lesson.hookHeadline).length : 0
-  const cards = lesson.hookHeadline ? renderHeadlineCards(lesson.hookHeadline, path.join(outDir, 'headline')) : []
+  const hookOverlays = sticker
+    ? [{ png: sticker, from: 0, to: hookEnd }]
+    : lesson.hookHeadline
+      ? headlineOverlays(renderHeadlineCards(lesson.hookHeadline, path.join(outDir, 'headline')), words.slice(0, hookCount), hookEnd)
+      : []
   const clips: string[] = []
   const durations: number[] = []
   const resolveMediaPath = (rawPath: string) => {
@@ -367,7 +378,7 @@ async function main() {
     const scene = lesson.scenes[i]
     const backdrop = scene.backdrop ? await normaliseBackdrop(rel(scene.backdrop), path.join(outDir, `backdrop-${i + 1}.png`)) : defaultSet
     const baseOverlays = [
-      ...(i === 0 && cards.length ? headlineOverlays(cards, words.slice(0, hookCount), hookEnd) : []),
+      ...(i === 0 ? hookOverlays : []),
       ...(scene.overlay ? [{ png: rel(scene.overlay), from: 0, to: (last - first) / FPS + 1 }] : []),
     ]
     if (scene.sourceClip) {
@@ -590,6 +601,7 @@ async function main() {
     },
     result.durationSeconds,
   )
+  if (sticker) await writeHookProofs(path.join(outDir, 'checks'))
   fs.writeFileSync(path.join(outDir, 'draft.json'), JSON.stringify(reelDraftFrom(lesson), null, 2))
   console.log(`\n✅ ${final} (${result.durationSeconds.toFixed(1)}s)\n   checks: ${path.join(outDir, 'checks')}\n   draft:  ${path.join(outDir, 'draft.json')}`)
   if (args.scale < 1 || args.maxSeconds) {

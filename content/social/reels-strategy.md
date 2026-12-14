@@ -38,7 +38,9 @@ on-screen claim as the first sentence of the narration, with no preamble.
 | A hand turns over a buzzing phone beside an unfinished page. | Every ping takes a bite. |
 | A lobster closes a hatch on a pile of meeting invites. | One task needs a closed door. |
 
-Use sentence case and fewer than 14 words. During the spoken hook, the large
+For portrait 3D shorts, use a [custom opening sticker](../../.agents/skills/animated-lessons/references/lesson-format.md#opening-sticker) with 3–6 everyday words and verify it at 120px wide. Keep the same safe box and subtitle handoff.
+
+For other reels, use sentence case and fewer than 14 words. During the spoken hook, the large
 animated headline is the only caption. Use voice-synced phrase emphasis, quick eased
 movement or a small scale settle while keeping it readable from frame zero. At the
 first body word, clear the headline and resume regular 2–3-word subtitles on their

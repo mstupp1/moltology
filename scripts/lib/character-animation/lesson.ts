@@ -306,6 +306,8 @@ export interface Lesson {
   codex?: { id: string; title: string; url: string }
   /** The exact first sentence of the first scene's line. Shown big during the spoken hook. */
   hookHeadline: string
+  /** Reviewed portrait opener. Measure the smallest lowercase body in the source PNG, excluding outlines. */
+  hookSticker?: { path: string; lines: string[]; minLetterHeightPx: number }
   /** Default backdrop image (1080x1920 or larger), relative to the lesson file. */
   backdrop?: string
   /** A floor texture tile that replaces the set's floor (e.g. snow under a winter backdrop), relative to the lesson file. */
@@ -536,10 +538,43 @@ function clipProblems(lesson: Lesson): string[] {
   return problems
 }
 
-/** Problems that would make a bad render or a bad short. Empty means it can be produced. */
-export function lessonProblems(lesson: Lesson): string[] {
+/** Keep old scripts usable for silent blocking tests while requiring the new opener for finished shorts. */
+function hookStickerProblems(lesson: Lesson, required: boolean): string[] {
+  const sticker = lesson.hookSticker
+  if (lesson.aspect === '16:9' || lesson.format === 'clip') {
+    return sticker ? ['hookSticker is only for portrait shorts'] : []
+  }
+  if (!sticker && !required) return []
   const problems: string[] = []
-  if (lesson.format === 'clip') return clipProblems(lesson)
+  const headline = typeof lesson.hookHeadline === 'string' ? lesson.hookHeadline.trim() : ''
+  const count = headline.split(/\s+/).filter(Boolean).length
+  if (count < 3 || count > 6) problems.push('hookHeadline needs 3–6 everyday words. Move the setup into scene 2.')
+  const names = new Set(Object.values(loadCast()).map(member => member.name?.split(' ')[0].toLowerCase()))
+  const named = headline.toLowerCase().split(/[^\p{L}\p{N}]+/u).find(word => names.has(word))
+  if (named) problems.push(`hookHeadline mentions cast member "${named}". Open on the situation instead.`)
+  if (/\b(?:moltology|moltmatch|moltmaxxing|meltmaxxing|benthic|codex|ecdysis|carcinization|molt(?:ed|ing|s)?|[a-fs]-tier)\b/i.test(headline)) {
+    problems.push('hookHeadline needs plain language a first-time viewer understands')
+  }
+  if (!sticker) return [...problems, 'Add a hookSticker for the opening line. See animated-lessons/references/lesson-format.md.']
+  if (typeof sticker.path !== 'string' || !sticker.path.trim() || isDisallowedMediaPath(sticker.path)) {
+    problems.push('hookSticker needs a transparent PNG path outside public/ and src/')
+  }
+  if (!Array.isArray(sticker.lines) || sticker.lines.length < 1 || sticker.lines.length > 2 ||
+      sticker.lines.some(line => typeof line !== 'string' || !line.trim() || /[\r\n]/.test(line) || line.length > 16) ||
+      sticker.lines.join(' ') !== headline) {
+    problems.push('hookSticker.lines must match hookHeadline exactly in 1–2 lines of at most 16 characters each')
+  }
+  if (!Number.isInteger(sticker.minLetterHeightPx) || sticker.minLetterHeightPx < 1) {
+    problems.push('hookSticker.minLetterHeightPx needs the measured height of the smallest letter body in the source PNG')
+  }
+  if (lesson.scenes?.[0]?.overlay) problems.push('Scene 1 is reserved for the hookSticker. Move the overlay to a later scene.')
+  return problems
+}
+
+/** Problems that would make a bad render or a bad short. */
+export function lessonProblems(lesson: Lesson, { requireHookSticker = false } = {}): string[] {
+  const problems = hookStickerProblems(lesson, requireHookSticker)
+  if (lesson.format === 'clip') return [...problems, ...clipProblems(lesson)]
   for (const key of ['id', 'title', 'topic', 'series', 'host', 'hookHeadline', 'caption', 'firstComment', 'youtubeTitle', 'youtubeDescription'] as const) {
     if (typeof lesson[key] !== 'string' || !lesson[key].trim()) problems.push(`needs ${key}`)
   }
@@ -813,8 +848,10 @@ export function lessonProblems(lesson: Lesson): string[] {
   const first = scenes[0]?.line?.trim() ?? ''
   // Scene 1 is the hook alone: its framing leaves room for the headline, and body subtitles would
   // land on the cast in that framing.
-  if (lesson.hookHeadline && first.trim() !== lesson.hookHeadline.trim()) problems.push('scene 1 must be exactly the hookHeadline (put the rest of the line in scene 2)')
-  if (lesson.hookHeadline && wordsOf(lesson.hookHeadline).length >= 14) problems.push('hookHeadline must be under 14 words')
+  if (typeof lesson.hookHeadline === 'string' && lesson.hookHeadline) {
+    if (first !== lesson.hookHeadline.trim()) problems.push('scene 1 must be exactly the hookHeadline (put the rest of the line in scene 2)')
+    if (!requireHookSticker && !lesson.hookSticker && wordsOf(lesson.hookHeadline).length >= 14) problems.push('hookHeadline must be under 14 words')
+  }
   const words = wordsOf(narrationOf({ scenes })).length
   const maxShortWords = multiCast ? 105 : 80
   if (isSketch ? words < 18 || words > 65 : isReaction ? words < 45 || words > 115 : words < 40 || words > maxShortWords) {
