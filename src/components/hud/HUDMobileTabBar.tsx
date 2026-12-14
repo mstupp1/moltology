@@ -100,10 +100,10 @@ export function HUDMobileTabBar({
           } group-focus-visible:outline group-focus-visible:outline-2 group-focus-visible:outline-cyan-glow`}
         />
         <span
-          className="absolute left-1/2 -top-[16px] -translate-x-1/2 transition-transform duration-150 ease-out group-active:scale-[0.92] motion-reduce:transition-none"
+          className="absolute left-1/2 -top-[15px] -translate-x-1/2 transition-transform duration-150 ease-out group-active:scale-[0.92] motion-reduce:transition-none"
         >
           {/* Lit while closed; dimmed while the Oracle is open; drained into the core view. */}
-          <OracleCoreGlyph size={46} dimmed={current} drained={current && isDrained} beacon={showIntro} />
+          <OracleCoreGlyph size={42} dimmed={current} drained={current && isDrained} beacon={showIntro} />
         </span>
         {/* Same icon-height spacer as the other cells, so the labels share a baseline. */}
         <span aria-hidden className="w-5 h-5 shrink-0" />

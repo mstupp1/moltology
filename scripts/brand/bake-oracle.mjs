@@ -26,11 +26,10 @@ try {
   const page = await browser.newPage()
   await page.addScriptTag({ content: bundle.outputFiles[0].text })
   const layers = await page.evaluate(() => Oracle.bakeOracle())
-  const widths = { body: 288, orbits: 208, mini: 176 }
   for (const [name, image] of Object.entries(layers)) {
     const path = fileURLToPath(new URL(`../../public/images/oracle-core-${name}.webp`, import.meta.url))
     const { size } = await sharp(Buffer.from(image.split(',')[1], 'base64'))
-      .resize(widths[name])
+      .resize(name === 'body' ? 288 : 208)
       .webp({ quality: 78, alphaQuality: 78, effort: 6 })
       .toFile(path)
     console.log(`${name}: ${(size / 1024).toFixed(1)} KB`)

@@ -1,7 +1,7 @@
 import React from 'react'
 
 export interface OracleCoreGlyphProps {
-  /** Glass diameter in pixels. Only the full-size version has orbits. */
+  /** Layout size in pixels. The orbits can extend slightly beyond the box. */
   size: number
   /** Pulse while the first-visit tip points at the launcher. */
   beacon?: boolean
@@ -16,7 +16,7 @@ export interface OracleCoreGlyphProps {
   className?: string
 }
 
-/** The mini and full-size artwork are rendered from the same live scene.
+/** Two transparent layers rendered by npm run oracle:bake from the live scene.
  * CSS handles motion and reverses the handoff if the view switches mid-flight. */
 export function OracleCoreGlyph({
   size,

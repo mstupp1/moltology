@@ -2,7 +2,7 @@ import { PerspectiveCamera, WebGLRenderer } from 'three'
 import { CAMERA_DISTANCE, computeCoreFraming, createOracleScene } from '../../src/components/ai/SynapticEntityCanvas'
 import { createOracleEntityBridge } from '../../src/lib/ai/oracle-entity-bridge'
 
-/** The full-size layers share a center. The mini is a close-up of the glass alone. */
+/** Both layers share a center and a body diameter of exactly half the image. */
 export function bakeOracle() {
   const size = 768
   const renderer = new WebGLRenderer({ alpha: true, antialias: true })
@@ -29,7 +29,7 @@ export function bakeOracle() {
   }
   try {
     // An idle frame without gaze offsets. Tighten the halo and thicken the
-    // orbital ribbons so they stay legible in the fallback.
+    // orbital ribbons so they survive downsampling into the navigation bar.
     update(createOracleEntityBridge().getSnapshot(), 4.2, false)
     uniforms.uRadius.value = 1.59
     uniforms.uHaloRadius.value = 1.31
@@ -44,17 +44,7 @@ export function bakeOracle() {
     orbits.rotation.z = Math.PI / 2
     orbits.geometry.scale(1, 2.6, 1)
     uniforms.uEnergy.value = 1
-    const rings = capture()
-
-    // Leave a little clearance for the moving silhouette. The mini's CSS
-    // compensates for this margin so the glass fills its entire layout box.
-    orbits.visible = false
-    core.material.colorWrite = true
-    uniforms.uEnergy.value = 0
-    camera.zoom = 2 / 1.1
-    camera.updateProjectionMatrix()
-    renderer.render(scene, camera)
-    return { body, orbits: rings, mini: renderer.domElement.toDataURL() }
+    return { body, orbits: capture() }
   } finally {
     dispose()
     renderer.dispose()
