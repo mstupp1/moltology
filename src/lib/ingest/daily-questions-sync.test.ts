@@ -21,12 +21,16 @@ afterEach(() => {
 })
 
 describe('loadDailyQuestionsContent', () => {
-  it('loads the repository starter week with zero issues', () => {
-    const result = loadDailyQuestionsContent('content/daily-questions')
-    expect(result.issues).toEqual([])
-    expect(result.questions).toHaveLength(7)
-    expect(result.questions[0].date).toBe('2026-12-07')
-    expect(result.questions[6].date).toBe('2026-12-13')
+  it('loads all repository question batches with zero issues', () => {
+    const all = loadDailyQuestionsContent('content/daily-questions')
+    expect(all.issues).toEqual([])
+    expect(all.questions.length).toBeGreaterThanOrEqual(7)
+
+    const starter = loadDailyQuestionsContent('content/daily-questions', ['2026-12-07'])
+    expect(starter.issues).toEqual([])
+    expect(starter.questions).toHaveLength(7)
+    expect(starter.questions[0].date).toBe('2026-12-07')
+    expect(starter.questions[6].date).toBe('2026-12-13')
   })
 
   it('flags duplicate dates, duplicate slugs, bad correctIndex, and copy hygiene violations', () => {

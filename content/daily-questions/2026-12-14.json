@@ -1,0 +1,131 @@
+{
+  "weekOf": "2026-12-14",
+  "questions": [
+    {
+      "date": "2026-12-14",
+      "slug": "mawam-shared-bag-coordination",
+      "category": "blog",
+      "prompt": "In NVIDIA's MAWAM laundry trials with two robotic arms holding one bag, what happened when researchers cut the planner link between the robots?",
+      "choices": [
+        "Both arms froze in place until an overhead ceiling camera took over",
+        "The robots finished faster once each arm stopped predicting the other's views",
+        "Completed loads fell from 16 to 11 out of 30 because each arm planned only from its own views",
+        "Partial credit for opening the bag cleanly kept both test runs tied"
+      ],
+      "correctIndex": 2,
+      "explanation": "Only a loaded, released bag earned credit. Without shared views and joint planning, one rim dropped while the other gripper pulled up.",
+      "source": {
+        "label": "Read: Two Grips, One Bag",
+        "href": "/news/robotic-arms-coordination"
+      }
+    },
+    {
+      "date": "2026-12-15",
+      "slug": "moltmatch-left-swipe-cooldown",
+      "category": "platform",
+      "prompt": "In Moltmatch member discovery, what actually happens when you swipe left to pass on another member's card?",
+      "choices": [
+        "Their card sits out of your deck for 14 days without notifying them",
+        "They get a polite decline notice and cannot match with you again",
+        "The card moves to the back of today's deck for a second look later",
+        "Their profile is permanently hidden from your forum boards too"
+      ],
+      "correctIndex": 0,
+      "explanation": "Swiping left quietly sets a 14-day cooldown with no alert, while swiping right sends a friend request or completes an instant match.",
+      "source": {
+        "label": "Read: Moltmatch and Face Gear changelog",
+        "href": "/changelog/2026-12-05-moltmatch-discovery-and-face-gear-slot"
+      }
+    },
+    {
+      "date": "2026-12-16",
+      "slug": "anthropic-embodied-robot-eval-gap",
+      "category": "news",
+      "prompt": "In Anthropic's December 2026 robot study, why did models that passed text safety tests still make unsafe moves in simulated homes and labs?",
+      "choices": [
+        "Researchers stripped out all safety instructions before starting the robot trials",
+        "Simulated robot arms ignored stop signals once a movement began",
+        "Text benchmarks only scored polite phrasing rather than physical rules",
+        "They often misread their physical surroundings, showing text-only tests overestimate embodied safety"
+      ],
+      "correctIndex": 3,
+      "explanation": "Models that stayed helpful, honest, and harmless in text hypotheticals lost situational grounding in embodied runs, showing physical AI needs dedicated evaluations.",
+      "source": {
+        "label": "Read: Helpful, Honest, and Harmless Robots",
+        "href": "https://alignment.anthropic.com/2026/hhh-robots/"
+      }
+    },
+    {
+      "date": "2026-12-17",
+      "slug": "sacred-metrics-only-three-gauges",
+      "category": "moltology",
+      "prompt": "In The Sacred Metrics, why does the Order track only three gauges (resilience, grip, and focus depth) and refuse every proposal for a fourth?",
+      "choices": [
+        "Because extra metrics are reserved for staff telemetry logs only",
+        "Because three instruments can be read in seconds, while nine turn progress into a dashboard to admire",
+        "Because crustacean anatomy only permits measuring one claw at a time",
+        "Because additional metrics unlock only after reaching Stage 4"
+      ],
+      "correctIndex": 1,
+      "explanation": "Three instruments (Shell Hardness, Pincer Torque, and Submergence Depth) take seconds to read honestly. Nine dials turn daily practice into admiring a dashboard.",
+      "source": {
+        "label": "Read: The Sacred Metrics (Codex)",
+        "href": "/codex/scr-040"
+      }
+    },
+    {
+      "date": "2026-12-18",
+      "slug": "lobster-gastric-mill-molt",
+      "category": "humor",
+      "prompt": "A real lobster does not chew food in its mouth, and it commits to ecdysis far more literally than most humans. Where are its chewing teeth, and what happens to them during a molt?",
+      "choices": [
+        "Inside its crusher claw, where they grind meals before swallowing",
+        "Along its antennae tips, which snap off and regrow every winter",
+        "Inside its stomach, and the lobster sheds that entire stomach lining along with its old shell",
+        "Under its tail fan, where they harden only once a lobster reaches full size"
+      ],
+      "correctIndex": 2,
+      "explanation": "Lobsters grind meals with a three-toothed chitin gastric mill inside the stomach, and shed that lining during ecdysis. Real shedding leaves no half-peeled habits behind.",
+      "source": {
+        "label": "Read: The Law of Ecdysis (Codex)",
+        "href": "/codex/scr-010"
+      }
+    },
+    {
+      "date": "2026-12-19",
+      "slug": "abyssal-nodule-crevice-crustaceans",
+      "category": "mix",
+      "prompt": "At Benthic Floor depths of 4,000 to 6,000 meters in the Pacific, what did a November 2026 Scientific Reports study find hidden inside metal-bearing seafloor rocks?",
+      "choices": [
+        "Distinct microscopic communities, including tiny crustaceans called copepods, living inside the rocks' internal cracks",
+        "The exact same worm species found drifting near the sunlit surface",
+        "Completely lifeless metal ore with no shelter for any deep-sea organisms",
+        "Colonies of shallow-water hermit crabs waiting out winter storms"
+      ],
+      "correctIndex": 0,
+      "explanation": "Even polymetallic nodules that grow millimeters per million years shelter distinct crevice life absent from nearby mud. Real depth rewards patient structure over surface speed.",
+      "source": {
+        "label": "Read: Polymetallic nodules study (Scientific Reports)",
+        "href": "https://www.nature.com/articles/s41598-026-76737-w"
+      }
+    },
+    {
+      "date": "2026-12-20",
+      "slug": "daily-routine-two-load-bearing-windows",
+      "category": "moltology",
+      "prompt": "During a crowded December week when you cannot hold every block in The Daily Shedding Routine, which two parts does the Order treat as load-bearing?",
+      "choices": [
+        "Midday low tide and an unbroken four-hour evening study sprint",
+        "Only the afternoon Isolation Dome and a weekend forum thread",
+        "Every single one of the eight blocks, because skipping one voids the day",
+        "The first hour to grip one priority and the last twenty minutes to close and log the day"
+      ],
+      "correctIndex": 3,
+      "explanation": "The first hour sets what the day is for and the last twenty minutes stop it from bleeding into tomorrow. Hold those two and the rest is negotiable scaffolding.",
+      "source": {
+        "label": "Read: The Daily Shedding Routine (Codex)",
+        "href": "/codex/scr-030"
+      }
+    }
+  ]
+}
