@@ -22,12 +22,21 @@ let mockUser: any = null
 let mockOracleSearch: Record<string, unknown> = {}
 
 // Mock TanStack Router
-vi.mock('@tanstack/react-router', () => ({
-  createFileRoute: () => (config: any) => config,
-  useLocation: () => ({ pathname: '/oracle' }),
-  useNavigate: () => vi.fn(),
-  useSearch: () => mockOracleSearch,
-}))
+vi.mock('@tanstack/react-router', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@tanstack/react-router')>()
+  return {
+    ...actual,
+    createFileRoute: () => (config: any) => config,
+    useLocation: () => ({ pathname: '/oracle' }),
+    useNavigate: () => vi.fn(),
+    useSearch: () => mockOracleSearch,
+    Link: ({ children, to, ...props }: any) => (
+      <a href={String(to)} {...props}>
+        {children}
+      </a>
+    ),
+  }
+})
 
 // Mock authClient
 vi.mock('@/lib/auth-client', () => ({
@@ -123,10 +132,10 @@ describe('Oracle Route Component', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Open chats' }))
       fireEvent.click(screen.getByRole('button', { name: 'New Chat' }))
       await waitFor(() => expect(screen.queryByTestId('oracle-chats-panel')).not.toBeInTheDocument())
-      // The chat list is gone; the chat only shows in the new-chat screen's Recent block.
-      const recent = screen.getByRole('region', { name: 'Recent' })
-      expect(within(recent).getByText('Carcinization Inquiries')).toBeInTheDocument()
-      expect(screen.getAllByText('Carcinization Inquiries')).toHaveLength(1)
+      // The chat list is gone; the core start screen stays up with the latest chat chip.
+      expect(screen.getByTestId('synaptic-entity-hud')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /Continue: Carcinization Inquiries/i })).toBeInTheDocument()
+      expect(screen.getAllByText(/Carcinization Inquiries/)).toHaveLength(1)
       expect(screen.getByRole('textbox', { name: 'Message' })).toBeInTheDocument()
     } finally {
       resizeSpy.mockRestore()

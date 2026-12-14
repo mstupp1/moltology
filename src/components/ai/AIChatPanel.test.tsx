@@ -25,6 +25,19 @@ vi.mock('@/hooks/useOracleUsage', () => ({
 // Mock scrollIntoView for test environment
 window.HTMLElement.prototype.scrollIntoView = vi.fn()
 
+// Mock router Link used by skill badges in both Core and Conversation views
+vi.mock('@tanstack/react-router', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@tanstack/react-router')>()
+  return {
+    ...actual,
+    Link: ({ children, to, ...props }: any) => (
+      <a href={String(to)} {...props}>
+        {children}
+      </a>
+    ),
+  }
+})
+
 // Mock authClient
 vi.mock('@/lib/auth-client', () => ({
   authClient: {
@@ -62,6 +75,7 @@ vi.mock('@/lib/server/api', async (importOriginal) => {
     getUserProfileFn: vi.fn().mockResolvedValue({ role: 'user' }),
     getOracleChatSettingsFn: vi.fn().mockResolvedValue({ personality: 'balanced', customInstructions: '', autoPick: true }),
     saveOracleChatSettingsFn: vi.fn(),
+    getOracleCardsFn: vi.fn().mockResolvedValue({ forum: [], news: [], changelog: [], academy: [], codex: [] }),
   }
 })
 
@@ -139,20 +153,20 @@ describe('AIChatPanel Guest Mode Gating', () => {
   it('renders guest mode new chat screen on initial load with no canned messages', () => {
     render(<AIChatPanel userId={null} />)
 
+    expect(screen.getByTestId('synaptic-entity-hud')).toBeInTheDocument()
     expect(screen.queryByText(/Welcome! I am the/i)).not.toBeInTheDocument()
     expect(screen.queryByText(/Welcome back!/i)).not.toBeInTheDocument()
-    expect(screen.getByText(/You're exploring as a guest/i)).toBeInTheDocument()
     expect(screen.getByText(/Guests get 5 messages a day/i)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Sign Up/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Sign up/i })).toBeInTheDocument()
   })
 
   it('renders authenticated new chat screen without guest CTA or canned message when userId is provided', async () => {
     render(<AIChatPanel userId="usr_valid_user" />)
 
+    expect(screen.getByTestId('synaptic-entity-hud')).toBeInTheDocument()
     expect(screen.queryByText(/Welcome! I am the/i)).not.toBeInTheDocument()
     expect(screen.queryByText(/Welcome back!/i)).not.toBeInTheDocument()
     expect(screen.queryByText(/Guests get 5 messages a day/i)).not.toBeInTheDocument()
-    expect(screen.queryByText(/You're exploring as a guest/i)).not.toBeInTheDocument()
     expect(screen.getByPlaceholderText(/Ask Synaptic Oracle.../i)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Select model/i })).toBeInTheDocument()
   })
@@ -834,7 +848,7 @@ describe('AIChatPanel Thinking State & Error Handling', () => {
   })
 })
 
-describe('AIChatPanel 3D Synaptic Entity Mode', () => {
+describe('AIChatPanel Core & Full Conversation Mode', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     localStorage.removeItem('moltology:oracle_view_mode')
@@ -845,84 +859,156 @@ describe('AIChatPanel 3D Synaptic Entity Mode', () => {
     localStorage.removeItem('moltology:oracle_view_mode')
   })
 
-  it('keeps embedded panels in standard chat despite saved or requested Entity mode', () => {
-    localStorage.setItem('moltology:oracle_view_mode', 'entity')
-    render(<AIChatPanel userId="usr_valid_user" initialViewMode="entity" />)
-    expect(screen.queryByRole('button', { name: /Enter the core/i })).not.toBeInTheDocument()
-    expect(screen.queryByTestId('synaptic-entity-hud')).not.toBeInTheDocument()
-    expect(screen.getByRole('textbox', { name: 'Message' })).toBeInTheDocument()
-  })
+  it('opens in 3D Core by default, clears legacy view mode storage, and hides toggle on an empty new chat', async () => {
+    localStorage.setItem('moltology:oracle_view_mode', 'standard')
+    render(<AIChatPanel userId="usr_valid_user" />)
 
-  it('restores the full-page preference and exits Entity mode when embedded', () => {
-    localStorage.setItem('moltology:oracle_view_mode', 'entity')
-    const { rerender } = render(<AIChatPanel allowEntityMode userId="usr_valid_user" />)
     expect(screen.getByTestId('synaptic-entity-hud')).toBeInTheDocument()
-    rerender(<AIChatPanel userId="usr_valid_user" />)
-    expect(screen.queryByTestId('synaptic-entity-hud')).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Enter the core/i })).not.toBeInTheDocument()
-    expect(localStorage.getItem('moltology:oracle_view_mode')).toBe('entity')
+    expect(await screen.findByTestId('synaptic-entity-canvas')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Ask the Oracle' })).toBeInTheDocument()
+    expect(screen.queryByTestId('oracle-core-toggle')).not.toBeInTheDocument()
+    expect(localStorage.getItem('moltology:oracle_view_mode')).toBeNull()
   })
 
-  it('toggles seamlessly between Standard Chat and 3D Entity Mode while preserving draft and conversation state', async () => {
-    render(<AIChatPanel allowEntityMode userId="usr_valid_user" />)
+  it('integrates Suggested and More ideas on the Core start screen and closes More ideas on Escape without closing the panel', async () => {
+    const onClose = vi.fn()
+    render(<AIChatPanel userId="usr_valid_user" closeOnEscape onClose={onClose} />)
 
-    // Type a draft in standard mode
+    const views = screen.getByRole('tablist', { name: 'Prompt views' })
+    expect(within(views).getByRole('tab', { name: 'Suggested' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('list', { name: 'Suggested questions' })).toBeInTheDocument()
+    expect(screen.queryByTestId('oracle-more-ideas')).not.toBeInTheDocument()
+
+    // Open More ideas floating glass card
+    fireEvent.click(within(views).getByRole('tab', { name: 'More ideas' }))
+    const card = screen.getByTestId('oracle-more-ideas')
+    expect(card).toBeInTheDocument()
+
+    // Switch category tabs and dismiss on Escape without triggering panel close
+    const codexTab = within(card).getByRole('tab', { name: 'Codex' })
+    fireEvent.click(codexTab)
+    expect(codexTab).toHaveAttribute('aria-selected', 'true')
+    expect(within(card).getByRole('button', { name: /A verse for a hard morning/i })).toBeInTheDocument()
+
+    fireEvent.keyDown(codexTab, { key: 'Escape' })
+    expect(onClose).not.toHaveBeenCalled()
+    expect(screen.queryByTestId('oracle-more-ideas')).not.toBeInTheDocument()
+
+    // Reopen and submit an idea directly
+    fireEvent.click(screen.getByRole('tab', { name: 'More ideas' }))
+    const reopenedCard = screen.getByTestId('oracle-more-ideas')
+    fireEvent.click(within(reopenedCard).getByRole('tab', { name: 'Codex' }))
+    fireEvent.click(within(reopenedCard).getByRole('button', { name: /A verse for a hard morning/i }))
+
+    await waitFor(() => {
+      expect(screen.getByTestId('entity-live-turn-card')).toBeInTheDocument()
+      expect(screen.getByText(/Stage 3 Exoshell requires complete chitin hardening/i)).toBeInTheDocument()
+    })
+    expect(screen.queryByTestId('oracle-more-ideas')).not.toBeInTheDocument()
+  })
+
+  it('toggles between 3D Core and Full Conversation while preserving draft and conversation state, and resets on New chat', async () => {
+    render(<AIChatPanel userId="usr_valid_user" />)
+
+    expect(screen.queryByTestId('oracle-core-toggle')).not.toBeInTheDocument()
+
+    // Type a draft and send a suggested shortcut in Core mode
     const input = screen.getByRole('textbox', { name: 'Message' })
     fireEvent.change(input, { target: { value: 'Protocol status check' } })
     expect(input).toHaveValue('Protocol status check')
 
-    // Switch to 3D Entity Mode
-    const toggleToEntity = screen.getByRole('button', { name: /Enter the core/i })
-    fireEvent.click(toggleToEntity)
-
-    expect(screen.getByTestId('synaptic-entity-hud')).toBeInTheDocument()
-    expect(await screen.findByTestId('synaptic-entity-canvas')).toBeInTheDocument()
-    expect(screen.queryByTestId('entity-status-pill')).not.toBeInTheDocument()
-    expect(screen.getByText('Interface with the Synaptic Core')).toBeInTheDocument()
-
-    // Draft is preserved in Entity Mode composer
-    const entityInput = screen.getByRole('textbox', { name: 'Message' })
-    expect(entityInput).toHaveValue('Protocol status check')
-
-    // Send a prompt via shortcut inside Entity Mode
     fireEvent.click(screen.getByRole('button', { name: /what is moltology/i }))
     await waitFor(() => {
       expect(screen.getByTestId('entity-live-turn-card')).toBeInTheDocument()
       expect(screen.getByText(/Stage 3 Exoshell requires complete chitin hardening/i)).toBeInTheDocument()
     })
 
-    // Switch back to Standard Chat and verify the conversation is intact
-    const toggleToChat = screen.getByRole('button', { name: /Back to chat/i })
-    fireEvent.click(toggleToChat)
+    // Draft is preserved and header toggle now invites reading the full conversation
+    expect(screen.getByRole('textbox', { name: 'Message' })).toHaveValue('Protocol status check')
+    const toConversation = screen.getByRole('button', { name: 'Read full conversation' })
+    fireEvent.click(toConversation)
 
     expect(screen.queryByTestId('synaptic-entity-hud')).not.toBeInTheDocument()
     expect(screen.getByText('What is Moltology and why should I molt?')).toBeInTheDocument()
     expect(screen.getByText(/Stage 3 Exoshell requires complete chitin hardening/i)).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'Message' })).toHaveValue('Protocol status check')
+
+    // Return to Core via Back to core
+    fireEvent.click(screen.getByRole('button', { name: 'Back to core' }))
+    expect(screen.getByTestId('synaptic-entity-hud')).toBeInTheDocument()
+
+    // Toggle back to Full Conversation, then click New chat to verify return to Core start screen
+    fireEvent.click(screen.getByRole('button', { name: 'Read full conversation' }))
+    expect(screen.queryByTestId('synaptic-entity-hud')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /^New chat$/i }))
+    await waitFor(() => {
+      expect(screen.getByTestId('synaptic-entity-hud')).toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: 'Ask the Oracle' })).toBeInTheDocument()
+    })
+    expect(screen.queryByTestId('oracle-core-toggle')).not.toBeInTheDocument()
   })
 
-  it('supports switching to Entity Mode mid-stream and accessing prior context turns', async () => {
-    const { getAIMessagesFn } = await import('@/lib/server/api')
+  it('replaces the cramped context drawer with a Full conversation pill and shows skills and read cards in Core', async () => {
+    const { getAIMessagesFn, getOracleCardsFn } = await import('@/lib/server/api')
+    ;(getOracleCardsFn as any).mockResolvedValue({
+      forum: [],
+      news: [],
+      changelog: [],
+      academy: [],
+      codex: [{ id: 'SCR-010', title: 'The Law of Ecdysis', volumeName: 'II', href: '/codex/scr-010', verse: null }],
+    })
     ;(getAIMessagesFn as any).mockResolvedValueOnce([
       { id: 'm1', role: 'user', content: 'First benthic query' },
       { id: 'm2', role: 'assistant', content: 'First benthic response' },
       { id: 'm3', role: 'user', content: 'Latest benthic query' },
-      { id: 'm4', role: 'assistant', content: 'Latest benthic response' },
+      {
+        id: 'm4',
+        role: 'assistant',
+        content: 'Latest benthic response',
+        parts: [
+          { type: 'skill', id: 'deep-focus', name: 'Deep Focus', how: 'picked' },
+          { type: 'reads', items: [{ kind: 'codex', count: 1, refs: ['SCR-010'] }] },
+        ],
+      },
     ])
 
-    render(<AIChatPanel allowEntityMode userId="usr_valid_user" threadId="thread-multi" initialViewMode="entity" />)
+    render(<AIChatPanel userId="usr_valid_user" threadId="thread-multi" />)
 
     await waitFor(() => {
       expect(screen.getByTestId('entity-live-turn-card')).toBeInTheDocument()
       expect(screen.getByText('Latest benthic query')).toBeInTheDocument()
       expect(screen.getByText('Latest benthic response')).toBeInTheDocument()
     })
+    expect(screen.getByText('Using Deep Focus')).toBeInTheDocument()
+    expect(await screen.findByTestId('oracle-read-cards')).toBeInTheDocument()
+    expect(screen.queryByTestId('entity-context-drawer')).not.toBeInTheDocument()
 
-    // Open prior context drawer
-    const contextBtn = screen.getByRole('button', { name: /Context \(2\)/i })
-    fireEvent.click(contextBtn)
-    expect(screen.getByTestId('entity-context-drawer')).toBeInTheDocument()
+    const fullConversationPill = screen.getByRole('button', { name: /Full conversation · 2 earlier/i })
+    fireEvent.click(fullConversationPill)
+
+    expect(screen.queryByTestId('synaptic-entity-hud')).not.toBeInTheDocument()
     expect(screen.getByText('First benthic query')).toBeInTheDocument()
     expect(screen.getByText('First benthic response')).toBeInTheDocument()
+    expect(screen.getByText('Latest benthic query')).toBeInTheDocument()
+    expect(screen.getByText('Latest benthic response')).toBeInTheDocument()
+  })
+
+  it('uses a single-row horizontal strip for Suggested chips on narrow panels and wraps on wide panels', () => {
+    const clientWidthSpy = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get')
+    try {
+      clientWidthSpy.mockReturnValue(390)
+      const { rerender } = render(<AIChatPanel userId="usr_valid_user" />)
+      expect(screen.getByRole('list', { name: 'Suggested questions' })).toHaveClass('horizontal-scroll')
+
+      clientWidthSpy.mockReturnValue(900)
+      rerender(<AIChatPanel userId="usr_valid_user" />)
+      // Trigger resize observer / resize check
+      fireEvent.resize(window)
+      expect(screen.getByRole('list', { name: 'Suggested questions' })).toHaveClass('flex-wrap')
+    } finally {
+      clientWidthSpy.mockRestore()
+    }
   })
 })
 

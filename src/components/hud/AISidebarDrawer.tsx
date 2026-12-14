@@ -161,7 +161,6 @@ export const AISidebarDrawer: React.FC<AISidebarDrawerProps> = ({
         <div className="flex-1 overflow-hidden">
           <React.Suspense fallback={<div className="h-full w-full bg-surface-1 animate-pulse" />}>
             <LazyAIChatPanel
-              allowEntityMode
               userId={userId}
               isCompact={false}
               onClose={handleClose}

@@ -1,14 +1,16 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Link } from '@tanstack/react-router'
 import {
   AlertCircle,
   ArrowUpRight,
-  ChevronDown,
-  ChevronUp,
   Eye,
   EyeOff,
   History,
+  MessageSquareText,
+  ScrollText,
   Shield,
   UserPlus,
+  X,
 } from 'lucide-react'
 import {
   MessageContent,
@@ -18,14 +20,22 @@ import {
   MessageThinkingDots,
   withStreamingCursor,
 } from '../ai-elements/message'
-import { DEFAULT_PROMPT_SHORTCUTS, type PromptShortcut } from './NewChatScreen'
+import { DEFAULT_PROMPT_SHORTCUTS, type PromptIdeaGroup, type PromptShortcut } from './oracle-starters'
 import type { OracleEntityBridge } from '@/lib/ai/oracle-entity-bridge'
+import type { OracleReadItem } from '@/lib/oracle-reads'
+import { OracleReadCards } from './OracleReadCards'
+import { ORACLE_GUEST_LIMITS } from '@/lib/ai/usage-limits'
+import { HorizontalScroll } from '@/components/ui/HorizontalScroll'
+import { pillTabClass } from '@/components/ui/pillTab'
 import { BenthicCTAButton } from '../hud/BenthicCTAButton'
 import { OracleCoreGlyph } from './OracleCoreGlyph'
 
 const LazySynapticEntityCanvas = React.lazy(() =>
   import('./SynapticEntityCanvas').then((m) => ({ default: m.SynapticEntityCanvas }))
 )
+
+const FOCUS =
+  'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow'
 
 export interface EntityHudMessage {
   id: string
@@ -35,6 +45,8 @@ export interface EntityHudMessage {
   isGuest?: boolean
   failedError?: string
   stopped?: boolean
+  skill?: { id: string; name: string }
+  reads?: OracleReadItem[]
 }
 
 export interface SynapticEntityHudProps {
@@ -44,8 +56,15 @@ export interface SynapticEntityHudProps {
   isGuest: boolean
   isPhone: boolean
   isCompact?: boolean
+  isNarrow?: boolean
+  isNewChat: boolean
+  disabled?: boolean
+  signedIn?: boolean
+  hasEarlierMessages?: boolean
   shortcuts?: PromptShortcut[]
+  moreIdeas?: PromptIdeaGroup[]
   onSubmitShortcut: (data: { text: string }) => void
+  onOpenFullConversation?: () => void
   onRetryFailed: (failedId: string) => void
   onEditFailed: (failedId: string) => void
   onOpenAuthModal: () => void
@@ -80,7 +99,7 @@ export function computeCoreBox(width: number, height: number, space: { top: numb
   // Leave room for the two poles of the halo. In short spaces, bring the
   // square's radial fade in too, so the orbits recede before the prompt text.
   const size = Math.round(Math.min(CORE_SIZE_PX, open * 0.8, width * 0.7))
-  const side = Math.round(Math.min(size * CORE_BOX_SCALE, width, open * 4 / 3))
+  const side = Math.round(Math.min(size * CORE_BOX_SCALE, width, (open * 4) / 3))
   const cy = space.height > 0 ? space.top + space.height / 2 : height / 2
   return { size, side, cx: width / 2, cy }
 }
@@ -92,8 +111,15 @@ export const SynapticEntityHud: React.FC<SynapticEntityHudProps> = ({
   isGuest,
   isPhone,
   isCompact = false,
+  isNarrow = false,
+  isNewChat,
+  disabled = false,
+  signedIn = false,
+  hasEarlierMessages = false,
   shortcuts = DEFAULT_PROMPT_SHORTCUTS,
+  moreIdeas = [],
   onSubmitShortcut,
+  onOpenFullConversation,
   onRetryFailed,
   onEditFailed,
   onOpenAuthModal,
@@ -118,13 +144,68 @@ export const SynapticEntityHud: React.FC<SynapticEntityHudProps> = ({
     const hide = window.setTimeout(() => setStillVisible(false), 240)
     return () => window.clearTimeout(hide)
   }, [painted, stillVisible])
-  const [isHistoryOpen, setIsHistoryOpen] = useState(false)
+
+  const [startView, setStartView] = useState<'suggested' | 'ideas'>('suggested')
+  const [ideaTab, setIdeaTab] = useState(0)
   const [isCaptionMinimized, setIsCaptionMinimized] = useState(false)
+  const [hudHeight, setHudHeight] = useState(0)
   const liveScrollRef = useRef<HTMLDivElement>(null)
   // The open space between the top controls and the lower HUD; phones center the core in it.
   const coreSpaceRef = useRef<HTMLDivElement>(null)
   const hudRef = useRef<HTMLDivElement>(null)
   const stickLiveBottomRef = useRef(true)
+  const moreIdeasTriggerRef = useRef<HTMLButtonElement>(null)
+  const ideasActiveTabRef = useRef<HTMLButtonElement>(null)
+  const restoreIdeasFocusRef = useRef(false)
+
+  useEffect(() => {
+    if (!isNewChat) {
+      restoreIdeasFocusRef.current = false
+      setStartView('suggested')
+    }
+  }, [isNewChat])
+
+  const ideaGroup = moreIdeas.length > 0 ? moreIdeas[Math.min(ideaTab, moreIdeas.length - 1)] : undefined
+  const showIdeas = isNewChat && startView === 'ideas' && Boolean(ideaGroup)
+  const ideasMaxHeight = hudHeight ? Math.max(120, Math.min(340, Math.round(hudHeight - 140))) : 320
+
+  const closeMoreIdeas = React.useCallback((restoreFocus = true) => {
+    restoreIdeasFocusRef.current = restoreFocus
+    setStartView('suggested')
+  }, [])
+
+  useEffect(() => {
+    if (showIdeas) {
+      ideasActiveTabRef.current?.focus()
+      return
+    }
+    if (restoreIdeasFocusRef.current) {
+      restoreIdeasFocusRef.current = false
+      moreIdeasTriggerRef.current?.focus()
+    }
+  }, [showIdeas])
+
+  useEffect(() => {
+    if (!showIdeas) return
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.key !== 'Escape') return
+      const target = e.target as HTMLElement | null
+      if (target?.closest?.('[role="menu"], [role="dialog"], [role="alertdialog"], [role="listbox"]')) return
+      e.preventDefault()
+      closeMoreIdeas(true)
+    }
+    document.addEventListener('keydown', handleKeyDown)
+    return () => document.removeEventListener('keydown', handleKeyDown)
+  }, [showIdeas, closeMoreIdeas])
+
+  const handleHudKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (!showIdeas || e.key !== 'Escape' || e.defaultPrevented) return
+    const target = e.target as HTMLElement | null
+    if (target?.closest?.('[role="menu"], [role="dialog"], [role="alertdialog"], [role="listbox"]')) return
+    e.preventDefault()
+    e.stopPropagation()
+    closeMoreIdeas(true)
+  }
 
   // One core size everywhere (~240px), smaller only when the open space is too short,
   // centered in that space. The canvas is a square around it, not the whole panel.
@@ -136,12 +217,18 @@ export const SynapticEntityHud: React.FC<SynapticEntityHudProps> = ({
     const measure = () => {
       const frame = hud.getBoundingClientRect()
       const box = space.getBoundingClientRect()
+      const nextHeight = Math.round(frame.height)
+      setHudHeight((prev) => (prev === nextHeight ? prev : nextHeight))
       const next = computeCoreBox(frame.width, frame.height, {
         top: box.top - frame.top,
         height: box.height,
       })
       setCoreBox((prev) =>
-        prev && Math.abs(prev.size - next.size) < 1 && Math.abs(prev.cy - next.cy) < 1 && Math.abs(prev.cx - next.cx) < 1 && prev.side === next.side
+        prev &&
+        Math.abs(prev.size - next.size) < 1 &&
+        Math.abs(prev.cy - next.cy) < 1 &&
+        Math.abs(prev.cx - next.cx) < 1 &&
+        prev.side === next.side
           ? prev
           : next
       )
@@ -173,6 +260,8 @@ export const SynapticEntityHud: React.FC<SynapticEntityHudProps> = ({
 
   const priorMessages = lastUserIndex > 0 ? messages.slice(0, lastUserIndex) : []
   const hasConversation = messages.length > 0
+  const showFullConversationShortcut =
+    Boolean(onOpenFullConversation) && (priorMessages.length > 0 || hasEarlierMessages)
 
   // Keep live streaming response scrolled to bottom unless user scrolled up inside the card
   useLayoutEffect(() => {
@@ -196,10 +285,74 @@ export const SynapticEntityHud: React.FC<SynapticEntityHudProps> = ({
     }
   }, [isSending])
 
+  const promptDisabled = disabled || isSending
+
+  const renderPromptViewsTablist = (insideModal: boolean) => (
+    <div role="tablist" aria-label="Prompt views" className="flex items-center justify-center gap-1 text-xs">
+      {(
+        [
+          ['suggested', 'Suggested'],
+          ['ideas', 'More ideas'],
+        ] as const
+      ).map(([id, label], index) => {
+        const selected = startView === id
+        return (
+          <React.Fragment key={id}>
+            {index > 0 && (
+              <span aria-hidden="true" className="text-ink-muted/60">
+                ·
+              </span>
+            )}
+            <button
+              ref={
+                !insideModal && id === 'ideas'
+                  ? moreIdeasTriggerRef
+                  : insideModal && id === 'ideas'
+                    ? ideasActiveTabRef
+                    : undefined
+              }
+              type="button"
+              role="tab"
+              aria-selected={selected}
+              onClick={() => {
+                if (id === 'suggested' && insideModal) {
+                  closeMoreIdeas(true)
+                } else {
+                  setStartView(id)
+                }
+              }}
+              className={`rounded-control px-2 py-1 font-medium transition-colors cursor-pointer ${FOCUS} ${
+                selected ? 'text-ink' : 'text-ink-muted hover:text-ink'
+              }`}
+            >
+              {label}
+            </button>
+          </React.Fragment>
+        )
+      })}
+    </div>
+  )
+
+  const shortcutPillClass =
+    `group inline-flex items-center gap-1.5 rounded-full border border-line-subtle bg-surface-1/75 backdrop-blur-md hover:bg-surface-2 hover:border-line px-3 py-1.5 text-xs text-ink-body hover:text-ink transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${FOCUS}`
+
+  const renderShortcutChip = (s: PromptShortcut) => (
+    <button
+      type="button"
+      disabled={promptDisabled}
+      onClick={() => onSubmitShortcut({ text: s.prompt })}
+      className={shortcutPillClass}
+    >
+      <span>{s.label}</span>
+      <ArrowUpRight className="w-3.5 h-3.5 text-ink-muted group-hover:text-cyan-glow shrink-0 transition-colors" />
+    </button>
+  )
+
   return (
     <div
       ref={hudRef}
       data-testid="synaptic-entity-hud"
+      onKeyDown={handleHudKeyDown}
       className="flex-1 min-h-0 relative flex flex-col justify-between overflow-hidden bg-abyss select-none"
     >
       {/* 3D Procedural Synaptic Brain Backdrop */}
@@ -209,7 +362,12 @@ export const SynapticEntityHud: React.FC<SynapticEntityHudProps> = ({
             <div
               data-testid="synaptic-core-box"
               className="absolute oracle-core-box"
-              style={{ left: coreBox.cx - coreBox.side / 2, top: coreBox.cy - coreBox.side / 2, width: coreBox.side, height: coreBox.side }}
+              style={{
+                left: coreBox.cx - coreBox.side / 2,
+                top: coreBox.cy - coreBox.side / 2,
+                width: coreBox.side,
+                height: coreBox.side,
+              }}
             >
               {canvasReady && (
                 <React.Suspense fallback={null}>
@@ -245,33 +403,41 @@ export const SynapticEntityHud: React.FC<SynapticEntityHudProps> = ({
         />
       </div>
 
+      {/* Click-away backdrop while More ideas is floating over the lower HUD */}
+      {showIdeas && (
+        <div
+          aria-hidden="true"
+          data-testid="oracle-more-ideas-backdrop"
+          onClick={() => closeMoreIdeas(false)}
+          className="absolute inset-0 z-20 bg-abyss/40"
+        />
+      )}
+
       {/* Floating conversation controls */}
       <div className="relative z-10 flex items-center justify-end gap-2 px-3 pt-2.5 pb-1 pointer-events-none">
-        <div className="pointer-events-auto flex items-center gap-1.5">
-          {priorMessages.length > 0 && (
-            <button
-              type="button"
-              onClick={() => setIsHistoryOpen((prev) => !prev)}
-              aria-expanded={isHistoryOpen}
-              className="inline-flex items-center gap-1.5 rounded-full bg-surface-1/75 backdrop-blur-md border border-line-subtle hover:border-line hover:bg-surface-2 px-2.5 py-1 text-2xs font-medium text-ink-body hover:text-ink transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow"
-            >
-              <History className="w-3.5 h-3.5 text-cyan-glow" />
-              <span>Context ({priorMessages.length})</span>
-              {isHistoryOpen ? (
-                <ChevronUp className="w-3 h-3 text-ink-muted" />
-              ) : (
-                <ChevronDown className="w-3 h-3 text-ink-muted" />
-              )}
-            </button>
-          )}
+        {!isNewChat && hasConversation && (
+          <div className="pointer-events-auto flex items-center gap-1.5">
+            {showFullConversationShortcut && (
+              <button
+                type="button"
+                onClick={onOpenFullConversation}
+                className={`inline-flex items-center gap-1.5 rounded-full bg-surface-1/75 backdrop-blur-md border border-line-subtle hover:border-line hover:bg-surface-2 px-2.5 py-1 text-2xs font-medium text-ink-body hover:text-ink transition-colors cursor-pointer ${FOCUS}`}
+              >
+                <MessageSquareText className="w-3.5 h-3.5 text-cyan-glow shrink-0" aria-hidden="true" />
+                <span>
+                  {priorMessages.length > 0
+                    ? `Full conversation · ${priorMessages.length} earlier`
+                    : 'Full conversation'}
+                </span>
+              </button>
+            )}
 
-          {hasConversation && (
             <button
               type="button"
               onClick={() => setIsCaptionMinimized((prev) => !prev)}
               aria-label={isCaptionMinimized ? 'Show response HUD' : 'Minimize response HUD'}
               title={isCaptionMinimized ? 'Show response HUD' : 'Minimize response HUD'}
-              className="inline-flex items-center gap-1 rounded-full bg-surface-1/75 backdrop-blur-md border border-line-subtle hover:border-line hover:bg-surface-2 px-2.5 py-1 text-2xs font-medium text-ink-muted hover:text-ink transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow"
+              className={`inline-flex items-center gap-1 rounded-full bg-surface-1/75 backdrop-blur-md border border-line-subtle hover:border-line hover:bg-surface-2 px-2.5 py-1 text-2xs font-medium text-ink-muted hover:text-ink transition-colors cursor-pointer ${FOCUS}`}
             >
               {isCaptionMinimized ? (
                 <>
@@ -285,114 +451,87 @@ export const SynapticEntityHud: React.FC<SynapticEntityHudProps> = ({
                 </>
               )}
             </button>
-          )}
-        </div>
+          </div>
+        )}
       </div>
 
-      {/* Collapsible Prior Context Transcript Drawer */}
-      {isHistoryOpen && priorMessages.length > 0 && (
-        <div
-          data-testid="entity-context-drawer"
-          className="relative z-20 mx-3 mt-1 max-h-56 overflow-y-auto rounded-card bg-surface-1/90 backdrop-blur-md border border-line shadow-menu p-3 space-y-2.5 select-text"
-        >
-          <div className="flex items-center justify-between border-b border-line-subtle pb-1.5">
-            <span className="eyebrow font-mono">
-              Prior Neural Context ({priorMessages.length} {priorMessages.length === 1 ? 'turn' : 'turns'})
-            </span>
-            <button
-              type="button"
-              onClick={() => setIsHistoryOpen(false)}
-              className="text-2xs text-ink-muted hover:text-ink rounded-control px-1.5 py-0.5 cursor-pointer"
-            >
-              Close
-            </button>
-          </div>
-          <div className="space-y-2.5">
-            {priorMessages.map((msg) => (
-              <div
-                key={msg.id}
-                className={`rounded-control p-2 text-xs ${
-                  msg.role === 'user'
-                    ? 'bg-surface-2/80 border border-line-subtle text-ink'
-                    : 'bg-abyss/60 border border-line-subtle text-ink-body'
-                }`}
-              >
-                <div className="mb-1 flex items-center justify-between text-2xs text-ink-muted">
-                  <span className="font-semibold">
-                    {msg.role === 'user' ? 'You' : 'Synaptic Oracle'}
-                  </span>
-                  {msg.timestamp && <span>{msg.timestamp}</span>}
-                </div>
-                <MessageContent>
-                  {msg.role === 'user' ? (
-                    msg.content
-                  ) : (
-                    <MessageResponse>{msg.content}</MessageResponse>
-                  )}
-                </MessageContent>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
       {/* Spacer keeping the center of the 3D core unobstructed */}
-      <div ref={coreSpaceRef} data-core-space data-testid="synaptic-core-space" className="relative flex-1 min-h-12 pointer-events-none">
+      <div
+        ref={coreSpaceRef}
+        data-core-space
+        data-testid="synaptic-core-space"
+        className="relative flex-1 min-h-12 pointer-events-none"
+      >
         <div aria-hidden className="absolute inset-0 grid place-items-center">
-          <span data-core-echo className="oracle-core-echo" style={{ width: coreBox?.size, height: coreBox?.size }} />
+          <span
+            data-core-echo
+            className="oracle-core-echo"
+            style={{ width: coreBox?.size, height: coreBox?.size }}
+          />
         </div>
       </div>
 
       {/* Lower-Third Live Conversational HUD + Docked Composer */}
-      <div data-core-controls className="relative z-10 flex min-h-0 flex-col gap-2 px-3 pb-2 pointer-events-none">
-        {!hasConversation ? (
-          /* New Chat State: Compact Floating Prompt Shortcuts + Optional Guest Banner */
-          <div className="pointer-events-auto mx-auto w-full max-w-2xl flex flex-col gap-2.5 overflow-y-auto">
-            <div className="flex items-center justify-center gap-1.5 text-center">
-              <span className="font-grotesk text-xs sm:text-sm font-medium text-ink-body">
-                Interface with the Synaptic Core
-              </span>
-            </div>
+      <div
+        data-core-controls
+        className={`relative ${showIdeas ? 'z-30' : 'z-10'} flex min-h-0 flex-col gap-2 px-3 pb-2 pointer-events-none`}
+      >
+        {isNewChat ? (
+          /* New Chat State: Resting layout kept in flow while More ideas floats above the composer */
+          <div
+            aria-hidden={showIdeas || undefined}
+            inert={showIdeas || undefined}
+            className={`mx-auto w-full max-w-2xl flex flex-col gap-2.5 overflow-y-auto ${
+              showIdeas ? 'invisible pointer-events-none' : 'pointer-events-auto'
+            }`}
+          >
+            <h2 className="font-grotesk text-sm sm:text-base font-semibold text-ink tracking-tight text-center">
+              Ask the Oracle
+            </h2>
 
             {continueChat && (
               <div className="flex justify-center">
                 <button
                   type="button"
                   onClick={continueChat.onOpen}
-                  className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-line-subtle bg-surface-1/75 backdrop-blur-md hover:bg-surface-2 hover:border-line px-3 py-1.5 text-xs text-ink-body hover:text-ink transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow"
+                  className={`inline-flex max-w-full items-center gap-1.5 rounded-full border border-line-subtle bg-surface-1/75 backdrop-blur-md hover:bg-surface-2 hover:border-line px-3 py-1.5 text-xs text-ink-body hover:text-ink transition-colors cursor-pointer ${FOCUS}`}
                 >
-                  <History className="w-3.5 h-3.5 shrink-0 text-ink-muted" />
+                  <History className="w-3.5 h-3.5 shrink-0 text-ink-muted" aria-hidden="true" />
                   <span className="truncate">Continue: {continueChat.title}</span>
                 </button>
               </div>
             )}
 
-            {shortcuts.length > 0 && (
-              <ul
-                aria-label="Suggested questions"
-                className="flex flex-wrap justify-center gap-1.5"
-              >
-                {shortcuts.map((s) => (
-                  <li key={s.label}>
-                    <button
-                      type="button"
-                      disabled={isSending}
-                      onClick={() => onSubmitShortcut({ text: s.prompt })}
-                      className="group inline-flex items-center gap-1.5 rounded-full border border-line-subtle bg-surface-1/75 backdrop-blur-md hover:bg-surface-2 hover:border-line px-3 py-1.5 text-xs text-ink-body hover:text-ink transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow"
-                    >
-                      <span>{s.label}</span>
-                      <ArrowUpRight className="w-3.5 h-3.5 text-ink-muted group-hover:text-cyan-glow shrink-0 transition-colors" />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
+            {moreIdeas.length > 0 && renderPromptViewsTablist(false)}
+
+            {shortcuts.length > 0 &&
+              (isPhone || isNarrow ? (
+                <HorizontalScroll
+                  as="ul"
+                  aria-label="Suggested questions"
+                  className="flex items-center gap-1.5 overflow-x-auto px-0.5 py-1"
+                >
+                  {shortcuts.map((s) => (
+                    <li key={s.label} className="shrink-0">
+                      {renderShortcutChip(s)}
+                    </li>
+                  ))}
+                </HorizontalScroll>
+              ) : (
+                <ul aria-label="Suggested questions" className="flex flex-wrap justify-center gap-1.5">
+                  {shortcuts.map((s) => (
+                    <li key={s.label}>{renderShortcutChip(s)}</li>
+                  ))}
+                </ul>
+              ))}
 
             {isGuest && (
               <div className="p-2.5 bg-surface-1/80 backdrop-blur-md hud-sheen border border-line-subtle rounded-card flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-left">
                 <div className="flex items-center gap-1.5 text-xs text-ink-body">
-                  <Shield className="w-3.5 h-3.5 text-cyan-glow shrink-0" />
-                  <span>Guest chats aren't saved. Sign up free to keep them and ask more.</span>
+                  <Shield className="w-3.5 h-3.5 text-cyan-glow shrink-0" aria-hidden="true" />
+                  <span>
+                    Guests get {ORACLE_GUEST_LIMITS.perDay} messages a day, and chats aren't saved. Sign up free to keep them.
+                  </span>
                 </div>
                 <BenthicCTAButton
                   variant="cyan"
@@ -408,7 +547,7 @@ export const SynapticEntityHud: React.FC<SynapticEntityHudProps> = ({
               </div>
             )}
           </div>
-        ) : (
+        ) : hasConversation ? (
           /* Active Conversation State: Live Turn Teleprompter Card */
           !isCaptionMinimized && (
             <div
@@ -419,9 +558,7 @@ export const SynapticEntityHud: React.FC<SynapticEntityHudProps> = ({
               {latestUserMsg && (
                 <div className="flex items-start justify-between gap-2 border-b border-line-subtle bg-surface-2/50 px-3 py-2">
                   <div className="min-w-0 flex-1">
-                    <span className="eyebrow mr-2 font-mono">
-                      Query
-                    </span>
+                    <span className="eyebrow mr-2 font-mono">Query</span>
                     <span className="text-xs text-ink line-clamp-2">{latestUserMsg.content}</span>
                     {latestUserMsg.failedError && (
                       <p
@@ -439,7 +576,7 @@ export const SynapticEntityHud: React.FC<SynapticEntityHudProps> = ({
                       <button
                         type="button"
                         onClick={() => onEditFailed(latestUserMsg.id)}
-                        className="inline-flex items-center h-7 px-1.5 rounded-control text-2xs text-ink-muted hover:text-ink hover:bg-surface-2 transition-colors cursor-pointer"
+                        className={`inline-flex items-center h-7 px-1.5 rounded-control text-2xs text-ink-muted hover:text-ink hover:bg-surface-2 transition-colors cursor-pointer ${FOCUS}`}
                       >
                         Edit
                       </button>
@@ -458,6 +595,17 @@ export const SynapticEntityHud: React.FC<SynapticEntityHudProps> = ({
                   className="max-h-44 sm:max-h-56 overflow-y-auto px-3.5 py-2.5 text-sm text-ink-body"
                 >
                   <MessageContent>
+                    {latestAssistantMsg.skill && (
+                      <Link
+                        to="/character/shop"
+                        search={{ tab: 'skills', skill: latestAssistantMsg.skill.id } as never}
+                        className={`mb-1 inline-flex items-center gap-1 rounded-chip text-2xs font-medium text-ink-muted hover:text-ink ${FOCUS}`}
+                        title="About this skill"
+                      >
+                        <ScrollText className="w-3 h-3 text-cyan-glow" aria-hidden="true" />
+                        Using {latestAssistantMsg.skill.name}
+                      </Link>
+                    )}
                     {latestAssistantMsg.content ? (
                       <MessageResponse>
                         {isSending
@@ -477,23 +625,29 @@ export const SynapticEntityHud: React.FC<SynapticEntityHudProps> = ({
                           : 'Stopped before a reply came through.'}
                       </p>
                     )}
+                    {latestAssistantMsg.reads?.length ? (
+                      <OracleReadCards reads={latestAssistantMsg.reads} signedIn={Boolean(signedIn)} />
+                    ) : null}
                   </MessageContent>
 
                   {/* Footer Actions & Guest Nudge */}
                   {!isSending && latestAssistantMsg.content && (
-                    <div className="mt-2 flex items-center justify-between gap-2 border-t border-line-subtle pt-1.5">
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-line-subtle pt-1.5">
                       <div className="flex items-center gap-1">
                         <MessageCopyButton text={latestAssistantMsg.content} />
                       </div>
                       {(latestAssistantMsg.isGuest || isGuest) && (
-                        <button
-                          type="button"
-                          onClick={onOpenAuthModal}
-                          className="inline-flex items-center gap-1 text-2xs font-medium text-cyan-glow hover:underline cursor-pointer"
-                        >
-                          <UserPlus className="w-3 h-3" />
-                          <span>Sign up to keep this chat</span>
-                        </button>
+                        <div className="flex items-center gap-2 text-2xs text-ink-muted">
+                          <span>Sign up free to save this chat.</span>
+                          <button
+                            type="button"
+                            onClick={onOpenAuthModal}
+                            className={`inline-flex items-center gap-1 font-medium text-cyan-glow hover:underline cursor-pointer rounded-chip ${FOCUS}`}
+                          >
+                            <UserPlus className="w-3 h-3" aria-hidden="true" />
+                            <span>Sign up</span>
+                          </button>
+                        </div>
                       )}
                     </div>
                   )}
@@ -501,10 +655,81 @@ export const SynapticEntityHud: React.FC<SynapticEntityHudProps> = ({
               )}
             </div>
           )
-        )}
+        ) : null}
 
-        {/* Shared PromptInput Dock */}
-        <div className="pointer-events-auto mx-auto w-full max-w-2xl shrink-0">{composer}</div>
+        {/* Shared PromptInput Dock (+ Floating More Ideas Card when open) */}
+        <div className="relative z-30 pointer-events-auto mx-auto w-full max-w-2xl shrink-0">
+          {showIdeas && ideaGroup && (
+            <section
+              aria-label="More ideas"
+              data-testid="oracle-more-ideas"
+              style={{ maxHeight: ideasMaxHeight }}
+              className="absolute inset-x-0 bottom-full mb-2 z-20 flex flex-col overflow-hidden rounded-card border border-line bg-surface-1/90 backdrop-blur-md shadow-menu animate-in fade-in duration-150 motion-reduce:animate-none"
+            >
+              <div className="px-3 pt-2.5 pb-2 border-b border-line-subtle flex flex-col gap-2 shrink-0">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="w-7 shrink-0" aria-hidden="true" />
+                  {renderPromptViewsTablist(true)}
+                  <button
+                    type="button"
+                    onClick={() => closeMoreIdeas(true)}
+                    aria-label="Close more ideas"
+                    title="Close"
+                    className={`inline-flex items-center justify-center w-7 h-7 rounded-control text-ink-muted hover:text-ink hover:bg-surface-2 transition-colors cursor-pointer ${FOCUS}`}
+                  >
+                    <X className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                </div>
+                <HorizontalScroll
+                  as="div"
+                  role="tablist"
+                  aria-label="Idea groups"
+                  className="flex items-center gap-1 overflow-x-auto px-0.5 py-0.5"
+                >
+                  {moreIdeas.map((g, i) => {
+                    const active = g.id === ideaGroup.id
+                    return (
+                      <button
+                        key={g.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        onClick={() => setIdeaTab(i)}
+                        className={pillTabClass(active, 'min-h-8 px-2.5 text-xs shrink-0 cursor-pointer')}
+                      >
+                        {g.label}
+                      </button>
+                    )
+                  })}
+                </HorizontalScroll>
+              </div>
+              <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-2">
+                <ul role="tabpanel" aria-label={ideaGroup.label} className="flex flex-col">
+                  {ideaGroup.prompts.map((s) => (
+                    <li key={s.label}>
+                      <button
+                        type="button"
+                        disabled={promptDisabled}
+                        onClick={() => {
+                          onSubmitShortcut({ text: s.prompt })
+                          setStartView('suggested')
+                        }}
+                        className={`group w-full flex items-center justify-between gap-2 rounded-control px-2.5 py-2 text-left text-sm text-ink-body hover:text-ink hover:bg-surface-2 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${FOCUS}`}
+                      >
+                        <span className="min-w-0">{s.label}</span>
+                        <ArrowUpRight
+                          className="w-3.5 h-3.5 text-ink-muted group-hover:text-cyan-glow shrink-0 transition-colors"
+                          aria-hidden="true"
+                        />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </section>
+          )}
+          <div className="relative z-30">{composer}</div>
+        </div>
       </div>
     </div>
   )

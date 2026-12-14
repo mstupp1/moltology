@@ -5,8 +5,6 @@ export interface OracleCoreGlyphProps {
   size: number
   /** Pulse while the first-visit tip points at the launcher. */
   beacon?: boolean
-  /** Fold the mobile launcher down to its central light while the big core is live. */
-  drained?: boolean
   /** Let the open chat take visual precedence. */
   dimmed?: boolean
   /** Static artwork for the header and message history. */
@@ -21,7 +19,6 @@ export interface OracleCoreGlyphProps {
 export function OracleCoreGlyph({
   size,
   beacon = false,
-  drained = false,
   dimmed = false,
   quiet = false,
   fullSize = false,
@@ -32,8 +29,7 @@ export function OracleCoreGlyph({
       aria-hidden
       data-testid="oracle-core-glyph"
       data-beacon={beacon || undefined}
-      data-drain={drained ? 'drained' : undefined}
-      data-dimmed={(dimmed && !drained) || undefined}
+      data-dimmed={dimmed || undefined}
       data-quiet={quiet || undefined}
       data-full-size={fullSize || undefined}
       className={`oracle-core ${className}`}

@@ -350,7 +350,6 @@ export const SynapticOracleWidget: React.FC<SynapticOracleWidgetProps> = ({ user
 
           <React.Suspense fallback={<div className="h-full w-full bg-surface-1 animate-pulse" />}>
             <LazyAIChatPanel
-              allowEntityMode
               userId={userId}
               isCompact={true}
               onClose={handleClose}
