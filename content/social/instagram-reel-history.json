@@ -3507,6 +3507,68 @@
         "graduationStrategy": "SS_PERFORMANCE"
       },
       "createdAt": "2026-12-14T14:32:27.182Z"
+    },
+    {
+      "id": "reel-1797276088002",
+      "topic": "Crab Logic Ep. 6: Kit reports humans locking every door all year then setting out cookies and milk for a giant stranger who watches them sleep; Maris cannot believe there are no guard crabs",
+      "hookHeadline": "Humans feed a home intruder.",
+      "holidayOrEvent": "Christmas (strong)",
+      "relatedBlogSlug": null,
+      "characterArc": "maris, kit (animated 3D cast)",
+      "narrationScript": "Humans feed a home intruder. They lock every door all year. Except one night. Then they set out cookies and milk. For the giant stranger who watches them sleep? Yeah. He drops off socks if they behave. No guard crabs. Just milk.",
+      "series": "Crab Logic",
+      "episode": 6,
+      "format": "animated-sketch",
+      "cast": [
+        "maris",
+        "kit"
+      ],
+      "stopper": "Wide-eyed Santa-hat Kit and top-hat Maris beneath a glowing midnight cookies-and-milk observation window under a giant crimson cookie sticker reading 'Humans feed a home intruder.'",
+      "callback": "Continues Crab Logic's Bucket 1 Surface Confusion alternation after Ep. 4 (dead tree indoors) and Ep. 5 (faking a molt at the holiday party), now pairing Maris and Kit for the first time.",
+      "loudness": 4,
+      "seasonalTreatment": "strong",
+      "wardrobe": [
+        "cable-knit-sweater",
+        "evergreen-cape",
+        "fleece-boots",
+        "holly-scarf",
+        "santa-hat",
+        "snow-boots",
+        "snowflake-sweater",
+        "snowman-top-hat",
+        "tortoiseshell-glasses",
+        "wire-reading-glasses"
+      ],
+      "archivePath": "Social Archive/2026/12/reel-e78cd7fb6c5f29ce1a599843",
+      "zernioMediaUrls": [
+        "https://media.zernio.com/temp/1797276089545_62df54d9130b02fe_eb80599125f240a05eca1512c13d804aec06841b03117a9f595cc885c050dde8.mp4"
+      ],
+      "thumbnailUrl": null,
+      "s3ThumbKey": null,
+      "durationSeconds": 15.4,
+      "status": "queued",
+      "scheduledFor": "2026-12-15T23:30:00.000Z",
+      "queueId": "6b00c2052c18af30956c81c9",
+      "zernioInstagramPostId": "6b2041bb0dd63739c4e1c4ca",
+      "zernioYouTubePostId": "6b2041bb0dd63739c4e1c4ca",
+      "zernioPostId": "6b2041bb0dd63739c4e1c4ca",
+      "zernioCommentId": null,
+      "isAiGenerated": false,
+      "containsSyntheticMedia": false,
+      "firstComment": "More crustacean logic: https://moltology.org",
+      "caption": "Locked doors all year. Cookies and milk on the one night a stranger drops in.\n\nNo guard crabs. Just milk.\n\n#CrabLogic #ChristmasHumor #Moltology",
+      "hashtags": [
+        "#CrabLogic",
+        "#ChristmasHumor",
+        "#Moltology"
+      ],
+      "ctaGoal": "homepage",
+      "commentTriggerKeyword": "INITIATE",
+      "commentTriggerUrl": "https://moltology.org",
+      "trialParams": {
+        "graduationStrategy": "SS_PERFORMANCE"
+      },
+      "createdAt": "2026-12-14T19:21:35.442Z"
     }
   ]
 }
