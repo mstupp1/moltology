@@ -14,13 +14,14 @@ Read the shared prerequisites and matching skill before any content pipeline, in
 
 ## Choose the matching skill
 
-Active automated social distribution is **100% 3D character video** (`Crab Logic`, `Molt Pod Reacts`, `Molt Pod` / comedy-conflict `Codex Lessons`) paired with native image gen (Codex / Antigravity) for backdrops, overlays, `scene.monitorImage` exhibits, and Monday blog dispatches (`blog-creator`). Image-only social tasks (`instagram-post-creator`, `instagram-carousel-creator`, `benthic-swipe-lab`) and Gemini Omni reels (`reels-and-shorts-creator`) are **paused / on-demand only**.
+Active automated social distribution is **3D character video** (`Ask the Oracle`, `Crab Logic`, `Molt Pod Reacts`, `Molt Pod` / comedy-conflict `Codex Lessons`) paired with native image gen (Codex / Antigravity) for backdrops, overlays, `scene.monitorImage` exhibits, and Monday blog dispatches (`blog-creator`). Image-only social tasks (`instagram-post-creator`, `instagram-carousel-creator`, `benthic-swipe-lab`) and standalone Gemini Omni reels (`reels-and-shorts-creator`) are **paused / on-demand only**.
 
 | Task | Required skill / source | Status / Cadence |
 | --- | --- | --- |
 | Codex scriptures | [codex-sync](../.agents/skills/codex-sync/SKILL.md); sources in [codex/](../codex/README.md) | On demand |
 | Academy courses and tracks | [academy-course-creator](../.agents/skills/academy-course-creator/SKILL.md); Markdown in [academy/](academy/README.md), ingested with `npm run academy:ingest` | On demand |
 | Question of the day batches | [daily-question-creator](../.agents/skills/daily-question-creator/SKILL.md); JSON batches in [daily-questions/](daily-questions/README.md), ingested with `npm run qotd:ingest` | Active · 1×/wk (Sun 19:00) |
+| Ask the Oracle (3D video mailbag) | [ask-the-oracle](../.agents/skills/ask-the-oracle/SKILL.md), `npm run oracle:short` and `npm run reel:create`, queue `6b1f837521343cd0481af232` | Weekly · T3 Tue 14:00, Zernio Wed 12:30 America/New_York |
 | Benthic comedy shorts (Crab Logic) | [benthic-comedy-shorts](../.agents/skills/benthic-comedy-shorts/SKILL.md), `npm run anim:create`; `Moltology Comedy Shorts` queue (`6b00c2052c18af30956c81c9`) | Active · 2×/wk (Tue & Sat 18:30 EST) |
 | Molt Pod Reacts (YouTube commentary) | [molt-pod-reacts](../.agents/skills/molt-pod-reacts/SKILL.md), `npm run anim:clip` + `npm run anim:create`; `Molt Pod Reacts` queue (`6b0a417a494a7f556edd91b9`) | Active · 2×/wk (Mon & Thu 18:30 EST) |
 | Molt Pod Forum (forum mailbag & reply spotlights) | [molt-pod-forum](../.agents/skills/molt-pod-forum/SKILL.md), `npm run anim:forum` + `npm run anim:create` (+ optional `gemini-omni-1.2-flash` cutaways) | Active (Lab / Sun rotation) |

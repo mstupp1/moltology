@@ -3460,6 +3460,53 @@
         "graduationStrategy": "SS_PERFORMANCE"
       },
       "createdAt": "2026-12-13T19:36:03.417Z"
+    },
+    {
+      "id": "reel-1797258740251",
+      "topic": "Leaving Christmas dinner while the goodbye is still warm",
+      "hookHeadline": "Can I go yet?",
+      "holidayOrEvent": "Christmas",
+      "relatedBlogSlug": null,
+      "narrationScript": "Can I go yet? How do I end a forty-minute Christmas goodbye? A decorative ceramic snowman watches you from the hallway table, silently rooting for your escape. Try this line at the door. \"I love you, and I'm heading out so this stays a good memory.\" Give one hug, step over the threshold, and let the goodbye end there. Ask the Oracle at moltology.org.",
+      "series": "Ask the Oracle",
+      "episode": 2,
+      "format": "oracle-mailbag",
+      "cast": [
+        "Synaptic Oracle"
+      ],
+      "stopper": "Forty minutes vanish on a letter seal",
+      "callback": "The clock from the Tuesday shopping pause",
+      "loudness": 3,
+      "seasonalTreatment": "Strong, Christmas at the front door",
+      "archivePath": "Social Archive/2026/12/reel-5b186d5c564f17bd7bf993da",
+      "zernioMediaUrls": [
+        "https://media.zernio.com/temp/1797258741775_ab26836d555c40ea_a188d71047f62430e7f06c975eb9e28a4cec4cc027663f478606777615dcecc4.mp4"
+      ],
+      "thumbnailUrl": null,
+      "s3ThumbKey": null,
+      "durationSeconds": 27.233333,
+      "status": "queued",
+      "scheduledFor": "2026-12-16T17:30:00.000Z",
+      "queueId": "6b1f837521343cd0481af232",
+      "zernioInstagramPostId": "6b1ffdf8915b4824769725b4",
+      "zernioYouTubePostId": "6b1ffdf8915b4824769725b4",
+      "zernioPostId": "6b1ffdf8915b4824769725b4",
+      "zernioCommentId": null,
+      "isAiGenerated": true,
+      "containsSyntheticMedia": true,
+      "firstComment": "Ask the Oracle at https://moltology.org/oracle",
+      "caption": "Can I go yet?\nHow do I end a forty-minute Christmas goodbye?\nEven the ceramic snowman is rooting for you.\nGive one hug and take the first step through the door.\nAsk the Oracle at moltology.org.\n#Christmas #Boundaries",
+      "hashtags": [
+        "Christmas",
+        "Boundaries"
+      ],
+      "ctaGoal": "oracle",
+      "commentTriggerKeyword": "ORACLE",
+      "commentTriggerUrl": "https://moltology.org/oracle",
+      "trialParams": {
+        "graduationStrategy": "SS_PERFORMANCE"
+      },
+      "createdAt": "2026-12-14T14:32:27.182Z"
     }
   ]
 }

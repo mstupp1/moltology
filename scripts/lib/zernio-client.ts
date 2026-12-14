@@ -24,6 +24,7 @@ export const QUEUE_IDS = {
   COMEDY_SHORTS: '6b00c2052c18af30956c81c9', // Moltology Comedy Shorts (Default; Tue & Sat 18:30 EST)
   MOLT_POD_REACTS: '6b0a417a494a7f556edd91b9', // Molt Pod Reacts (Mon & Thu 18:30 EST)
   FORMAT_LAB: '6b10f0a6904f9044c99cc13c', // Moltology 3D Format Lab (Fri at 18:30 EST)
+  ASK_THE_ORACLE: '6b1f837521343cd0481af232', // Wednesday at 12:30 America/New_York
 } as const
 
 export interface ZernioMediaItem {
