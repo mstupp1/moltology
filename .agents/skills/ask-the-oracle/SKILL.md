@@ -28,7 +28,7 @@ Use the [portrait sticker rules](../animated-lessons/references/lesson-format.md
 
 ## Illustrate the answer
 
-Keep the real Core on camera. Its orbits draw together before the reply, pulse with speech and turn toward the illustration. Hannah reads the question. The Core speaks with Fish GOD VOICE (`OracleCore`) and two quiet echoes. No replacement narrator, talking mascot or generated imitation of the Core.
+Keep the real Core on camera. Its orbits draw together before the reply, pulse with speech and turn toward the illustration. Inspect the brightest flares and expanding ripples at both sizes. They should fade into the portrait without a visible square edge. Hannah reads the question. The Core speaks with Fish GOD VOICE (`OracleCore`) and two quiet echoes. No replacement narrator, talking mascot or generated imitation of the Core.
 
 Find the object that makes the answer specific. Reveal what it does on the spoken cue. Let the Core deliver the line worth borrowing. Choose only the media the answer needs.
 

@@ -27,7 +27,7 @@ export async function setup(stage: Stage, fps: number, font: string, logo: strin
   c.textBaseline = 'middle'
   c.textAlign = 'center'
   const renderer = new WebGLRenderer({ alpha: true, antialias: true })
-  renderer.setSize(1080, 1080)
+  renderer.setSize(canvas.width, canvas.height)
   const camera = new PerspectiveCamera(52, 1, 0.1, 20)
   camera.position.z = CAMERA_DISTANCE
   const motion = createCoreMotion()
@@ -157,8 +157,12 @@ export async function setup(stage: Stage, fps: number, font: string, logo: strin
       c.fill()
     }
     if (cue?.mode !== 'full') {
+      // Frame the Core with the camera so flares and ripples can spread across
+      // the whole portrait instead of being cropped by a moving square layer.
+      camera.setViewOffset(size, size, size / 2 - 510, size / 2 - y, canvas.width, canvas.height)
+      uniforms.uPixelRatio.value = size / canvas.width
       renderer.render(scene, camera)
-      c.drawImage(renderer.domElement, 510 - size / 2, y - size / 2, size, size)
+      c.drawImage(renderer.domElement, 0, 0)
     }
     if (cue && asset) {
       const img = await loadImage(asset)
