@@ -228,7 +228,7 @@ export const SynapticEntityHud: React.FC<SynapticEntityHudProps> = ({
                   aria-hidden
                   className={`absolute inset-0 grid place-items-center ${painted ? 'oracle-core-ignite-out' : ''}`}
                 >
-                  <OracleCoreGlyph size={coreBox.size} quiet />
+                  <OracleCoreGlyph size={coreBox.size} fullSize quiet />
                 </span>
               )}
             </div>

@@ -125,9 +125,12 @@
 /* Nothing behind a full-screen overlay needs to move: stop it so the overlay stays smooth. */
 .hud-layout[data-covered='true'] .scene-breathe,
 .hud-layout[data-covered='true'] .scene-rays,
-.hud-layout[data-covered='true'] .scene-caustics > i,
-.hud-layout[data-covered='true'] .oracle-core__ring {
+.hud-layout[data-covered='true'] .scene-caustics > i {
   animation-play-state: paused;
+}
+
+.hud-layout[data-covered='true'] .oracle-core {
+  --oracle-motion: paused;
 }
 
 @media (prefers-reduced-motion: reduce) {

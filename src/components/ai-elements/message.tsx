@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { Check, Copy, RotateCcw } from 'lucide-react'
 import { MarkdownRenderer } from '../ui/MarkdownRenderer'
-import { BrandAwareImage, BrandIcon } from '../ui/BrandMark'
+import { OracleCoreGlyph } from '../ai/OracleCoreGlyph'
+import { BrandAwareImage } from '../ui/BrandMark'
 import { UserAvatar } from '../UserAvatar'
 import type { LobsterAvatarConfig } from '@/lib/lobster-avatar'
 
@@ -71,7 +72,7 @@ export const Message: React.FC<MessageProps> = ({
     }
 
     if (!avatarSrc) {
-      return <BrandIcon label={senderLabel || 'Oracle'} className="w-3.5 h-3.5 shrink-0" />
+      return <OracleCoreGlyph size={16} quiet />
     }
 
     return (

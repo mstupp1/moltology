@@ -50,6 +50,9 @@ export function HUDMobileTabBar({
   // First-visit tip over the core; held back while the More sheet or the Oracle itself is open.
   const showIntro = useOracleCoreIntro(Boolean(core) && !core?.current && !moreOpen)
 
+  // An overlay takes the active marker from the page underneath it.
+  const currentTab = moreOpen ? 'more' : core?.current ? null : activeId
+
   const cell =
     'relative flex-1 min-w-0 flex flex-col items-center justify-center gap-1 py-2 transition-colors duration-150 cursor-pointer select-none touch-manipulation focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cyan-glow'
 
@@ -92,15 +95,15 @@ export function HUDMobileTabBar({
         {/* Raised socket: only its top arc shows above the bar's edge. */}
         <span
           aria-hidden
-          className={`absolute left-1/2 -top-[18px] -translate-x-1/2 w-[54px] h-[54px] rounded-full bg-surface-1 border-t transition-colors duration-200 ${
+          className={`absolute left-1/2 -top-[20px] -translate-x-1/2 w-[54px] h-[54px] rounded-full bg-surface-1 border-t transition-colors duration-200 ${
             isCurrent ? 'border-cyan-glow/50' : 'border-line-subtle'
           } group-focus-visible:outline group-focus-visible:outline-2 group-focus-visible:outline-cyan-glow`}
         />
         <span
-          className="absolute left-1/2 -top-[14px] -translate-x-1/2 transition-transform duration-150 ease-out group-active:scale-[0.92] motion-reduce:transition-none"
+          className="absolute left-1/2 -top-[15px] -translate-x-1/2 transition-transform duration-150 ease-out group-active:scale-[0.92] motion-reduce:transition-none"
         >
           {/* Lit while closed; dimmed while the Oracle is open; drained into the core view. */}
-          <OracleCoreGlyph size={46} dimmed={current} drained={current && isDrained} beacon={showIntro} />
+          <OracleCoreGlyph size={42} dimmed={current} drained={current && isDrained} beacon={showIntro} />
         </span>
         {/* Same icon-height spacer as the other cells, so the labels share a baseline. */}
         <span aria-hidden className="w-5 h-5 shrink-0" />
@@ -122,13 +125,13 @@ export function HUDMobileTabBar({
       className="md:hidden order-last shrink-0 relative z-[99991] flex items-stretch h-[calc(var(--hud-tabbar-height)+env(safe-area-inset-bottom,0px))] bg-surface-1 border-t border-line-subtle pb-[env(safe-area-inset-bottom,0px)] font-sans"
     >
       {showIntro && core && (
-        // Sits over the raised core (its top is 14px above the bar), arrow pointing down at it.
-        <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-[26px]">
+        // Clear the raised socket and point down at the core.
+        <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-[30px]">
           <OracleCoreTip placement="above" onOpen={core.onPress} onDismiss={markOracleCoreIntroSeen} />
         </div>
       )}
       {tabs.map((tab, index) => {
-        const current = !moreOpen && activeId === tab.id
+        const current = currentTab === tab.id
         const cellNode = renderCell(
           tab.id,
           tab.label,
@@ -162,7 +165,7 @@ export function HUDMobileTabBar({
         'more',
         'More',
         MoreHorizontal,
-        moreOpen || activeId === 'more',
+        currentTab === 'more',
         {
           ref: moreButtonRef,
           onClick: onToggleMore,

@@ -86,6 +86,11 @@ describe('Oracle core first-visit tip', () => {
         />,
       )
 
+    it('marks only the Oracle as current while its overlay is open', () => {
+      renderBar(vi.fn(), true)
+      expect(screen.getByRole('button', { current: 'page' })).toHaveAccessibleName('Oracle')
+    })
+
     it('points at the core and lights its beacon', () => {
       renderBar()
       act(() => vi.advanceTimersByTime(ORACLE_CORE_INTRO_DELAY_MS))
