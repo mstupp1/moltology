@@ -76,6 +76,8 @@ export const FISH_VOICE_CATALOG = {
   'BOOK RECORD REGULAR': 'f8dfe9c83081432386f143e2fe9767ef',
   /** The Synaptic Oracle: narrator of the long-form Academy videos (never in the random rotation). */
   Oracle: '8906b5268cae414fb9b8d3da6e84413d',
+  // Ask the Oracle shorts only. Fish English GOD VOICE, outside the narrator rotation.
+  OracleCore: '3d9fca75027f4a86a677dd7044996a87',
   'Friendly Young Female': '1b1286fcf2f44d8ba1405e0b71abca22',
 } as const
 
