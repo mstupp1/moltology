@@ -912,10 +912,13 @@ export function buildCrab(rig: Rig, look: Avatar3DLook): SpeciesBuild {
     [1.2, -42, 0.12],
   ]
   const faceGear = getEquipmentVisual(look.equipment?.face?.visualKey ?? '')?.faceGear
+  const hat = getEquipmentVisual(look.equipment?.head?.visualKey ?? '')?.hat
+  const broadBrim = hat === 'sun_hat' || hat === 'bucket_hat'
   const earPads = faceGear === 'headset' || faceGear === 'headset_mic' || look.accessory === 'headset'
   for (const { s } of SIDES) {
     for (const [y, angle, h] of spikes) {
-      // The two lateral spines fold flat beneath the ear pads.
+      // Fold the upper pair under broad brims and the lateral pairs under ear pads.
+      if (broadBrim && angle === 30) continue
       if (earPads && Math.abs(angle) < 20) continue
       const theta = s === 1 ? deg(angle) : Math.PI - deg(angle)
       const sp = shell.sAt(fit.y(y))

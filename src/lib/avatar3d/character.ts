@@ -1994,6 +1994,15 @@ export function buildCharacter(look: Avatar3DLook): Character3D {
       if (!n) return null
       sum.divideScalar(n)
       if (slot === 'head' && hat === 'halo') sum.y += 0.14 * stature.scale
+      // The sun hat extends past the normal head crop. Centre the turn on
+      // the crown so the near edge of the brim stays inside the shop tile.
+      if (slot === 'head' && hat === 'sun_hat') {
+        const seat = rig.sockets.get('head')!
+        seat.node.getWorldPosition(p)
+        rig.root.worldToLocal(p).multiplyScalar(stature.scale)
+        sum.z = p.z
+        return { at: sum, size: seat.radius * 6 * stature.scale, yaw: spec.yaw }
+      }
       return { at: sum, size: spec.size * stature.scale, yaw: spec.yaw }
     },
     setPose(next, immediate = false) {

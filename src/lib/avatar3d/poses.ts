@@ -2,7 +2,7 @@
  * Poses. A pose says which way each arm bone points (for the character's left side; the right
  * mirrors it), so one pose works on any species or build. Bones a pose leaves out stay at rest.
  */
-import { Quaternion, Vector3 } from 'three'
+import { Matrix4, Quaternion, Vector3 } from 'three'
 import type { AvatarPose } from '../avatar/traits'
 import { aimQuaternion, type Rig } from './rig'
 
@@ -90,6 +90,44 @@ export const POSES: Record<AvatarPose, PoseSpec> = {
   strut: { left: HIP, right: HIP, chest: [-0.09, 0, -0.1], hips: [0, 0.05, 0.12], shift: 0.04, feet: { right: [0, 0, 0.14] }, tail: 0.15 },
 }
 
+/**
+ * Check a raised claw against the brim when choosing a pose, never per frame.
+ * Work in chest space so the hat and shoulder lean together. Swing the whole
+ * arm just far enough out to clear the brim, preserving elbow and pincer angles.
+ */
+function clearBrim(rig: Rig, turns: Map<string, Quaternion>, tag: string, side: number) {
+  const seat = rig.sockets.get('head')
+  const brim = seat?.node.children.find((part) => part.userData.brimRadius)?.userData.brimRadius
+  if (!seat || typeof brim !== 'number') return
+  const shoulder = rig.bone(`arm${tag}`)
+  const turn = turns.get(shoulder.name)!
+  const pivot = shoulder.position.clone().sub(seat.node.position)
+  const width = (brim + 0.1) * seat.radius
+  const unit = new Vector3(1, 1, 1)
+  const joint = (name: string) => new Matrix4().compose(rig.bone(name).position, turns.get(name)!, unit)
+  const claw = joint(`forearm${tag}`).multiply(joint(`claw${tag}`))
+  const thumb = claw.clone().multiply(joint(`thumb${tag}`))
+  const parts = [
+    { points: rig.mesh(`claw${tag}`)!.geometry.attributes.position, local: claw },
+    { points: rig.mesh(`thumb${tag}`)!.geometry.attributes.position, local: thumb },
+  ]
+  const transform = new Matrix4()
+  const p = new Vector3()
+  const intersects = () => {
+    for (const { points, local } of parts) {
+      transform.compose(pivot, turn, unit).multiply(local)
+      for (let i = 0; i < points.count; i++) {
+        p.fromBufferAttribute(points, i).applyMatrix4(transform)
+        if (Math.abs(p.y) < 0.32 * seat.radius && p.x * p.x + p.z * p.z < width * width) return true
+      }
+    }
+    return false
+  }
+  // Limit the correction to 60 degrees even for oversized arms.
+  const step = new Quaternion().setFromAxisAngle(new Vector3(0, 0, -side), Math.PI / 75)
+  for (let i = 0; i < 25 && intersects(); i++) turn.premultiply(step)
+}
+
 /** Target local rotation for every bone the pose moves. */
 export function poseTargets(rig: Rig, pose: PoseSpec): Map<string, Quaternion> {
   const out = new Map<string, Quaternion>()
@@ -109,6 +147,7 @@ export function poseTargets(rig: Rig, pose: PoseSpec): Map<string, Quaternion> {
     set(`forearm${tag}`, `arm${tag}`, aimQuaternion(dir(arm.forearm)))
     set(`claw${tag}`, `forearm${tag}`, aimQuaternion(dir(arm.claw), dir(arm.clawFacing ?? [-0.3, 0, 1])))
     if (thumb && arm.pinch) thumb.multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), -s * arm.pinch))
+    if (arm.claw[1] > 0) clearBrim(rig, out, tag, s)
   }
   const lean = (bone: string, by: readonly [number, number, number?]) => {
     const q = new Quaternion()
