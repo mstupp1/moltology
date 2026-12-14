@@ -248,10 +248,6 @@ const FOCUS: Record<string, { on: string[]; size: number; yaw: number }> = {
   'claws-2': { on: ['clawR'], size: 0.85, yaw: 0.6 },
 }
 
-/**
- * Portraits frame the head as the 2D ones do: it fills most of the circle, sits centred with a
- * little shoulder below it, and a hat gets some headroom.
- */
 /** A mouth piece shaped point by point (character.ts placeMouth): its built points and normals. */
 interface Bendable {
   pos: BufferAttribute
@@ -278,32 +274,20 @@ function bendable(bone: Object3D | null, slot?: string): Bendable | null {
   return { pos, nor, base: Float32Array.from(pos.array as Float32Array), baseNormal: Float32Array.from(nor.array as Float32Array) }
 }
 
-/** How much of a portrait the face (eyes across, brows to mouth) takes up, as on a baseline lobster. */
-const FACE_SHARE = { w: 0.54, h: 0.48 }
-
-function portraitFrame(rig: Rig, height: number, scale: number, hat: boolean, lift = 0): Character3D['portrait'] {
-  const head = rig.wear?.head
-  if (!head) return { y: (height * 0.8 + lift) * scale, size: 1.2 * scale }
-  let half = 0
-  for (let i = 0; i <= 24; i++) half = Math.max(half, head.loft.key(i / 24).r)
-  const bottom = head.loft.key(1).d
-  const tall = head.top - bottom
-  const shellFit = Math.max((half * 2) / 0.8, tall / 0.84)
-  // A crab's face is a small part of a wide shell, so framing the shell left its face looking far
-  // away next to a lobster's. Frame on the face too (eyes across, brows to mouth) at the share of
-  // the picture a lobster's face fills, and take the closer of the two within reason.
+/** Frame the resting eyes, leaving the same space above the crown with or without gear. */
+function portraitFrame(rig: Rig, scale: number, lift: number): Character3D['portrait'] {
   const eye = rig.restWorldOf('eyeSocketL').position
-  const brow = rig.restWorldOf('browL').position
-  const mouth = rig.restWorldOf('mouthLine').position
-  const faceW = 2 * Math.abs(eye.x) + 2.4 * head.eyeRadius
-  const faceH = brow.y + 0.3 * head.eyeRadius - (mouth.y - 0.03)
-  const faceFit = Math.max(faceW / FACE_SHARE.w, faceH / FACE_SHARE.h)
-  const size = Math.min(shellFit, Math.max(faceFit, shellFit * 0.72)) * (hat ? 1.16 : 1)
-  const mid = (head.top + bottom) / 2
-  const faceMid = (brow.y + mouth.y) / 2
-  const shellY = Math.max(mid - size * 0.05, head.top - size * 0.47)
-  // Closer in, the face (not the middle of the shell) is what sits in the middle of the picture.
-  const y = Math.max(shellY + (faceMid - size * 0.04 - shellY) * Math.min(1, (shellFit - size) / (shellFit * 0.2)), head.top - size * 0.47) + (hat ? size * 0.06 : 0)
+  const seat = rig.sockets.get('head')
+  // Eye spacing as a fraction of the frame. A lobster needs more room for its long
+  // head and antennae, while a crab carries its eyes further apart on a wide shell.
+  const eyeShare = rig.wear?.race === 'crab' ? 0.215 : 0.17
+  const eyeFit = (2 * Math.abs(eye.x)) / eyeShare
+  // Hats are built in head socket radii. Reserve 2.6 radii even when bare, keeping
+  // the eyes 54% down the picture and a little clearance inside the circular rim.
+  const eyeLine = 0.54
+  const overhead = seat?.at ? seat.at.y - eye.y + 2.6 * seat.radius : 0
+  const size = Math.max(eyeFit, overhead / (eyeLine - 0.02))
+  const y = eye.y + size * (eyeLine - 0.5)
   return { y: (y + lift) * scale, size: size * scale }
 }
 
@@ -1956,20 +1940,12 @@ export function buildCharacter(look: Avatar3DLook): Character3D {
     occluders.update()
   }
 
-  const portrait = portraitFrame(rig, built.height, stature.scale, Boolean(look.equipment?.head) || look.accessory !== 'none', stature.lift)
-  // A halo floats above the usual hat allowance. Leave room for its outer
-  // edge inside the circular crop while keeping the eyes near the centre.
-  if (hat === 'halo') {
-    portrait.y += 0.21 * stature.scale
-    portrait.size = Math.max(portrait.size, 1.39 * stature.scale)
-  }
-
   const character: Character3D = {
     root: rig.root,
     rig,
     look,
     height: (built.height + stature.lift) * stature.scale,
-    portrait,
+    portrait: portraitFrame(rig, stature.scale, stature.lift),
     focusOf(slot) {
       const spec = FOCUS[slot]
       if (!spec) return null

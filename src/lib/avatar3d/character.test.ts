@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { AVATAR_ACCESSORIES, AVATAR_ANTENNAE, AVATAR_BUILDS, AVATAR_CLAWS, AVATAR_HEAD_SHAPES, AVATAR_MOUTHS, AVATAR_POSES, AVATAR_RACES, AVATAR_TEMPERAMENTS, SHELL_MARKINGS, SHELL_PALETTES } from '../avatar/traits'
-import { Box3, Quaternion, Vector3, type Mesh, type Object3D } from 'three'
+import { Box3, PerspectiveCamera, Quaternion, Vector3, type Mesh, type Object3D } from 'three'
 import { EQUIPMENT_VISUALS } from '../avatar/equipment'
 import { STARTER_CHARACTER_EQUIPMENT } from '../avatar/starter-equipment'
 import type { EquippedAppearance } from '../character-appearance'
@@ -15,6 +15,7 @@ import { REACTION_SECONDS } from './motion'
 import { POSES } from './poses'
 import { keySampler, withLoftDetail } from './loft'
 import { EYE_STRETCH } from './species'
+import { framePortrait } from './stage'
 
 type Built = ReturnType<typeof buildCharacter>
 
@@ -322,11 +323,15 @@ describe('avatar3d', () => {
   })
 
   it.each(AVATAR_RACES)('builds every catalog item on a %s, attached to the body part it covers', (race) => {
+    const bare = buildCharacter(baselineLook(race))
+    const frame = bare.portrait
+    bare.dispose()
     const slotsFor = { carapace: ['carapace'], belt: ['belt'], legs: ['legs'], antennae: ['antennae'], head: ['head'], face: ['face'], claws: ['claws-1', 'claws-2'] } as const
     for (const visual of Object.values(EQUIPMENT_VISUALS)) {
       for (const slot of slotsFor[visual.category]) {
         const equipment: EquippedAppearance = { [slot]: { visualKey: visual.key, rarity: 'common' } }
         const character = buildCharacter({ ...baselineLook(race), equipment })
+        expect(character.portrait, `${visual.key} on ${slot}`).toEqual(frame)
         const gear = gearMeshes(character.root)
         expect(gear.length, `${visual.key} on ${slot}`).toBeGreaterThan(0)
         for (const mesh of gear) {
@@ -605,22 +610,39 @@ describe('avatar3d', () => {
     }
   })
 
-  it('frames every species and head shape so the face fills the portrait about the same', () => {
-    const share: Record<string, number[]> = {}
-    for (const race of AVATAR_RACES) {
-      for (const headShape of AVATAR_HEAD_SHAPES) {
-        const character = buildCharacter({ ...baselineLook(race), headShape })
-        const eye = character.rig.restWorldOf('eyeSocketL').position
-        ;(share[race] ??= []).push((2 * Math.abs(eye.x)) / character.portrait.size)
+  it.each(AVATAR_RACES)('keeps the %s eyes level and the halo inside the circular portrait across head shapes', (race) => {
+    const camera = new PerspectiveCamera(26, 1, 0.1, 50)
+    const point = new Vector3()
+    for (const headShape of AVATAR_HEAD_SHAPES) {
+      for (const [headScale, heightScale] of [[0.88, 0.88], [1, 1], [1.14, 1.25]]) {
+        // Curled antennae spread the lobster halo furthest toward the rim.
+        const look = { ...baselineLook(race), headShape, headScale, heightScale, antennae: 'curl' as const }
+        const bare = buildCharacter(look)
+        const character = buildCharacter({ ...look, accessory: 'halo' })
+        expect(character.portrait).toEqual(bare.portrait)
+        bare.dispose()
+        character.update(0, 0, false)
+        framePortrait(camera, character.portrait)
+        camera.updateMatrixWorld()
+        const eye = character.rig.bone('eyeSocketL').getWorldPosition(point).project(camera)
+        // In projected coordinates the frame is two units wide and the eyes are symmetric.
+        const spacing = Math.abs(eye.x)
+        expect(spacing).toBeGreaterThan(race === 'crab' ? 0.21 : 0.17)
+        expect(spacing).toBeLessThan(race === 'crab' ? 0.25 : 0.19)
+        expect((1 - eye.y) / 2).toBeCloseTo(0.545, 2)
+        let radius = 0
+        for (const mesh of gearMeshes(character.root)) {
+          const pos = mesh.geometry.getAttribute('position')
+          for (let i = 0; i < pos.count; i++) {
+            point.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld).project(camera)
+            radius = Math.max(radius, Math.hypot(point.x, point.y))
+          }
+        }
+        // The interactive portrait grows by 3% on hover.
+        expect(radius * 1.03, `${headShape} at ${headScale}`).toBeLessThan(1)
         character.dispose()
       }
     }
-    const all = Object.values(share).flat()
-    const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length
-    // Crabs used to show their faces at about three quarters of a lobster's size, wide heads less.
-    expect(mean(share.crab) / mean(share.lobster)).toBeGreaterThan(0.92)
-    expect(mean(share.crab) / mean(share.lobster)).toBeLessThan(1.12)
-    expect(Math.min(...all) / Math.max(...all)).toBeGreaterThan(0.74)
   })
 
   it('lays the open mouth on the curve of the face, ringed by a lip', () => {

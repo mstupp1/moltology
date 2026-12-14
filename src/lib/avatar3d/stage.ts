@@ -214,6 +214,14 @@ function footShadowTexture(): CanvasTexture {
   return new CanvasTexture(canvas)
 }
 
+/** Straight on, with the same slight padding at every portrait resolution. */
+export function framePortrait(camera: PerspectiveCamera, { y, size }: Character3D['portrait']): void {
+  const dist = (size / 2 / Math.tan((camera.fov * Math.PI) / 360) / Math.min(camera.aspect, 1)) * 1.02
+  camera.position.set(0, y + 0.02, dist)
+  camera.lookAt(0, y, 0)
+  camera.updateProjectionMatrix()
+}
+
 /** Shared home camera math so the stage and automated grounding checks stay in lockstep. */
 export function homeFraming(characterHeight: number, aspect: number, fovDeg = 26) {
   const tall = characterHeight + 0.62
@@ -516,12 +524,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     const h = canvas.clientHeight || canvas.height
     camera.aspect = w / Math.max(h, 1)
     if (framing === 'portrait') {
-      const { y, size } = character?.portrait ?? { y: 1.5, size: 1.2 }
-      const dist = (size / 2 / Math.tan((camera.fov * Math.PI) / 360) / Math.min(camera.aspect, 1)) * 1.02
-      // Straight on, so the head sits where the frame puts it.
-      camera.position.set(0, y + 0.02, dist)
-      camera.lookAt(0, y, 0)
-      camera.updateProjectionMatrix()
+      framePortrait(camera, character?.portrait ?? { y: 1.5, size: 1.2 })
       return
     }
     // Fit the whole figure, antennae and claws included, whatever the canvas shape.
