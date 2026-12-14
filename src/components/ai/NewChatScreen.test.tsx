@@ -14,6 +14,7 @@ describe('NewChatScreen', () => {
     render(<NewChatScreen onSubmit={onSubmit} />)
 
     expect(screen.getByRole('heading', { name: 'Ask the Oracle' })).toBeInTheDocument()
+    expect(screen.getByTestId('oracle-core-glyph')).not.toHaveAttribute('data-quiet')
     for (const s of DEFAULT_PROMPT_SHORTCUTS) {
       expect(screen.getByRole('button', { name: s.label })).toBeInTheDocument()
     }

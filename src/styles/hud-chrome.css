@@ -367,252 +367,96 @@ input[type="range"].dial-range:focus-visible {
   }
 }
 
-/* Synaptic core button face (OracleCoreGlyph): cached stills of the 3D core
-   turning and cross-fading in a glass socket, with a breathing halo. */
+/* The baked core and paired orbits share a center. The body occupies half
+   each texture, leaving room for the halo to travel outside the button. */
 .oracle-core {
   position: relative;
   display: inline-block;
   flex-shrink: 0;
-  border-radius: 9999px;
+  vertical-align: middle;
+  pointer-events: none;
   isolation: isolate;
 }
-.oracle-core__halo {
+.oracle-core__art {
   position: absolute;
-  inset: -28%;
-  z-index: -1;
-  border-radius: 9999px;
-  /* Orb edge sits at ~64% of the halo's radius, so the glow band is 60-100%. */
-  background: radial-gradient(circle closest-side, rgba(0, 190, 255, 0.55) 58%, rgba(0, 140, 255, 0.22) 76%, transparent 100%);
-  opacity: 0.65;
-  animation: oracle-core-breathe 4.8s ease-in-out infinite;
-  pointer-events: none;
+  inset: -27%;
+  transition: transform 640ms cubic-bezier(0.2, 0.75, 0.3, 1), opacity 300ms ease;
 }
-.oracle-core[data-active='true'] .oracle-core__halo {
-  opacity: 0.9;
+.oracle-core[data-full-size] .oracle-core__art {
+  inset: -50%;
 }
-.oracle-core__orb {
+.oracle-core__art::before,
+.oracle-core__art::after {
+  content: '';
   position: absolute;
   inset: 0;
-  overflow: hidden;
-  border-radius: 9999px;
-  background: radial-gradient(circle at 50% 45%, #0a2a4a 0%, #04101c 70%);
+  background: center / contain no-repeat;
 }
-.oracle-core__frame {
-  position: absolute;
-  inset: -6%;
-  width: 112%;
-  height: 112%;
-  max-width: none;
-  object-fit: cover;
-  user-select: none;
-  pointer-events: none;
-  animation: oracle-core-turn 60s linear infinite;
+.oracle-core__art::before {
+  background-image: url('/images/oracle-core-body.webp');
 }
-.oracle-core__frame--b {
-  animation: oracle-core-turn 60s linear infinite, oracle-core-swap 9s ease-in-out infinite;
+.oracle-core__art::after {
+  background-image: url('/images/oracle-core-orbits.webp');
+  mix-blend-mode: screen;
+  transition: transform 520ms ease, opacity 360ms ease;
 }
-/* Glass: a soft top highlight and a thin rim so the orb reads as one object. */
-.oracle-core__glass {
+/* On narrow canvases pull the rings inside the same radial fade as the live ones. */
+.oracle-core-box .oracle-core[data-full-size] .oracle-core__art::after {
+  inset: max(0px, 50% - 53cqw);
+}
+.oracle-core[data-dimmed] .oracle-core__art {
+  opacity: 0.64;
+  transform: scale(0.88);
+}
+/* When the live core takes over, leave a little of its light in the socket. */
+.oracle-core[data-drain] .oracle-core__art {
+  opacity: 0.54;
+  transform: scale(0.39);
+}
+.oracle-core[data-drain] .oracle-core__art::after {
+  opacity: 0;
+  transform: scale(0.5);
+}
+.oracle-core[data-beacon]::before,
+.oracle-core[data-beacon]::after {
+  content: '';
   position: absolute;
   inset: 0;
-  border-radius: 9999px;
-  background: radial-gradient(ellipse 60% 38% at 50% 14%, rgba(255, 255, 255, 0.18), transparent 70%);
-  box-shadow:
-    inset 0 0 0 1px rgba(140, 210, 255, 0.28),
-    inset 0 -6px 12px rgba(0, 0, 0, 0.35);
-  pointer-events: none;
+  border: 1px solid rgb(120 210 255 / 60%);
+  border-radius: 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .oracle-core:not([data-quiet]) .oracle-core__art::before {
+    animation: oracle-core-turn 60s linear infinite reverse var(--oracle-motion, running);
+  }
+  .oracle-core:not([data-quiet]) .oracle-core__art::after {
+    animation: oracle-core-turn 28s linear infinite var(--oracle-motion, running);
+  }
+  .oracle-core[data-beacon]::before,
+  .oracle-core[data-beacon]::after {
+    animation: oracle-core-beacon 1.8s ease-out infinite var(--oracle-motion, running);
+  }
+  .oracle-core[data-beacon]::after {
+    animation-delay: -0.6s;
+  }
 }
 @keyframes oracle-core-turn {
-  to { transform: rotate(360deg); }
-}
-@keyframes oracle-core-swap {
-  0%, 30% { opacity: 0; }
-  50%, 80% { opacity: 1; }
-  100% { opacity: 0; }
-}
-@keyframes oracle-core-breathe {
-  0%, 100% { transform: scale(0.94); opacity: 0.6; }
-  50% { transform: scale(1.06); opacity: 0.95; }
-}
-/* One soft ring leaves the orb every 6s; the rest of the cycle is still. */
-.oracle-core__ring {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: 9999px;
-  box-shadow: 0 0 0 1.5px rgba(120, 210, 255, 0.55), 0 0 12px rgba(0, 170, 255, 0.35);
-  opacity: 0;
-  pointer-events: none;
-  animation: oracle-core-ring 6s ease-out infinite;
-}
-.oracle-core__ring--b {
-  display: none;
-}
-@keyframes oracle-core-ring {
-  0% { transform: scale(1); opacity: 0; }
-  4% { opacity: 0.7; }
-  36%, 100% { transform: scale(1.75); opacity: 0; }
-}
-/* First-visit beacon: two rings, quicker and brighter, while the tip is up. */
-.oracle-core[data-beacon='true'] .oracle-core__ring {
-  animation: oracle-core-beacon 1.8s ease-out infinite;
-}
-.oracle-core[data-beacon='true'] .oracle-core__ring--b {
-  display: block;
-  animation-delay: 0.6s;
-}
-.oracle-core[data-beacon='true'] .oracle-core__halo {
-  animation-name: oracle-core-breathe-active;
-  animation-duration: 1.8s;
+  from { rotate: 0deg; }
+  to { rotate: 360deg; }
 }
 @keyframes oracle-core-beacon {
-  0% { transform: scale(1); opacity: 0.9; }
-  100% { transform: scale(2.1); opacity: 0; }
+  from { transform: scale(0.9); opacity: 1; }
+  to { transform: scale(1.8); opacity: 0; }
 }
-/* Low-power and data-saver devices skip the idle ring (HudLayout sets the flag);
-   the halo's breathing, which has always run everywhere, stays. */
-:root[data-low-power='true'] .oracle-core:not([data-beacon='true']) .oracle-core__ring {
-  animation: none;
-}
-.oracle-core[data-active='true'] .oracle-core__halo {
-  animation-name: oracle-core-breathe-active;
-}
-@keyframes oracle-core-breathe-active {
-  0%, 100% { transform: scale(0.98); opacity: 0.8; }
-  50% { transform: scale(1.08); opacity: 1; }
+/* Don't run a second idle animation under the open Oracle or in power saver. */
+:root[data-low-power='true'] .oracle-core,
+.oracle-core:is([data-drain], [data-dimmed]) {
+  --oracle-motion: paused;
 }
 @media (prefers-reduced-motion: reduce) {
-  .oracle-core__halo,
-  .oracle-core__frame,
-  .oracle-core__frame--b,
-  .oracle-core__ring,
-  .oracle-core[data-beacon='true'] .oracle-core__ring,
-  .oracle-core[data-beacon='true'] .oracle-core__halo {
-    animation: none;
-  }
-  /* No pulse: the tip itself does the pointing, with a steady bright halo. */
-  .oracle-core[data-beacon='true'] .oracle-core__halo {
-    opacity: 1;
-  }
-  .oracle-core__frame--b {
-    opacity: 0;
-  }
-}
-
-/* Small copies (the chat header toggle) keep the halo but skip the idle rings. */
-.oracle-core[data-quiet='true'] .oracle-core__ring {
-  display: none;
-}
-
-/* Dimmed: the Oracle this orb opens is already open, so it steps back. */
-.oracle-core__liquid,
-.oracle-core__halo {
-  transition: opacity 300ms ease;
-}
-.oracle-core[data-dimmed='true'] .oracle-core__liquid {
-  opacity: 0.38;
-}
-.oracle-core[data-dimmed='true'] .oracle-core__halo {
-  opacity: 0.15;
-  animation: none;
-}
-.oracle-core[data-dimmed='true'] .oracle-core__ring {
-  display: none;
-}
-
-/* Drain: on phones the bottom-bar orb empties into the chat's big core while the
-   core view is on, so both are never lit at once. The liquid layer is clipped from
-   the top down (it holds the turning stills, so the edge stays level), a bright
-   surface line rides down with it, and a faint ember is left in the dark socket.
-   Refilling runs the other way after a short pause, timed after the core view closes. */
-.oracle-core__liquid {
-  position: absolute;
-  inset: 0;
-  clip-path: inset(0 0 0 0);
-}
-.oracle-core__level {
-  position: absolute;
-  left: 8%;
-  right: 8%;
-  top: 0;
-  height: 2px;
-  border-radius: 2px;
-  background: rgba(175, 235, 255, 0.95);
-  box-shadow: 0 0 8px rgba(0, 195, 255, 0.9);
-  opacity: 0;
-  pointer-events: none;
-}
-.oracle-core__ember {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 14%;
-  height: 14%;
-  transform: translate(-50%, -50%);
-  border-radius: 9999px;
-  background: rgba(120, 220, 255, 0.65);
-  box-shadow: 0 0 8px rgba(0, 195, 255, 0.85);
-  opacity: 0;
-  transition: opacity 400ms ease;
-  pointer-events: none;
-}
-.oracle-core[data-drain='drained'] .oracle-core__liquid {
-  clip-path: inset(100% 0 0 0);
-  transition: clip-path 640ms cubic-bezier(0.5, 0, 0.8, 0.6);
-}
-.oracle-core[data-drain='drained'] .oracle-core__level {
-  animation: oracle-core-level-down 640ms cubic-bezier(0.5, 0, 0.8, 0.6);
-}
-.oracle-core[data-drain='drained'] .oracle-core__ember {
-  opacity: 1;
-  transition-delay: 500ms;
-  animation: oracle-core-ember 3.2s ease-in-out infinite;
-}
-.oracle-core[data-drain='drained'] .oracle-core__halo {
-  opacity: 0.12;
-  animation: none;
-  transition: opacity 500ms ease;
-}
-.oracle-core[data-drain='drained'] .oracle-core__ring {
-  display: none;
-}
-.oracle-core[data-drain='refilling'] .oracle-core__liquid {
-  transition: clip-path 700ms cubic-bezier(0.2, 0.6, 0.3, 1) 120ms;
-}
-.oracle-core[data-drain='refilling'] .oracle-core__level {
-  animation: oracle-core-level-up 700ms cubic-bezier(0.2, 0.6, 0.3, 1) 120ms backwards;
-}
-@keyframes oracle-core-level-down {
-  0% { top: 4%; opacity: 1; }
-  92% { top: 94%; opacity: 1; }
-  100% { top: 100%; opacity: 0; }
-}
-@keyframes oracle-core-level-up {
-  0% { top: 100%; opacity: 0; }
-  8% { top: 94%; opacity: 1; }
-  92% { top: 4%; opacity: 1; }
-  100% { top: 0; opacity: 0; }
-}
-@keyframes oracle-core-ember {
-  0%, 100% { transform: translate(-50%, -50%) scale(0.75); opacity: 0.45; }
-  50% { transform: translate(-50%, -50%) scale(1.1); opacity: 0.95; }
-}
-@media (prefers-reduced-motion: reduce) {
-  /* No falling level: the orb just fades to the empty socket and back. */
-  .oracle-core[data-drain='drained'] .oracle-core__liquid,
-  .oracle-core[data-drain='refilling'] .oracle-core__liquid {
-    clip-path: inset(0 0 0 0);
-    transition: opacity 200ms ease;
-  }
-  .oracle-core[data-drain='drained'] .oracle-core__liquid {
-    opacity: 0;
-  }
-  .oracle-core[data-drain] .oracle-core__level {
-    animation: none;
-  }
-  .oracle-core[data-drain='drained'] .oracle-core__ember {
-    animation: none;
-    transition-delay: 0ms;
+  .oracle-core__art,
+  .oracle-core__art::after {
+    transition: none;
   }
 }
 
@@ -691,6 +535,7 @@ input[type="range"].dial-range:focus-visible {
 
 /* Oracle core view: the 3D core draws in a square around itself, fading out at the edges. */
 .oracle-core-box {
+  container-type: inline-size;
   pointer-events: none;
   -webkit-mask-image: radial-gradient(circle closest-side, #000 62%, transparent 100%);
   mask-image: radial-gradient(circle closest-side, #000 62%, transparent 100%);

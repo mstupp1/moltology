@@ -105,7 +105,7 @@ function createMulberry32(seed = 0x594e) {
 
 // Match the projected diameter used by computeCoreFraming, including perspective
 // at the silhouette of a unit sphere. The halo is on the plane through its center.
-const CAMERA_DISTANCE = Math.hypot(
+export const CAMERA_DISTANCE = Math.hypot(
   1,
   1 / (CORE_HEIGHT_SHARE * Math.tan(THREE.MathUtils.degToRad(BASE_FOV / 2))),
 )
@@ -144,7 +144,7 @@ function moteGeometry(count: number) {
   return geometry
 }
 
-function createScene(compact: boolean, motion: ReturnType<typeof createCoreMotion> | null) {
+export function createOracleScene(compact: boolean, motion: ReturnType<typeof createCoreMotion> | null) {
   const scene = new THREE.Scene()
   const uniforms = {
     uTime: { value: 0 },
@@ -260,7 +260,7 @@ function createScene(compact: boolean, motion: ReturnType<typeof createCoreMotio
       object.material.dispose()
     }
   }
-  return { scene, uniforms, update, dispose }
+  return { scene, core, orbits, halo, motes, uniforms, update, dispose }
 }
 
 export function SynapticEntityCanvas({
@@ -306,7 +306,7 @@ export function SynapticEntityCanvas({
     const lowPower = document.documentElement.dataset.lowPower === 'true'
     const motion = interactive ? createCoreMotion() : null
     gestures.current = motion
-    const { scene, uniforms, update, dispose } = createScene(isCompact || lowPower, motion)
+    const { scene, uniforms, update, dispose } = createOracleScene(isCompact || lowPower, motion)
     const camera = new THREE.PerspectiveCamera(BASE_FOV, 1, 0.1, 20)
     camera.position.z = CAMERA_DISTANCE
     const media = window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -485,7 +485,7 @@ export function SynapticEntityCanvas({
     >
       {webglUnavailable ? (
         <div data-testid="synaptic-entity-fallback" className="grid place-items-center">
-          <OracleCoreGlyph size={coreSize ?? (isCompact ? 72 : 112)} quiet />
+          <OracleCoreGlyph size={coreSize ?? (isCompact ? 72 : 112)} fullSize />
         </div>
       ) : (
         <>

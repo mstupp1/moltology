@@ -49,7 +49,7 @@ interface OracleEntityModeToggleProps {
 }
 
 /**
- * Core view toggle: a tiny live synaptic core. Tapping it opens the big core out of
+ * Core view toggle with a still of the synaptic core. Tapping it opens the big core out of
  * this button (see oracle-core-dive); in core view it turns into a chat icon in the
  * same spot, and the core shrinks back into it.
  */

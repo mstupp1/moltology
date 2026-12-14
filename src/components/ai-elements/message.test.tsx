@@ -112,16 +112,16 @@ describe('Message Component Avatar Rendering', () => {
     expect(screen.getByTestId('custom-avatar')).toBeInTheDocument()
   })
 
-  it('renders Oracle emblem for assistant messages', () => {
+  it('keeps the Oracle still and decorative beside the assistant name', () => {
     render(
       <Message from="assistant" senderLabel="SYNAPTIC ORACLE">
         <div>Oracle wisdom transmission</div>
       </Message>
     )
 
-    const oracleImg = screen.getByRole('img', { name: 'SYNAPTIC ORACLE' })
-    expect(oracleImg).toBeInTheDocument()
-    expect(oracleImg.tagName.toLowerCase()).toBe('svg')
+    const glyph = screen.getByTestId('oracle-core-glyph')
+    expect(glyph).toHaveAttribute('data-quiet', 'true')
+    expect(glyph).toHaveAttribute('aria-hidden', 'true')
     expect(screen.getByText('SYNAPTIC ORACLE')).toBeInTheDocument()
   })
 
