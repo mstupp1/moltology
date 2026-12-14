@@ -8,6 +8,7 @@ import { resolveChromeExecutable } from '../chrome-executable'
 import { ANIMATION_YUV, SCENE_ENCODE, checkAnimationMaster } from '../character-animation/encode'
 import { QUEUE_IDS } from '../zernio-client'
 import { fps, invitation, plan, replySchema, showSchema, type Stage } from './timing'
+import { renderHookSticker, writeHookProofs } from '../character-animation/hook-sticker'
 import { talkFromAudio } from '../character-animation/talk'
 import { record } from './voice'
 
@@ -48,11 +49,12 @@ async function frames(dir: string, stage: Stage, temp: string, levels: number[])
     const page = await browser.newPage()
     await page.addScriptTag({ content: bundle.outputFiles[0].text })
     const font = url('public/fonts/space-grotesk-latin-bold.woff2', 'font/woff2')
+    const sticker = url(path.join(dir, 'checks/opening.png'), 'image/png')
     const logo = url('public/images/order_emblem.png', 'image/png')
     await page.evaluate(async args => {
       const player = window as unknown as { Mail: typeof import('./player'), draw: Awaited<ReturnType<typeof import('./player').setup>> }
-      player.draw = await player.Mail.setup(args.stage, args.fps, args.font, args.logo, args.levels)
-    }, { stage, fps, font, logo, levels })
+      player.draw = await player.Mail.setup(args.stage, args.fps, args.font, args.logo, args.levels, args.sticker)
+    }, { stage, fps, font, logo, levels, sticker })
     for (let i = 0; i < stage.frames; i++) {
       const jpeg = await page.evaluate(({ i, src }) =>
         (window as unknown as { draw: Awaited<ReturnType<typeof import('./player').setup>> }).draw(i, src),
@@ -69,7 +71,12 @@ export async function render(dir: string, data: unknown) {
   const reply = replySchema.parse(data)
   const show = showSchema.parse(JSON.parse(fs.readFileSync(path.join(dir, 'show.json'), 'utf8')))
   for (const cue of show.exhibits) fs.accessSync(path.resolve(dir, cue.file))
-  const { reader, oracle, start, outro, end, mix } = await record(dir, reply)
+  const checks = path.join(dir, 'checks')
+  fs.mkdirSync(checks, { recursive: true })
+  await renderHookSticker(show.hookSticker, dir, path.join(checks, 'opening.png'))
+  const hookHeadline = show.hookSticker.lines.join(' ')
+  const letter = hookHeadline + ' ' + reply.question
+  const { reader, oracle, start, outro, end, mix } = await record(dir, { ...reply, question: letter })
   const stage = plan(show, reader.words, oracle.words, start, outro, end)
   const temp = fs.mkdtempSync(path.join(dir, 'frames-'))
   const master = path.join(dir, 'master.mp4')
@@ -79,10 +86,12 @@ export async function render(dir: string, data: unknown) {
     execFileSync('ffmpeg', ['-v', 'error', '-framerate', String(fps), '-i', path.join(temp, '%d.jpg'),
       '-i', mix, '-vf', ANIMATION_YUV, ...SCENE_ENCODE, '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', output])
     checkAnimationMaster(output, stage.frames)
+    execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', output, '-frames:v', '1', '-q:v', '2', path.join(checks, 'frame-zero.jpg')])
+    await writeHookProofs(checks)
     fs.renameSync(output, master)
     const draft = {
       ...show, series: 'Ask the Oracle', format: 'oracle-mailbag', cast: ['Synaptic Oracle'],
-      oracleModel: reply.model, hookHeadline: reply.question, narrationScript: [reply.question, reply.answer, invitation].join(' '),
+      oracleModel: reply.model, hookHeadline, narrationScript: [letter, reply.answer, invitation].join(' '),
       ctaGoal: 'oracle', firstComment: 'Ask the Oracle at https://moltology.org/oracle',
       queueId: QUEUE_IDS.ASK_THE_ORACLE, isAiGenerated: true, containsSyntheticMedia: true,
     }

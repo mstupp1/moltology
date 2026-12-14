@@ -7,6 +7,14 @@ const text = z.string().trim().min(1)
 export const replySchema = z.object({ question: text, answer: text, model: text })
 export const showSchema = z.object({
   episode: z.number().int().positive(),
+  hookSticker: z.object({
+    path: text.regex(/\.png$/i),
+    lines: z.array(text.max(16).regex(/^[^\r\n]+$/)).min(1).max(2).refine(lines => {
+      const count = lines.join(' ').split(/\s+/).length
+      return count >= 3 && count <= 6
+    }, 'Use 3–6 everyday words for the opening sticker'),
+    minLetterHeightPx: z.number().int().positive(),
+  }),
   source: z.enum(['editorial', 'submission', 'forum']),
   title: text, topic: text, caption: text, youtubeTitle: text, youtubeDescription: text,
   hashtags: z.array(text).max(3), scenePrompts: z.array(text).length(6),
@@ -23,7 +31,7 @@ export type Reply = z.infer<typeof replySchema>
 export type Show = z.infer<typeof showSchema>
 export type Exhibit = Show['exhibits'][number] & { start: number, end: number }
 export type Stage = {
-  question: WordBoundaryEvent[], phrases: WordBoundaryEvent[][],
+  hook: WordBoundaryEvent[], question: WordBoundaryEvent[], phrases: WordBoundaryEvent[][],
   start: number, outro: number, frames: number, episode: number, source: Show['source'],
   exhibits: Exhibit[],
 }
@@ -46,6 +54,10 @@ export function plan(show: Show, question: WordBoundaryEvent[], answer: WordBoun
       throw Error('Exhibits must fit inside the answer without overlapping')
     }
   }
-  return { question, phrases: chunkWordsIntoPhrases(words), start: words[0].startMs, outro,
+  const hook = tokenizeScriptText(show.hookSticker.lines.join(' '))
+  if (question.length <= hook.length || hook.some((token, i) => clean(token) !== clean(question[i].word))) {
+    throw Error('Fish timings do not match the sticker and letter')
+  }
+  return { hook: question.slice(0, hook.length), question: question.slice(hook.length), phrases: chunkWordsIntoPhrases(words), start: words[0].startMs, outro,
     frames: Math.ceil(end * fps / 1000), episode: show.episode, source: show.source, exhibits }
 }

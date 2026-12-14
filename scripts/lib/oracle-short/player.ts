@@ -16,8 +16,9 @@ async function loadImage(src: string) {
   return img
 }
 
-export async function setup(stage: Stage, fps: number, font: string, logo: string, levels: number[]) {
+export async function setup(stage: Stage, fps: number, font: string, logo: string, levels: number[], sticker: string) {
   document.fonts.add(await new FontFace('Space', 'url(' + font + ')').load())
+  const hook = await loadImage(sticker)
   const emblem = await loadImage(logo)
   const canvas = document.createElement('canvas')
   canvas.width = 1080
@@ -75,9 +76,10 @@ export async function setup(stage: Stage, fps: number, font: string, logo: strin
   if (rows.length > 4 || rows.some(row => !row.length)) throw Error('Shorten the question for the square crop.')
 
   function letter(ms: number) {
+    const age = ms - stage.question[0].startMs
     c.save()
-    c.translate(510, 680 + 22 * (1 - ease(ms, 0, 320)))
-    c.rotate(-0.016 * (1 - ease(ms, 0, 440)))
+    c.translate(510, 680 + 22 * (1 - ease(age, 0, 320)))
+    c.rotate(-0.016 * (1 - ease(age, 0, 440)))
     c.shadowBlur = 52
     c.shadowColor = '#0009'
     c.fillStyle = paper
@@ -106,7 +108,7 @@ export async function setup(stage: Stage, fps: number, font: string, logo: strin
       c.fillStyle = amber
       c.fillRect(-1.5, -46, 3, 5)
     }
-    c.rotate(ease(ms, 0, stage.start) * tau * 2 / 3)
+    c.rotate(ease(ms, stage.question[0].startMs, stage.start) * tau * 2 / 3)
     c.beginPath()
     c.moveTo(-19, 0)
     c.lineTo(0, 0)
@@ -123,6 +125,7 @@ export async function setup(stage: Stage, fps: number, font: string, logo: strin
     const t = index / fps
     const ms = t * 1000
     const opening = ms < stage.start
+    const reading = ms >= stage.question[0].startMs
     const closing = ms >= stage.outro
     const cue = stage.exhibits.find(e => index >= e.start && index < e.end)
     const projected = cue && cue.mode !== 'full'
@@ -185,14 +188,15 @@ export async function setup(stage: Stage, fps: number, font: string, logo: strin
       c.drawImage(img, -img.width / 2, -img.height / 2)
       c.restore()
     }
-    if (opening) {
+    if (!reading) c.drawImage(hook, 0, 0)
+    else if (opening) {
       letter(ms)
       c.font = '34px Space'
       c.fillStyle = '#bde9fa'
       const source = { submission: 'A reader writes', forum: 'From the forum', editorial: 'This week’s question' }
       c.fillText(source[stage.source], 510, 1045)
     }
-    if (!projected && cue?.mode !== 'full' && !closing) {
+    if (reading && !projected && cue?.mode !== 'full' && !closing) {
       c.drawImage(emblem, 473, 198, 74, 74)
       c.font = '36px Space'
       c.fillStyle = amber

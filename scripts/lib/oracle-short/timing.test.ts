@@ -3,6 +3,7 @@ import { plan, showSchema, type Show } from './timing'
 import { FISH_VOICE_CATALOG, FISH_VOICE_ROTATION_LIST, resolveFishConfig } from '../tts-providers/fish-audio'
 
 const sample = showSchema.parse({
+  hookSticker: { lines: ['Set the', 'clock,'], path: 'hook.png', minLetterHeightPx: 300 },
   title: 'One more minute', topic: 'Leaving', episode: 2, source: 'editorial', loudness: 3,
   creativeBrief: { callback: 'The clock', stopper: 'Running late' }, scenePrompts: Array(6).fill('Shot'),
   caption: 'Question', youtubeTitle: 'Question', youtubeDescription: 'Answer', hashtags: [],
@@ -11,7 +12,7 @@ const words = 'Set the clock, then leave the house.'.split(' ').map((word, i) =>
   ({ word, startMs: i * 300, durationMs: 275, endMs: i * 300 + 275 }))
 const cue = { file: 'clock.mp4', mode: 'inset' as const, on: 'the clock', seconds: 0.6 }
 const prepare = (...exhibits: Show['exhibits']) =>
-  plan({ ...sample, exhibits }, words.slice(0, 2), words, 1020, 3500, 6450)
+  plan({ ...sample, exhibits }, words.slice(0, 5), words, 1020, 3500, 6450)
 
 describe('Ask the Oracle', () => {
   it('keeps the series voice out of rotation and distinct from the Academy voice', () => {
@@ -23,11 +24,18 @@ describe('Ask the Oracle', () => {
   it('starts exhibits at the spoken cue and keeps every word on the answer clock', () => {
     const stage = prepare({ ...cue, file: 'door.svg', mode: 'prop', on: 'house' }, cue)
     expect(stage.exhibits.map(c => [c.start, c.end])).toEqual([[40, 58], [85, 103]])
+    expect(stage.hook.map(w => w.word)).toEqual(['Set', 'the', 'clock,'])
+    expect(stage.question[0].word).toBe('then')
     expect(stage.start).toBe(1020)
     expect(stage.phrases.flat().map(w => w.word)).toEqual(words.map(w => w.word))
     expect(stage.phrases[0][0].startMs).toBe(1020)
     expect(words[0].startMs).toBe(0)
     expect(stage.frames).toBe(194)
+  })
+
+  it('requires the short illustrated first line before the question', () => {
+    expect(() => showSchema.parse({ ...sample, hookSticker: undefined })).toThrow()
+    expect(() => plan(sample, words.slice(1), words, 1020, 3500, 6450)).toThrow('sticker')
   })
 
   it('accepts a clean Core take, full cuts, transparent and vector art', () => {
