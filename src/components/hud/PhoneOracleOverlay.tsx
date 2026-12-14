@@ -101,7 +101,6 @@ export function PhoneOracleOverlay({ isOpen, onClose, userId }: PhoneOracleOverl
     >
       <React.Suspense fallback={<div className="flex-1 min-h-0 h-full w-full bg-surface-1 animate-pulse" />}>
         <LazyAIChatPanel
-          allowEntityMode
           userId={userId}
           onClose={onClose}
           closeOnEscape

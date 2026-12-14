@@ -86,9 +86,12 @@ describe('Oracle core first-visit tip', () => {
         />,
       )
 
-    it('marks only the Oracle as current while its overlay is open', () => {
+    it('marks only the Oracle as current while its overlay is open and dims without draining', () => {
       renderBar(vi.fn(), true)
       expect(screen.getByRole('button', { current: 'page' })).toHaveAccessibleName('Oracle')
+      const glyph = screen.getByTestId('oracle-core-glyph')
+      expect(glyph).toHaveAttribute('data-dimmed', 'true')
+      expect(glyph).not.toHaveAttribute('data-drain')
     })
 
     it('points at the core and lights its beacon', () => {

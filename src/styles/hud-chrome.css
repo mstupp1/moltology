@@ -408,15 +408,6 @@ input[type="range"].dial-range:focus-visible {
   opacity: 0.64;
   transform: scale(0.88);
 }
-/* When the live core takes over, leave a little of its light in the socket. */
-.oracle-core[data-drain] .oracle-core__art {
-  opacity: 0.54;
-  transform: scale(0.39);
-}
-.oracle-core[data-drain] .oracle-core__art::after {
-  opacity: 0;
-  transform: scale(0.5);
-}
 .oracle-core[data-beacon]::before,
 .oracle-core[data-beacon]::after {
   content: '';
@@ -450,7 +441,7 @@ input[type="range"].dial-range:focus-visible {
 }
 /* Don't run a second idle animation under the open Oracle or in power saver. */
 :root[data-low-power='true'] .oracle-core,
-.oracle-core:is([data-drain], [data-dimmed]) {
+.oracle-core[data-dimmed] {
   --oracle-motion: paused;
 }
 @media (prefers-reduced-motion: reduce) {

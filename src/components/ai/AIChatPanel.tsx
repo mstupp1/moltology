@@ -23,7 +23,7 @@ import {
 import { useIsPhone, useKeyboardInset } from '../../hooks/useChatViewport'
 import { PromptInput } from '../ai-elements/prompt-input'
 import { ORACLE_DRAFT_EVENT, reportAlignmentAction, takeOracleDraft } from '@/lib/alignment-actions'
-import { NewChatScreen, pickLatestChat, pickRecentChats, type PromptIdeaGroup, type PromptShortcut } from './NewChatScreen'
+import { pickLatestChat, type PromptIdeaGroup, type PromptShortcut } from './oracle-starters'
 import {
   localDay,
   pickStarterChips,
@@ -34,9 +34,9 @@ import {
 } from '@/lib/oracle-starter-prompts'
 import { OracleChatsPanel } from './OracleChatsPanel'
 import {
+  LEGACY_STORAGE_KEY_ORACLE_VIEW_MODE,
   OracleEntityModeToggle,
   OracleModeMenu,
-  STORAGE_KEY_ORACLE_VIEW_MODE,
   headerIconButtonClasses,
   type OracleViewMode,
 } from './OracleHeaderControls'
@@ -102,9 +102,7 @@ export interface AIChatPanelProps {
   placeholder?: string
   /** Close the panel when Escape is pressed inside it (popout). */
   closeOnEscape?: boolean
-  /** Enabled only by the full-page /oracle workspace. */
-  allowEntityMode?: boolean
-  /** Initial view mode ('standard' chat vs 'entity' 3D core). */
+  /** Initial view mode ('core' 3D experience vs 'conversation' full transcript). */
   initialViewMode?: OracleViewMode
 }
 
@@ -175,7 +173,6 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({
   desktopChatsSidebar = false,
   closeOnEscape = false,
   initialViewMode,
-  allowEntityMode = false,
 }) => {
   const oracle = useSafeOracle()
   const session = useAuthSession()
@@ -293,70 +290,25 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({
     setActiveSkillId(pendingSkillId)
     oracle?.clearPendingSkill()
   }, [pendingSkillId, oracle])
-  const [preferredViewMode, setViewMode] = useState<OracleViewMode>(initialViewMode ?? 'standard')
-  const viewMode = allowEntityMode ? preferredViewMode : 'standard'
+  const [viewMode, setViewMode] = useState<OracleViewMode>(initialViewMode ?? 'core')
 
   useEffect(() => {
-    if (!allowEntityMode || initialViewMode) return
     try {
-      const saved = localStorage.getItem(STORAGE_KEY_ORACLE_VIEW_MODE)
-      if (saved === 'entity' || saved === 'standard') setViewMode(saved)
+      localStorage.removeItem(LEGACY_STORAGE_KEY_ORACLE_VIEW_MODE)
     } catch {}
-  }, [allowEntityMode, initialViewMode])
+  }, [])
   const entityBridgeRef = useRef<OracleEntityBridge | null>(null)
   if (!entityBridgeRef.current) {
     entityBridgeRef.current = createOracleEntityBridge()
   }
   const entityBridge = entityBridgeRef.current
 
-  // Core view toggle motion ("dive in"): the chat fades, then the core opens out of the
-  // header's small core button; on the way out it shrinks back into it. Instant under
-  // reduced motion or where the Web Animations API is missing.
+  // Core view toggle motion ("surface / dive in"): in core view the toggle shrinks the
+  // core into the header button and reveals the full conversation; going back dives out.
   const coreToggleRef = useRef<HTMLButtonElement>(null)
   const coreLayerRef = useRef<HTMLDivElement>(null)
   const coreSwitchingRef = useRef(false)
   const [coreDive, setCoreDive] = useState<'in' | 'out' | null>(null)
-
-  const commitViewMode = useCallback((next: OracleViewMode) => {
-    setViewMode(next)
-    try {
-      localStorage.setItem(STORAGE_KEY_ORACLE_VIEW_MODE, next)
-    } catch {}
-  }, [])
-
-  const handleToggleViewMode = useCallback(async () => {
-    if (coreSwitchingRef.current) return
-    if (viewMode !== 'entity') {
-      const chatView = rootRef.current?.querySelector('[data-oracle-view="chat"]')
-      if (canPlayCoreMotion(chatView)) {
-        coreSwitchingRef.current = true
-        await fadeOutChat(chatView)
-        setCoreDive('in')
-      }
-      commitViewMode('entity')
-      return
-    }
-    const layer = coreLayerRef.current
-    if (canPlayCoreMotion(layer)) {
-      coreSwitchingRef.current = true
-      await surfaceFromCore(layer, coreToggleRef.current)
-      setCoreDive('out')
-    }
-    commitViewMode('standard')
-  }, [viewMode, commitViewMode])
-
-  useLayoutEffect(() => {
-    if (!coreDive) return
-    if (coreDive === 'in' && viewMode === 'entity' && coreLayerRef.current) {
-      void diveIntoCore(coreLayerRef.current, coreToggleRef.current).finally(() => {
-        coreSwitchingRef.current = false
-      })
-    } else {
-      if (coreDive === 'out') fadeInChat(rootRef.current?.querySelector('[data-oracle-view="chat"]') ?? null)
-      coreSwitchingRef.current = false
-    }
-    setCoreDive(null)
-  }, [coreDive, viewMode])
 
   const handleDraftChange = useCallback(
     (nextDraft: string) => {
@@ -539,6 +491,9 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({
           onThreadChange?.(null)
         }
         setMessages([])
+        setViewMode('core')
+        setCoreDive(null)
+        coreSwitchingRef.current = false
       }
     },
     [oracle, activeThreadId, onThreadChange]
@@ -591,6 +546,9 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({
         if (generation !== loadGenerationRef.current) return
         console.warn('Failed to load thread messages:', err)
         setMessages([])
+        setViewMode('core')
+        setCoreDive(null)
+        coreSwitchingRef.current = false
       })
   }, [activeThreadId, userId, isMounted, isGuest, selectedModelId])
 
@@ -919,6 +877,9 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({
     setMessages([])
     setErrorMessage(null)
     setActiveSkillId(null)
+    setViewMode('core')
+    setCoreDive(null)
+    coreSwitchingRef.current = false
     if (chatsLayout === 'takeover') closeChats(false)
   }
 
@@ -933,25 +894,57 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({
 
   const showConversation = !chatsOpen || chatsLayout === 'column'
   const isNewChat = !hasUserMessages && !activeThreadId
+  const effectiveViewMode: OracleViewMode = isNewChat ? 'core' : viewMode
+
+  useEffect(() => {
+    if (isNewChat && viewMode !== 'core') {
+      setViewMode('core')
+      setCoreDive(null)
+      coreSwitchingRef.current = false
+    }
+  }, [isNewChat, viewMode])
+
+  const handleToggleViewMode = useCallback(async () => {
+    if (coreSwitchingRef.current) return
+    if (effectiveViewMode === 'conversation') {
+      const chatView = rootRef.current?.querySelector('[data-oracle-view="chat"]')
+      if (canPlayCoreMotion(chatView)) {
+        coreSwitchingRef.current = true
+        await fadeOutChat(chatView)
+        setCoreDive('in')
+      }
+      setViewMode('core')
+      return
+    }
+    if (isNewChat) return
+    const layer = coreLayerRef.current
+    if (canPlayCoreMotion(layer)) {
+      coreSwitchingRef.current = true
+      await surfaceFromCore(layer, coreToggleRef.current)
+      setCoreDive('out')
+    }
+    setViewMode('conversation')
+  }, [effectiveViewMode, isNewChat])
+
+  useLayoutEffect(() => {
+    if (!coreDive) return
+    if (coreDive === 'in' && effectiveViewMode === 'core' && coreLayerRef.current) {
+      void diveIntoCore(coreLayerRef.current, coreToggleRef.current).finally(() => {
+        coreSwitchingRef.current = false
+      })
+    } else {
+      if (coreDive === 'out') fadeInChat(rootRef.current?.querySelector('[data-oracle-view="chat"]') ?? null)
+      coreSwitchingRef.current = false
+    }
+    setCoreDive(null)
+  }, [coreDive, effectiveViewMode])
+
   // Narrow panels (phones, popout, sidebar) keep the prompt box docked at the bottom
   // from the first message, so it sits above the keyboard and never jumps after sending.
   const isNarrow = panelWidth - (chatsOpen && chatsLayout === 'column' ? 288 : 0) < INLINE_COMPOSER_MIN_WIDTH
   // Phones lift the docked box by the part of the keyboard that covers this panel.
   const isPhone = useIsPhone()
-  // A few recent chats on the empty screen; hidden while the full chats column is open beside it.
-  const recentChats = useMemo(
-    () => (userId && !(chatsOpen && chatsLayout === 'column') ? pickRecentChats(threads) : []),
-    [userId, chatsOpen, chatsLayout, threads]
-  )
   const latestChat = useMemo(() => (userId ? pickLatestChat(threads) : null), [userId, threads])
-  // Phones: while the big core is showing, the bottom bar's orb drains into it.
-  const setCoreViewOpen = oracle?.setCoreViewOpen
-  const coreViewShowing = allowEntityMode && isPhone && viewMode === 'entity'
-  useEffect(() => {
-    if (!setCoreViewOpen) return
-    setCoreViewOpen(coreViewShowing)
-    return () => setCoreViewOpen(false)
-  }, [setCoreViewOpen, coreViewShowing])
   const keyboardInset = useKeyboardInset(isPhone, rootRef)
 
   // The keyboard shrinks the message pane, so keep the latest turn in view as it opens.
@@ -1016,10 +1009,10 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({
   const headerButton = headerIconButtonClasses(isPhone)
   const windowControls = (
     <>
-      {allowEntityMode && (
+      {!isNewChat && (
         <OracleEntityModeToggle
           ref={coreToggleRef}
-          viewMode={viewMode}
+          viewMode={effectiveViewMode}
           onToggle={handleToggleViewMode}
           touch={isPhone}
         />
@@ -1144,183 +1137,171 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({
               </div>
             )}
 
-            {viewMode === 'entity' ? (
+            {effectiveViewMode === 'core' ? (
               <div ref={coreLayerRef} data-oracle-view="core" className="flex-1 min-h-0 flex flex-col">
-              <SynapticEntityHud
-                deferCanvasMs={coreDive === 'in' ? CORE_DIVE_IN_MS * 0.55 : 0}
-                bridge={entityBridge}
-                messages={messages}
-                isSending={isSending}
-                isGuest={isGuest}
-                isPhone={isPhone}
-                isCompact={isCompact}
-                shortcuts={starterChips}
-                onSubmitShortcut={handlePromptSubmit}
-                onRetryFailed={handleRetryFailed}
-                onEditFailed={handleEditFailed}
-                onOpenAuthModal={() => setIsAuthModalOpen(true)}
-                composer={composer('floating')}
-                continueChat={
-                  isNewChat && latestChat
-                    ? { title: latestChat.title || 'Untitled chat', onOpen: () => handleSelectThread(latestChat.id) }
-                    : null
-                }
-              />
+                <SynapticEntityHud
+                  deferCanvasMs={coreDive === 'in' ? CORE_DIVE_IN_MS * 0.55 : 0}
+                  bridge={entityBridge}
+                  messages={messages}
+                  isSending={isSending}
+                  isGuest={isGuest}
+                  isPhone={isPhone}
+                  isCompact={isCompact}
+                  isNarrow={isNarrow}
+                  isNewChat={isNewChat}
+                  disabled={isSending || usage.blocked}
+                  signedIn={Boolean(userId)}
+                  hasEarlierMessages={Boolean(earlierCursor)}
+                  shortcuts={starterChips}
+                  moreIdeas={starterIdeas}
+                  onSubmitShortcut={handlePromptSubmit}
+                  onOpenFullConversation={handleToggleViewMode}
+                  onRetryFailed={handleRetryFailed}
+                  onEditFailed={handleEditFailed}
+                  onOpenAuthModal={() => setIsAuthModalOpen(true)}
+                  composer={composer('floating')}
+                  continueChat={
+                    isNewChat && latestChat && !(chatsOpen && chatsLayout === 'column')
+                      ? { title: latestChat.title || 'Untitled chat', onOpen: () => handleSelectThread(latestChat.id) }
+                      : null
+                  }
+                />
               </div>
             ) : (
               <>
-                {isNewChat ? (
-                  <div data-oracle-view="chat" className="flex-1 overflow-y-auto min-h-0 relative">
-                    <NewChatScreen
-                      isGuest={isGuest}
-                      onSubmit={handlePromptSubmit}
-                      disabled={isSending || usage.blocked}
-                      onOpenAuthModal={() => setIsAuthModalOpen(true)}
-                      shortcuts={starterChips}
-                      moreIdeas={starterIdeas}
-                      composer={isNarrow ? undefined : composer('inline')}
-                      recentChats={recentChats}
-                      onOpenChat={handleSelectThread}
-                      onShowAllChats={handleToggleChats}
-                    />
-                  </div>
-                ) : (
-                  <div data-oracle-view="chat" className="flex-1 min-h-0 relative flex flex-col">
-                    <Conversation
-                      ref={conversationRef}
-                      onScroll={handleConversationScroll}
-                      className="flex-1 min-h-0 pb-16"
-                      aria-live="polite"
-                      aria-busy={isSending}
-                    >
-                      <ConversationContent>
-                        {earlierCursor && (
-                          <LoadMoreButton
-                            label="Load earlier messages"
-                            loading={loadingEarlier}
-                            testId="oracle-load-earlier"
-                            className="pb-2"
-                            onClick={() => void loadEarlierMessages()}
-                          />
-                        )}
-                        {messages.map((msg) => {
-                          const isAssistant = msg.role === 'assistant'
-                          const isStreamingThis = isSending && msg.id === lastAssistantId
-                          const showGuestNudge =
-                            isAssistant && (msg.isGuest || isGuest) && Boolean(msg.content) && msg.id === lastAssistantId
-                          const actions = msg.failedError ? (
-                            <>
-                              <MessageRetryButton onRetry={() => handleRetryFailed(msg.id)} />
-                              <button
-                                type="button"
-                                onClick={() => handleEditFailed(msg.id)}
-                                className="inline-flex items-center h-7 px-1.5 rounded-control text-2xs text-ink-muted hover:text-ink hover:bg-surface-2 transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow"
-                              >
-                                Edit
-                              </button>
-                            </>
-                          ) : isAssistant && msg.content && !isStreamingThis ? (
-                            <MessageCopyButton text={msg.content} />
-                          ) : undefined
-
-                          return (
-                            <Message
-                              key={msg.id}
-                              from={msg.role === 'user' ? 'user' : 'assistant'}
-                              timestamp={msg.timestamp}
-                              senderLabel={
-                                msg.role === 'user'
-                                  ? resolveMemberPublicName({
-                                      userId,
-                                      handle: memberHandle,
-                                      larvaId: memberLarvaId,
-                                    })
-                                  : undefined
-                              }
-                              user={msg.role === 'user' && user ? { ...user, avatarConfig: memberAvatar } : undefined}
-                              avatarPending={msg.role === 'user' ? memberAvatarPending : undefined}
-                              actions={actions}
-                              actionsAlwaysVisible={Boolean(msg.failedError)}
+                <div data-oracle-view="chat" className="flex-1 min-h-0 relative flex flex-col">
+                  <Conversation
+                    ref={conversationRef}
+                    onScroll={handleConversationScroll}
+                    className="flex-1 min-h-0 pb-16"
+                    aria-live="polite"
+                    aria-busy={isSending}
+                  >
+                    <ConversationContent>
+                      {earlierCursor && (
+                        <LoadMoreButton
+                          label="Load earlier messages"
+                          loading={loadingEarlier}
+                          testId="oracle-load-earlier"
+                          className="pb-2"
+                          onClick={() => void loadEarlierMessages()}
+                        />
+                      )}
+                      {messages.map((msg) => {
+                        const isAssistant = msg.role === 'assistant'
+                        const isStreamingThis = isSending && msg.id === lastAssistantId
+                        const showGuestNudge =
+                          isAssistant && (msg.isGuest || isGuest) && Boolean(msg.content) && msg.id === lastAssistantId
+                        const actions = msg.failedError ? (
+                          <>
+                            <MessageRetryButton onRetry={() => handleRetryFailed(msg.id)} />
+                            <button
+                              type="button"
+                              onClick={() => handleEditFailed(msg.id)}
+                              className="inline-flex items-center h-7 px-1.5 rounded-control text-2xs text-ink-muted hover:text-ink hover:bg-surface-2 transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow"
                             >
-                              <MessageContent>
-                                {isAssistant && msg.skill && (
-                                  <Link
-                                    to="/character/shop"
-                                    search={{ tab: 'skills', skill: msg.skill.id } as never}
-                                    className="mb-1 inline-flex items-center gap-1 rounded-chip text-2xs font-medium text-ink-muted hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow"
-                                    title="About this skill"
-                                  >
-                                    <ScrollText className="w-3 h-3 text-cyan-glow" aria-hidden="true" />
-                                    Using {msg.skill.name}
-                                  </Link>
-                                )}
-                                {msg.role === 'user' ? (
-                                  msg.content
-                                ) : msg.content ? (
-                                  <MessageResponse>
-                                    {isStreamingThis ? withStreamingCursor(msg.content) : msg.content}
-                                  </MessageResponse>
-                                ) : msg.stopped ? null : (
-                                  <MessageThinkingDots />
-                                )}
-                                {msg.stopped && (
-                                  <p className="text-2xs text-ink-muted">
-                                    {msg.content ? 'Stopped.' : 'Stopped before a reply came through.'}
-                                  </p>
-                                )}
-                                {isAssistant && msg.reads?.length ? (
-                                  <OracleReadCards reads={msg.reads} signedIn={Boolean(userId)} />
-                                ) : null}
-                                {showGuestNudge && (
-                                  <div className="mt-2 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 bg-surface-2 px-3 py-2 rounded-control border border-line-subtle">
-                                    <div className="text-2xs text-ink-body font-sans flex items-center gap-1.5 min-w-0">
-                                      <Shield className="w-3 h-3 text-cyan-glow shrink-0" />
-                                      <span>Sign up free to save this chat and keep asking.</span>
-                                    </div>
-                                    <BenthicCTAButton
-                                      variant="cyan"
-                                      size="sm"
-                                      onClick={() => setIsAuthModalOpen(true)}
-                                      className="w-full sm:w-auto shrink-0 !min-h-0 !py-0.5 !px-2.5"
-                                    >
-                                      <span className="flex items-center justify-center gap-1.5">
-                                        <UserPlus className="w-3.5 h-3.5" />
-                                        <span>Sign up</span>
-                                      </span>
-                                    </BenthicCTAButton>
-                                  </div>
-                                )}
-                              </MessageContent>
-                              {msg.failedError && (
-                                <p role="alert" className="mt-1.5 flex items-center gap-1.5 text-2xs text-crimson-text">
-                                  <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                                  <span>{msg.failedError}</span>
+                              Edit
+                            </button>
+                          </>
+                        ) : isAssistant && msg.content && !isStreamingThis ? (
+                          <MessageCopyButton text={msg.content} />
+                        ) : undefined
+
+                        return (
+                          <Message
+                            key={msg.id}
+                            from={msg.role === 'user' ? 'user' : 'assistant'}
+                            timestamp={msg.timestamp}
+                            senderLabel={
+                              msg.role === 'user'
+                                ? resolveMemberPublicName({
+                                    userId,
+                                    handle: memberHandle,
+                                    larvaId: memberLarvaId,
+                                  })
+                                : undefined
+                            }
+                            user={msg.role === 'user' && user ? { ...user, avatarConfig: memberAvatar } : undefined}
+                            avatarPending={msg.role === 'user' ? memberAvatarPending : undefined}
+                            actions={actions}
+                            actionsAlwaysVisible={Boolean(msg.failedError)}
+                          >
+                            <MessageContent>
+                              {isAssistant && msg.skill && (
+                                <Link
+                                  to="/character/shop"
+                                  search={{ tab: 'skills', skill: msg.skill.id } as never}
+                                  className="mb-1 inline-flex items-center gap-1 rounded-chip text-2xs font-medium text-ink-muted hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow"
+                                  title="About this skill"
+                                >
+                                  <ScrollText className="w-3 h-3 text-cyan-glow" aria-hidden="true" />
+                                  Using {msg.skill.name}
+                                </Link>
+                              )}
+                              {msg.role === 'user' ? (
+                                msg.content
+                              ) : msg.content ? (
+                                <MessageResponse>
+                                  {isStreamingThis ? withStreamingCursor(msg.content) : msg.content}
+                                </MessageResponse>
+                              ) : msg.stopped ? null : (
+                                <MessageThinkingDots />
+                              )}
+                              {msg.stopped && (
+                                <p className="text-2xs text-ink-muted">
+                                  {msg.content ? 'Stopped.' : 'Stopped before a reply came through.'}
                                 </p>
                               )}
-                            </Message>
-                          )
-                        })}
-                      </ConversationContent>
-                    </Conversation>
+                              {isAssistant && msg.reads?.length ? (
+                                <OracleReadCards reads={msg.reads} signedIn={Boolean(userId)} />
+                              ) : null}
+                              {showGuestNudge && (
+                                <div className="mt-2 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 bg-surface-2 px-3 py-2 rounded-control border border-line-subtle">
+                                  <div className="text-2xs text-ink-body font-sans flex items-center gap-1.5 min-w-0">
+                                    <Shield className="w-3 h-3 text-cyan-glow shrink-0" />
+                                    <span>Sign up free to save this chat and keep asking.</span>
+                                  </div>
+                                  <BenthicCTAButton
+                                    variant="cyan"
+                                    size="sm"
+                                    onClick={() => setIsAuthModalOpen(true)}
+                                    className="w-full sm:w-auto shrink-0 !min-h-0 !py-0.5 !px-2.5"
+                                  >
+                                    <span className="flex items-center justify-center gap-1.5">
+                                      <UserPlus className="w-3.5 h-3.5" />
+                                      <span>Sign up</span>
+                                    </span>
+                                  </BenthicCTAButton>
+                                </div>
+                              )}
+                            </MessageContent>
+                            {msg.failedError && (
+                              <p role="alert" className="mt-1.5 flex items-center gap-1.5 text-2xs text-crimson-text">
+                                <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                                <span>{msg.failedError}</span>
+                              </p>
+                            )}
+                          </Message>
+                        )
+                      })}
+                    </ConversationContent>
+                  </Conversation>
 
-                    {isAwayFromBottom && (
-                      <button
-                        type="button"
-                        aria-label="Jump to latest"
-                        onClick={handleJumpToLatest}
-                        className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 inline-flex size-8 items-center justify-center rounded-full bg-surface-2 border border-line shadow-menu text-ink-body hover:text-ink hover:border-line-hover transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow animate-in fade-in slide-in-from-bottom-1 duration-150"
-                      >
-                        <ArrowDown className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-                  </div>
-                )}
+                  {isAwayFromBottom && (
+                    <button
+                      type="button"
+                      aria-label="Jump to latest"
+                      onClick={handleJumpToLatest}
+                      className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 inline-flex size-8 items-center justify-center rounded-full bg-surface-2 border border-line shadow-menu text-ink-body hover:text-ink hover:border-line-hover transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow animate-in fade-in slide-in-from-bottom-1 duration-150"
+                    >
+                      <ArrowDown className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
 
-                {(!isNewChat || isNarrow) && (
-                  // Overlap only the fade; the input stays in flow as its draft grows.
-                  // Pointer events pass through the fade to the conversation beneath it.
-                  <div className="relative z-10 shrink-0 -mt-12 pointer-events-none">{composer('docked')}</div>
-                )}
+                {/* Overlap only the fade; the input stays in flow as its draft grows.
+                    Pointer events pass through the fade to the conversation beneath it. */}
+                <div className="relative z-10 shrink-0 -mt-12 pointer-events-none">{composer('docked')}</div>
               </>
             )}
           </div>

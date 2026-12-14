@@ -18,9 +18,9 @@ import type { OracleMode } from '../hud/OracleContext'
 import { OracleCoreGlyph } from './OracleCoreGlyph'
 
 export type OracleDisplayMode = Exclude<OracleMode, 'closed'>
-export type OracleViewMode = 'standard' | 'entity'
+export type OracleViewMode = 'core' | 'conversation'
 
-export const STORAGE_KEY_ORACLE_VIEW_MODE = 'moltology:oracle_view_mode'
+export const LEGACY_STORAGE_KEY_ORACLE_VIEW_MODE = 'moltology:oracle_view_mode'
 
 interface DisplayModeOption {
   mode: OracleDisplayMode
@@ -49,28 +49,28 @@ interface OracleEntityModeToggleProps {
 }
 
 /**
- * Core view toggle with a still of the synaptic core. Tapping it opens the big core out of
- * this button (see oracle-core-dive); in core view it turns into a chat icon in the
- * same spot, and the core shrinks back into it.
+ * Full-conversation toggle in the Oracle header. In core view it shows a message icon
+ * to read the full conversation (shrinking the core into this button via oracle-core-dive);
+ * in conversation view it shows a still of the core to dive back in.
  */
 export const OracleEntityModeToggle = React.forwardRef<HTMLButtonElement, OracleEntityModeToggleProps>(
   function OracleEntityModeToggle({ viewMode, onToggle, touch = false }, ref) {
-    const isEntity = viewMode === 'entity'
-    const label = isEntity ? 'Back to chat' : 'Enter the core'
+    const isConversation = viewMode === 'conversation'
+    const label = isConversation ? 'Back to core' : 'Read full conversation'
     return (
       <button
         ref={ref}
         type="button"
         onClick={onToggle}
-        aria-pressed={isEntity}
+        data-view={viewMode}
         aria-label={label}
         title={label}
         data-testid="oracle-core-toggle"
-        className={`${headerIconButtonClasses(touch)} group relative ${isEntity ? 'text-cyan-glow hover:text-cyan-bright' : ''}`}
+        className={`${headerIconButtonClasses(touch)} group relative`}
       >
         <span
           className={`absolute inset-0 grid place-items-center transition-[opacity,transform] duration-200 motion-reduce:transition-none ${
-            isEntity ? 'opacity-0 scale-50' : 'opacity-100 scale-100 group-hover:scale-110'
+            isConversation ? 'opacity-100 scale-100 group-hover:scale-110' : 'opacity-0 scale-50'
           }`}
         >
           <OracleCoreGlyph size={touch ? 24 : 20} quiet />
@@ -78,7 +78,7 @@ export const OracleEntityModeToggle = React.forwardRef<HTMLButtonElement, Oracle
         <MessageSquareText
           aria-hidden="true"
           className={`w-4 h-4 transition-[opacity,transform] duration-200 motion-reduce:transition-none ${
-            isEntity ? 'opacity-100 scale-100' : 'opacity-0 scale-50'
+            isConversation ? 'opacity-0 scale-50' : 'opacity-100 scale-100'
           }`}
         />
       </button>
