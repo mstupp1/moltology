@@ -21,6 +21,8 @@ export const showSchema = z.object({
   loudness: z.number().int().min(1).max(5),
   creativeBrief: z.object({ callback: text, stopper: text }).passthrough(),
   holidayOrEvent: text.optional(), seasonalTreatment: text.optional(),
+  isAiGenerated: z.boolean().optional(),
+  containsSyntheticMedia: z.boolean().optional(),
   exhibits: z.array(z.object({
     file: text.regex(/\.(png|webp|jpe?g|svg|mp4|mov|webm)$/i),
     mode: z.enum(['inset', 'full', 'prop']),
@@ -34,6 +36,25 @@ export type Stage = {
   hook: WordBoundaryEvent[], question: WordBoundaryEvent[], phrases: WordBoundaryEvent[][],
   start: number, outro: number, frames: number, episode: number, source: Show['source'],
   exhibits: Exhibit[],
+}
+
+export function buildOracleDraft(show: Show, reply: Reply, hookHeadline: string, letter: string, queueId: string) {
+  const isAiGenerated = show.isAiGenerated ?? false
+  const containsSyntheticMedia = show.containsSyntheticMedia ?? show.isAiGenerated ?? false
+  return {
+    ...show,
+    series: 'Ask the Oracle',
+    format: 'oracle-mailbag',
+    cast: ['Synaptic Oracle'],
+    oracleModel: reply.model,
+    hookHeadline,
+    narrationScript: [letter, reply.answer, invitation].join(' '),
+    ctaGoal: 'oracle',
+    firstComment: 'Ask the Oracle at https://moltology.org/oracle',
+    queueId,
+    isAiGenerated,
+    containsSyntheticMedia,
+  }
 }
 
 export function plan(show: Show, question: WordBoundaryEvent[], answer: WordBoundaryEvent[],

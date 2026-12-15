@@ -1586,9 +1586,8 @@ export function reelDraftFrom(lesson: Lesson): Record<string, unknown> {
       duration: s.sourceClip!.duration,
       ...(s.sourceClip!.transcript ? { transcript: s.sourceClip!.transcript } : {}),
     }))
-  const hasGenerativeVideo = lesson.scenes.some((s) => Boolean(s.brollVideo || s.monitorVideo))
-  const isAiGenerated = lesson.isAiGenerated ?? hasGenerativeVideo
-  const containsSyntheticMedia = lesson.containsSyntheticMedia ?? lesson.isAiGenerated ?? hasGenerativeVideo
+  const isAiGenerated = lesson.isAiGenerated ?? false
+  const containsSyntheticMedia = lesson.containsSyntheticMedia ?? lesson.isAiGenerated ?? false
   return {
     title: lesson.title,
     topic: lesson.topic,

@@ -1,4 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import {
   DEFAULT_PROFILE_ID,
   DEFAULT_INSTAGRAM_ACCOUNT_ID,
@@ -7,6 +10,7 @@ import {
   getZernioApiKey,
   getNextQueueSlot,
   createZernioPost,
+  updateZernioPost,
   queueInstagramPost,
   queueInstagramCarousel,
   queueDualReelAndShort,
@@ -377,6 +381,126 @@ describe('zernio-client', () => {
     payload = JSON.parse(fetchSpy.mock.calls[2][1]?.body as string)
     expect(payload.platforms[0].platformOptions.isAiGenerated).toBe(false)
     expect(payload.platforms[1].platformOptions.containsSyntheticMedia).toBe(true)
+  })
+
+  it('updates an existing post via Zernio v2 PATCH', async () => {
+    const mockUpdated = {
+      id: 'post_update_1',
+      status: 'scheduled',
+      scheduledFor: '2026-12-16T17:30:00.000Z',
+      platforms: [{ platform: 'instagram', status: 'pending', platformPostId: null, platformPostUrl: null }],
+    }
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(json(mockUpdated, 200))
+
+    const result = await updateZernioPost('post_update_1', {
+      platforms: [
+        {
+          platform: 'instagram',
+          accountId: DEFAULT_INSTAGRAM_ACCOUNT_ID,
+          platformOptions: { isAiGenerated: false, shareToFeed: true },
+        },
+      ],
+    })
+
+    expect(result.id).toBe('post_update_1')
+    expect(result.status).toBe('scheduled')
+    expect(fetchSpy).toHaveBeenCalledWith(
+      'https://api.zernio.com/v2/posts/post_update_1',
+      expect.objectContaining({
+        method: 'PATCH',
+        headers: expect.objectContaining({
+          Authorization: `Bearer ${mockApiKey}`,
+          'Content-Type': 'application/json',
+        }),
+      }),
+    )
+    const sentBody = JSON.parse(fetchSpy.mock.calls[0][1]?.body as string)
+    expect(sentBody.platforms[0].platformOptions).toEqual({ isAiGenerated: false, shareToFeed: true })
+  })
+
+  it('forwards Shorts thumbnails and Instagram Reel cover options cleanly', async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async () => json({ id: 'thumb_post_1', status: 'scheduled' }))
+
+    // Dual broadcast: YouTube gets mediaItems[0].thumbnail and Instagram gets thumbnailUrl (overriding thumbOffset)
+    const dualResult = await queueDualReelAndShort({
+      videoUrl: 'https://media.zernio.com/reel.mp4',
+      thumbnailUrl: 'https://media.zernio.com/yt-thumb.jpg',
+      instagramThumbnailUrl: 'https://media.zernio.com/ig-cover.jpg',
+      instagramThumbOffset: 2500,
+      instagramCaption: 'IG',
+      youtubeTitle: 'YT',
+      youtubeDescription: 'Desc',
+      isAiGenerated: false,
+    })
+    let payload = JSON.parse(fetchSpy.mock.calls[0][1]?.body as string)
+    expect(payload.mediaItems[0].thumbnail).toBe('https://media.zernio.com/yt-thumb.jpg')
+    expect(payload.platforms[0].platformOptions.thumbnailUrl).toBe('https://media.zernio.com/ig-cover.jpg')
+    expect(payload.platforms[0].platformOptions).not.toHaveProperty('thumbOffset')
+    expect(dualResult.thumbnailUrl).toBe('https://media.zernio.com/yt-thumb.jpg')
+    expect(dualResult.instagramThumbnailUrl).toBe('https://media.zernio.com/ig-cover.jpg')
+
+    // Instagram-only: omits mediaItems[0].thumbnail and applies thumbOffset when no cover URL is given
+    await queueDualReelAndShort({
+      videoUrl: 'https://media.zernio.com/reel.mp4',
+      thumbnailUrl: 'https://media.zernio.com/yt-thumb.jpg',
+      instagramThumbOffset: 1500,
+      instagramCaption: 'IG',
+      youtubeTitle: 'YT',
+      youtubeDescription: 'Desc',
+      platform: 'instagram',
+    })
+    payload = JSON.parse(fetchSpy.mock.calls[1][1]?.body as string)
+    expect(payload.mediaItems[0]).not.toHaveProperty('thumbnail')
+    expect(payload.platforms).toHaveLength(1)
+    expect(payload.platforms[0].platformOptions.thumbOffset).toBe(1500)
+
+    await expect(
+      queueDualReelAndShort({
+        videoUrl: 'https://media.zernio.com/reel.mp4',
+        instagramThumbOffset: -1,
+        instagramCaption: 'IG',
+        youtubeTitle: 'YT',
+        youtubeDescription: 'Desc',
+      }),
+    ).rejects.toThrow('non-negative integer')
+  })
+
+  it('stages a local thumbnail on updateZernioPost without re-uploading an existing Zernio video URL', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'zernio-patch-thumb-'))
+    try {
+      const thumbPath = path.join(dir, 'frame-zero.jpg')
+      fs.writeFileSync(thumbPath, new Uint8Array([0xff, 0xd8, 0xff]))
+      const hostedThumb = 'https://media.zernio.com/temp/thumb-01.jpg'
+      const existingVideo = 'https://media.zernio.com/media/existing-video.mp4'
+      const uploadTarget = 'https://uploads.r2.cloudflarestorage.com/thumb-put'
+
+      const fetchSpy = vi
+        .spyOn(globalThis, 'fetch')
+        .mockResolvedValueOnce(json({ id: 'up-thumb', uploadUrl: uploadTarget, url: hostedThumb }, 200))
+        .mockResolvedValueOnce(new Response(null, { status: 200 }))
+        .mockResolvedValueOnce(json({ id: 'up-thumb', url: hostedThumb, status: 'completed' }, 200))
+        .mockResolvedValueOnce(json({ id: 'scheduled_1', status: 'scheduled' }, 200))
+
+      const result = await updateZernioPost(
+        'scheduled_1',
+        {
+          mediaItems: [{ type: 'video', url: existingVideo, thumbnail: 'https://local.social.invalid/thumbnail.jpg' }],
+        },
+        { 'https://local.social.invalid/thumbnail.jpg': thumbPath },
+      )
+
+      expect(fetchSpy).toHaveBeenCalledTimes(4)
+      expect(fetchSpy.mock.calls[0][0]).toBe('https://api.zernio.com/v2/media/uploads')
+      expect(fetchSpy.mock.calls[3][0]).toBe('https://api.zernio.com/v2/posts/scheduled_1')
+      const patchBody = JSON.parse(fetchSpy.mock.calls[3][1]?.body as string)
+      expect(patchBody.mediaItems).toEqual([{ type: 'video', url: existingVideo, thumbnail: hostedThumb }])
+      expect(patchBody).not.toHaveProperty('platforms')
+      expect(result.mediaItems[0].thumbnail).toBe(hostedThumb)
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
   })
 })
 

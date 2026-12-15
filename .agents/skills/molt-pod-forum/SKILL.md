@@ -108,7 +108,7 @@ Check **privacy, voice, and clarity**:
    ```bash
    npm run anim:create -- --lesson tmp/anim-next/lesson.json
    ```
-   Note: `anim:create` automatically defaults `isAiGenerated` and `containsSyntheticMedia` to `true` in `draft.json` whenever a lesson includes `brollVideo` or `monitorVideo` (and keeps both `false` for pure 3D + programmatic `forumCard` episodes).
+   Note: `anim:create` defaults Instagram `isAiGenerated: false` and YouTube `containsSyntheticMedia: false` in `draft.json` across deterministic 3D episodes, including `brollVideo` / `monitorVideo` cutaways (opt in explicitly via lesson JSON or `--ai-label` / `--youtube-synthetic-media` only if an episode includes photorealistic synthetic visuals that could be mistaken for real).
 
 4. **Inspect stills, audio & boredom check:**
    - Inspect every file in `tmp/anim-<id>/checks/*.jpg` (`frame-zero`, `mid-hook`, `first-body-phrase`, every `scene-*.jpg`, `monitor-*.jpg`, `broll-*.jpg`, `outro`).
@@ -126,4 +126,4 @@ Check **privacy, voice, and clarity**:
      --custom-video tmp/anim-<id>/final.mp4 --mascot none --cta-goal forum \
      --queue-id 6b10f0a6904f9044c99cc13c --commit
    ```
-   Verify `GET /posts/<postId>` read-back (`status: "scheduled"`, platform AI disclosure flags matching whether Omni video was used, and native `firstComment` thread URL), then sync `content/**` updates per `docs/content-worktree-hygiene.md`.
+   Verify `GET /posts/<postId>?include=platformOptions` read-back (`status: "scheduled"`, Instagram `isAiGenerated: false` and YouTube `containsSyntheticMedia: false` unless explicitly opted in for photorealistic synthetic visuals, and native `firstComment` thread URL), then sync `content/**` updates per `docs/content-worktree-hygiene.md`.

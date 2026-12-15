@@ -7,7 +7,7 @@ import { chromium } from 'playwright-core'
 import { resolveChromeExecutable } from '../chrome-executable'
 import { ANIMATION_YUV, SCENE_ENCODE, checkAnimationMaster } from '../character-animation/encode'
 import { QUEUE_IDS } from '../zernio-client'
-import { fps, invitation, plan, replySchema, showSchema, type Stage } from './timing'
+import { fps, buildOracleDraft, plan, replySchema, showSchema, type Stage } from './timing'
 import { renderHookSticker, writeHookProofs } from '../character-animation/hook-sticker'
 import { talkFromAudio } from '../character-animation/talk'
 import { record } from './voice'
@@ -89,12 +89,7 @@ export async function render(dir: string, data: unknown) {
     execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', output, '-frames:v', '1', '-q:v', '2', path.join(checks, 'frame-zero.jpg')])
     await writeHookProofs(checks)
     fs.renameSync(output, master)
-    const draft = {
-      ...show, series: 'Ask the Oracle', format: 'oracle-mailbag', cast: ['Synaptic Oracle'],
-      oracleModel: reply.model, hookHeadline, narrationScript: [letter, reply.answer, invitation].join(' '),
-      ctaGoal: 'oracle', firstComment: 'Ask the Oracle at https://moltology.org/oracle',
-      queueId: QUEUE_IDS.ASK_THE_ORACLE, isAiGenerated: true, containsSyntheticMedia: true,
-    }
+    const draft = buildOracleDraft(show, reply, hookHeadline, letter, QUEUE_IDS.ASK_THE_ORACLE)
     fs.writeFileSync(path.join(dir, 'draft.json'), JSON.stringify(draft, null, 2))
     fs.writeFileSync(path.join(dir, 'timing.json'), JSON.stringify(stage, null, 2))
     console.log('Local review only', master)

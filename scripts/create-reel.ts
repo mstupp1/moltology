@@ -403,6 +403,9 @@ export interface DailyReelScript {
   queueId?: string
   isAiGenerated?: boolean
   containsSyntheticMedia?: boolean
+  thumbnail?: string
+  instagramThumbnail?: string
+  instagramThumbOffset?: number
   commentTriggerKeyword?: string
   commentTriggerUrl?: string
   trialParams?: {
@@ -466,6 +469,14 @@ export interface CreateReelOptions {
   isAiGenerated?: boolean
   /** Override YouTube synthetic-media disclosure independently. */
   containsSyntheticMedia?: boolean
+  /** Override YouTube custom thumbnail image path (defaults to checks/frame-zero.jpg when present). */
+  thumbnailPath?: string
+  /** Disable automatic YouTube custom thumbnail upload. */
+  noThumbnail?: boolean
+  /** Local cover image path for Instagram Reels (overrides thumbOffset). */
+  instagramThumbnailPath?: string
+  /** Instagram Reel cover frame offset from video start in milliseconds (default 0). */
+  instagramThumbOffset?: number
   /** Automatically commit updated continuity ledger to git (default: false, enabled via --commit). */
   commit?: boolean
 }
@@ -477,6 +488,7 @@ export const DETERMINISTIC_3D_REEL_FORMATS = new Set([
   'animated-lesson',
   'animated-sketch',
   'molt-pod-reaction',
+  'oracle-mailbag',
 ])
 
 /**
@@ -513,6 +525,18 @@ export function loadReviewedReelScript(filePath: string): DailyReelScript {
   if (draft.containsSyntheticMedia !== undefined && typeof draft.containsSyntheticMedia !== 'boolean') {
     throw new Error('Reel draft containsSyntheticMedia must be a boolean.')
   }
+  if (draft.thumbnail !== undefined && typeof draft.thumbnail !== 'string') {
+    throw new Error('Reel draft thumbnail must be a string path.')
+  }
+  if (draft.instagramThumbnail !== undefined && typeof draft.instagramThumbnail !== 'string') {
+    throw new Error('Reel draft instagramThumbnail must be a string path.')
+  }
+  if (
+    draft.instagramThumbOffset !== undefined &&
+    (!Number.isInteger(draft.instagramThumbOffset) || draft.instagramThumbOffset < 0)
+  ) {
+    throw new Error('Reel draft instagramThumbOffset must be a non-negative integer.')
+  }
   // Keep old draft links usable without editing the source draft or publishing history.
   for (const key of ['caption', 'firstComment', 'youtubeDescription'] as const) {
     draft[key] = draft[key].replace(
@@ -530,6 +554,43 @@ export function resolveReelSceneFrames(directory: string, sceneCount = 6): (stri
     if (i >= Math.ceil(sceneCount / 2)) throw new Error(`Missing character scene frame: ${frame}`)
     return undefined
   })
+}
+
+/**
+ * Resolve the YouTube Shorts custom thumbnail path: explicit CLI override, draft `thumbnail`,
+ * or auto-discovered `checks/frame-zero.{jpg,png}` alongside the draft or custom video.
+ */
+export function resolveReelThumbnailPath(
+  options: Pick<CreateReelOptions, 'thumbnailPath' | 'noThumbnail' | 'contentJsonPath' | 'customVideo' | 'platform'>,
+  scriptData: Pick<DailyReelScript, 'format' | 'thumbnail'>,
+): string | undefined {
+  if (options.noThumbnail) return undefined
+  if (options.thumbnailPath) {
+    const resolved = path.resolve(options.thumbnailPath)
+    if (!fs.existsSync(resolved)) throw new Error(`Thumbnail file not found: ${resolved}`)
+    return resolved
+  }
+  const contentDir = options.contentJsonPath ? path.dirname(path.resolve(options.contentJsonPath)) : undefined
+  if (scriptData.thumbnail) {
+    const resolved = path.resolve(contentDir ?? process.cwd(), scriptData.thumbnail)
+    if (!fs.existsSync(resolved)) throw new Error(`Thumbnail file not found: ${resolved}`)
+    return resolved
+  }
+  if (options.platform === 'instagram') return undefined
+
+  const searchDirs: string[] = []
+  if (contentDir) searchDirs.push(contentDir)
+  if (options.customVideo && !/^https?:\/\//i.test(options.customVideo)) {
+    const videoDir = path.dirname(path.resolve(options.customVideo))
+    if (!searchDirs.includes(videoDir)) searchDirs.push(videoDir)
+  }
+  for (const dir of searchDirs) {
+    for (const name of ['frame-zero.jpg', 'frame-zero.png']) {
+      const candidate = path.join(dir, 'checks', name)
+      if (fs.existsSync(candidate)) return candidate
+    }
+  }
+  return undefined
 }
 
 export function checkReelVideoBudget(durations: number[], model: string, budgetUsd = 3.30): number {
@@ -1128,6 +1189,22 @@ export async function createDailyReel(options: CreateDailyReelOptions = {}): Pro
     platformTarget = options.platforms[0]
   }
 
+  const resolvedThumbOffset = options.instagramThumbOffset ?? scriptData.instagramThumbOffset
+  if (resolvedThumbOffset !== undefined && (!Number.isInteger(resolvedThumbOffset) || resolvedThumbOffset < 0)) {
+    throw new Error('Instagram thumbOffset must be a non-negative integer (milliseconds).')
+  }
+  let resolvedInstagramThumbnailPath: string | undefined
+  if (options.instagramThumbnailPath) {
+    const resolved = path.resolve(options.instagramThumbnailPath)
+    if (!fs.existsSync(resolved)) throw new Error(`Instagram thumbnail file not found: ${resolved}`)
+    resolvedInstagramThumbnailPath = resolved
+  } else if (scriptData.instagramThumbnail) {
+    const baseDir = options.contentJsonPath ? path.dirname(path.resolve(options.contentJsonPath)) : process.cwd()
+    const resolved = path.resolve(baseDir, scriptData.instagramThumbnail)
+    if (!fs.existsSync(resolved)) throw new Error(`Instagram thumbnail file not found: ${resolved}`)
+    resolvedInstagramThumbnailPath = resolved
+  }
+
   if (!options.dryRun) {
     // URL-only inputs are downloaded once, then archived and uploaded locally.
     if (publicUrl) {
@@ -1136,6 +1213,44 @@ export async function createDailyReel(options: CreateDailyReelOptions = {}): Pro
       masterReelPath = path.join(tempDir, 'master.mp4')
       await pipeline(Readable.fromWeb(response.body as any), fs.createWriteStream(masterReelPath))
     }
+    let resolvedThumbnailPath = resolveReelThumbnailPath(
+      {
+        thumbnailPath: options.thumbnailPath,
+        noThumbnail: options.noThumbnail,
+        contentJsonPath: options.contentJsonPath,
+        customVideo: options.customVideo,
+        platform: platformTarget,
+      },
+      scriptData,
+    )
+    if (
+      !options.noThumbnail &&
+      !resolvedThumbnailPath &&
+      platformTarget !== 'instagram' &&
+      scriptData.format &&
+      DETERMINISTIC_3D_REEL_FORMATS.has(scriptData.format) &&
+      fs.existsSync(masterReelPath)
+    ) {
+      const extractedThumb = path.join(tempDir, 'frame-zero.jpg')
+      execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', masterReelPath, '-frames:v', '1', '-q:v', '2', extractedThumb])
+      if (fs.existsSync(extractedThumb)) resolvedThumbnailPath = extractedThumb
+    }
+    const archiveFiles = [masterReelPath]
+    let ytThumbIndex: number | undefined
+    if (resolvedThumbnailPath) {
+      ytThumbIndex = archiveFiles.length
+      archiveFiles.push(resolvedThumbnailPath)
+    }
+    let igThumbIndex: number | undefined
+    if (resolvedInstagramThumbnailPath) {
+      if (resolvedThumbnailPath && path.resolve(resolvedInstagramThumbnailPath) === path.resolve(resolvedThumbnailPath)) {
+        igThumbIndex = ytThumbIndex
+      } else {
+        igThumbIndex = archiveFiles.length
+        archiveFiles.push(resolvedInstagramThumbnailPath)
+      }
+    }
+
     const targetQueueId = options.queueId || scriptData.queueId || DEFAULT_REELS_QUEUE_ID
     const publication = {
       instagramCaption: scriptData.caption,
@@ -1146,12 +1261,18 @@ export async function createDailyReel(options: CreateDailyReelOptions = {}): Pro
       instagramAccountId: DEFAULT_INSTAGRAM_ACCOUNT_ID, youtubeAccountId: DEFAULT_YOUTUBE_ACCOUNT_ID,
       isAiGenerated: disclosures.isAiGenerated,
       containsSyntheticMedia: disclosures.containsSyntheticMedia,
+      ...(resolvedThumbOffset !== undefined ? { instagramThumbOffset: resolvedThumbOffset } : {}),
       validateMediaWindow: true, publishNow: !!options.publishNow, platform: platformTarget,
       ...(options.scheduledFor ? { scheduledFor: options.scheduledFor } : {}),
     }
     const archived = await publishArchivedSocial({
-      kind: 'reel', files: [masterReelPath], metadata: { script: scriptData, durationSeconds, publication },
-    }, ([videoPath]) => queueDualReelAndShort({ ...publication, videoPath }))
+      kind: 'reel', files: archiveFiles, metadata: { script: scriptData, durationSeconds, publication },
+    }, (archivedPaths) => queueDualReelAndShort({
+      ...publication,
+      videoPath: archivedPaths[0],
+      ...(ytThumbIndex !== undefined ? { thumbnailPath: archivedPaths[ytThumbIndex] } : {}),
+      ...(igThumbIndex !== undefined ? { instagramThumbnailPath: archivedPaths[igThumbIndex] } : {}),
+    }))
     archivePath = archived.archive.relativePath
     queueResult = archived.result
     publicUrl = queueResult.mediaUrls?.[0]
@@ -1168,7 +1289,7 @@ export async function createDailyReel(options: CreateDailyReelOptions = {}): Pro
       ...continuityFields(scriptData as unknown as Record<string, unknown>),
       archivePath,
       zernioMediaUrls: queueResult.mediaUrls || [],
-      thumbnailUrl: null,
+      thumbnailUrl: queueResult.thumbnailUrl || null,
       s3ThumbKey: null,
       durationSeconds,
       status: options.publishNow ? 'published' : 'queued',
@@ -1203,10 +1324,23 @@ export async function createDailyReel(options: CreateDailyReelOptions = {}): Pro
       }
     }
   } else {
+    const resolvedThumbnailPath = resolveReelThumbnailPath(
+      {
+        thumbnailPath: options.thumbnailPath,
+        noThumbnail: options.noThumbnail,
+        contentJsonPath: options.contentJsonPath,
+        customVideo: options.customVideo,
+        platform: platformTarget,
+      },
+      scriptData,
+    )
     const targetQueueId = options.queueId || scriptData.queueId || DEFAULT_REELS_QUEUE_ID
     console.log(`\n5️⃣ [Dry Run] Skipped Drive archive and uploads. Master video saved at: ${masterReelPath}`)
     queueResult = await queueDualReelAndShort({
       videoUrl: publicUrl || `https://placeholder.storage.neon.tech/moltology-public-assets/videos/social/reels/${path.basename(masterReelPath)}`,
+      ...(resolvedThumbnailPath ? { thumbnailPath: resolvedThumbnailPath } : {}),
+      ...(resolvedInstagramThumbnailPath ? { instagramThumbnailPath: resolvedInstagramThumbnailPath } : {}),
+      ...(resolvedThumbOffset !== undefined ? { instagramThumbOffset: resolvedThumbOffset } : {}),
       instagramCaption: scriptData.caption,
       youtubeTitle: scriptData.youtubeTitle || `${scriptData.hookHeadline} #Shorts`,
       youtubeDescription: scriptData.youtubeDescription || `${scriptData.narrationScript}\n\n${ctaConfig.captionCta} ${ctaConfig.url}`,
@@ -1285,6 +1419,11 @@ Options:
   --no-ai-label             Disable Instagram AI label (and YouTube default unless overridden)
   --youtube-synthetic-media / --no-youtube-synthetic-media
                             Override YouTube containsSyntheticMedia independently
+  --thumbnail <path>        Custom YouTube Shorts thumbnail (auto-detects checks/frame-zero.jpg)
+  --no-thumbnail            Skip automatic YouTube Shorts thumbnail upload
+  --instagram-thumbnail <path>
+                            Custom Instagram Reel cover image (overrides --thumb-offset)
+  --thumb-offset <ms>       Instagram Reel cover frame offset in milliseconds (default 0)
 
 Examples:
   npx tsx scripts/create-reel.ts --content-json tmp/reel-next/draft.json --scene-frames tmp/reel-next/frames --custom-outro tmp/reel-next/outro.png --render-only
@@ -1327,6 +1466,10 @@ Examples:
   let ctaTexture: any
   let isAiGenerated: boolean | undefined
   let containsSyntheticMedia: boolean | undefined
+  let thumbnailPath: string | undefined
+  let noThumbnail = false
+  let instagramThumbnailPath: string | undefined
+  let instagramThumbOffset: number | undefined
 
   let ctaHeadline: string | undefined
   let ctaSubheadline: string | undefined
@@ -1374,6 +1517,10 @@ Examples:
     else if (args[i] === '--no-ai-label') isAiGenerated = false
     else if (args[i] === '--youtube-synthetic-media') containsSyntheticMedia = true
     else if (args[i] === '--no-youtube-synthetic-media') containsSyntheticMedia = false
+    else if (args[i] === '--thumbnail' && args[i + 1]) thumbnailPath = args[++i]
+    else if (args[i] === '--no-thumbnail') noThumbnail = true
+    else if (args[i] === '--instagram-thumbnail' && args[i + 1]) instagramThumbnailPath = args[++i]
+    else if (args[i] === '--thumb-offset' && args[i + 1]) instagramThumbOffset = Number(args[++i])
   }
 
   if (renderBaseOutro) {
@@ -1450,6 +1597,10 @@ Examples:
       imageModel,
       isAiGenerated,
       containsSyntheticMedia,
+      thumbnailPath,
+      noThumbnail,
+      instagramThumbnailPath,
+      instagramThumbOffset,
       commit,
     })
   } catch (err: any) {
