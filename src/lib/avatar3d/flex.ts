@@ -96,31 +96,10 @@ export function addSleeve(rig: Rig, parent: string, child: string, radius: numbe
  * Weights for an antenna along its chain: each point goes to the link that carries its spot on
  * the path, blended across each link's start so the whip bends smoothly.
  */
-export function chainWeigh(rig: Rig, base: string, path: Vector3[]): (p: Vector3) => [string, number][] {
+export function chainWeigh(rig: Rig, base: string): (u: number) => [string, number][] {
   const chain = rig.chains.get(base)
-  const samples: { at: Vector3; u: number }[] = []
-  const lengths = [0]
-  for (let i = 1; i < path.length; i++) lengths.push(lengths[i - 1] + path[i].distanceTo(path[i - 1]))
-  const total = lengths[lengths.length - 1] || 1
-  for (let i = 0; i < path.length - 1; i++) {
-    for (let s = 0; s < 8; s++) {
-      const t = s / 8
-      samples.push({ at: path[i].clone().lerp(path[i + 1], t), u: (lengths[i] + t * (lengths[i + 1] - lengths[i])) / total })
-    }
-  }
-  samples.push({ at: path[path.length - 1].clone(), u: 1 })
-  return (p) => {
+  return (u) => {
     if (!chain) return [[base, 1]]
-    let best = 0
-    let bestD = Infinity
-    for (let i = 0; i < samples.length; i++) {
-      const d = samples[i].at.distanceToSquared(p)
-      if (d < bestD) {
-        bestD = d
-        best = i
-      }
-    }
-    const u = samples[best].u
     const blend = 0.06
     const out: [string, number][] = []
     for (let k = 0; k < chain.bones.length; k++) {

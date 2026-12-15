@@ -34,7 +34,7 @@ function rehearsalStage(): TimelineStage & { members: Member[] } {
     },
     setCast(cast: readonly { look: Avatar3DLook; x: number; z?: number; yaw?: number }[]) {
       clear()
-      members = cast.map((m) => ({ character: buildCharacter(m.look), x: m.x, z: m.z ?? 0, yaw: m.yaw ?? 0 }))
+      members = cast.map((m, i) => ({ character: buildCharacter(m.look, i), x: m.x, z: m.z ?? 0, yaw: m.yaw ?? 0 }))
     },
     setProps() {},
     setCamera() {},

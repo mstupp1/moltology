@@ -10,7 +10,7 @@ import { preloadTextures, TEXTURE_MARKINGS } from '../../../src/lib/avatar3d/tex
 declare global {
   interface Window {
     __anim: {
-      setup: (timeline: AnimationTimeline, options?: { shadows?: boolean }) => Promise<void>
+      setup: (timeline: AnimationTimeline, options?: { shadows?: boolean; master?: boolean }) => Promise<void>
       frame: (index: number) => string
     }
   }
@@ -23,12 +23,15 @@ let contextLost = false
 
 window.__anim = {
   async setup(timeline, options) {
-    // Keep previews and transparent cast cutouts cheap. At delivery size, sample
-    // four times per output pixel, including the highlights inside silhouettes.
-    const master = timeline.lighting === 'scene' && Math.min(timeline.width, timeline.height) >= 1080
+    // Use the same fine surfaces and occlusion for the cast reference
+    // library as for finished footage. Keep draft renders at native size.
+    const master = options?.master ?? (timeline.lighting === 'scene' && Math.min(timeline.width, timeline.height) >= 1080)
+    // Keep the film sampling rate. Cap the new still supersampling path
+    // at a 4096 px drawing buffer for large reference sheets.
+    const oversample = master && (!options?.master || Math.max(timeline.width, timeline.height) <= 2048)
     contextLost = false
     resolveFrame = null
-    if (master) {
+    if (oversample) {
       const output = document.createElement('canvas')
       output.width = timeline.width
       output.height = timeline.height
@@ -48,7 +51,7 @@ window.__anim = {
     const stage = createStage(canvas, {
       manual: true,
       preserveDrawingBuffer: true,
-      pixelRatio: master ? 2 : 1,
+      pixelRatio: oversample ? 2 : 1,
       bake: master ? { directions: 64, size: 768 } : undefined,
       onContextLost: () => { contextLost = true },
       lighting: timeline.lighting ?? 'scene',

@@ -506,7 +506,7 @@ function helmet(kit: Kit, wear: Wearable): void {
 /** Feeler gear rides the character's own antennae, whatever style they picked. */
 function antennaGear(kit: Kit, wear: Wearable): void {
   const { motif, construction: n } = kit.visual
-  const t = wear.antenna.thick
+  const { thick: t, radiusAt, style } = wear.antenna
   for (const { s, tag } of SIDES) {
     const base = `antenna${tag}`
     // Each piece rides the link of the bending antenna it sits on.
@@ -521,28 +521,42 @@ function antennaGear(kit: Kit, wear: Wearable): void {
       panels(kit, curve, at, t, s)
       continue
     }
+    const length = curve.getLength()
+    const foot = t * 0.76 / length
     const sleeve = new LatheGeometry([
-      new Vector2(1.8, -1.2), new Vector2(1.8, -0.65), new Vector2(1.36, 0.08),
-      new Vector2(1.35, 0.8), new Vector2(1.52, 1), new Vector2(1.45, 1.2), new Vector2(0.8, 1.2),
-    ], 16).scale(t, t, t)
-    kit.addWorld(at(0.05), 'plate', placed(sleeve, curve.getPointAt(0.05), alongY(curve.getTangentAt(0.05))))
-    ring(0.1, t * 1.6, t * 0.4, 'trim')
+      new Vector2(1.28, -1.15), new Vector2(1.42, -0.67), new Vector2(1.43, -0.45),
+      new Vector2(1.24, -0.1), new Vector2(1.21, 0.62), new Vector2(1.08, 0.84),
+      new Vector2(0.76, 0.84),
+    ], 22).scale(t, t, t)
+    kit.addWorld(at(foot), 'plate', placed(sleeve, curve.getPointAt(foot), alongY(curve.getTangentAt(foot))))
+    ring(1.34 * t / length, t * 1.17, t * 0.23, 'trim')
     const bands = n >= 3 ? [0.32, 0.5, 0.68] : n >= 1 ? [0.36, 0.6] : [0.45]
-    for (const u of bands) ring(u, t * (1.25 - u * 0.6), t * 0.3, 'trim')
+    for (const u of bands) {
+      const r = radiusAt(u)
+      const width = t * 0.15 + 0.14 * r
+      ring(u, r * 0.88 + width, width, 'trim')
+    }
     const end = curve.getPointAt(1)
-    const dir = curve.getTangentAt(1)
-    const radius = t * (0.85 + n * 0.14)
-    // Seat the lens in a flared ferrule. Both ride the last flexible link.
+    // Aim from the actual seating point. On a curl the last tangent alone
+    // leaves the back of the ferrule hanging in the air.
+    const beacon = style === 'beacon'
+    const radius = t * (beacon ? 2.06 : (0.85 + n * 0.14) * (style === 'curl' ? 0.8 : 1))
+    const seat = 1 - Math.min(0.2, 1.32 * radius / length)
+    const dir = end.clone().sub(curve.getPointAt(seat)).normalize()
+    const bore = radiusAt(seat) / radius
     const cup = new LatheGeometry([
-      new Vector2(0.42, -1.4), new Vector2(0.7, -1.4), new Vector2(0.75, -1),
-      new Vector2(1.08, -0.58), new Vector2(1.08, -0.32), new Vector2(0.9, -0.22),
-    ], 14).scale(radius, radius, radius)
+      new Vector2(bore * 0.8, -1.32), new Vector2(bore + 0.14, -1.32), new Vector2(bore + 0.19, -1.2),
+      new Vector2(0.74, -0.91), new Vector2(1.04, -0.63), new Vector2(1.075, -0.48),
+      new Vector2(1.04, -0.35), new Vector2(0.9, -0.31),
+    ], 24).scale(radius, radius, radius)
     kit.addWorld(at(1), 'trim', placed(cup, end, alongY(dir)))
-    kit.addWorld(at(1), 'accent', placed(new SphereGeometry(radius, 14, 10), end))
+    // A beacon carries its own luminous lens. Frame it with the item's accent.
+    if (beacon) ring(1, radius, t * 0.14, 'accent')
+    else kit.addWorld(at(1), 'accent', placed(new SphereGeometry(radius, 20, 14), end))
     if (motif === 'crown') {
       for (let i = 0; i < 3; i++) {
-        const prong = new ConeGeometry(t * 0.34, t * 2.6, 8)
-        prong.translate(0, t * 1.5, 0)
+        const prong = new ConeGeometry(radius * 0.29, radius * 2.05, 12)
+        prong.translate(0, radius * 1.18, 0)
         const lean = new Quaternion().setFromAxisAngle(dir, (i / 3) * Math.PI * 2).multiply(alongY(dir.clone().add(v(0.55, 0.2, 0.3).cross(dir).multiplyScalar(0.9))))
         kit.addWorld(at(1), 'trim', placed(prong, end, lean))
       }

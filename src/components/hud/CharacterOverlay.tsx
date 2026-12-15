@@ -10,8 +10,8 @@ export interface CharacterOverlayProps {
   isOpen: boolean
   onClose: () => void
   config: LobsterAvatarConfig | null | undefined
-  /** Whose character this is, for the heading and screen readers. */
-  name: string
+  /** Omit for the current member's own character. */
+  name?: string
 }
 
 /**
@@ -40,6 +40,7 @@ export function CharacterOverlay({ isOpen, onClose, config, name }: CharacterOve
   }, [isOpen, onClose])
 
   if (!mounted || !rendered) return null
+  const label = name ? `${name}'s character` : 'Your character'
   return createPortal(
     <div
       className={`fixed inset-0 z-[99990] flex items-stretch sm:items-center justify-center bg-abyss/85 backdrop-blur-md transition-opacity duration-200 ${visible ? 'opacity-100' : 'opacity-0'}`}
@@ -50,13 +51,13 @@ export function CharacterOverlay({ isOpen, onClose, config, name }: CharacterOve
         ref={panel}
         role="dialog"
         aria-modal="true"
-        aria-label={`${name}'s character`}
+        aria-label={label}
         tabIndex={-1}
         onClick={(event) => event.stopPropagation()}
-        className={`relative flex w-full flex-col bg-surface-1 sm:w-[min(560px,92vw)] sm:rounded-card sm:border sm:border-line-subtle sm:shadow-2xl transition-transform duration-200 ${visible ? 'scale-100' : 'scale-[0.98]'}`}
+        className={`relative flex w-full flex-col bg-surface-1 sm:w-[min(92vw,calc(94dvh_-_64px),900px)] sm:rounded-card sm:border sm:border-line-subtle sm:shadow-2xl transition-transform duration-200 ${visible ? 'scale-100' : 'scale-[0.98]'}`}
       >
         <div className="flex items-center justify-between gap-3 px-4 pt-[max(env(safe-area-inset-top),12px)] pb-2 sm:pt-3">
-          <h2 className="font-grotesk text-base font-semibold text-ink truncate">{name}</h2>
+          <h2 className="font-grotesk text-base font-semibold text-ink truncate">{name || label}</h2>
           <button
             type="button"
             onClick={onClose}
@@ -70,8 +71,8 @@ export function CharacterOverlay({ isOpen, onClose, config, name }: CharacterOve
           <LobsterAvatarFullBody
             config={config}
             size={640}
-            alt={`${name}'s character`}
-            className="w-full h-full min-h-[60dvh] sm:h-auto sm:min-h-0 sm:aspect-[4/5] sm:max-h-[78vh] rounded-card"
+            alt={label}
+            className="w-full h-full sm:h-auto sm:aspect-square rounded-card"
           />
         </div>
       </div>

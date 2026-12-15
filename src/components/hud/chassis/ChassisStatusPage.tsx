@@ -391,7 +391,7 @@ export const ChassisStatusPage: React.FC = () => {
   // Guests always see their "Save my character" button: saving is how they keep it.
   const saveActions =
     dirty || saving || isGuest ? (
-      <div className="absolute top-1 right-0 lg:top-2 lg:right-2 z-10 flex gap-2 animate-in fade-in duration-150" data-testid="character-save-actions">
+      <div className="absolute top-1 right-0 lg:top-2 lg:right-2 z-10 flex max-lg:flex-col-reverse items-end gap-2 animate-in fade-in duration-150" data-testid="character-save-actions">
         {dirty || saving ? (
           <HudButton
             size="sm"
@@ -409,8 +409,14 @@ export const ChassisStatusPage: React.FC = () => {
           </HudButton>
         ) : null}
         {isGuest ? (
-          <HudButton size="sm" onClick={() => void save()} icon={<UserPlus className="w-3.5 h-3.5" />}>
-            Save my character
+          <HudButton
+            size="sm"
+            className="max-lg:px-2 max-lg:gap-1"
+            aria-label="Save my character"
+            onClick={() => void save()}
+            icon={<UserPlus className="w-3.5 h-3.5" aria-hidden />}
+          >
+            {wide ? 'Save my character' : 'Save'}
           </HudButton>
         ) : (
           <HudButton
@@ -445,15 +451,14 @@ export const ChassisStatusPage: React.FC = () => {
             <SlotColumn ids={LEFT_SLOTS} className="hidden lg:flex" {...slotProps} />
             <div className="relative">
               {/* The stage stays mounted across edits, so the character can react instead of reloading. */}
-              <div>
-                <AvatarCreatorPreview
-                  config={preview}
-                  portraitBeside
-                  focus={tab === 'equipment' ? focus : null}
-                  onResetFocus={() => setFocus(null)}
-                  className="max-w-[min(212px,28svh)] lg:max-w-[560px] mx-auto"
-                />
-              </div>
+              <AvatarCreatorPreview
+                config={preview}
+                portraitBeside
+                expandable
+                focus={tab === 'equipment' ? focus : null}
+                onResetFocus={() => setFocus(null)}
+                className="mx-auto max-lg:flex max-lg:min-h-[204px] max-lg:items-center max-w-[min(31svh,calc(100%_-_144px),296px)] max-[379px]:max-w-[min(31svh,calc(100%_-_128px))] lg:max-w-[560px]"
+              />
               {saveActions}
               <HudButton
                 type="button"

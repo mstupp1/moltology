@@ -94,6 +94,8 @@ export interface StillJob {
   out: string
   /** Cast shadows on the floor (default true). Cutouts turn them off and keep the soft blob. */
   shadows?: boolean
+  /** Use delivery-quality geometry, ambient occlusion and sampling for a still. */
+  master?: boolean
 }
 
 /**
@@ -114,7 +116,7 @@ export async function renderStills(jobs: StillJob[], onDone?: (job: StillJob, se
       page.on('pageerror', (e) => errors.push(e.message))
       await page.setContent('<!doctype html><html><body style="margin:0;background:transparent"></body></html>')
       await page.addScriptTag({ content: bundle })
-      await page.evaluate(([t, shadows]) => window.__anim.setup(t, { shadows }), [timeline, job.shadows ?? true] as const)
+      await page.evaluate(([t, opts]) => window.__anim.setup(t, opts), [timeline, { shadows: job.shadows ?? true, master: job.master }] as const)
       const url = await page.evaluate((index) => window.__anim.frame(index), timeline.frames - 1)
       if (errors.length) throw new Error(`3D stage failed: ${errors.join('; ')}`)
       fs.mkdirSync(path.dirname(job.out), { recursive: true })

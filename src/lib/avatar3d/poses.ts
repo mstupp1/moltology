@@ -69,6 +69,9 @@ const WAVE: ArmPose = { arm: [0.9, 0.4, 0.12], forearm: [0.18, 1, 0.12], claw: [
 const HIP: ArmPose = { arm: [0.95, -0.25, -0.15], forearm: [-0.2, -0.9, 0.35], claw: [-0.35, -0.9, 0.25], pinch: 0.05 }
 // Claw up beside the head, tip tilted in to tap the temple.
 const CHIN: ArmPose = { arm: [0.9, -0.25, 0.3], forearm: [-0.1, 1, 0.3], claw: [-0.5, 0.85, 0.05], clawFacing: [0.2, 0, -1], pinch: 0.12 }
+// Holding an object takes extra room by the temple and across the face.
+const CONSIDER: ArmPose = { ...CHIN, forearm: [0.25, 1, 0.3], claw: [-0.12, 0.87, 0.23] }
+const RAISE: ArmPose = { ...FLEX, claw: [-0.22, 0.9, 0.31] }
 // Held across the belly, carrying the other elbow.
 const ACROSS: ArmPose = { arm: [0.6, -0.7, 0.4], forearm: [-0.9, -0.15, 0.4], claw: [-1, 0.05, 0.2], pinch: 0.05 }
 const POINT: ArmPose = { arm: [0.55, -0.1, 0.85], forearm: [0.4, 0.1, 0.9], claw: [0.3, 0.12, 0.95], clawFacing: [-1, 0.2, 0.2], pinch: 0.05 }
@@ -129,7 +132,7 @@ function clearBrim(rig: Rig, turns: Map<string, Quaternion>, tag: string, side: 
 }
 
 /** Target local rotation for every bone the pose moves. */
-export function poseTargets(rig: Rig, pose: PoseSpec): Map<string, Quaternion> {
+export function poseTargets(rig: Rig, pose: PoseSpec, grips: readonly { bone: string }[] = []): Map<string, Quaternion> {
   const out = new Map<string, Quaternion>()
   for (const [name, r] of rig.rest) if (name !== 'root') out.set(name, r.quaternion.clone())
   const world = new Map<string, Quaternion>()
@@ -139,7 +142,12 @@ export function poseTargets(rig: Rig, pose: PoseSpec): Map<string, Quaternion> {
     out.set(bone, worldOf(parent).clone().invert().multiply(q))
   }
   for (const [side, s, tag] of [['left', 1, 'L'], ['right', -1, 'R']] as const) {
-    const arm = pose[side]
+    let arm = pose[side]
+    if (grips.some((g) => g.bone === `claw${tag}`)) {
+      if (arm === ACROSS) arm = HIP
+      if (arm === CHIN) arm = CONSIDER
+      if (arm === FLEX) arm = RAISE
+    }
     const thumb = out.get(`thumb${tag}`)
     if (!arm) continue
     const dir = (d: Dir) => new Vector3(d[0] * s, d[1], d[2])

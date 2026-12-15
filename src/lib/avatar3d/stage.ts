@@ -25,6 +25,7 @@ import {
 } from 'three'
 import type { Material, MeshStandardMaterial, Object3D, Texture } from 'three'
 import type { AvatarPose } from '../avatar/traits'
+import { frameShot, homeFraming, STAGE_FOV, TILT_MAX, TILT_MIN, ZOOM_MAX } from './camera'
 import { buildCharacter, type Character3D } from './character'
 import { bakedLightTexture, KEY_WITH_PANELS, type SceneLightHint, type StageLighting } from './stage-light'
 import type { BakeOptions } from './bake'
@@ -34,6 +35,8 @@ import { REACTION_SECONDS, type Reaction } from './motion'
 import { createSpinFx, type SpinFx } from './spin-fx'
 import { createSpinTracker, NORMAL_DECAY, SPIN_JOY_DECAY, spinJoyVelocity } from './spin-physics'
 import { playSpinWhoosh, unlockSpinSound } from './spin-sound'
+
+export { homeFraming } from './camera'
 
 export interface StageOptions {
   /** Hold still: no breathing, blinking or drift. */
@@ -53,8 +56,8 @@ export interface StageOptions {
   shadows?: boolean
   /**
    * `studio` (default) is even, soft light for stills. `cinematic` is for the live full-body view:
-   * a darker fill, a cyan rim on one edge and a pink kicker on the other (the glass portrait's
-   * colours), and a faint glowing ring on the floor. `scene` matches scripted backdrop scenes.
+   * cool rim light, a warm edge and a soft pool of light around the feet.
+   * `scene` matches scripted backdrop scenes.
    * All but the key light are baked (stage-light.ts).
    */
   lighting?: StageLighting
@@ -153,18 +156,17 @@ export interface Stage {
   dispose: () => void
 }
 
-/** A faint cyan ring for the character to stand in, brightest at its edge. */
-function floorRingTexture(): CanvasTexture {
+/** A feathered pool of studio light beneath the character's shadow. */
+function floorLightTexture(): CanvasTexture {
   const size = 256
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = size
   const ctx = canvas.getContext('2d')!
   const g = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2)
-  g.addColorStop(0, 'rgba(0,195,255,0.14)')
-  g.addColorStop(0.6, 'rgba(0,195,255,0.05)')
-  g.addColorStop(0.82, 'rgba(120,235,255,0.32)')
-  g.addColorStop(0.88, 'rgba(0,195,255,0.08)')
-  g.addColorStop(1, 'rgba(0,195,255,0)')
+  g.addColorStop(0, 'rgba(182,214,231,0.29)')
+  g.addColorStop(0.45, 'rgba(157,204,221,0.19)')
+  g.addColorStop(0.72, 'rgba(111,176,201,0.075)')
+  g.addColorStop(1, 'rgba(111,176,201,0)')
   ctx.fillStyle = g
   ctx.fillRect(0, 0, size, size)
   return new CanvasTexture(canvas)
@@ -222,21 +224,6 @@ export function framePortrait(camera: PerspectiveCamera, { y, size }: Character3
   camera.updateProjectionMatrix()
 }
 
-/** Shared home camera math so the stage and automated grounding checks stay in lockstep. */
-export function homeFraming(characterHeight: number, aspect: number, fovDeg = 26) {
-  const tall = characterHeight + 0.62
-  const wide = 2.3
-  const vfov = (fovDeg * Math.PI) / 180
-  const distTall = tall / 2 / Math.tan(vfov / 2)
-  const distWide = wide / 2 / (Math.tan(vfov / 2) * Math.max(aspect, 1e-4))
-  const dist = Math.max(distTall, distWide) * 1.06
-  const centre = tall / 2 - 0.06
-  return { dist, centre, positionY: centre + 0.18, lookY: centre }
-}
-
-const ZOOM_MAX = 2.4
-const TILT_MIN = -0.12
-const TILT_MAX = 0.6
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x))
 
 /**
@@ -257,7 +244,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   let resolutionLimit = pixelRatio
   renderer.outputColorSpace = SRGBColorSpace
   renderer.toneMapping = NeutralToneMapping
-  renderer.toneMappingExposure = 1.05
+  renderer.toneMappingExposure = 1
   // A live character on a phone goes without the cast shadow: the baked creases and the soft
   // blob under its feet carry the depth, and the shadow map was the heaviest part of a frame.
   const shadowsEnabled = options.shadows ?? !(low && !options.manual)
@@ -279,14 +266,14 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   scene.environment = env.texture
   if (sceneMode) renderer.toneMappingExposure = options.sceneLight?.exposure ?? 0.96
 
-  const camera = new PerspectiveCamera(26, 1, 0.1, 50)
+  const camera = new PerspectiveCamera(STAGE_FOV, 1, 0.1, 50)
 
   const key = new DirectionalLight(
     sceneMode ? (options.sceneLight?.key ?? 0xfff5ea) : 0xfff4e8,
     (sceneMode ? 3.15 : cinematic ? 3 : 3.2) * KEY_WITH_PANELS,
   )
-  if (sceneMode) key.position.set(3.5, 4.6, 3.8)
-  else key.position.set(2.2, 3.4, 4.4)
+  if (sceneMode) key.position.set(3.1, 5.35, 3.7)
+  else key.position.set(3.7, 4.4, 3.8)
   key.castShadow = true
   const shadowSize = low ? 512 : options.manual ? 2048 : 1024
   key.shadow.mapSize.set(shadowSize, shadowSize)
@@ -296,12 +283,14 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   key.shadow.camera.far = 12
   key.shadow.bias = -0.0004
   key.shadow.normalBias = 0.012
-  key.shadow.radius = sceneMode ? 9 : 4.5
+  key.shadow.radius = sceneMode ? 13 : 4.5
   key.shadow.blurSamples = low ? 8 : sceneMode ? 24 : 16
   key.target.position.set(0, 1, 0)
   scene.add(key, key.target)
 
-  const groundMaterial = new ShadowMaterial({ opacity: 0.44 })
+  // One soft cast shadow over the whole set. The separate contact
+  // shadows under the feet stay tight even when the key is diffuse.
+  const groundMaterial = new ShadowMaterial(sceneMode ? { color: 0x1a1429, opacity: 0.25 } : { opacity: 0.44 })
   groundMaterial.depthWrite = false
   const ground = new Mesh(new PlaneGeometry(8, 8), groundMaterial)
   ground.rotation.x = -Math.PI / 2
@@ -309,7 +298,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   ground.renderOrder = -1
   ground.receiveShadow = true
   const blobTexture = contactShadowTexture()
-  const blobBaseOpacity = shadowsEnabled ? 0.42 : 0.7
+  const blobBaseOpacity = shadowsEnabled ? 0.42 : 0.62
   const blob = new Mesh(
     new PlaneGeometry(1.9, 1.3),
     new MeshBasicMaterial({ map: blobTexture, transparent: true, depthWrite: false, opacity: blobBaseOpacity }),
@@ -343,7 +332,8 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     }
     bodyBlob.visible = true
     char.root.updateMatrixWorld(true)
-    const leg = char.rig.wear?.leg ?? { ankle: 0.12, footLength: 0.35 }
+    const leg = char.rig.wear!.leg
+    const scale = char.root.scale.x
     const tags = ['footL', 'footR'] as const
     let minLift = Infinity
     for (let i = 0; i < 2; i++) {
@@ -356,28 +346,32 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       solePos.set(0, -leg.ankle, leg.footLength * 0.14).applyMatrix4(bone.matrixWorld)
       const lift = Math.max(0, solePos.y)
       if (lift < minLift) minLift = lift
-      if (shadowsEnabled) {
+      // A contact patch needs no shadow map. Keep it on live phones
+      // and scale it to the foot, even on the shortest and tallest builds.
+      if (shadowsEnabled || (!options.manual && options.shadows !== false)) {
         mesh.visible = lift < 1.2
         mesh.position.set(solePos.x, 0.0025, solePos.z)
-        mesh.scale.setScalar(1 + lift * 1.5)
+        const spread = scale * (1 + lift * 1.5)
+        mesh.scale.set(spread * leg.footWidth / 0.38, spread * leg.footLength / 0.34, 1)
         ;(mesh.material as MeshBasicMaterial).opacity = 0.74 / (1 + lift * 4.5)
       } else {
         mesh.visible = false
       }
     }
     const airLift = Number.isFinite(minLift) ? minLift : 0
-    bodyBlob.scale.setScalar(1 / (1 + airLift * 0.55))
+    bodyBlob.scale.setScalar(scale / (1 + airLift * 0.55))
     ;(bodyBlob.material as MeshBasicMaterial).opacity = blobBaseOpacity / (1 + airLift * 1.4)
   }
   scene.add(ground, blob)
-  const ringTexture = cinematic ? floorRingTexture() : null
-  const ring = ringTexture
-    ? new Mesh(new PlaneGeometry(2.3, 2.3), new MeshBasicMaterial({ map: ringTexture, transparent: true, depthWrite: false, blending: AdditiveBlending }))
+  const poolTexture = cinematic ? floorLightTexture() : null
+  const pool = poolTexture
+    ? new Mesh(new PlaneGeometry(2.8, 2.15), new MeshBasicMaterial({ map: poolTexture, transparent: true, depthWrite: false }))
     : null
-  if (ring) {
-    ring.rotation.x = -Math.PI / 2
-    ring.position.y = 0.001
-    scene.add(ring)
+  if (pool) {
+    pool.rotation.x = -Math.PI / 2
+    pool.renderOrder = -2
+    pool.position.y = 0.001
+    scene.add(pool)
   }
 
   // Shells with the glow finish light the water around them.
@@ -436,7 +430,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   // programs both share stay alive in between instead of being thrown away and recompiled.
   let retired: Character3D | null = null
   // Where the camera sits to take in the whole figure, and where it is now on its way there.
-  const home = { position: new Vector3(0, 1.2, 6), look: new Vector3(0, 1, 0) }
+  let home = homeFraming(1.8, camera.aspect)
   const eye = new Vector3()
   const aim = new Vector3()
   let started = false
@@ -457,29 +451,18 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   /** Where the camera wants to be this frame: home, or close on the focused slot as it turns. */
   const target = () => {
     const close = focused && character ? character.focusOf(focused) : null
-    let dist: number
-    let rise: number
     if (!close) {
-      // Zooming in closes on the head and shoulders rather than the middle of the body.
-      const near = clamp((zoom - 1) / (ZOOM_MAX - 1), 0, 1)
-      wantLook.copy(home.look)
-      // Close shots aim at the head of whoever the shot is on (a cast member may be shorter or seated).
       const on = subject > 0 ? (extras[subject - 1]?.character ?? character) : character
       const seatY = (on?.root.userData.seatY as number | undefined) ?? 0
-      wantLook.y += ((on?.height ?? 1.8) * 0.8 + seatY - home.look.y) * near
-      dist = (home.position.z - home.look.z) / zoom
-      rise = (home.position.y - home.look.y) / zoom
-    } else {
-      const at = closeAt.copy(close.at).applyAxisAngle(UP, yaw)
-      const vfov = (camera.fov * Math.PI) / 180
-      const size = close.size * focusZoom
-      dist = ((size / 2 / Math.tan(vfov / 2) / Math.min(camera.aspect, 1)) * 1.08) / zoom
-      rise = size * 0.12
-      wantLook.copy(at)
+      frameShot(home, (on?.height ?? 1.8) * 0.8 + seatY, zoom, tilt, pan, lift, wantPosition, wantLook)
+      return
     }
-    wantLook.x += pan
-    wantLook.y += lift
-    wantPosition.set(wantLook.x, wantLook.y + rise + dist * Math.sin(tilt), wantLook.z + dist * Math.cos(tilt))
+    const at = closeAt.copy(close.at).applyAxisAngle(UP, yaw)
+    const vfov = (camera.fov * Math.PI) / 180
+    const size = close.size * focusZoom
+    const dist = ((size / 2 / Math.tan(vfov / 2) / Math.min(camera.aspect, 1)) * 1.08) / zoom
+    wantLook.set(at.x + pan, at.y + lift, at.z)
+    wantPosition.set(wantLook.x, wantLook.y + size * 0.12 + dist * Math.sin(tilt), wantLook.z + dist * Math.cos(tilt))
   }
   let yaw = options.yaw ?? 0
   let zoom = 1
@@ -527,12 +510,12 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       framePortrait(camera, character?.portrait ?? { y: 1.5, size: 1.2 })
       return
     }
-    // Fit the whole figure, antennae and claws included, whatever the canvas shape.
-    const framed = homeFraming(character?.height ?? 1.8, camera.aspect, camera.fov)
-    home.position.set(0, framed.positionY, framed.dist)
-    home.look.set(0, framed.lookY, 0)
+    // In the tall phone viewer the nearest gauntlet can project past the
+    // edge of the frame. Allow a little extra width for the turntable.
+    const aspect = options.interactive && camera.aspect < 1 ? camera.aspect * 0.93 : camera.aspect
+    home = homeFraming(character?.height ?? 1.8, aspect, camera.fov)
     camera.updateProjectionMatrix()
-    if (!started) place(home.position, home.look)
+    if (!started) place(wantPosition.set(0, home.positionY, home.dist), wantLook.set(0, home.lookY, 0))
   }
 
   const resize = () => {
@@ -972,8 +955,8 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       primaryX = first.x
       primaryZ = first.z ?? 0
       yaw = first.yaw ?? 0
-      for (const m of rest) {
-        const built = buildCharacter(m.look)
+      for (const [i, m] of rest.entries()) {
+        const built = buildCharacter(m.look, i + 1)
         dither(built.root)
         scene.add(built.root)
         built.bake(renderer, options.bake ?? (low && !options.manual ? { directions: 24, size: 384 } : undefined))
@@ -1020,8 +1003,8 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
         dither(props)
         scene.add(props)
       }
-      // A set has its own floor: the studio's glowing ring would float on it.
-      if (ring) ring.visible = !props
+      // A dressed set supplies its own floor light.
+      if (pool) pool.visible = !props
       wake()
     },
     // WebP where the browser can write it (much smaller, keeps transparency); PNG elsewhere.
@@ -1047,9 +1030,9 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       footShadowTex.dispose()
       glowTexture.dispose()
       halo.material.dispose()
-      ringTexture?.dispose()
-      ring?.geometry.dispose()
-      ;(ring?.material as MeshBasicMaterial | undefined)?.dispose()
+      poolTexture?.dispose()
+      pool?.geometry.dispose()
+      ;(pool?.material as MeshBasicMaterial | undefined)?.dispose()
       ground.geometry.dispose()
       ;(ground.material as ShadowMaterial).dispose()
       blob.geometry.dispose()

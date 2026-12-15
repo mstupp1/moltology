@@ -99,7 +99,7 @@
     "hex-color": 2
   },
   "src/components/hud/GlassLens.tsx": {
-    "glow": 4
+    "glow": 2
   },
   "src/components/hud/HiddenPageGuard.tsx": {
     "hex-color": 1

@@ -2,7 +2,7 @@
  * Gear. Every item is built for a socket of radius 1 and scaled to the socket it lands on, so
  * one hat fits any head shape or species. Items carry their own materials.
  */
-import { BoxGeometry, BufferAttribute, BufferGeometry, CatmullRomCurve3, CircleGeometry, Color, ConeGeometry, CylinderGeometry, Group, IcosahedronGeometry, LatheGeometry, Mesh, MeshPhysicalMaterial, PlaneGeometry, RingGeometry, SphereGeometry, TorusGeometry, TubeGeometry, Vector2, Vector3, type Material } from 'three'
+import { BoxGeometry, BufferAttribute, BufferGeometry, CatmullRomCurve3, CircleGeometry, Color, ConeGeometry, CylinderGeometry, Group, IcosahedronGeometry, LatheGeometry, Mesh, MeshPhysicalMaterial, PlaneGeometry, RingGeometry, SphereGeometry, TorusGeometry, TubeGeometry, Vector2, Vector3, type Material, type Quaternion } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { AvatarAccessory } from '../avatar/traits'
 import type { HeadWear } from '../gear/types'
@@ -11,6 +11,8 @@ import { loftDetail } from './loft'
 import { visorEdgeMaterial, visorGlassMaterial, workedSurface } from './materials'
 
 export interface GearItem {
+  /** Props have one pivot between the fingers. Adjust it after the wrist turns. */
+  grip?: { bone: string; model: Group; update: (orientation: Quaternion) => void }
   dispose: () => void
 }
 

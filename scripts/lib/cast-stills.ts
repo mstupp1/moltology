@@ -7,6 +7,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { createCanvas, loadImage, type Image } from '@napi-rs/canvas'
 import { CAST, castMember, lookHash, type CastMember } from '../../src/lib/cast'
+import { STILL_VERSION } from '../../src/lib/avatar-still'
 import { resolveMascotAlias } from '../../src/lib/mascots'
 import { parseLobsterAvatarConfig } from '../../src/lib/lobster-avatar'
 import { lookFromConfig } from '../../src/lib/avatar3d/look'
@@ -93,7 +94,9 @@ export function stillPath(req: StillRequest): string {
   const parts = [req.shot, pose, req.mood ?? 'own', req.gaze ?? 'ahead']
   if (req.yaw !== undefined && req.shot !== 'sheet') parts.push(`y${req.yaw.toFixed(2)}`)
   if (req.scale && req.scale !== 1) parts.push(`s${req.scale}`)
-  parts.push(lookHash(req.member))
+  // Invalidate local renders with the rig, without changing published
+  // cast URLs (which are keyed by the member's look).
+  parts.push(`v${STILL_VERSION}`, lookHash(req.member))
   return path.join(CAST_STILL_DIR, req.member.key, `${parts.join('-')}.png`)
 }
 
@@ -177,7 +180,7 @@ export async function renderCastStills(requests: StillRequest[], options: { forc
   const queue = (job: StillJob, trim: boolean) => {
     if (!options.force && fs.existsSync(job.out)) return
     if (jobs.some((j) => j.out === job.out)) return
-    jobs.push(job)
+    jobs.push({ ...job, master: true })
     if (trim) trims.push(job.out)
   }
   const paths = requests.map((req) => {

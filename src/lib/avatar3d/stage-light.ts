@@ -55,9 +55,9 @@ interface Panel {
 /** The studio panels every lighting shares. */
 const PANELS: Panel[] = [
   // The key's softbox, up and to the front right: a tall window on every clear coat.
-  { from: [2.2, 3.4, 4.4], w: 0.32, h: 0.42, edge: 0.48, rgb: [2.7, 2.58, 2.43] },
+  { from: [3.7, 4.4, 3.8], w: 0.29, h: 0.51, edge: 0.36, rgb: [3.3, 3.09, 2.87] },
   // A thin strip behind on the left that draws a sharp line down the edges.
-  { from: [-3.4, 1.2, -2.2], w: 0.05, h: 0.75, edge: 0.24, rgb: [1.5, 2.04, 2.4] },
+  { from: [-3.4, 1.2, -2.2], w: 0.09, h: 0.72, edge: 0.22, rgb: [2.5, 4.04, 5.6] },
   // A low warm card at the front for a small catch along the lower curves.
   { from: [-0.8, -0.6, 4.6], w: 0.45, h: 0.06, edge: 0.32, rgb: [0.48, 0.36, 0.33] },
 ]
@@ -80,24 +80,27 @@ interface LightRecipe {
 /** The same lights stage.ts used to light live, minus the key. */
 export const LIGHT_RECIPES: Record<StageLighting, LightRecipe> = {
   studio: {
-    room: 0.28,
-    sky: 0xfff1e6,
-    ground: 0x5a3038,
-    hemi: 0.4,
+    room: 0.2,
+    sky: 0xe9f2ff,
+    ground: 0x76434c,
+    hemi: 0.33,
     lobes: [
-      { from: [-3.2, 1.6, 2.4], color: 0xa9c9ff, intensity: 0.5, sharpness: 6 },
-      { from: [-1.8, 2.6, -3.6], color: 0xc8ecff, intensity: 1.9, sharpness: 12 },
+      { from: [-3.2, 1.6, 2.4], color: 0xafcaff, intensity: 0.38, sharpness: 5 },
+      { from: [-2.5, 2.4, -3.6], color: 0x8fdcff, intensity: 3.5, sharpness: 15 },
+      { from: [2.5, 3.6, -2.4], color: 0xffc189, intensity: 1.84, sharpness: 13 },
+      { from: [0.4, -3.1, 1.2], color: 0xffb18c, intensity: 0.23, sharpness: 4 },
     ],
   },
   cinematic: {
     room: 0.2,
-    sky: 0xfff1e6,
-    ground: 0x0b2a36,
-    hemi: 0.22,
+    sky: 0xe7f3ff,
+    ground: 0x442b31,
+    hemi: 0.27,
     lobes: [
-      { from: [-3.2, 1.6, 2.4], color: 0x7fb8ff, intensity: 0.28, sharpness: 6 },
-      { from: [-3.4, 2.2, -1.6], color: 0x48dcff, intensity: 8, sharpness: 12 },
-      { from: [3.4, 1.4, -1.4], color: 0xff8fc4, intensity: 3.2, sharpness: 12 },
+      { from: [-3.2, 1.6, 2.4], color: 0xa3c6ff, intensity: 0.32, sharpness: 6 },
+      { from: [-3.1, 2.2, -2.6], color: 0x6bdcff, intensity: 5.3, sharpness: 16 },
+      { from: [3.4, 2.6, -2.4], color: 0xffb488, intensity: 2.65, sharpness: 14 },
+      { from: [0.4, -2.6, 1.2], color: 0xffc4a4, intensity: 0.22, sharpness: 4 },
     ],
   },
   scene: {

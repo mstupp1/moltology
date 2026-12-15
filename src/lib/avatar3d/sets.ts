@@ -58,11 +58,28 @@ export interface BuiltSet {
   setPlate: (key: string | null) => void
 }
 
-/**
- * The painted card: 9:16, far enough back that it covers the frame in the widest two-shot (with
- * room for the hook's raised framing) and in close shots panned to either side.
- */
+/** The base 9:16 composition, also used by the grounding check. */
 export const PLATE = { z: -5, width: 7.4, centreY: 1.65 }
+
+export interface PlateCoverage {
+  width: number
+  top: number
+  bottom: number
+}
+
+/**
+ * Keep one scale through a camera move. A portrait painting can also
+ * cover a landscape two-shot, without stretching it or moving the floor
+ * line (65% down in the original composition).
+ */
+export function plateFrame(aspect: number, coverage?: PlateCoverage) {
+  const base = PLATE.width * 16 / 9
+  const floor = PLATE.centreY - 0.15 * base
+  const height = coverage
+    ? Math.max(base, coverage.width / aspect, (coverage.top - floor) / 0.65, (floor - coverage.bottom) / 0.35)
+    : base
+  return { width: height * aspect, height, centreY: floor + 0.15 * height }
+}
 
 const SETS: Record<SetName, { floor: string; rug?: string; lamp?: [number, number, number] }> = {
   'codex-study': { floor: '#5a3f2c', rug: '#6e2f2b', lamp: [1.6, 1.4, -2.6] },
@@ -133,7 +150,7 @@ function floor(color: string, paint: ReturnType<typeof artLoader>, radius = 3.2)
   const mesh = new Mesh(new CircleGeometry(radius, 48), material)
   mesh.rotation.x = -Math.PI / 2
   mesh.position.y = 0.0005
-  mesh.receiveShadow = true
+  // The stage shadow catcher spans both the painted floor and its fading edge.
   mesh.renderOrder = -2
   return mesh
 }
@@ -172,12 +189,11 @@ function backdropMaterial() {
 }
 
 /** The painted background as a card at the back of the scene. */
-function plateCard(paint: ReturnType<typeof artLoader>, art: SetArt): { mesh: Mesh; setPlate: (key: string | null) => void } | null {
+function plateCard(paint: ReturnType<typeof artLoader>, art: SetArt, coverage?: PlateCoverage): { mesh: Mesh; setPlate: (key: string | null) => void } | null {
   const sceneEntries = Object.entries(art.scenePlates ?? {}).filter(([, url]) => Boolean(url))
   if (!art.plate && !sceneEntries.length) return null
   const material = backdropMaterial()
-  const height = PLATE.width * (16 / 9)
-  const mesh = new Mesh(new PlaneGeometry(PLATE.width, height), material)
+  const mesh = new Mesh(new PlaneGeometry(1, 1), material)
   mesh.position.set(0, PLATE.centreY, PLATE.z)
   mesh.renderOrder = -4
   mesh.visible = false
@@ -185,11 +201,13 @@ function plateCard(paint: ReturnType<typeof artLoader>, art: SetArt): { mesh: Me
   mesh.userData.extraTextures = extraTextures
   let defaultTexture: Texture | null = null
   const plateTextures = new Map<string, Texture>()
-  // A landscape painting (long-form 16:9 plates) keeps the card's height and widens to its shape.
+  // Scene plates can have different aspect ratios in the same timeline.
   const fit = (texture: Texture) => {
     const image = texture.image as { width?: number; height?: number } | undefined
-    if (image?.width && image.height && image.width > image.height) mesh.scale.x = (height * (image.width / image.height)) / PLATE.width
-    else mesh.scale.x = 1
+    const ratio = image?.width && image.height ? image.width / image.height : 9 / 16
+    const frame = plateFrame(ratio, coverage)
+    mesh.scale.set(frame.width, frame.height, 1)
+    mesh.position.y = frame.centreY
   }
   const show = (texture: Texture | null) => {
     if (!texture) {
@@ -223,11 +241,11 @@ function plateCard(paint: ReturnType<typeof artLoader>, art: SetArt): { mesh: Me
   }
 }
 
-export function buildSet(name: SetName, art: SetArt = {}): BuiltSet {
+export function buildSet(name: SetName, art: SetArt = {}, coverage?: PlateCoverage): BuiltSet {
   const spec = SETS[name]
   const root = new Group()
   const paint = artLoader(art)
-  const card = plateCard(paint, art)
+  const card = plateCard(paint, art, coverage)
   if (card) root.add(card.mesh)
   if (name === 'moltmatch-stage' && !card && !art.floor && !art.shadowOnlyFloor) {
     root.add(moltmatchTheatre())
@@ -239,7 +257,6 @@ export function buildSet(name: SetName, art: SetArt = {}): BuiltSet {
       const rug = new Mesh(new CircleGeometry(1.5, 48), rugMat)
       rug.rotation.x = -Math.PI / 2
       rug.position.y = 0.001
-      rug.receiveShadow = true
       root.add(rug)
     }
   }

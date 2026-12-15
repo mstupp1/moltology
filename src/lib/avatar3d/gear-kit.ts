@@ -12,7 +12,7 @@ import { parseVariantKey } from '../gear-variants'
 import type { GearItem } from './gear'
 import type { Loft } from './loft'
 import { placed, taperedTube } from './parts'
-import { lookQuaternion, type Rig, type Weigh, type Wearable } from './rig'
+import { lookQuaternion, type Rig, type Wearable } from './rig'
 
 /** Surfaces that are garment cloths. */
 const CLOTHS: readonly GearSurface[] = ['cloth', 'knit', 'denim', 'velvet', 'fleece', 'nylon']
@@ -27,8 +27,12 @@ const FABRIC_FINISH: Partial<Record<GearSurface, { roughness: number; sheen: num
   nylon: { roughness: 0.45, sheen: 0.3, sheenRoughness: 0.4, clearcoat: 0.35, clearcoatRoughness: 0.4 },
 }
 
-export type Tone = 'plate' | 'trim' | 'accent' | 'cloth' | 'fabric' | 'dark' | 'paint' | 'tape' | 'seam' | 'soft' | 'glass'
-/** A fixed colour for `Kit.addFixed`, as a hex string. */
+// A clothing pattern can be batched in any order. Weight by position,
+// independent of each patch's original vertex indices.
+type ClothWeight = (p: Vector3) => [string, number][]
+
+export type Tone = 'plate' | 'trim' | 'accent' | 'cloth' | 'fabric' | 'dark' | 'paint' | 'tape' | 'seam' | 'soft' | 'glass' | 'paper' | 'aluminium'
+/** A fixed colour for details independent of the item's palette, such as candle wax. */
 export type Fixed = `#${string}`
 export type Amount = (local: Vector3, rest: Vector3, normal: Vector3) => number
 
@@ -57,9 +61,10 @@ function strip(geo: BufferGeometry): BufferGeometry {
 
 /** Collects one item's parts by bone and material, then turns them into meshes. */
 export class Kit {
+  grip?: GearItem['grip']
   private readonly parts = new Map<string, { bone: string; tone: Tone | Fixed; geos: BufferGeometry[] }>()
   private readonly undo: (() => void)[] = []
-  private readonly bending: { tone: Tone; geo: BufferGeometry; weigh: Weigh }[] = []
+  private readonly bending: { tone: Tone; geos: BufferGeometry[]; weigh: ClothWeight }[] = []
 
   constructor(
     readonly rig: Rig,
@@ -67,36 +72,28 @@ export class Kit {
   ) {}
 
   /** Geometry in the bone's local space. */
-  add(bone: string, tone: Tone, geo: BufferGeometry): void {
+  add(bone: string, tone: Tone | Fixed, geo: BufferGeometry): void {
     const id = `${bone}|${tone}`
     const entry = this.parts.get(id) ?? { bone, tone, geos: [] }
     entry.geos.push(strip(geo))
     this.parts.set(id, entry)
   }
 
-  /**
-   * Geometry in a fixed colour, outside the piece's palette: matte painted card or wax. Only for
-   * details whose colour is the point whatever the palette (a kinara's red, black and green
-   * candles, the black bands in kente).
-   */
-  addFixed(bone: string, colour: Fixed, geo: BufferGeometry): void {
-    const id = `${bone}|${colour}`
-    const entry = this.parts.get(id) ?? { bone, tone: colour, geos: [] }
-    entry.geos.push(strip(geo))
-    this.parts.set(id, entry)
-  }
-
-  /** `addFixed` in character space. */
+  /** A fixed colour in character space. */
   addFixedWorld(bone: string, colour: Fixed, geo: BufferGeometry): void {
-    this.addFixed(bone, colour, this.rig.localize(bone, geo))
+    this.add(bone, colour, this.rig.localize(bone, geo))
   }
 
   /**
    * Geometry in character space that bends with several bones, such as a coat skirt that swings
    * with the legs. `weigh` gives each point's bones and weights (they need not sum to 1).
    */
-  addBending(tone: Tone, geo: BufferGeometry, weigh: Weigh): void {
-    this.bending.push({ tone, geo, weigh })
+  addBending(tone: Tone, geo: BufferGeometry, weigh: ClothWeight): void {
+    // Parts cut from one garment share a weighting function. Batch them
+    // by finish, just as we do rigid details on the same bone.
+    const batch = this.bending.find((b) => b.tone === tone && b.weigh === weigh)
+    if (batch) batch.geos.push(strip(geo))
+    else this.bending.push({ tone, geos: [strip(geo)], weigh })
   }
 
   /** Geometry in character space. */
@@ -305,7 +302,10 @@ export class Kit {
       tape: () => new MeshPhysicalMaterial({ color: new Color(v.material), roughness: 0.72, sheen: 0.5, sheenRoughness: 0.5, sheenColor: new Color('#ffffff') }),
       // A matte line in the trim colour: the edges of wound strips.
       seam: () => new MeshPhysicalMaterial({ color: new Color(v.trim), roughness: 0.8 }),
-      // Matte cloth or card in the accent colour, with no glow: shirts, pocket squares, pages.
+      // Smooth uncoated paper. A woven normal map overwhelms small printed details.
+      paper: () => new MeshPhysicalMaterial({ color: new Color(v.accent), roughness: 0.82, specularIntensity: 0.32 }),
+      aluminium: () => new MeshPhysicalMaterial({ color: 0xd4dce3, roughness: 0.3, metalness: 0.82 }),
+      // Matte cloth in the accent colour for shirts and pocket squares.
       soft: () => workedSurface(new MeshPhysicalMaterial({ color: new Color(v.accent), roughness: 0.85, sheen: 0.4, sheenRoughness: 0.7, sheenColor: new Color('#ffffff') }), 'cloth'),
       // Tinted glass in the accent colour, lit faintly from inside.
       glass: () => new MeshPhysicalMaterial({ color: new Color(v.accent), emissive: new Color(v.accent), emissiveIntensity: 0.35, roughness: 0.08, clearcoat: 1, transparent: true, opacity: 0.42, side: 2, depthWrite: false }),
@@ -330,19 +330,22 @@ export class Kit {
       mesh.name = `gear:${v.key}:${bone}:${t}`
       mesh.castShadow = t !== 'glass'
       mesh.receiveShadow = t !== 'accent' && t !== 'glass'
-      this.rig.bone(bone).add(mesh)
+      const parent = this.grip?.model ?? this.rig.bone(bone)
+      parent.add(mesh)
       meshes.push(mesh)
     }
     // Bending parts: one skinned mesh each, bound to the rig's bones at their rest pose, so they
     // follow the body whatever pose it is in when the piece is put on.
     const p = new Vector3()
-    for (const { tone: t, geo, weigh } of this.bending) {
+    for (const { tone: t, geos, weigh } of this.bending) {
+      const geo = geos.length === 1 ? geos[0] : mergeGeometries(geos, false)
+      if (!geo) continue
       const names: string[] = []
       const pos = geo.getAttribute('position')
       const index = new Uint16Array(pos.count * 4)
       const weight = new Float32Array(pos.count * 4)
       for (let i = 0; i < pos.count; i++) {
-        const pairs = weigh(p.fromBufferAttribute(pos, i), i).filter(([, w]) => w > 1e-4)
+        const pairs = weigh(p.fromBufferAttribute(pos, i)).filter(([, w]) => w > 1e-4)
         if (pairs.length > 4) pairs.sort((a, b) => b[1] - a[1]).length = 4
         const sum = pairs.reduce((total, [, w]) => total + w, 0) || 1
         pairs.forEach(([name, w], k) => {
@@ -368,7 +371,9 @@ export class Kit {
       meshes.push(mesh)
     }
     return {
+      grip: this.grip,
       dispose: () => {
+        this.grip?.model.removeFromParent()
         for (const mesh of meshes) {
           mesh.removeFromParent()
           mesh.geometry.dispose()
