@@ -119,6 +119,39 @@ describe('Zernio hosted publishing media', () => {
     expect(payload.platforms.map((p: { platform: string }) => p.platform)).toEqual(['instagram', 'youtube'])
   })
 
+  it('stages a shared local cover image once for both YouTube thumbnail and Instagram Reel cover', async () => {
+    const thumbPath = path.join(tempDir, 'frame-zero.jpg')
+    fs.writeFileSync(thumbPath, new Uint8Array([9, 8, 7]))
+    const hostedVideo = 'https://media.zernio.com/temp/reel.mp4'
+    const hostedThumb = 'https://media.zernio.com/temp/thumb.jpg'
+    const spy = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(startUpload(hostedVideo, 'up-vid'))
+      .mockResolvedValueOnce(new Response(null))
+      .mockResolvedValueOnce(completeUpload(hostedVideo, 'up-vid'))
+      .mockResolvedValueOnce(startUpload(hostedThumb, 'up-img'))
+      .mockResolvedValueOnce(new Response(null))
+      .mockResolvedValueOnce(completeUpload(hostedThumb, 'up-img'))
+      .mockResolvedValueOnce(json({ id: 'reel-with-thumb', status: 'scheduled' }))
+
+    const result = await queueDualReelAndShort({
+      videoPath: path.join(tempDir, 'reel.mp4'),
+      thumbnailPath: thumbPath,
+      instagramThumbnailPath: thumbPath,
+      instagramCaption: 'Caption',
+      youtubeTitle: 'Title',
+      youtubeDescription: 'Description',
+      isAiGenerated: false,
+      containsSyntheticMedia: false,
+    })
+
+    expect(spy).toHaveBeenCalledTimes(7)
+    const payload = JSON.parse(spy.mock.calls[6][1]!.body as string)
+    expect(payload.mediaItems).toEqual([{ type: 'video', url: hostedVideo, thumbnail: hostedThumb }])
+    expect(payload.platforms[0].platformOptions.thumbnailUrl).toBe(hostedThumb)
+    expect(result.thumbnailUrl).toBe(hostedThumb)
+    expect(result.instagramThumbnailUrl).toBe(hostedThumb)
+  })
+
   it('does not upload, download, or read missing files in any dry-run path', async () => {
     const spy = vi.spyOn(globalThis, 'fetch')
     await queueInstagramPost({ mediaUrl: `${origin}/a.png`, mediaPath: '/missing', caption: 'Caption', dryRun: true })

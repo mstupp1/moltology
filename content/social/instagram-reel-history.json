@@ -3482,7 +3482,7 @@
       "zernioMediaUrls": [
         "https://media.zernio.com/temp/1797258741775_ab26836d555c40ea_a188d71047f62430e7f06c975eb9e28a4cec4cc027663f478606777615dcecc4.mp4"
       ],
-      "thumbnailUrl": null,
+      "thumbnailUrl": "https://media.zernio.com/media/1797294933197_3bb2996d8dc02e74_27efbdf52d5d588a3ded477fdb918e4dd74cfd9d57b78ee311fc78c8d8390e34.jpeg",
       "s3ThumbKey": null,
       "durationSeconds": 27.233333,
       "status": "queued",
@@ -3492,8 +3492,8 @@
       "zernioYouTubePostId": "6b1ffdf8915b4824769725b4",
       "zernioPostId": "6b1ffdf8915b4824769725b4",
       "zernioCommentId": null,
-      "isAiGenerated": true,
-      "containsSyntheticMedia": true,
+      "isAiGenerated": false,
+      "containsSyntheticMedia": false,
       "firstComment": "Ask the Oracle at https://moltology.org/oracle",
       "caption": "Can I go yet?\nHow do I end a forty-minute Christmas goodbye?\nEven the ceramic snowman is rooting for you.\nGive one hug and take the first step through the door.\nAsk the Oracle at moltology.org.\n#Christmas #Boundaries",
       "hashtags": [
@@ -3543,7 +3543,7 @@
       "zernioMediaUrls": [
         "https://media.zernio.com/temp/1797276089545_62df54d9130b02fe_eb80599125f240a05eca1512c13d804aec06841b03117a9f595cc885c050dde8.mp4"
       ],
-      "thumbnailUrl": null,
+      "thumbnailUrl": "https://media.zernio.com/media/1797294941637_27a8349cdd92a704_5a81ce09f5f26af3332ae04c44486758a37e3e634c67d7023be3d0fa15eb6a11.jpeg",
       "s3ThumbKey": null,
       "durationSeconds": 15.4,
       "status": "queued",

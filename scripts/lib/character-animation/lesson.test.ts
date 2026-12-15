@@ -729,10 +729,10 @@ describe('animated lessons', () => {
     expect(pureDraft.containsSyntheticMedia).toBe(false)
     expect(pureDraft.forumThread).toEqual(forumExample.forumThread)
 
-    // brollVideo and monitorVideo auto-default AI disclosures to true, while still allowing explicit overrides
+    // brollVideo and monitorVideo keep AI disclosures false by default, while allowing explicit opt-in overrides
     const brollDraft = reelDraftFrom(forumExample)
-    expect(brollDraft.isAiGenerated).toBe(true)
-    expect(brollDraft.containsSyntheticMedia).toBe(true)
+    expect(brollDraft.isAiGenerated).toBe(false)
+    expect(brollDraft.containsSyntheticMedia).toBe(false)
 
     const withMonitorVideo: Lesson = {
       ...pureForum,
@@ -741,8 +741,13 @@ describe('animated lessons', () => {
       ),
     }
     expect(lessonProblems(withMonitorVideo)).toEqual([])
-    expect(reelDraftFrom(withMonitorVideo).isAiGenerated).toBe(true)
-    expect(reelDraftFrom({ ...withMonitorVideo, isAiGenerated: false }).isAiGenerated).toBe(false)
+    expect(reelDraftFrom(withMonitorVideo).isAiGenerated).toBe(false)
+    expect(reelDraftFrom(withMonitorVideo).containsSyntheticMedia).toBe(false)
+    expect(reelDraftFrom({ ...withMonitorVideo, isAiGenerated: true }).isAiGenerated).toBe(true)
+    expect(reelDraftFrom({ ...withMonitorVideo, isAiGenerated: true }).containsSyntheticMedia).toBe(true)
+    expect(
+      reelDraftFrom({ ...withMonitorVideo, isAiGenerated: true, containsSyntheticMedia: false }).containsSyntheticMedia,
+    ).toBe(false)
 
     // Rejects invalid forumCard, disallowed paths, scene-1 monitors, and mutual exclusion collisions
     const badCardScene1 = {

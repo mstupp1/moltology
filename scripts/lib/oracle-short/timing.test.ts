@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { plan, showSchema, type Show } from './timing'
+import { buildOracleDraft, plan, showSchema, type Show } from './timing'
 import { FISH_VOICE_CATALOG, FISH_VOICE_ROTATION_LIST, resolveFishConfig } from '../tts-providers/fish-audio'
 
 const sample = showSchema.parse({
@@ -49,5 +49,31 @@ describe('Ask the Oracle', () => {
     for (const on of ['the', 'watch']) expect(() => prepare({ ...cue, on })).toThrow('unique')
     expect(() => prepare(cue, { ...cue, on: 'clock' })).toThrow('overlapping')
     expect(() => prepare({ ...cue, seconds: 4 })).toThrow('inside the answer')
+  })
+
+  it('defaults AI disclosures to false even with mp4 exhibits and supports explicit overrides', () => {
+    const reply = { question: 'Can I go yet?', answer: 'Leave on the good note.', model: 'test-oracle' }
+    const withExhibit = showSchema.parse({ ...sample, exhibits: [{ ...cue, file: 'witness.mp4', mode: 'inset' }] })
+    expect(buildOracleDraft(withExhibit, reply, 'Set the clock,', 'Set the clock, Can I go yet?', 'queue-oracle')).toMatchObject({
+      format: 'oracle-mailbag',
+      queueId: 'queue-oracle',
+      isAiGenerated: false,
+      containsSyntheticMedia: false,
+    })
+
+    const optInBoth = showSchema.parse({ ...sample, isAiGenerated: true })
+    expect(buildOracleDraft(optInBoth, reply, 'Set the clock,', 'Set the clock, Can I go yet?', 'queue-oracle')).toMatchObject({
+      isAiGenerated: true,
+      containsSyntheticMedia: true,
+    })
+
+    const igOnly = showSchema.parse({ ...sample, isAiGenerated: true, containsSyntheticMedia: false })
+    expect(buildOracleDraft(igOnly, reply, 'Set the clock,', 'Set the clock, Can I go yet?', 'queue-oracle')).toMatchObject({
+      isAiGenerated: true,
+      containsSyntheticMedia: false,
+    })
+
+    expect(() => showSchema.parse({ ...sample, isAiGenerated: 'yes' })).toThrow()
+    expect(() => showSchema.parse({ ...sample, containsSyntheticMedia: 1 })).toThrow()
   })
 })

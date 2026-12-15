@@ -54,10 +54,24 @@ export interface ZernioCreatePostPayload {
   tags?: string[]
 }
 
-interface ZernioPost {
+export interface ZernioUpdatePostPayload {
+  content?: string | null
+  title?: string
+  mediaItems?: ZernioMediaItem[]
+  platforms?: ZernioPlatformConfig[]
+  scheduledFor?: string
+  publishNow?: boolean
+  isDraft?: boolean
+  queuedFromProfile?: string
+  queueId?: string
+  tags?: string[]
+}
+
+export interface ZernioPost {
   id: string
   status: string
   scheduledFor: string | null
+  mediaItems?: ZernioMediaItem[]
   platforms: Array<{ platform: string; status: string; platformPostId: string | null; platformPostUrl: string | null }>
 }
 
@@ -67,6 +81,7 @@ interface LegacyCleanupPost {
 
 export interface ZernioPostResult extends ZernioPost {
   mediaItems: ZernioMediaItem[]
+  stagedPlatforms?: ZernioPlatformConfig[]
 }
 
 /**
@@ -218,11 +233,19 @@ async function waitForPublishedPost(postId: string): Promise<ZernioPost> {
   }
 }
 
-export async function createZernioPost(
-  payload: ZernioCreatePostPayload,
-  localMediaPaths: Record<string, string> = {}
-): Promise<ZernioPostResult> {
-  // Local paths may change across runs. Use the media bytes and MIME type to identify the post.
+async function stagePostMedia<
+  T extends { mediaItems?: ZernioMediaItem[]; platforms?: ZernioPlatformConfig[] },
+>(
+  payload: T,
+  localMediaPaths: Record<string, string>,
+  keySeedPrefix?: string,
+): Promise<{
+  idempotencyKey: string
+  bodyPayload: T
+  mediaItems: ZernioMediaItem[]
+  stagedPlatforms?: ZernioPlatformConfig[]
+}> {
+  // Local paths may change across runs. Use the media bytes and MIME type to identify the request.
   const mediaIdentity = async (url: string) => {
     const filename = localMediaPaths[url]
     return filename ? `sha256:${getMimeType(filename)}:${await hashFile(filename)}` : url
@@ -232,8 +255,34 @@ export async function createZernioPost(
     url: await mediaIdentity(item.url),
     ...(item.thumbnail ? { thumbnail: await mediaIdentity(item.thumbnail) } : {}),
   })))
-  const idempotencyKey = createHash('sha256').update(JSON.stringify({ ...payload, mediaItems: logicalMedia })).digest('hex')
-  // Stage all media before creating a post. Never fall back to an origin URL on failure.
+  const logicalPlatforms = payload.platforms
+    ? await Promise.all(payload.platforms.map(async platform => {
+      const thumbUrl = platform.platformOptions?.thumbnailUrl
+      if (typeof thumbUrl !== 'string') return platform
+      return {
+        ...platform,
+        platformOptions: {
+          ...platform.platformOptions,
+          thumbnailUrl: await mediaIdentity(thumbUrl),
+        },
+      }
+    }))
+    : undefined
+  const keyInput = keySeedPrefix
+    ? {
+        keySeedPrefix,
+        ...payload,
+        ...(payload.mediaItems ? { mediaItems: logicalMedia } : {}),
+        ...(logicalPlatforms ? { platforms: logicalPlatforms } : {}),
+      }
+    : {
+        ...payload,
+        mediaItems: logicalMedia,
+        ...(logicalPlatforms ? { platforms: logicalPlatforms } : {}),
+      }
+  const idempotencyKey = createHash('sha256').update(JSON.stringify(keyInput)).digest('hex')
+
+  // Stage all media before creating or updating a post. Never fall back to an origin URL on failure.
   const hostedUrls = new Map<string, string>()
   const stage = async (item: ZernioMediaItem) => {
     let url = hostedUrls.get(item.url)
@@ -243,6 +292,7 @@ export async function createZernioPost(
     }
     return url
   }
+
   const mediaItems: ZernioMediaItem[] = []
   for (const item of payload.mediaItems || []) {
     mediaItems.push({
@@ -251,14 +301,74 @@ export async function createZernioPost(
       ...(item.thumbnail ? { thumbnail: await stage({ type: 'image', url: item.thumbnail }) } : {}),
     })
   }
+
+  let stagedPlatforms: ZernioPlatformConfig[] | undefined
+  if (payload.platforms) {
+    stagedPlatforms = []
+    for (const platform of payload.platforms) {
+      const thumbUrl = platform.platformOptions?.thumbnailUrl
+      if (typeof thumbUrl === 'string') {
+        const hostedThumb = await stage({ type: 'image', url: thumbUrl })
+        stagedPlatforms.push({
+          ...platform,
+          platformOptions: {
+            ...platform.platformOptions,
+            thumbnailUrl: hostedThumb,
+          },
+        })
+      } else {
+        stagedPlatforms.push(platform)
+      }
+    }
+  }
+
+  const bodyPayload: T = {
+    ...payload,
+    ...(payload.mediaItems !== undefined ? { mediaItems } : {}),
+    ...(stagedPlatforms !== undefined ? { platforms: stagedPlatforms } : {}),
+  }
+
+  return { idempotencyKey, bodyPayload, mediaItems, stagedPlatforms }
+}
+
+export async function createZernioPost(
+  payload: ZernioCreatePostPayload,
+  localMediaPaths: Record<string, string> = {}
+): Promise<ZernioPostResult> {
+  const { idempotencyKey, bodyPayload, mediaItems, stagedPlatforms } = await stagePostMedia(payload, localMediaPaths)
   const { data: post, status } = await requestZernio<ZernioPost>('/posts', {
     method: 'POST',
     headers: { 'Idempotency-Key': idempotencyKey },
-    body: JSON.stringify({ ...payload, ...(payload.mediaItems ? { mediaItems } : {}) }),
+    body: JSON.stringify(bodyPayload),
   })
   if (!post.id || !post.status) throw new Error('Zernio returned a post without an ID or status.')
   const result = status === 202 || post.status === 'publishing' ? await waitForPublishedPost(post.id) : post
-  return { ...result, mediaItems }
+  return { ...result, mediaItems, ...(stagedPlatforms ? { stagedPlatforms } : {}) }
+}
+
+/** Update an unpublished (draft, scheduled, failed, partial, or cancelled) post via Zernio v2 PATCH. */
+export async function updateZernioPost(
+  postId: string,
+  payload: ZernioUpdatePostPayload,
+  localMediaPaths: Record<string, string> = {}
+): Promise<ZernioPostResult> {
+  const id = encodeURIComponent(postId)
+  const { bodyPayload, mediaItems, stagedPlatforms } = await stagePostMedia(
+    payload,
+    localMediaPaths,
+    `update:${postId}`,
+  )
+  const { data: post, status } = await requestZernio<ZernioPost>(`/posts/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify(bodyPayload),
+  })
+  if (!post.id || !post.status) throw new Error('Zernio returned an updated post without an ID or status.')
+  const result = status === 202 || post.status === 'publishing' ? await waitForPublishedPost(post.id) : post
+  return {
+    ...result,
+    mediaItems: payload.mediaItems !== undefined ? mediaItems : (result.mediaItems ?? []),
+    ...(stagedPlatforms ? { stagedPlatforms } : {}),
+  }
 }
 
 /** Upload local production media to Zernio; URL-only inputs are copied once. */
@@ -549,6 +659,11 @@ export async function queueInstagramCarousel(
 export interface QueueDualReelAndShortOptions {
   videoUrl?: string
   videoPath?: string
+  thumbnailUrl?: string
+  thumbnailPath?: string
+  instagramThumbnailUrl?: string
+  instagramThumbnailPath?: string
+  instagramThumbOffset?: number
   instagramCaption: string
   youtubeTitle: string
   youtubeDescription: string
@@ -583,6 +698,8 @@ export interface QueueDualReelAndShortResult {
   status: string
   dryRun: boolean
   mediaUrls?: string[]
+  thumbnailUrl?: string
+  instagramThumbnailUrl?: string
 }
 
 /**
@@ -593,6 +710,12 @@ export async function queueDualReelAndShort(
 ): Promise<QueueDualReelAndShortResult> {
   const videoUrl = options.videoUrl || 'https://local.social.invalid/video'
   if (!options.videoUrl && !options.videoPath) throw new Error('Reel requires a media file or URL.')
+  if (
+    options.instagramThumbOffset !== undefined &&
+    (!Number.isInteger(options.instagramThumbOffset) || options.instagramThumbOffset < 0)
+  ) {
+    throw new Error('Instagram thumbOffset must be a non-negative integer (milliseconds).')
+  }
   const queueId = options.queueId || QUEUE_IDS.REELS_AND_SHORTS
   const profileId = options.profileId || DEFAULT_PROFILE_ID
   const igAccountId = options.instagramAccountId || DEFAULT_INSTAGRAM_ACCOUNT_ID
@@ -600,6 +723,8 @@ export async function queueDualReelAndShort(
   const platformTarget = options.platform || 'all'
   const instagramAiLabel = options.isAiGenerated ?? true
   const youtubeSyntheticMedia = options.containsSyntheticMedia ?? options.isAiGenerated ?? true
+  const includeInstagram = platformTarget === 'all' || platformTarget === 'instagram'
+  const includeYouTube = platformTarget === 'all' || platformTarget === 'youtube'
 
   console.log(`\n📡 [Zernio API] Staging Unified Reel/Short (${platformTarget}) to Queue (${queueId})...`)
 
@@ -608,21 +733,29 @@ export async function queueDualReelAndShort(
     console.log(`      • Queue ID: ${queueId}`)
     console.log(`      • Platform Target: ${platformTarget}`)
     console.log(`      • Video URL: ${options.videoUrl}`)
-    if (platformTarget === 'all' || platformTarget === 'instagram') {
+    if (includeInstagram) {
       console.log(`      • Instagram Account: ${igAccountId}`)
       console.log(`      • Instagram AI label: ${instagramAiLabel}`)
+      if (options.instagramThumbnailPath || options.instagramThumbnailUrl) {
+        console.log(`      • Instagram Cover: ${options.instagramThumbnailPath || options.instagramThumbnailUrl}`)
+      } else if (options.instagramThumbOffset !== undefined) {
+        console.log(`      • Instagram Cover Offset: ${options.instagramThumbOffset}ms`)
+      }
     }
-    if (platformTarget === 'all' || platformTarget === 'youtube') {
+    if (includeYouTube) {
       console.log(`      • YouTube Account: ${ytAccountId}`)
       console.log(`      • YouTube Title: ${options.youtubeTitle}`)
       console.log(`      • YouTube synthetic media: ${youtubeSyntheticMedia}`)
+      if (options.thumbnailPath || options.thumbnailUrl) {
+        console.log(`      • YouTube Thumbnail: ${options.thumbnailPath || options.thumbnailUrl}`)
+      }
     }
     console.log(`      • First comment: ${options.firstComment ? 'Yes' : 'No'}`)
     const dryRunId = `dry-run-reel-short-${Date.now()}`
     return {
       postId: dryRunId,
-      instagramPostId: (platformTarget === 'all' || platformTarget === 'instagram') ? dryRunId : undefined,
-      youtubePostId: (platformTarget === 'all' || platformTarget === 'youtube') ? dryRunId : undefined,
+      instagramPostId: includeInstagram ? dryRunId : undefined,
+      youtubePostId: includeYouTube ? dryRunId : undefined,
       scheduledFor: '2026-09-05T22:30:00.000Z',
       queueId,
       commentId: null,
@@ -634,10 +767,33 @@ export async function queueDualReelAndShort(
 
   if (options.scheduledFor) assertFixedTimeWindow(options.scheduledFor)
   else if (options.validateMediaWindow) await assertUploadWindow(queueId, profileId, !!options.publishNow)
+
+  const localMediaPaths: Record<string, string> = {}
+  if (options.videoPath) localMediaPaths[videoUrl] = options.videoPath
+
+  let ytThumbUrl: string | undefined
+  if (includeYouTube && (options.thumbnailPath || options.thumbnailUrl)) {
+    ytThumbUrl = options.thumbnailUrl || `https://local.social.invalid/thumbnail${path.extname(options.thumbnailPath!).toLowerCase() || '.jpg'}`
+    if (options.thumbnailPath) localMediaPaths[ytThumbUrl] = options.thumbnailPath
+  }
+
+  let igThumbUrl: string | undefined
+  if (includeInstagram && (options.instagramThumbnailPath || options.instagramThumbnailUrl)) {
+    const sharesYtLocalFile =
+      Boolean(ytThumbUrl && options.thumbnailPath && options.instagramThumbnailPath && !options.instagramThumbnailUrl) &&
+      path.resolve(options.instagramThumbnailPath!) === path.resolve(options.thumbnailPath!)
+    if (sharesYtLocalFile) {
+      igThumbUrl = ytThumbUrl
+    } else {
+      igThumbUrl = options.instagramThumbnailUrl || `https://local.social.invalid/instagram-thumbnail${path.extname(options.instagramThumbnailPath!).toLowerCase() || '.jpg'}`
+      if (options.instagramThumbnailPath) localMediaPaths[igThumbUrl] = options.instagramThumbnailPath
+    }
+  }
+
   // Build target platform configs
   const platforms: ZernioPlatformConfig[] = []
 
-  if (platformTarget === 'all' || platformTarget === 'instagram') {
+  if (includeInstagram) {
     platforms.push({
       platform: 'instagram',
       accountId: igAccountId,
@@ -645,12 +801,17 @@ export async function queueDualReelAndShort(
       platformOptions: {
         shareToFeed: true,
         isAiGenerated: instagramAiLabel,
+        ...(igThumbUrl
+          ? { thumbnailUrl: igThumbUrl }
+          : options.instagramThumbOffset !== undefined
+            ? { thumbOffset: options.instagramThumbOffset }
+            : {}),
         ...(options.firstComment ? { firstComment: options.firstComment } : {}),
       },
     })
   }
 
-  if (platformTarget === 'all' || platformTarget === 'youtube') {
+  if (includeYouTube) {
     platforms.push({
       platform: 'youtube',
       accountId: ytAccountId,
@@ -677,26 +838,29 @@ export async function queueDualReelAndShort(
         ? { scheduledFor: new Date(options.scheduledFor).toISOString() }
         : { queuedFromProfile: profileId, queueId }),
     content: options.instagramCaption,
-    mediaItems: [{ type: 'video', url: videoUrl }],
+    mediaItems: [{ type: 'video', url: videoUrl, ...(ytThumbUrl ? { thumbnail: ytThumbUrl } : {}) }],
     platforms,
     publishNow: options.publishNow || false,
   }
 
-  const post = await createZernioPost(postPayload, options.videoPath ? { [videoUrl]: options.videoPath } : {})
+  const post = await createZernioPost(postPayload, localMediaPaths)
   console.log(`   Reel / Short ${post.id} (${post.status})`)
   if (post.scheduledFor) {
     console.log(`   ⏰ Scheduled For: ${post.scheduledFor}`)
   }
 
+  const stagedInstagramThumb = post.stagedPlatforms?.find(p => p.platform === 'instagram')?.platformOptions?.thumbnailUrl
   return {
     postId: post.id,
-    instagramPostId: (platformTarget === 'all' || platformTarget === 'instagram') ? post.id : undefined,
-    youtubePostId: (platformTarget === 'all' || platformTarget === 'youtube') ? post.id : undefined,
+    instagramPostId: includeInstagram ? post.id : undefined,
+    youtubePostId: includeYouTube ? post.id : undefined,
     scheduledFor: post.scheduledFor ?? undefined,
     queueId,
     commentId: null,
     status: post.status,
     dryRun: false,
     mediaUrls: post.mediaItems.map((item: ZernioMediaItem) => item.url),
+    ...(post.mediaItems[0]?.thumbnail ? { thumbnailUrl: post.mediaItems[0].thumbnail } : {}),
+    ...(typeof stagedInstagramThumb === 'string' ? { instagramThumbnailUrl: stagedInstagramThumb } : {}),
   }
 }

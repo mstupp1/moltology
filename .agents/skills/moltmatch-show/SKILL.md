@@ -78,4 +78,4 @@ Available built-in cues for `scene.sfx`: `game-show-sting`, `applause-short`, `a
      --custom-video tmp/anim-<id>/final.mp4 --mascot none --cta-goal moltmatch \
      --scheduled-for <NEXT_WEDNESDAY_18:30_EST_ISO> --dry-run
    ```
-   Once a dedicated `MoltMatch` Zernio queue is configured, pass `--queue-id <moltmatchQueueId>` instead of `--scheduled-for`. Confirm `firstComment` links directly to `https://moltology.org/moltmatch` and verify platform schedule via `GET /posts/<postId>`.
+   Once a dedicated `MoltMatch` Zernio queue is configured, pass `--queue-id <moltmatchQueueId>` instead of `--scheduled-for`. Confirm `firstComment` links directly to `https://moltology.org/moltmatch` and verify platform schedule plus `isAiGenerated: false` (Instagram) and `containsSyntheticMedia: false` (YouTube) via `GET /posts/<postId>?include=platformOptions`.

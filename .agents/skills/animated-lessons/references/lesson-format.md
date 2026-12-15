@@ -25,7 +25,7 @@ A lesson is one JSON file. `npm run anim:create` checks it before rendering and 
 | `floor` | Optional square floor tile, relative to the lesson file; replaces the set's floor so the ground matches a custom backdrop (snow under a winter plate) |
 | `scenes` | Six to ten scenes (`6–12` for multi-cast `short`, `4–10` for `sketch`, `5–12` for `reaction`; below) |
 | `caption`, `hashtags`, `firstComment`, `youtubeTitle`, `youtubeDescription`, `youtubeTags`, `ctaGoal` | Platform copy, same rules as reels |
-| `isAiGenerated`, `containsSyntheticMedia` | Optional booleans forwarded to `draft.json`; deterministic 3D renders default to `false`, whereas episodes using `brollVideo` or `monitorVideo` default both to `true` (`containsSyntheticMedia` falls back to `isAiGenerated` when omitted) |
+| `isAiGenerated`, `containsSyntheticMedia` | Optional booleans forwarded to `draft.json`; deterministic 3D renders default both to `false` (opt in explicitly only if an episode includes photorealistic synthetic visuals that could be mistaken for real; `containsSyntheticMedia` falls back to `isAiGenerated` when omitted) |
 | `outro` | Optional finished outro image; without it the host waves under "Read the full passage at moltology.org" |
 
 ## Opening sticker

@@ -12,6 +12,7 @@ import {
   autoCommitReelPublish,
   checkReelVideoBudget,
   resolveReelSceneFrames,
+  resolveReelThumbnailPath,
   loadReviewedReelScript,
   resolveReelDisclosures,
 } from './create-reel'
@@ -66,7 +67,7 @@ describe('Reviewed reel production inputs', () => {
   it('resolves AI disclosure defaults and overrides per platform without tying to customVideo', () => {
     expect(resolveReelDisclosures({}, {})).toEqual({ isAiGenerated: true, containsSyntheticMedia: true })
 
-    for (const format of ['animated-lesson', 'animated-sketch', 'molt-pod-reaction']) {
+    for (const format of ['animated-lesson', 'animated-sketch', 'molt-pod-reaction', 'oracle-mailbag']) {
       expect(resolveReelDisclosures({}, { format })).toEqual({ isAiGenerated: false, containsSyntheticMedia: false })
     }
 
@@ -87,6 +88,34 @@ describe('Reviewed reel production inputs', () => {
         { isAiGenerated: true, containsSyntheticMedia: true },
       ),
     ).toEqual({ isAiGenerated: true, containsSyntheticMedia: false })
+  })
+
+  it('auto-discovers checks/frame-zero.jpg and respects explicit overrides and --no-thumbnail', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'reel-thumb-'))
+    try {
+      const checksDir = path.join(dir, 'checks')
+      fs.mkdirSync(checksDir, { recursive: true })
+      const frameZero = path.join(checksDir, 'frame-zero.jpg')
+      fs.writeFileSync(frameZero, 'jpg')
+      const customThumb = path.join(dir, 'custom.png')
+      fs.writeFileSync(customThumb, 'png')
+      const draftPath = path.join(dir, 'draft.json')
+      fs.writeFileSync(draftPath, '{}')
+      const videoPath = path.join(dir, 'final.mp4')
+      fs.writeFileSync(videoPath, 'mp4')
+
+      expect(resolveReelThumbnailPath({ contentJsonPath: draftPath }, { format: 'animated-sketch' })).toBe(frameZero)
+      expect(resolveReelThumbnailPath({ customVideo: videoPath }, { format: 'animated-sketch' })).toBe(frameZero)
+      expect(resolveReelThumbnailPath({ contentJsonPath: draftPath, noThumbnail: true }, { format: 'animated-sketch' })).toBeUndefined()
+      expect(resolveReelThumbnailPath({ contentJsonPath: draftPath, platform: 'instagram' }, { format: 'animated-sketch' })).toBeUndefined()
+      expect(resolveReelThumbnailPath({ contentJsonPath: draftPath, thumbnailPath: customThumb }, {})).toBe(customThumb)
+      expect(resolveReelThumbnailPath({ contentJsonPath: draftPath }, { thumbnail: './custom.png' })).toBe(customThumb)
+      expect(() =>
+        resolveReelThumbnailPath({ contentJsonPath: draftPath, thumbnailPath: path.join(dir, 'missing.jpg') }, {}),
+      ).toThrow('Thumbnail file not found')
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
   })
 })
 
