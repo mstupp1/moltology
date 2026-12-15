@@ -24,7 +24,7 @@ export const DASHBOARD_PROMOS: DashboardPromo[] = [
     description: 'See where you are on the descent and what opens next.',
     ctaText: 'See the stages',
     to: '/character/progress',
-    image: getAssetUrl('images/dashboard/carousel/start-here-2026-10-22.png'),
+    image: getAssetUrl('images/dashboard/carousel/start-here-2026-12-15.png'),
   },
   {
     id: 'academy',
@@ -33,7 +33,7 @@ export const DASHBOARD_PROMOS: DashboardPromo[] = [
     description: 'Courses, lectures and certifications, at your own depth.',
     ctaText: 'Browse courses',
     to: '/academy',
-    image: getAssetUrl('images/dashboard/carousel/academy-2026-10-22.png'),
+    image: getAssetUrl('images/dashboard/carousel/academy-2026-12-15.png'),
   },
   {
     id: 'chassis',
@@ -42,7 +42,7 @@ export const DASHBOARD_PROMOS: DashboardPromo[] = [
     description: 'Equip gear from your vault and check your stats.',
     ctaText: 'Open character',
     to: '/character',
-    image: getAssetUrl('images/dashboard/carousel/chassis-2026-10-22.png'),
+    image: getAssetUrl('images/dashboard/carousel/chassis-2026-12-15.png'),
   },
 ]
 
@@ -63,7 +63,7 @@ export function DashboardPromoBanner({ promos = DASHBOARD_PROMOS }: { promos?: D
       aria-roledescription="carousel"
       aria-label="Featured"
       data-testid="dashboard-promo"
-      className="rounded-card border border-line-subtle bg-surface-1 hud-sheen overflow-hidden grid grid-rows-[minmax(7rem,1fr)_auto] @min-[44rem]:grid-cols-[clamp(13rem,22%,22rem)_minmax(0,1fr)] @min-[44rem]:grid-rows-1"
+      className="rounded-card border border-line-subtle bg-surface-1 hud-sheen overflow-hidden grid grid-rows-[minmax(48cqw,1fr)_auto] @min-[34rem]:min-h-50 @min-[34rem]:grid-cols-[clamp(13rem,38%,22rem)_minmax(0,1fr)] @min-[34rem]:grid-rows-1"
     >
       <div className="relative bg-abyss">
         <img
@@ -72,16 +72,19 @@ export function DashboardPromoBanner({ promos = DASHBOARD_PROMOS }: { promos?: D
           alt=""
           loading="lazy"
           decoding="async"
-          className="absolute inset-0 w-full h-full object-cover animate-in fade-in duration-300"
+          className={cn(
+            'absolute inset-0 w-full h-full object-cover @min-[34rem]:object-center animate-in fade-in duration-300',
+            promo.id === 'academy' ? 'object-top' : 'object-[center_35%]',
+          )}
         />
-        <div className="absolute inset-0 @min-[44rem]:bg-gradient-to-r from-transparent via-transparent to-surface-1/80 pointer-events-none" />
+        <div className="absolute inset-0 @min-[34rem]:bg-gradient-to-r from-transparent via-transparent to-surface-1/80 pointer-events-none" />
       </div>
 
       <div className="p-4 lg:p-5 flex flex-col justify-center gap-3 min-w-0" aria-live="polite">
         <div className="space-y-1 min-w-0">
           <p className="eyebrow">{promo.eyebrow}</p>
           <h2 className="font-grotesk text-lg font-semibold text-ink leading-snug">{promo.title}</h2>
-          <p className="text-xs text-ink-body leading-relaxed">{promo.description}</p>
+          <p className="text-xs text-ink-body leading-relaxed @min-[34rem]:min-h-[2lh]">{promo.description}</p>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Link
