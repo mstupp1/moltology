@@ -14,6 +14,75 @@ export interface ChangelogEntry {
 
 export const INITIAL_CHANGELOGS: ChangelogEntry[] = [
   {
+    "slug": "2026-12-14-refined-3d-characters-and-expanded-editor-view",
+    "version": "2026.12.14",
+    "title": "Refined 3D Characters and Expanded Character Editor View",
+    "category": "Improvement",
+    "tags": [
+      "Improvement",
+      "Design",
+      "Feature",
+      "UI/UX",
+      "Mobile"
+    ],
+    "summary": "Upgraded 3D character proportions, eye and shell shading, and moving clothing fit, and added an Expand view option in the Character editor to inspect your character up close.",
+    "content": "### Expanded View in the Character Editor\n- Added an **Expand view** button to the Character editor so you can open a larger, full-square preview of your character before saving changes.\n- Switched the full-body character frame to neutral lighting so your chosen shell colors stay accurate as you customize.\n\n### Upgraded 3D Character Detail and Fit\n- Refined 3D character proportions, antennae, eye shading, and shell surfaces for sharper detail across the Character editor and member views.\n- Improved how clothing and handheld props stay fitted while characters move, and tidied the mobile save buttons in the Character editor.",
+    "isPublished": true,
+    "releasedAt": "2026-12-14T23:59:00Z"
+  },
+  {
+    "slug": "2026-12-13-3d-core-default-oracle-and-character-gear-upgrades",
+    "version": "2026.12.13",
+    "title": "Live 3D Core Oracle, Better-Fitting 3D Gear, and Refreshed Ocean Scene",
+    "category": "Feature",
+    "tags": [
+      "Feature",
+      "Design",
+      "Improvement",
+      "UI/UX",
+      "AI",
+      "Mobile"
+    ],
+    "summary": "Made the live 3D Core the default Oracle experience with built-in prompt ideas, upgraded 3D footwear, hats, eyewear, and portrait framing, and refreshed the app's underwater backdrop and emblem.",
+    "content": "### Live 3D Core as the Default Oracle\n- Made the interactive 3D Synaptic Core the default Oracle view with starter prompts and ideas integrated right into the screen, smoothing its motion and unifying Oracle icons across launchers and chat.\n- Added a cleaner reply card minimize bar that automatically tucks out of the way when you start typing a reply, plus smoother switching to the full conversation view.\n\n### Better-Fitting 3D Footwear, Eyewear, and Portraits\n- Sculpted 3D footwear and refitted eyewear, brimmed hats, belts, neckwear, and clothing so gear sits naturally across species, shells, and raised claws.\n- Kept saved character portraits consistently centered on your eyes with clean clearance for headgear across profiles and feeds.\n\n### Clearer Underwater Backdrop, Flowing Emblem, and Android Icon\n- Refreshed the app's underwater background and smoothed ambient bubble motion for a cleaner deep-sea backdrop.\n- Added flowing aurora-shaded enamel across the 3D emblem and refined the Android home-screen icon with a monochrome version.",
+    "isPublished": true,
+    "releasedAt": "2026-12-13T23:59:00Z"
+  },
+  {
+    "slug": "2026-12-10-top-bar-navigation-adaptive-dashboard-and-3d-emblem",
+    "version": "2026.12.10",
+    "title": "Top Bar Navigation, Adaptive Dashboard, and 3D Footer Emblem",
+    "category": "Design",
+    "tags": [
+      "Design",
+      "Improvement",
+      "Navigation",
+      "UI/UX",
+      "Mobile"
+    ],
+    "summary": "Moved desktop controls into a dedicated top bar, updated the Dashboard to adapt smoothly to open workspace width, and introduced a spinning 3D emblem in the site footer.",
+    "content": "### Dedicated Desktop Top Bar and Cleaner Navigation\n- Moved desktop search, notifications, daily tasks, and account controls into a dedicated top bar so quick controls stay reachable without floating over page headers.\n- Streamlined sidebar rail icons, matched emblem sizing across headers, and simplified the mobile menu button for cleaner navigation.\n\n### Adaptive Dashboard Layout\n- Updated the Dashboard grid to adapt smoothly to the open workspace width, keeping cards balanced whether you browse full screen or with the Oracle drawer open beside your feed.\n\n### Spinning 3D Footer Emblem\n- Replaced the main footer mark with a sculpted, smoothly spinning 3D Moltology emblem.\n- Included a clean static version automatically whenever reduced motion is enabled on your device.",
+    "isPublished": true,
+    "releasedAt": "2026-12-10T23:59:00Z"
+  },
+  {
+    "slug": "2026-12-09-question-of-the-day-store-essentials-and-faster-app",
+    "version": "2026.12.09",
+    "title": "Question of the Day, Store Essentials, and a Faster App",
+    "category": "Feature",
+    "tags": [
+      "Feature",
+      "Performance",
+      "Improvement",
+      "UI/UX",
+      "Mobile"
+    ],
+    "summary": "Added a daily Question of the Day with XP and Chitin Gems rewards, organized the Store with four new Moltology essentials, and sped up loading across the app.",
+    "content": "### Question of the Day\n- Added a daily multiple-choice **Question of the Day** card to both Dashboard and Academy so you can test your knowledge in under a minute.\n- Answering earns 10 XP, getting it right awards an extra 10 XP and 5 Chitin Gems with a brief explanation to review, and completing it counts toward \"Learn something hard\" in today's alignment.\n\n### Organized Store and Four New Essentials\n- Grouped the Store catalog into **Field essentials** and **Desk & rituals** collections with clean category filter tabs so items are easier to browse.\n- Added four new Moltology essentials with complete photo galleries: the Moltology Notebook, Moltology Beanie, Moltology Water Bottle, and Moltology Crewneck.\n\n### Faster Loading and Lighter Power Use\n- Sped up page loads and navigation across the Forum, Academy, Arcade, Leaderboard, and Store.\n- Cut down unnecessary background work and idle animation drain so the app stays responsive and easier on device battery.",
+    "isPublished": true,
+    "releasedAt": "2026-12-09T23:59:00Z"
+  },
+  {
     "slug": "2026-12-07-task-first-page-headers",
     "version": "2026.12.07",
     "title": "Task-First Page Headers Across the App",
