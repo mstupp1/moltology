@@ -1047,9 +1047,11 @@ describe('animated lessons', () => {
     // Scene 0: Sol (1) looks at Moss (center) -> +x, snap: true; Vera (0) looks at Sol (left) -> -x
     const sol0Look = cueAt(0, 1).find((c) => c.look !== undefined)!
     expect(sol0Look.look!.x).toBeGreaterThan(0)
+    expect(sol0Look.look!.partner).toBe(2)
     expect(sol0Look.snap).toBe(true)
     const vera0Look = cueAt(0, 0).find((c) => c.look !== undefined)!
     expect(vera0Look.look!.x).toBeLessThan(0)
+    expect(vera0Look.look!.partner).toBe(1)
     expect(cueAt(0, 0).find((c) => c.yaw !== undefined)!.yaw).toBeLessThan(0)
     // Sol's doubletake without side points toward Moss (+1, viewer-right)
     const solDoubletake = timeline.cues.find((c) => c.who === 1 && c.react?.kind === 'doubletake')!

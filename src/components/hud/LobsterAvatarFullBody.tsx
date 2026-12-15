@@ -20,6 +20,7 @@ export interface LobsterAvatarFullBodyProps {
   fallbackSeed?: string
   /** A gear slot for the camera to feature, or null for the whole figure. */
   focus?: string | null
+  paused?: boolean
   /** Shown as a Reset view button while a slot is featured. */
   onResetFocus?: () => void
 }
@@ -35,6 +36,7 @@ export const LobsterAvatarFullBody: React.FC<LobsterAvatarFullBodyProps> = React
   className = 'w-full aspect-[4/5]',
   fallbackSeed,
   focus = null,
+  paused,
   onResetFocus,
 }) => {
   const effectiveConfig = useMemo((): LobsterAvatarConfig | null => {
@@ -73,6 +75,7 @@ export const LobsterAvatarFullBody: React.FC<LobsterAvatarFullBodyProps> = React
               look={look}
               label={alt}
               focus={focus}
+              paused={paused}
               onReady={() => setReady(true)}
               className={`relative transition-opacity duration-300 motion-reduce:transition-none ${ready ? 'opacity-100' : 'opacity-0'}`}
             />
@@ -90,11 +93,11 @@ export const LobsterAvatarFullBody: React.FC<LobsterAvatarFullBodyProps> = React
           type="button"
           variant="secondary"
           size="sm"
-          className="absolute top-1 right-1 z-30 lg:top-2 lg:right-2"
+          className="absolute bottom-1 left-1 z-30 max-lg:px-2.5 lg:bottom-2 lg:left-2"
           onClick={onResetFocus}
           icon={<RotateCcw className="w-3.5 h-3.5 text-cyan-glow" aria-hidden />}
         >
-          Reset view
+          <span className="max-lg:sr-only">Reset view</span>
         </HudButton>
       )}
     </div>

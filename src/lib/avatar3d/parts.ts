@@ -3,7 +3,7 @@
  * antennae, eyes, lids, brows, mouths and belly plates. Each returns geometry in its own local
  * space; the rig places it on a bone.
  */
-import { BufferAttribute, BufferGeometry, Matrix4, Quaternion, SphereGeometry, TorusGeometry, Vector3 } from 'three'
+import { BufferAttribute, BufferGeometry, Matrix3, Matrix4, Quaternion, SphereGeometry, Vector3 } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { loft, loftDetail, profile, SHELL_BUMP, spineFrame, superellipse, uprightFrame, type Frame, type Loft, type LoftKey } from './loft'
 
@@ -11,6 +11,38 @@ const Z = new Vector3(0, 0, 1)
 const smooth = (a: number, b: number, x: number) => {
   const t = Math.min(Math.max((x - a) / (b - a), 0), 1)
   return t * t * (3 - 2 * t)
+}
+
+/**
+ * Freeze the texture coordinates and the three projection weights in the same
+ * space. Interpolating the weights from smooth normals avoids a little change
+ * of pattern at every triangle. The packed weights cost three bytes a vertex.
+ */
+export function captureSurface(geo: BufferGeometry, attr: 'restPos' | 'workPos', matrix?: Matrix4) {
+  const pos = geo.getAttribute('position')
+  const nor = geo.getAttribute('normal')
+  const coords = new Float32Array(pos.count * 3)
+  const weights = new Uint8Array(pos.count * 3)
+  const normalMatrix = matrix && new Matrix3().getNormalMatrix(matrix)
+  const p = new Vector3()
+  for (let i = 0; i < pos.count; i++) {
+    p.fromBufferAttribute(pos, i)
+    if (matrix) p.applyMatrix4(matrix)
+    p.toArray(coords, i * 3)
+    p.fromBufferAttribute(nor, i)
+    if (normalMatrix) p.applyMatrix3(normalMatrix)
+    p.multiply(p)
+    p.multiply(p)
+    const sum = p.x + p.y + p.z
+    const k = sum > 0 ? 255 / sum : 0
+    const x = Math.round(k * p.x)
+    const y = Math.min(255 - x, Math.round(k * p.y))
+    weights[3 * i] = x
+    weights[3 * i + 1] = y
+    weights[3 * i + 2] = 255 - x - y
+  }
+  geo.setAttribute(attr, new BufferAttribute(coords, 3))
+  geo.setAttribute('tileWeights', new BufferAttribute(weights, 3, true))
 }
 
 /** Give a stock three geometry the same attributes as a loft so parts can merge. */
@@ -86,6 +118,8 @@ export interface SegmentOptions {
   cuff?: boolean
   /** Ends in a point (walking leg tips). */
   pointed?: boolean
+  /** Broad plates on the primary limbs, a longer arch on the calf. */
+  plate?: 'arm' | 'thigh' | 'shin'
   /** Depth as a fraction of width. */
   flat?: number
 }
@@ -96,6 +130,8 @@ export interface SegmentOptions {
  */
 export function limbSegment(length: number, r0: number, r1: number, opts: SegmentOptions = {}): BufferGeometry {
   const flat = opts.flat ?? 1
+  const calf = opts.plate === 'shin'
+  const plated = Boolean(opts.plate)
   const keys: LoftKey[] = opts.pointed
     ? [
         { d: -r0 * 0.7, r: 0 },
@@ -108,9 +144,10 @@ export function limbSegment(length: number, r0: number, r1: number, opts: Segmen
     : [
         { d: -r0 * 0.7, r: 0 },
         { d: 0, r: r0 * 0.9 },
-        { d: length * 0.28, r: r0 * 1.1 },
-        { d: length * 0.58, r: r1 },
-        { d: length * 0.7, r: r1 * 0.93 },
+        ...(plated ? [{ d: length * 0.13, r: r0 * 1.08 }] : []),
+        { d: length * 0.28, r: r0 * (calf ? 1.22 : plated ? 1.15 : 1.1) },
+        { d: length * 0.58, r: r1 * (calf ? 0.99 : 1) },
+        { d: length * 0.7, r: r1 * (plated ? 0.9 : 0.93) },
         // A single rolled lip, narrowing into the joint membrane underneath.
         ...(opts.cuff ? [
           { d: length * 0.8, r: r1 * 1.13 },
@@ -128,9 +165,28 @@ export function limbSegment(length: number, r0: number, r1: number, opts: Segmen
   return loft({
     keys,
     frame: straightFrame,
-    rows: opts.cuff ? 19 : 14,
-    radial: r0 < 0.055 ? 12 : 18,
-    ao: (k) => 0.76 + 0.24 * smooth(0, length * 0.18, k.d) * (opts.pointed ? 1 : smooth(length * 0.96, length * 0.86, k.d)),
+    rows: plated ? 24 : opts.cuff ? 19 : 14,
+    radial: plated ? 22 : r0 < 0.055 ? 12 : 18,
+    ...(plated ? {
+      // A rounded crest over the front, full at the top and drawn
+      // in above the rolled lip. The back of the calf bows out.
+      shape: (k: LoftKey, theta: number): [number, number] => {
+        const t = k.d / length
+        const belly = smooth(-0.02, 0.27, t) * smooth(0.8, 0.35, t)
+        const [x, z] = superellipse(k, theta)
+        const ridge = Math.max(0, Math.sin(theta)) ** 8
+        const bow = calf ? -0.22 * r0 : 0
+        return [x, z * (1 + belly * ridge * 0.16) + bow * belly]
+      },
+    } : {}),
+    ao: (k, _s, theta) => {
+      const t = k.d / length
+      const end = smooth(0, 0.18, t) * (opts.pointed ? 1 : smooth(0.96, 0.86, t))
+      if (!plated) return 0.76 + 0.24 * end
+      const seam = Math.exp(-(((t - 0.712) / 0.043) ** 2))
+      const sides = 1 - Math.abs(Math.cos(theta)) ** 6 * 0.16
+      return (0.58 + 0.42 * end - 0.36 * seam) * sides
+    },
   }).geometry
 }
 
@@ -172,20 +228,20 @@ export function claw(style: ClawStyle, bothGloved = false): ClawGeometry {
     ],
     Z,
   )
-  // A pair of shallow furrows sweep from the wrist along each broad face of the palm.
-  // Fade them before the pincer's biting edge so the grip and the teeth stay put.
-  const furrow = (k: LoftKey, theta: number) => {
-    const t = k.d / palmSpine.length
-    const x = Math.cos(theta)
-    const band = Math.abs(x + 0.18 + 0.24 * t) - 0.26
-    return Math.exp(-60 * band * band) * smooth(0.07, 0.24, t) * smooth(0.69, 0.4, t)
+  // A ridged shield rises from the wrist. Its two channels diverge
+  // over the broad palm, then flow into the outer curve of the pincer.
+  const channel = (t: number, x: number) => {
+    const arch = Math.sin(Math.PI * smooth(0.04, 0.82, t))
+    const offset = x + 0.08 + 0.42 * t
+    const d = Math.abs(offset) - (0.11 + 0.29 * arch)
+    return Math.exp(-d * d * 64) * arch * (offset < 0 ? 1 : 0.68)
   }
   const palmLoft = loft({
     keys: profile(palmSpine.length, [
       [0, 0],
-      [0.07, 0.115 * b, { front: style.depth * 1.15, back: style.depth * 1.15 }],
-      [0.26, 0.24 * b, { front: style.depth, back: style.depth }],
-      [0.44, 0.24 * b, { front: style.depth, back: style.depth }],
+      [0.07, 0.124 * b, { front: style.depth * 1.15, back: style.depth * 1.15 }],
+      [0.26, 0.235 * b, { front: style.depth, back: style.depth, n: 2.18 }],
+      [0.44, 0.233 * b, { front: style.depth, back: style.depth, n: 2.24 }],
       [0.62, 0.15 * b, { front: style.depth * 1.1, back: style.depth * 1.1 }],
       [0.8, 0.085, { front: style.depth * 1.25, back: style.depth * 1.25 }],
       [0.93, 0.045, { front: 0.9, back: 0.9 }],
@@ -196,9 +252,17 @@ export function claw(style: ClawStyle, bothGloved = false): ClawGeometry {
     radial: 44,
     shape: (k, theta) => {
       const [x, z] = superellipse(k, theta)
-      return [x, z * (1 - 0.075 * furrow(k, theta))]
+      const t = k.d / palmSpine.length
+      const u = Math.cos(theta)
+      const keel = Math.exp(-12 * (u + 0.12 + 0.36 * t) ** 2) * Math.sin(Math.PI * t)
+      return [x, z * (1 + 0.13 * keel - 0.145 * channel(t, u))]
     },
-    ao: (k, _s, theta) => 0.7 + 0.3 * smooth(0, palmSpine.length * 0.14, k.d) - 0.17 * furrow(k, theta),
+    ao: (k, _s, theta) => {
+      const t = k.d / palmSpine.length
+      const u = Math.cos(theta)
+      const joint = smooth(0.48, 0.94, u) * Math.exp(-70 * (t - 0.39) ** 2)
+      return 0.68 + 0.32 * smooth(0, 0.18, t) - 0.55 * channel(t, u) - 0.28 * joint
+    },
   })
 
   const hinge = new Vector3(0.105 * b, -0.36, 0)
@@ -223,14 +287,31 @@ export function claw(style: ClawStyle, bothGloved = false): ClawGeometry {
     frame: fingerSpine.frame,
     rows: 26,
     radial: 24,
-    ao: (k) => 0.72 + 0.28 * smooth(0, fingerSpine.length * 0.2, k.d),
+    ao: (k, s, theta) => 0.48 + 0.52 * smooth(0.05, 0.4, s) -
+      0.18 * smooth(0.5, 0.96, -Math.cos(theta)) * smooth(0.85, 0.58, s),
   })
 
+  // The shield is lightly textured. Contact polishes the ends and
+  // the inside edges smooth. Keep all three regions on the same mesh.
+  const polish = (geo: BufferGeometry, side: number) => {
+    const uv = geo.getAttribute('uv')
+    const color = geo.getAttribute('color')
+    for (let i = 0; i < uv.count; i++) {
+      const inside = smooth(0.48, 1, side * Math.cos(2 * Math.PI * uv.getX(i)))
+      const t = uv.getY(i)
+      const tip = Math.max(smooth(0.61, 0.97, t), inside * smooth(0.34, 0.64, t))
+      color.setZ(i, 0.49 - 0.44 * tip)
+      color.setY(i, 1 - 0.13 * inside)
+      // A darker, hardened cap on the working edge of each claw.
+      color.setX(i, color.getX(i) * (1 - 0.38 * smooth(0.71, 0.98, t + 0.04 * inside)))
+    }
+    return geo
+  }
   // A glove follows the smooth surfaces. Teeth and shell spines would be
   // hidden inside it and get duplicated on its outer surface by the fitter.
   const glove = {
-    palm: surface(palmLoft.geometry, { bump: 1 }),
-    finger: surface(fingerLoft.geometry, { bump: 1 }),
+    palm: polish(palmLoft.geometry, 1),
+    finger: polish(fingerLoft.geometry, -1),
   }
   const base = {
     palmSurface: palmLoft,
@@ -240,23 +321,41 @@ export function claw(style: ClawStyle, bothGloved = false): ClawGeometry {
   }
   if (bothGloved) return { ...base, ...glove }
 
-  // Rounded teeth along the two edges that meet.
-  const tooth = (r: number, at: Vector3) => placed(withAo(new SphereGeometry(r, 10, 8), 0.95), at, undefined, new Vector3(1, 1.25, 0.9))
-  // Bigger knobs alternate with small ones, shrinking toward the tip.
-  const palmTeeth = [0.62, 0.68, 0.74, 0.8, 0.86].map((s, i) => tooth((i % 2 ? 0.02 : 0.033) - i * 0.003, palmLoft.point(s, 0.12)))
-  const fingerTeeth = [0.42, 0.53, 0.64, 0.75].map((s, i) => tooth((i % 2 ? 0.017 : 0.027) - i * 0.003, fingerLoft.point(s, Math.PI - 0.12)))
-  // Rows of short blunt spines along the back of the claw, as on a real lobster's crusher.
-  const knob = (s: number, theta: number, h: number) => {
-    const bud = new SphereGeometry(1, 8, 5)
-    bud.scale(h * 0.84, h * 1.24, h * 0.8)
-    const lean = palmLoft.normal(s, theta).add(new Vector3(0, -0.45, 0))
-    return placed(withAo(bud, 0.9), palmLoft.point(s, theta), alongY(lean))
+  // Blunt scallops with a broad, embedded root, swept a little toward
+  // the tip. The local axes follow the palm so the edges stay seated
+  // through every combination of finger length and shell thickness.
+  const scallop = (host: Loft, s: number, angle: number, width: number, height: number) => {
+    const normal = host.normal(s, angle)
+    const along = host.point(s + 0.005, angle).sub(host.point(s - 0.005, angle)).normalize()
+    const across = along.clone().cross(normal).normalize()
+    const basis = new Matrix4().makeBasis(along, normal, across).setPosition(host.point(s, angle))
+    const geo = loft({
+      keys: [
+        { d: -height * 0.78, r: 0 },
+        { d: -height * 0.18, r: width, front: 0.7, back: 0.7 },
+        { d: height * 0.32, r: width * 0.65, x: 0.26 * width, front: 0.8, back: 0.8 },
+        { d: height * 0.83, r: width * 0.34, x: 0.54 * width },
+        { d: height, r: 0, x: 0.62 * width },
+      ],
+      frame: uprightFrame, rows: 7, radial: 10,
+      ao: (k) => 0.59 + 0.41 * smooth(-0.15, 0.59, k.d / height),
+    }).geometry
+    return surface(geo.applyMatrix4(basis), { bump: 0.12 })
   }
-  const spines = [0.18, 0.28, 0.38, 0.48].flatMap((s, i) => [knob(s, Math.PI - 0.35, 0.036 - i * 0.004), knob(s + 0.05, Math.PI + 0.35, 0.032 - i * 0.004)])
+  const teeth = (host: Loft, angle: number, start: number, step: number, count: number) =>
+    Array.from({ length: count }, (_, i) => {
+      const size = (i % 2 ? 0.024 : 0.038) * (1 - 0.1 * i)
+      return scallop(host, start + i * step, angle, size, size * 0.86)
+    })
+  const palmTeeth = teeth(palmLoft, 0, 0.61, 0.062, 5)
+  const fingerTeeth = teeth(fingerLoft, Math.PI, 0.42, 0.11, 4)
+  const spines = [0.21, 0.31, 0.41, 0.51].flatMap((s, i) =>
+    [-1, 1].map(sign => scallop(palmLoft, s + 0.014 * sign, Math.PI + sign * 0.33, 0.069 - 0.005 * i, 0.042 - 0.005 * i)),
+  )
 
   return {
     ...base,
-    palm: merge([glove.palm, ...palmTeeth, ...spines.map((g) => surface(g, { bump: 1 }))]),
+    palm: merge([glove.palm, ...palmTeeth, ...spines]),
     finger: merge([glove.finger, ...fingerTeeth]),
   }
 }
@@ -372,7 +471,8 @@ export function taperedTube(points: Vector3[], r0: number, r1: number, rows = 32
 
 /** Eyeball, facing +Z. The iris is painted by the eye material from the local position. */
 export function eyeball(radius: number): BufferGeometry {
-  const g = new SphereGeometry(radius, 32, 24)
+  const segments = Math.max(24, Math.round(36 * loftDetail()))
+  const g = new SphereGeometry(radius, segments, Math.round(segments * 0.72))
   g.rotateX(Math.PI / 2)
   return withAo(g)
 }
@@ -384,15 +484,60 @@ export function eyeball(radius: number): BufferGeometry {
  * crossing behind the eye. `lower` turns it upside down for the bottom lid, still facing front.
  */
 export function eyelid(radius: number, lower = false): BufferGeometry {
-  // A little past half way round, so the two lids overlap at the corners with no gap.
-  const over = 0.14
-  const cap = new SphereGeometry(radius * 1.07, 28, 14, -over, Math.PI + 2 * over, 0, Math.PI / 2)
-  const rim = new TorusGeometry(radius * 1.07, radius * (lower ? 0.075 : 0.095), 10, 24, Math.PI + 2 * over)
-  rim.rotateZ(-over)
-  rim.rotateX(Math.PI / 2)
-  // The rim is shaded darker, so the lid edge reads as a line against the eye.
-  const geo = merge([withAo(cap), withAo(rim, 0.55)])
+  // Sweep one continuous profile from crown to waterline. Two intersecting
+  // shells leave a hard seam that flashes when the lid rolls over the eye.
+  const over = 0.16
+  const cols = Math.max(24, Math.round(36 * loftDetail()))
+  const cap = Math.max(7, Math.round(12 * loftDetail()))
+  const outer = lower ? 1.054 : 1.07
+  const width = lower ? 0.07 : 0.085
+  const profile: [number, number, number][] = []
+  for (let i = 0; i <= cap; i++) {
+    const a = (Math.PI / 2 - 0.19) * i / cap
+    profile.push([outer * Math.sin(a), outer * Math.cos(a), 1])
+  }
+  // The free edge rolls over a darker inset, just inside the eyeball.
+  profile.push([outer, 0.12, 0.95], [outer + width * 0.62, 0.075, 0.82],
+    [outer + width, 0.024, 0.72], [outer + width * 0.92, -0.02, 0.57],
+    [outer + width * 0.55, -0.055, 0.38], [outer, -0.066, 0.21], [0.98, -0.044, 0.16])
+  const geo = withAo(new SphereGeometry(radius, cols, profile.length - 1, -over, Math.PI + 2 * over, 0, Math.PI / 2))
+  const pos = geo.getAttribute('position')
+  const nor = geo.getAttribute('normal')
+  const color = geo.getAttribute('color')
+  const n = new Vector3()
+  for (let j = 0; j <= cols; j++) {
+    const a = -over + (Math.PI + 2 * over) * j / cols
+    const x = -Math.cos(a)
+    const z = Math.sin(a)
+    for (let i = 0; i < profile.length; i++) {
+      const [r, y, shade] = profile[i]
+      const [r0, y0] = profile[Math.max(0, i - 1)]
+      const [r1, y1] = profile[Math.min(profile.length - 1, i + 1)]
+      const k = i * (cols + 1) + j
+      pos.setXYZ(k, radius * r * x, radius * y, radius * r * z)
+      if (!i) n.set(0, 1, 0)
+      else n.set((y0 - y1) * x, r1 - r0, (y0 - y1) * z).normalize()
+      nor.setXYZ(k, n.x, n.y, n.z)
+      color.setXYZ(k, shade, 1, 0.12)
+    }
+  }
   if (lower) geo.rotateZ(Math.PI)
+  // Arc both waterlines around the same globe. A matching bend on both
+  // halves keeps a closed blink sealed and avoids a ruler-straight grin.
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i) / radius
+    const y = pos.getY(i)
+    const z = pos.getZ(i)
+    const angle = 0.31 * x * x - 0.056
+    const c = Math.cos(angle)
+    const s = Math.sin(angle)
+    pos.setXYZ(i, x * radius, c * y - s * z, s * y + c * z)
+    // Inverse transpose of the bend, including the slope across the lid.
+    const ny = nor.getY(i)
+    const nz = nor.getZ(i)
+    n.set(nor.getX(i) + 0.62 * x * (ny * z - nz * y) / radius, c * ny - s * nz, s * ny + c * nz).normalize()
+    nor.setXYZ(i, n.x, n.y, n.z)
+  }
   return geo
 }
 

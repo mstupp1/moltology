@@ -170,12 +170,18 @@ export interface BakeOptions {
 const recent = new Map<string, Float32Array[]>()
 const RECENT = 12
 
+// Lids rotate through the eye and the mouth changes topology during speech.
+// Baking either in its first pose leaves a permanent shadow on the next one.
+function staticSurface(mesh: Mesh) {
+  return mesh.isMesh && mesh.visible && !/^(mouth|lid)/.test(mesh.parent?.name ?? '')
+}
+
 /** The meshes that read the bake, in a fixed order. */
 function receiversOf(root: Object3D): Mesh[] {
   const out: Mesh[] = []
   root.traverse((node) => {
     const mesh = node as Mesh
-    if (mesh.isMesh && mesh.visible && readsBake(mesh.material) && mesh.geometry.getAttribute('bake')) out.push(mesh)
+    if (staticSurface(mesh) && readsBake(mesh.material) && mesh.geometry.getAttribute('bake')) out.push(mesh)
   })
   return out
 }
@@ -226,7 +232,7 @@ export function bakeOcclusion(renderer: WebGLRenderer, root: Object3D, bones: Ma
   const meshes: Mesh[] = []
   root.traverse((node) => {
     const mesh = node as Mesh
-    if (mesh.isMesh && mesh.visible && mesh.geometry.getAttribute('position')) meshes.push(mesh)
+    if (staticSurface(mesh) && mesh.geometry.getAttribute('position')) meshes.push(mesh)
   })
   let total = 0
   for (const mesh of meshes) total += mesh.geometry.getAttribute('position').count

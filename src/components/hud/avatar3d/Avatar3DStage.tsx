@@ -13,6 +13,8 @@ export interface Avatar3DStageProps {
   label?: string
   /** A gear slot to glide in on, or null for the whole figure. */
   focus?: string | null
+  /** Keep this view in place without drawing while an enlarged view covers it. */
+  paused?: boolean
   /** Called once the first frame of the character is on screen. */
   onReady?: () => void
 }
@@ -21,12 +23,14 @@ export interface Avatar3DStageProps {
  * Live 3D character. The renderer loads only in the browser and only when this mounts, so pages
  * that never show a 3D character never download it.
  */
-export function Avatar3DStage({ look, spin = false, className, label, focus = null, onReady }: Avatar3DStageProps) {
+export function Avatar3DStage({ look, spin = false, className, label, focus = null, paused = false, onReady }: Avatar3DStageProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const stageRef = useRef<Stage | null>(null)
   const lookRef = useRef(look)
   const spinRef = useRef(spin)
   const focusRef = useRef(focus)
+  const inView = useRef(true)
+  const pausedRef = useRef(paused)
   lookRef.current = look
   spinRef.current = spin
   focusRef.current = focus
@@ -54,8 +58,10 @@ export function Avatar3DStage({ look, spin = false, className, label, focus = nu
         stageRef.current = stage
         observer = new ResizeObserver(() => stage.resize())
         observer.observe(canvas)
-        // Nothing is drawn while the character is scrolled out of view.
-        watcher = new IntersectionObserver(([entry]) => stage.setActive(entry.isIntersecting))
+        watcher = new IntersectionObserver(([entry]) => {
+          inView.current = entry.isIntersecting
+          stage.setActive(inView.current && !pausedRef.current)
+        })
         watcher.observe(canvas)
         stopReactions = onAvatarReaction((kind) => stage.react(kind))
         // The stage draws on the next animation frame; say so once that frame is up.
@@ -73,6 +79,11 @@ export function Avatar3DStage({ look, spin = false, className, label, focus = nu
       stageRef.current = null
     }
   }, [])
+
+  useEffect(() => {
+    pausedRef.current = paused
+    stageRef.current?.setActive(inView.current && !paused)
+  }, [paused])
 
   // The stage works out what changed: a pose blends, a colour repaints, a new shape rebuilds.
   const lookKey = JSON.stringify({ ...look, palette: look.palette.id })

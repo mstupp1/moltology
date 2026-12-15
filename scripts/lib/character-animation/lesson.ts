@@ -10,9 +10,9 @@ import { AVATAR_POSES, type AvatarPose } from '../../../src/lib/avatar/traits'
 import { lookFromConfig, type Avatar3DLook } from '../../../src/lib/avatar3d/look'
 import { FACES, isFace, type FaceName } from '../../../src/lib/avatar3d/faces'
 import { GESTURES, GESTURE_SECONDS, jitter, REACTIONS as ALL_REACTIONS, type Gesture, type Reaction } from '../../../src/lib/avatar3d/motion'
-import { PLATE, SET_NAMES, type SetName } from '../../../src/lib/avatar3d/sets'
-import { SHOTS, type AnimationTimeline, type CameraMove, type ShotName, type TimelineCue } from '../../../src/lib/avatar3d/scripted'
-import { homeFraming } from '../../../src/lib/avatar3d/stage'
+import { PLATE, plateFrame, SET_NAMES, type SetName } from '../../../src/lib/avatar3d/sets'
+import { plateCoverage, SHOTS, type AnimationTimeline, type CameraMove, type ShotName, type TimelineCue } from '../../../src/lib/avatar3d/scripted'
+import { frameShot, homeFraming, STAGE_FOV } from '../../../src/lib/avatar3d/camera'
 import { parseLobsterAvatarConfig } from '../../../src/lib/lobster-avatar'
 import { tokenizeScriptText, type WordBoundaryEvent } from '../tts-engine'
 import { SFX_NAMES, type SfxCue, type SfxName } from './sfx'
@@ -1040,7 +1040,7 @@ export function buildTimeline(
   const solo = cast.length === 1
   const others = (id: string) => cast.filter((c) => c.id !== id)
   /** The eyes of `from` turned toward `to`, as a pointer offset (viewer's right is +x). */
-  const toward = (from: string, to: string) => ({ x: Math.sign(posForGaze(to).x - posForGaze(from).x) * 1.5, y: 0 })
+  const toward = (from: string, to: string) => ({ x: Math.sign(posForGaze(to).x - posForGaze(from).x) * 1.5, y: 0, partner: index.get(to) })
   const sceneSpeakers = lesson.scenes.map((s) => (s.sourceClip ? NARRATOR : speakerOf(lesson, s)))
 
   // Everyone opens on their first pose with no blend in.
@@ -1331,11 +1331,13 @@ export function groundingReport(
   const cast = castOf(lesson)
   const aspect = timeline.width / Math.max(1, timeline.height)
   const portrait = timeline.height > timeline.width
-  const hostLook = looks[lesson.host]
-  const hostHeight = (hostLook?.race === 'crab' ? 1.53 : 1.77) * (hostLook?.heightScale ?? 1)
-  const home = homeFraming(hostHeight, aspect, 26)
-  const plateH = PLATE.width * (16 / 9)
-  const plateTop = PLATE.centreY + plateH / 2
+  const heights = cast.map(({ id }) => (looks[id]?.race === 'crab' ? 1.53 : 1.77) * (looks[id]?.heightScale ?? 1))
+  const home = homeFraming(heights[0], aspect)
+  // Use the library's portrait artwork dimensions for this preflight.
+  // The live stage reads the exact aspect when it decodes the image.
+  const plate = plateFrame(9 / 16, plateCoverage(timeline, heights))
+  const plateH = plate.height
+  const plateTop = plate.centreY + plateH / 2
   const speakerOfScene = (s: LessonScene) => (s.sourceClip ? NARRATOR : speakerOf(lesson, s))
 
   const offX = offStageX(lesson.set, lesson.aspect)
@@ -1359,18 +1361,12 @@ export function groundingReport(
     const cam = (camCues[camCues.length - 1] ?? timeline.cues.find((c) => c.camera && c.t <= t0 + 1e-6))?.camera
     if (!cam) return
 
-    const zoom = cam.zoom ?? 1
-    const tilt = cam.tilt ?? 0
-    const pan = cam.pan ?? 0
-    const lift = cam.lift ?? 0
-    const near = Math.min(1, Math.max(0, (zoom - 1) / (2.4 - 1)))
-    const lookY = home.lookY + (hostHeight * 0.8 - home.lookY) * near + lift
-    const dist = home.dist / zoom
-    const rise = (home.positionY - home.lookY) / zoom
-    const camPos = new Vector3(pan, lookY + rise + dist * Math.sin(tilt), dist * Math.cos(tilt))
-    const camera = new PerspectiveCamera(26, aspect, 0.1, 50)
-    camera.position.copy(camPos)
-    camera.lookAt(pan, lookY, 0)
+    const height = heights[cam.subject ?? 0] ?? heights[0]
+    const camera = new PerspectiveCamera(STAGE_FOV, aspect, 0.1, 50)
+    const camPos = camera.position
+    const target = new Vector3()
+    frameShot(home, height * 0.8, cam.zoom, cam.tilt, cam.pan, cam.lift ?? 0, camPos, target)
+    camera.lookAt(target)
     camera.updateMatrixWorld(true)
     camera.updateProjectionMatrix()
 

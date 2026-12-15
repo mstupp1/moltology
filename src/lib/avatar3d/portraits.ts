@@ -113,11 +113,11 @@ export function renderStill(look: Avatar3DLook, px: number, shot: StillShot = 'p
   withLoftDetail(detail, () => stage.setLook(shown(look, shot), entry.detail !== detail))
   entry.detail = detail
   const slot = shot.startsWith('gear:') ? shot.slice(5) : null
-  // Show the broad decorated face of a gauntlet. Held items still need
-  // the side view and extra room above the grip.
+  // Handheld props use their own bounds. Turn gauntlets to show the decorated face.
   let view = slot ? ICON_VIEW[slot] : undefined
   if (slot === 'claws-1' || slot === 'claws-2') {
     const piece = getEquipmentVisual(look.equipment?.[slot]?.visualKey ?? '')
+    if (piece?.shape === 'held-prop') view = undefined
     if (piece?.shape === 'gauntlet') view = { yaw: slot === 'claws-1' ? 0.22 : -0.22, zoom: 1.02 }
   }
   // Neckwear shares the belt slot, but the waist crop cuts off the collar

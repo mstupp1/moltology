@@ -3,12 +3,14 @@
  * plays frame by frame. Content tooling renders it headlessly into video (scripts/animate-character.ts);
  * nothing in the app plays timelines. Framework free and DOM free apart from the stage it drives.
  */
+import { Vector3 } from 'three'
 import type { AvatarPose } from '../avatar/traits'
 import type { Avatar3DLook } from './look'
 import type { FaceName } from './faces'
 import type { Gesture, Reaction } from './motion'
 import { isMouthShape, speechMouthTrack } from './mouth-shapes'
-import { buildSet, type SetArt, type SetName } from './sets'
+import { buildSet, PLATE, type PlateCoverage, type SetArt, type SetName } from './sets'
+import { frameShot, homeFraming, STAGE_FOV } from './camera'
 import type { Stage } from './stage'
 import type { SceneLightHint, StageLighting } from './stage-light'
 
@@ -87,8 +89,9 @@ export interface TimelineCue {
   yaw?: number
   /** Slow turntable speed in radians per second (0 stops it). */
   spin?: number
-  /** Where the eyes look, in half-widths from the middle of the frame; null lets them wander. */
-  look?: { x: number; y: number } | null
+  /** Eye direction in half-widths from centre, or null to wander. With
+   * a partner, track that cast member's eye line as either actor moves. */
+  look?: { x: number; y: number; partner?: number } | null
   /** Optional per-scene back plate texture key (`'default'` or `'scene-<index>'`). */
   plate?: string
 }
@@ -133,6 +136,38 @@ export interface AnimationTimeline {
 }
 
 /**
+ * Project the corners of every shot onto the back wall, including the
+ * wide end of a dolly. A small margin covers shake and handheld drift.
+ */
+export function plateCoverage(timeline: AnimationTimeline, heights: readonly number[]): PlateCoverage {
+  const aspect = timeline.width / timeline.height
+  const home = homeFraming(heights[0] ?? 1.8, aspect)
+  const slope = Math.tan(STAGE_FOV * Math.PI / 360)
+  const eye = new Vector3()
+  const aim = new Vector3()
+  const coverage = { width: 0, top: PLATE.centreY, bottom: PLATE.centreY }
+  const shots = timeline.cues.flatMap(({ camera }) => camera ? [camera] : [])
+  if (!shots.length || !timeline.cues.some(c => c.t === 0 && c.camera)) shots.push({ zoom: 1, tilt: 0, pan: 0 })
+  for (const shot of shots) {
+    const height = heights[shot.subject ?? 0] ?? heights[0] ?? 1.8
+    const zoom = Math.min(shot.zoom, shot.dolly?.fromZoom ?? shot.zoom)
+    frameShot(home, height * 0.8, zoom, shot.tilt, shot.pan, shot.lift ?? 0, eye, aim)
+    const pitch = Math.atan2(eye.y - aim.y, eye.z)
+    const up = Math.cos(pitch)
+    const down = Math.sin(pitch)
+    for (const v of [-slope, slope]) {
+      const depth = (eye.z - PLATE.z) / (up + v * down)
+      const y = eye.y + (v * up - down) * depth
+      const pad = depth * 0.023
+      coverage.width = Math.max(coverage.width, 2 * (Math.abs(eye.x) + depth * aspect * slope + pad))
+      coverage.top = Math.max(coverage.top, y + pad)
+      coverage.bottom = Math.min(coverage.bottom, y - pad)
+    }
+  }
+  return coverage
+}
+
+/**
  * Plays a timeline on a manual stage: `seek(frame)` must be called with frames in order. Cues
  * fire on the first frame at or after their time. The stage needs to be made with `manual: true`
  * and `preserveDrawingBuffer: true` so each frame can be read back.
@@ -154,6 +189,29 @@ export function timelinePlayer(stage: TimelineStage, timeline: AnimationTimeline
   // Where each member stands, and the walk each is on: from, to, when it started and how long it takes.
   const placed = Array.from({ length: members }, (_, m) => ({ x: timeline.cast?.[m]?.x ?? 0, z: timeline.cast?.[m]?.z ?? 0 }))
   const walks: ({ fromX: number; fromZ: number; toX: number; toZ: number; arc: number; start: number; seconds: number; sideways: boolean } | null)[] = placed.map(() => null)
+  const partners = new Map<number, number>()
+  const position = new Vector3()
+  const eyeHeight = (index: number) => {
+    const actor = stage.member(index)!
+    const socket = (side: string) => actor.rig.bone('eyeSocket' + side).getWorldPosition(position).y
+    // Use the previous settled pose for both actors. On the opening
+    // frame the set has seated them but the roots haven't moved yet.
+    return (socket('L') + socket('R')) / 2 - actor.root.position.y + (actor.root.userData.seatY ?? 0)
+  }
+  const trackPartners = () => {
+    for (const [from, to] of partners) {
+      const x = placed[to].x - placed[from].x
+      const z = placed[to].z - placed[from].z
+      const distance = Math.max(0.6, Math.hypot(x, z))
+      const rise = eyeHeight(to) - eyeHeight(from)
+      // Cheat the sideways turn toward camera so both eyes stay readable.
+      // Ease off vertical extremes to keep pupils clear of raised cheeks.
+      stage.member(from)?.lookAt({
+        x: 1.32 * x / distance,
+        y: Math.min(0.58, Math.max(-0.58, Math.atan2(rise, distance) * 8 / Math.PI)),
+      })
+    }
+  }
   // The turn each member was given (yaw cues); a forward walk turns away from it and back again.
   const facing = Array.from({ length: members }, (_, m) => timeline.cast?.[m]?.yaw ?? 0)
   const heading = Array.from({ length: members }, () => 0)
@@ -174,7 +232,11 @@ export function timelinePlayer(stage: TimelineStage, timeline: AnimationTimeline
   for (const c of everyone) c.avoidContacts(true, everyone.filter((o) => o !== c).flatMap((o) => o.contacts()))
   const set =
     (timeline.set || timeline.setArt?.plate || timeline.setArt?.scenePlates) && options.set !== false
-      ? buildSet(timeline.set ?? 'open-water', timeline.set ? timeline.setArt : { shadowOnlyFloor: true, ...timeline.setArt })
+      ? buildSet(
+          timeline.set ?? 'open-water',
+          timeline.set ? timeline.setArt : { shadowOnlyFloor: true, ...timeline.setArt },
+          plateCoverage(timeline, everyone.map(c => c.height)),
+        )
       : null
   if (set) stage.setProps(set.root)
   if (set?.dress) {
@@ -202,7 +264,12 @@ export function timelinePlayer(stage: TimelineStage, timeline: AnimationTimeline
       if (!walks[who] || walks[who]!.sideways) stage.setMemberYaw(who, cue.yaw)
     }
     if (cue.spin !== undefined) stage.setSpin(cue.spin)
-    if (cue.look !== undefined) character?.lookAt(cue.look, cue.snap)
+    if (cue.look !== undefined) {
+      const partner = cue.look?.partner
+      if (character && partner !== undefined && partner !== who && stage.member(partner)) partners.set(who, partner)
+      else partners.delete(who)
+      character?.lookAt(cue.look, cue.snap)
+    }
     if (cue.shake) stage.setCameraLife({ shake: cue.shake })
     if (cue.plate !== undefined) set?.setPlate(cue.plate === 'default' ? null : cue.plate)
     if (cue.walk) {
@@ -257,6 +324,7 @@ export function timelinePlayer(stage: TimelineStage, timeline: AnimationTimeline
             if (!w.sideways) stage.setMemberYaw(m, facing[m])
           } else stage.member(m)?.setWalk({ x: vx, z: vz })
         })
+        if (partners.size) trackPartners()
         for (let m = 0; m < members; m++) {
           const track = timeline.talkBy ? timeline.talkBy[m] : m === 0 ? timeline.talk : undefined
           const shape = timeline.mouthBy?.[m]?.[drawn]

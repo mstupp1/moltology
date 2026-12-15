@@ -3,7 +3,7 @@
  * overshoot, breathing, blinking, and springy antennae, tail, claws and hats. Changing the look
  * rebuilds the character; changing the pose only retargets bones.
  */
-import { Box3, BufferAttribute, Mesh, Quaternion, SkinnedMesh, Vector3, Vector4, type Group, type Material, type Object3D, type WebGLRenderer } from 'three'
+import { Box3, Mesh, Quaternion, SkinnedMesh, Vector3, Vector4, type Group, type Material, type Object3D, type WebGLRenderer } from 'three'
 import type { AvatarPose, AvatarTemperament } from '../avatar/traits'
 import { equipAll } from './equipment'
 import { getEquipmentVisual } from '../avatar/equipment'
@@ -12,20 +12,16 @@ import { loftDetail } from './loft'
 import { bakeOcclusion, prepareBake, type BakeOptions } from './bake'
 import { BODY, bodySpheres, SWINGS, type BodySphere } from './collide'
 import { buildOccluders, buildSprings, type Spring } from './flex'
-import { bakeWorkPos, buildMaterials, disposeMaterials, repaintMaterials, setShellCore, shadeWith } from './materials'
+import { bakeWorkPos, buildMaterials, disposeMaterials, repaintMaterials, setShellCore, shadeEye, shadeWith } from './materials'
 import { faceSpec, sideOf, type FaceName, type FaceSpec, type SideFace } from './faces'
 import { arc, GESTURE_SECONDS, gestureCurve, holdCurve, hops, jitter, jump, legTap, MOODS, REACTION_SECONDS, twirlJump, type Gesture, type Mood, type Reaction } from './motion'
-import { blendMouth, LIP_TUBE, MOUTH_HOLE, MOUTH_PARAMS, mouthParams, type MouthParams, type MouthShape } from './mouth-shapes'
+import { blendMouth, MOUTH_PARAMS, mouthParams, type MouthParams, type MouthShape } from './mouth-shapes'
 import { POSES, poseExtras, poseTargets } from './poses'
 import { aimQuaternion, Rig, type MaterialSlot } from './rig'
 import { buildCrab, buildLobster, EYE_STRETCH, SWIMMERETS, TAIL_FAN, type FaceRig } from './species'
 
-/**
- * The open smile: the top edge flattens (toward a D on its back) and the whole mouth curves up
- * at the corners. `grinY` takes a point on the unit oval (x across, y up) to its height.
- */
-const GRIN = { flatten: 0.72, curve: 0.5, widen: 0.12 }
-const grinY = (x: number, y: number, grin: number) => (y > 0 ? y * (1 - GRIN.flatten * grin) : y) + GRIN.curve * grin * (x * x - 0.35)
+import { captureSurface } from './parts'
+import { bindSpeechMouth } from './speech-mouth'
 
 const PUPIL_SCALE = { standard: 1, big: 1.28, sparkle: 1.1, keen: 0.72 } as const
 /** How far from the chest the tip fade is complete, as a share of the character's height. */
@@ -248,32 +244,6 @@ const FOCUS: Record<string, { on: string[]; size: number; yaw: number }> = {
   'claws-2': { on: ['clawR'], size: 0.85, yaw: 0.6 },
 }
 
-/** A mouth piece shaped point by point (character.ts placeMouth): its built points and normals. */
-interface Bendable {
-  pos: BufferAttribute
-  nor: BufferAttribute
-  base: Float32Array
-  baseNormal: Float32Array
-}
-
-/** How flat the open mouth lies: a share of its built depth, so it reads as an opening, not a bump. */
-const MOUTH_SINK = 0.35
-/** The open mouth is anchored a hair inside the shell; this brings its rim back up to the skin. */
-const MOUTH_LIFT = 0.0036
-/** Half thickness of the lip round an open mouth. */
-const LIP_THICK = 0.0085
-
-/** The mesh of one material on a bone, made ready to be shaped point by point. */
-function bendable(bone: Object3D | null, slot?: string): Bendable | null {
-  const mesh = bone?.children.find((c): c is Mesh => (c as Mesh).isMesh && (!slot || c.name.endsWith(`:${slot}`)))
-  if (!mesh) return null
-  // It changes size as it opens, so its built bounds are no guide to whether it is on screen.
-  mesh.frustumCulled = false
-  const pos = mesh.geometry.getAttribute('position') as BufferAttribute
-  const nor = mesh.geometry.getAttribute('normal') as BufferAttribute
-  return { pos, nor, base: Float32Array.from(pos.array as Float32Array), baseNormal: Float32Array.from(nor.array as Float32Array) }
-}
-
 /** Frame the resting eyes, leaving the same space above the crown with or without gear. */
 function portraitFrame(rig: Rig, scale: number, lift: number): Character3D['portrait'] {
   const eye = rig.restWorldOf('eyeSocketL').position
@@ -353,7 +323,8 @@ function applyStature(rig: Rig, heightScale: number, bodyHeight: number): { scal
   return { scale, lift }
 }
 
-export function buildCharacter(look: Avatar3DLook): Character3D {
+/** A cast index gives each actor its own repeatable idle timing. */
+export function buildCharacter(look: Avatar3DLook, castIndex = 0): Character3D {
   const rig = new Rig()
   const builtDetail = loftDetail()
   const built = look.race === 'crab' ? buildCrab(rig, look) : buildLobster(rig, look)
@@ -365,8 +336,9 @@ export function buildCharacter(look: Avatar3DLook): Character3D {
     eyeColor: of.eyeColor,
     eyeColorRight: of.eyeColorRight,
     eyeStretch: EYE_STRETCH[of.eyeShape],
+    sparkle: of.pupil === 'sparkle',
     // Button eyes are mostly pupil.
-    pupilScale: PUPIL_SCALE[of.pupil] * (of.expression === 'shocked' ? 0.6 : 1) * (of.eyeShape === 'button' ? 1.5 : 1),
+    pupilScale: PUPIL_SCALE[of.pupil] * (of.eyeShape === 'button' ? 1.5 : 1),
     bellyColor: of.bellyColor,
     markingColor: of.markingColor,
     markingScale: of.markingScale,
@@ -379,22 +351,32 @@ export function buildCharacter(look: Avatar3DLook): Character3D {
     // The body's middle and reach, for the tip fade, and the cheeks, for the blush.
     const chest = rig.bones.get('chest')
     const middle = chest ? chest.getWorldPosition(new Vector3()) : new Vector3(0, built.height * 0.6, 0)
-    setShellCore(materials, new Vector4(middle.x, middle.y, middle.z, built.height * TIP_REACH), face.cheeks.map(([x, y, z, r]) => new Vector4(x, y, z, r)))
+    setShellCore(
+      materials,
+      new Vector4(middle.x, middle.y, middle.z, built.height * TIP_REACH),
+      face.cheeks.map(([x, y, z, r]) => new Vector4(x, y, z, r)),
+      rig.restWorldOf('mouthOpen').position,
+    )
   }
 
-  // Bake where each vertex sits in the rest pose, so markings stay put when bones move.
-  const p = new Vector3()
-  for (const mesh of rig.meshes) {
-    const pos = mesh.geometry.getAttribute('position')
-    const rest = new Float32Array(pos.count * 3)
-    for (let i = 0; i < pos.count; i++) {
-      p.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld)
-      p.toArray(rest, i * 3)
-    }
-    mesh.geometry.setAttribute('restPos', new BufferAttribute(rest, 3))
-  }
+  // Freeze shell patterns before the rig moves or gets dressed.
+  for (const mesh of rig.meshes) captureSurface(mesh.geometry, 'restPos', mesh.matrixWorld)
 
   const gear = equipAll(rig, look.equipment, look.accessory)
+  // Shop close-ups follow the moving grip. Measure each prop just once
+  // in its own space so a turntable spin never pumps the camera zoom.
+  const grips = gear.flatMap(({ grip }) => {
+    if (!grip) return []
+    const box = new Box3()
+    for (const part of grip.model.children) {
+      if (!(part instanceof Mesh)) continue
+      part.geometry.computeBoundingBox()
+      box.union(part.geometry.boundingBox!)
+    }
+    const size = box.getSize(new Vector3())
+    const span = grip.model.scale.x * Math.max(size.y, Math.hypot(size.x, size.z))
+    return [{ ...grip, centre: box.getCenter(new Vector3()), span }]
+  })
   const hat = look.equipment?.head ? getEquipmentVisual(look.equipment.head.visualKey)?.hat : look.accessory
   const stature = applyStature(rig, look.heightScale, built.height)
   // The bendy parts are built once the legs have their final length.
@@ -514,7 +496,7 @@ export function buildCharacter(look: Avatar3DLook): Character3D {
   const spring = buildSprings(springs)
 
   let pose: AvatarPose = look.pose
-  let targets = poseTargets(rig, POSES[pose])
+  let targets = poseTargets(rig, POSES[pose], grips)
   let extraTarget = poseExtras(POSES[pose])
   const extra = poseExtras(POSES[pose])
   /** A pose change in progress: where every bone started from. */
@@ -522,74 +504,9 @@ export function buildCharacter(look: Avatar3DLook): Character3D {
   const current = new Map<string, Quaternion>()
   for (const [name, q] of targets) current.set(name, q.clone())
   const q = new Quaternion()
-  // Face parts that move with reactions: the open mouth, the brows and the eyes' squash.
-  const mouthBone = rig.bones.get('mouthOpen') ?? null
-  const mouthLine = rig.bones.get('mouthLine') ?? null
-  // Teeth and tongue ride beside the open mouth; each keeps where it was built and the way the
-  // mouth faces, to be placed against the oval as it opens.
-  const mouthParts = (['mouthTeethUp', 'mouthTeethLo', 'mouthTongue'] as const).map((name) => {
-    const bone = rig.bones.get(name) ?? null
-    return bone ? { bone, rest: bone.position.clone(), facing: bone.quaternion.clone(), mesh: bendable(bone) } : null
-  })
-  const mouthShape = { hole: bendable(mouthBone, 'mouth'), lip: bendable(mouthBone, 'shell') }
-  /**
-   * The open mouth follows the face. Its pieces are sized here, vertex by vertex, rather than by
-   * scaling their bones, so each point can also fall back with the curve of the head
-   * (face.mouthBend): from the side the mouth stays on the face instead of standing off it like a
-   * flat sticker. A few hundred points, and only while the mouth is open.
-   */
-  const bendPart = (part: Bendable | null, sx: number, sy: number, sz: number, ox: number, oy: number, grin = 0) => {
-    if (!part) return
-    const { pos, nor, base, baseNormal } = part
-    const bx = face.mouthBend.x
-    for (let i = 0; i < pos.count; i++) {
-      const x = base[i * 3] * sx * (1 + GRIN.widen * grin)
-      const y = grinY(base[i * 3] / MOUTH_HOLE.x, base[i * 3 + 1] / MOUTH_HOLE.y, grin) * MOUTH_HOLE.y * sy
-      const X = x + ox
-      const Y = y + oy
-      const by = Y > 0 ? face.mouthBend.up : face.mouthBend.down
-      pos.setXYZ(i, x, y, MOUTH_LIFT + base[i * 3 + 2] * sz - bx * X * X - by * Y * Y)
-      // The scaled ellipsoid's normal, tipped back as the head curves away.
-      const nz = baseNormal[i * 3 + 2] / sz
-      partAt.set(baseNormal[i * 3] / sx + 2 * bx * X * Math.abs(nz), baseNormal[i * 3 + 1] / sy + 2 * by * Y * Math.abs(nz), nz).normalize()
-      nor.setXYZ(i, partAt.x, partAt.y, partAt.z)
-    }
-    pos.needsUpdate = true
-    nor.needsUpdate = true
-  }
-  /** The lip: a soft roll of shell round the opening, the same oval as the open mouth. */
-  const shapeLip = (W: number, H: number, oy: number, grin = 0) => {
-    const part = mouthShape.lip
-    if (!part) return
-    const { pos, nor, base } = part
-    const bx = face.mouthBend.x
-    const t = LIP_THICK
-    for (let i = 0; i < pos.count; i++) {
-      // Back to the ring it was built as: round the oval (u), across the tube (ring, -1 to 1) and
-      // out of the face (out, -1 to 1).
-      const ux = base[i * 3] / MOUTH_HOLE.x
-      const uy = base[i * 3 + 1] / MOUTH_HOLE.y
-      const u = Math.atan2(uy, ux)
-      const ring = (Math.hypot(ux, uy) - 1) / LIP_TUBE
-      const out = base[i * 3 + 2] / (MOUTH_HOLE.x * LIP_TUBE)
-      const cu = Math.cos(u)
-      const su = Math.sin(u)
-      const x = (W * (1 + GRIN.widen * grin) + t * ring) * cu
-      const y = (H * grinY(cu, su, grin) + t * ring * su)
-      const X = x
-      const Y = y + oy
-      const by = Y > 0 ? face.mouthBend.up : face.mouthBend.down
-      pos.setXYZ(i, x, y, 0.004 + out * t * 0.55 - bx * X * X - by * Y * Y)
-      partAt.set(cu * ring + 2 * bx * X, su * ring + 2 * by * Y, Math.max(0.2, out)).normalize()
-      nor.setXYZ(i, partAt.x, partAt.y, partAt.z)
-    }
-    pos.needsUpdate = true
-    nor.needsUpdate = true
-  }
+  const placeMouth = bindSpeechMouth(rig, face.mouthBend)
   const mouthNow = mouthParams('X')
   const mouthWant = mouthParams('X')
-  const mouthRest = mouthBone ? { at: mouthBone.position.clone(), facing: mouthBone.quaternion.clone() } : null
-  const partAt = new Vector3()
   const brows = (['L', 'R'] as const).flatMap((tag) => {
     const bone = rig.bones.get(`brow${tag}`)
     const rest = rig.rest.get(`brow${tag}`)
@@ -620,7 +537,10 @@ export function buildCharacter(look: Avatar3DLook): Character3D {
   let baseFace: FaceSpec = ownFace
   let faceWant: FaceSpec = ownFace
   const faceBuilt = { L: sideOf(ownFace, 'L'), R: sideOf(ownFace, 'R') }
-  const faceNow = { L: { ...faceBuilt.L }, R: { ...faceBuilt.R }, antennae: 0, mouth: 0, round: 0, bright: 0 }
+  const faceNow = {
+    L: { ...faceBuilt.L }, R: { ...faceBuilt.R }, antennae: 0, mouth: 0, round: 0, bright: 0,
+    pupil: ownFace.pupil ?? 1, lips: { ...face.mouthBend.rest, weight: 0 },
+  }
   const radOf = (d: number) => (d * Math.PI) / 180
   const lidBase = (['L', 'R'] as const).flatMap((tag) => {
     const s = tag === 'L' ? 1 : -1
@@ -633,7 +553,9 @@ export function buildCharacter(look: Avatar3DLook): Character3D {
     // Built as base * turn(Z, roll) * turn(X, -up) and base * turn(X, lo) (species.ts addFace).
     const upBase = upRest.quaternion.clone().multiply(new Quaternion().setFromAxisAngle(X, radOf(b.up))).multiply(new Quaternion().setFromAxisAngle(Zaxis, -s * radOf(b.roll)))
     const loBase = loRest.quaternion.clone().multiply(new Quaternion().setFromAxisAngle(X, -radOf(b.lo)))
-    return [{ tag, s, up, lo, upBase, loBase }]
+    const eye = rig.bone(`eye${tag}`)
+    const material = tag === 'L' ? materials.eye : materials.eyeR
+    return [{ tag, s, up, lo, upBase, loBase, eye, material }]
   })
   const blendFace = (k: number) => {
     for (const tag of ['L', 'R'] as const) {
@@ -645,20 +567,32 @@ export function buildCharacter(look: Avatar3DLook): Character3D {
     faceNow.mouth += (faceWant.mouth - faceNow.mouth) * k
     faceNow.round += (faceWant.round - faceNow.round) * k
     faceNow.bright += (faceWant.bright - faceNow.bright) * k
+    faceNow.pupil += ((faceWant.pupil ?? 1) - faceNow.pupil) * k
+    const { lips } = faceNow
+    const target = faceWant.lips ?? face.mouthBend.rest
+    lips.weight += (Number(Boolean(faceWant.lips)) - lips.weight) * k
+    lips.rise += (target.rise - lips.rise) * k
+    lips.skew += (target.skew - lips.skew) * k
+    lips.width += (target.width - lips.width) * k
   }
-  /** The upper lid's opening now, in radians, for blinks to close from. */
-  const lidOpenNow = (tag: 'L' | 'R') => (lidBase.length ? radOf(faceNow[tag].up) : face.lidOpen[tag])
+  // Both lids meet just below the equator, with the rolled edges overlapping.
+  const shutUp = new Quaternion().setFromAxisAngle(X, 0.14)
+  const shutLo = new Quaternion().setFromAxisAngle(X, 0.21)
   // Eyes jump to a new target almost at once and the head follows after them (degrees).
   const headNow = { yaw: 0, pitch: 0 }
   const gazeWas = { yaw: 0, pitch: 0 }
   /** The body's turn at the last blink, and how fast it is turning, for blinking through big turns. */
   let yawAtBlink = 0
   let yawWas: number | null = null
-  let nextBlink = 2.5
+  // The real timeline still drives speech, cues and spring simulation.
+  // Only incidental motion gets an offset. Otherwise an entire table of
+  // listeners breathes, glances and blinks in unison.
+  const phaseOffset = 1.37 * castIndex
+  let nextBlink = 0.8 + (1.7 + phaseOffset) % 3.4
   let blinkStart = -10
   // Where the eyes are turned now (degrees), and the pointer they are following, if any.
   const eyesNow = { yaw: 0, pitch: 0 }
-  let restBiasNow = 0
+  let directedWeight = 0
   let snapGaze = false
   let pointer: { x: number; y: number } | null = null
   let reaction: { kind: Reaction; start: number | null; side: 1 | -1 } | null = null
@@ -719,7 +653,7 @@ export function buildCharacter(look: Avatar3DLook): Character3D {
     if (bone && angle) bone.quaternion.multiply(q.setFromAxisAngle(axis, angle))
   }
   const aimPose = (next: AvatarPose, immediate = false) => {
-    targets = poseTargets(rig, POSES[next])
+    targets = poseTargets(rig, POSES[next], grips)
     extraTarget = poseExtras(POSES[next])
     if (!immediate) {
       kickLater = 0.12
@@ -736,61 +670,15 @@ export function buildCharacter(look: Avatar3DLook): Character3D {
     extra.footR.copy(extraTarget.footR)
     extra.eyes = [...extraTarget.eyes]
   }
-  /** Shape the open mouth, teeth, tongue and drawn mouth for one set of mouth numbers. */
-  const placeMouth = (m: MouthParams) => {
-    if (!mouthBone) return
-    const open = m.open > 0.06
-    // The open mouth takes the drawn one's place rather than sitting over it.
-    mouthBone.visible = open
-    if (mouthLine) {
-      mouthLine.visible = !open
-      // Lips pressed together (M, B, P): the drawn mouth narrows and flattens.
-      mouthLine.scale.set(1 - 0.18 * m.press, 1 - 0.5 * m.press, 1)
-    }
-    // Speech shapes read bigger than a reaction's mouth: a cartoon mouth works the whole lower face.
-    const big = 1 + 0.3 * m.speech
-    const sx = m.width * 1.2 * big
-    const sy = Math.max(m.open * big, 1e-3)
-    const H = MOUTH_HOLE.y * sy
-    const W = MOUTH_HOLE.x * sx
-    // A speaking mouth hangs from the top lip like a jaw: the more it opens, the further its centre
-    // drops, so the top edge stays near the drawn mouth's line and the bottom does the travelling.
-    const jaw = open ? -0.22 * Math.max(0, H - MOUTH_HOLE.y * 0.3) * m.speech : 0
-    if (mouthRest) mouthBone.position.copy(mouthRest.at).add(partAt.set(0, jaw, 0).applyQuaternion(mouthRest.facing))
-    if (open) {
-      bendPart(mouthShape.hole, sx, sy, MOUTH_SINK, 0, jaw, m.grin)
-      shapeLip(W, H, jaw, m.grin)
-    }
-    /** How far forward the oval's surface is at height y (in the mouth's own space). */
-    const front = (y: number) => MOUTH_HOLE.z * MOUTH_SINK * Math.sqrt(Math.max(0, 1 - (y / H) ** 2))
-    /** Width of the oval at height y. */
-    const across = (y: number) => W * Math.sqrt(Math.max(0, 1 - (y / H) ** 2))
-    const place = (part: (typeof mouthParts)[number], y: number, z: number, scale: [number, number]) => {
-      if (!part) return
-      part.bone.visible = open && scale[1] > 0.04
-      part.bone.position.copy(part.rest).add(partAt.set(0, y + jaw, z).applyQuaternion(part.facing))
-      if (part.bone.visible) bendPart(part.mesh, Math.max(scale[0], 1e-3), Math.max(scale[1], 1e-3), MOUTH_SINK, 0, y + jaw)
-    }
-    // Each row of teeth tucks under the top or bottom of the oval and is as wide as the oval is there.
-    const row = (amount: number) => Math.min(0.011, H * 0.5) * amount
-    const up = row(m.teethUp)
-    const yUp = H - up - m.bite * Math.max(0, H - up - 0.004)
-    place(mouthParts[0], yUp, Math.max(0.0045, front(yUp) - 0.001), [(0.94 * across(yUp)) / 0.05, up / 0.011])
-    const lo = row(m.teethLo)
-    place(mouthParts[1], -H + lo, Math.max(0.0045, front(-H + lo) - 0.001), [(0.94 * across(-H + lo)) / 0.05, lo / 0.011])
-    // The tongue lies on the floor of the mouth, or rises to touch the top teeth.
-    const th = Math.min(0.017, H * 0.42)
-    const floor = -H + th * 0.95
-    const ceiling = H - Math.max(up, 0.004) - th * 0.9
-    const yT = floor + m.tongueUp * Math.max(0, ceiling - floor)
-    place(mouthParts[2], yT, front(yT) * 0.45, [Math.min(0.042, 0.6 * across(yT)) / 0.042, (th / 0.017) * (m.open > 0.42 ? 1 : 0)])
-  }
-
   /** How a bone is turned in the character's own space (its parents' turns included). */
   const inRootQ = (node: Object3D | null, out: Quaternion) => {
     out.identity()
     for (let n = node; n && n !== rig.root; n = n.parent) out.premultiply(n.quaternion)
     return out
+  }
+  const wristQ = new Quaternion()
+  const placeProps = () => {
+    for (const grip of grips) grip.update(inRootQ(rig.bone(grip.bone), wristQ))
   }
   const parentQ = new Quaternion()
   const boneQ = new Quaternion()
@@ -1010,40 +898,41 @@ export function buildCharacter(look: Avatar3DLook): Character3D {
       const m = mood
       // The body dips a little as it winds up for a new pose.
       if (progress < 0.3) dy -= 0.025 * arc(progress / 0.3) * legLength
-      const breath = Math.sin(time * m.breathRate)
+      const idleTime = time + phaseOffset
+      const breath = Math.sin(idleTime * m.breathRate)
       chest.scale.setScalar(1 + breath * 0.006 * m.breathDepth)
       dy += breath * 0.004 * m.breathDepth - m.sink * legLength
       // The weight drifts from one leg to the other, the hips roll with it and the head balances.
-      const sway = Math.sin(time * m.swayRate)
+      const sway = Math.sin(idleTime * m.swayRate)
       dx += sway * m.sway
       overlay('pelvis', Zaxis, -sway * m.sway * 1.4)
-      overlay('chest', Zaxis, sway * m.sway * 1.8 + Math.sin(time * 0.7 + 1) * m.tilt)
+      overlay('chest', Zaxis, sway * m.sway * 1.8 + Math.sin(idleTime * 0.7 + 1) * m.tilt)
       overlay('chest', X, m.lean)
-      if (m.bounce) dy += (Math.sin(time * m.bounceRate) * 0.5 + 0.5) * m.bounce
+      if (m.bounce) dy += (Math.sin(idleTime * m.bounceRate) * 0.5 + 0.5) * m.bounce
       for (const [tag, s] of [['L', 1], ['R', -1]] as const) {
-        overlay(`antenna${tag}`, Zaxis, s * Math.sin(time * 1.3 + s) * 0.035 * m.antennae)
-        overlay(`antenna${tag}`, X, Math.sin(time * 0.9 + s * 2) * 0.03 * m.antennae)
+        overlay(`antenna${tag}`, Zaxis, s * Math.sin(idleTime * 1.3 + s) * 0.035 * m.antennae)
+        overlay(`antenna${tag}`, X, Math.sin(idleTime * 0.9 + s * 2) * 0.03 * m.antennae)
         overlay(`arm${tag}`, Zaxis, s * (breath * 0.012 * m.breathDepth + m.arms))
-        overlay(`thumb${tag}`, Zaxis, s * (Math.sin(time * 0.8 + s) * 0.5 + 0.5) * -0.05)
+        overlay(`thumb${tag}`, Zaxis, s * (Math.sin(idleTime * 0.8 + s) * 0.5 + 0.5) * -0.05)
       }
-      overlay('tail', X, Math.sin(time * 1.1 * Math.sqrt(m.tail)) * 0.04 * m.tail)
+      overlay('tail', X, Math.sin(idleTime * 1.1 * Math.sqrt(m.tail)) * 0.04 * m.tail)
       // The fan breathes open and shut a little, and the swimmerets paddle in a slow wave.
-      fanSpread += Math.sin(time * 0.8) * 0.025 * m.tail
-      swimmerets.forEach((name, k) => overlay(name, X, Math.sin(time * 3.2 - Math.floor(k / 2) * 0.9) * 0.18))
+      fanSpread += Math.sin(idleTime * 0.8) * 0.025 * m.tail
+      swimmerets.forEach((name, k) => overlay(name, X, Math.sin(idleTime * 3.2 - Math.floor(k / 2) * 0.9) * 0.18))
       // The middle legs: a slow ripple that runs front to back (each side out of step with the
       // other), and now and then one leg lifts, taps the ground and settles.
       let fidget = -1
       let fidgetP = 0
       if (m.fidgetEvery && sideLegs.length) {
-        const n = Math.floor(time / m.fidgetEvery)
-        const since = time - n * m.fidgetEvery - jitter(n + 0.7) * m.fidgetEvery * 0.4
+        const n = Math.floor(idleTime / m.fidgetEvery)
+        const since = idleTime - n * m.fidgetEvery - jitter(n + 0.7) * m.fidgetEvery * 0.4
         if (since > 0 && since < LEG_TAP_SECONDS) {
           fidget = Math.floor(jitter(n + 0.2) * sideLegs.length)
           fidgetP = since / LEG_TAP_SECONDS
         }
       }
       sideLegs.forEach((leg, i) => {
-        const phase = time * 0.85 - leg.k * 1.2 + (leg.s > 0 ? 0 : 2.1)
+        const phase = idleTime * 0.85 - leg.k * 1.2 + (leg.s > 0 ? 0 : 2.1)
         const a = 0.06 * m.legs
         let swing = Math.sin(phase) * a
         let raise = Math.sin(phase + 1.3) * a * 0.4 + m.tuck
@@ -1059,8 +948,8 @@ export function buildCharacter(look: Avatar3DLook): Character3D {
         legPose(leg, swing, raise, bend, tip)
       })
       if (m.snapEvery) {
-        const n = Math.floor(time / m.snapEvery)
-        const since = time - n * m.snapEvery - jitter(n) * m.snapEvery * 0.5
+        const n = Math.floor(idleTime / m.snapEvery)
+        const since = idleTime - n * m.snapEvery - jitter(n) * m.snapEvery * 0.5
         if (since > 0 && since < 0.5) {
           const s = jitter(n + 0.3) > 0.5 ? 1 : -1
           overlay(`thumb${s === 1 ? 'L' : 'R'}`, Zaxis, -s * snapping(since / 0.5, 2))
@@ -1086,17 +975,17 @@ export function buildCharacter(look: Avatar3DLook): Character3D {
         wantYaw = (target.x * 30 - (turned * 180) / Math.PI) * followStrength * facing
         wantPitch = -target.y * 18 * followStrength * facing
       } else {
-        const n = Math.floor(time / m.glanceEvery)
-        if (time - n * m.glanceEvery < m.glanceHold) {
+        const n = Math.floor(idleTime / m.glanceEvery)
+        if (idleTime - n * m.glanceEvery < m.glanceHold) {
           wantYaw = (jitter(n) * 2 - 1) * m.glance
           wantPitch = (jitter(n + 0.5) * 2 - 1) * m.glance * 0.35
           // A look round comes with a little lift of the brows.
-          browUp += 0.004 * arc((time - n * m.glanceEvery) / m.glanceHold)
+          browUp += 0.004 * arc((idleTime - n * m.glanceEvery) / m.glanceHold)
         }
       }
       wantYaw = Math.min(26, Math.max(-26, wantYaw))
       wantPitch = Math.min(16, Math.max(-16, wantPitch))
-      const wantRestBias = directed ? -face.restEyeYaw : 0
+      const aimWeight = directed ? 1 : 0
       // The eyes dart there in a couple of frames; the head turns after them and the eyes ease back
       // in their sockets as it arrives, so the look stays on its target the whole way.
       const dart = 1 - Math.exp(-dt * 38)
@@ -1108,7 +997,7 @@ export function buildCharacter(look: Avatar3DLook): Character3D {
         headNow.pitch = wantPitch
         gazeWas.yaw = wantYaw
         gazeWas.pitch = wantPitch
-        restBiasNow = wantRestBias
+        directedWeight = aimWeight
         yawWas = rig.root.rotation.y
         snapGaze = false
       } else {
@@ -1122,11 +1011,14 @@ export function buildCharacter(look: Avatar3DLook): Character3D {
         eyesNow.pitch += (wantPitch - eyesNow.pitch) * dart
         headNow.yaw += (eyesNow.yaw - headNow.yaw) * follow
         headNow.pitch += (eyesNow.pitch - headNow.pitch) * follow
-        restBiasNow += (wantRestBias - restBiasNow) * dart
+        directedWeight += (aimWeight - directedWeight) * dart
       }
-      if (directed) eyeYaw = 0
+      if (directed) {
+        eyeYaw = 0
+        eyePitch = 0
+      }
       eyeYaw += eyesNow.yaw + 0.3 * (eyesNow.yaw - headNow.yaw)
-      eyePitch += eyesNow.pitch + 0.25 * (eyesNow.pitch - headNow.pitch)
+      eyePitch += eyesNow.pitch + (1 - directedWeight) * 0.25 * (eyesNow.pitch - headNow.pitch)
       // The head goes a little of the way with the eyes.
       overlay('chest', Yaxis, ((headNow.yaw * Math.PI) / 180) * 0.3)
       overlay('chest', X, ((headNow.pitch * Math.PI) / 180) * 0.25)
@@ -1139,12 +1031,18 @@ export function buildCharacter(look: Avatar3DLook): Character3D {
       yawWas = yawNow
 
       if (time > nextBlink) {
-        blinkStart = time
-        yawAtBlink = rig.root.rotation.y
-        nextBlink = time + m.blinkEvery * (0.55 + 0.9 * jitter(Math.floor(time * 10)))
+        // A glance or a turn may just have triggered a blink. Avoid
+        // restarting one halfway through a close or as the eyes reopen.
+        if (time - blinkStart > 0.65) {
+          blinkStart = time
+          yawAtBlink = rig.root.rotation.y
+        }
+        nextBlink = time + m.blinkEvery * (0.55 + 0.9 * jitter(Math.floor(idleTime * 10)))
       }
       const since = time - blinkStart
-      let closed = since < 0.16 ? Math.sin((since / 0.16) * Math.PI) : 0
+      // Fast close, a full frame shut even at 24 fps, then a softer opening.
+      const blink = Math.max(0, Math.min(1, since / 0.06, (0.19 - since) / 0.085))
+      let closed = blink * blink * (3 - 2 * blink)
       let wide = 0
       let squint = 0
       // Bright eyes: the upper lids lift off a sleepy resting look (a cheer, being pleased).
@@ -1843,14 +1741,10 @@ export function buildCharacter(look: Avatar3DLook): Character3D {
       // The face's own antennae, mouth and bright eyes; its mouth only while the character is quiet,
       // so speech is never held open.
       if (faceNow.antennae) for (const tag of ['L', 'R'] as const) overlay(`antenna${tag}`, X, faceNow.antennae)
-      if (faceNow.mouth > 0.01 && talk < 0.02 && !talkShape && !(talkMouth && talkMouth.open > 0.06)) {
-        if (faceNow.mouth > mouthOpen) mouthRound = faceNow.round
-        mouthOpen = Math.max(mouthOpen, faceNow.mouth)
-      }
       bright = Math.max(bright, faceNow.bright)
       // Speaking: the head nods a touch on the louder syllables and the brows ride up with
       // emphasis; the chest drifts as the sentence goes on, so a long line never freezes.
-      if (talk > 0.02 || talkShape || talkMouth) {
+      if (talk > 0.02 || (talkShape && talkShape !== 'X') || talkMouth) {
         // A stressed word lands with a small dip of the head and a lift of the brows.
         overlay('chest', X, -0.03 * talk + 0.035 * talkAccent)
         overlay('chest', Yaxis, Math.sin(time * 1.7) * 0.03 * Math.min(1, talk * 2))
@@ -1860,36 +1754,50 @@ export function buildCharacter(look: Avatar3DLook): Character3D {
       }
       // Eyes squash a little as they blink and stretch when startled.
       squash = -0.1 * closed + 0.12 * wide - 0.07 * squint
-      for (const tag of ['L', 'R'] as const) {
-        const open = lidOpenNow(tag)
-        overlay(`lidUp${tag}`, X, (open + 0.12) * closed - Math.max(0, 1.25 - open) * (0.5 * wide + 0.55 * bright))
-        overlay(`lidLo${tag}`, X, -0.25 * closed - 0.3 * squint + 0.2 * wide)
+      for (const l of lidBase) {
+        const open = radOf(faceNow[l.tag].up)
+        // Follow a vertical glance with the lids. Leave some room for
+        // the pupil when the cheeks are already raised by the expression.
+        const track = radOf(eyesNow.pitch) * 0.32
+        const lift = Math.min(0.3, Math.max(0, radOf(faceNow[l.tag].lo - 12)))
+        overlay(l.up.name, X, track - Math.max(0, 1.25 - open) * (0.5 * wide + 0.55 * bright))
+        overlay(l.lo.name, X, track - lift * squint + 0.2 * wide)
+        // Blend out roll as well as opening. Otherwise an angry or worried
+        // expression leaves a triangular slit at the corner during the blink.
+        l.up.quaternion.slerp(shutUp, closed)
+        l.lo.quaternion.slerp(shutLo, closed)
       }
     }
 
     pelvisBone.position.set(pelvisRest.x + dx, pelvisRest.y + dy, pelvisRest.z)
-    if (mouthBone) {
+    {
       // What the mouth is doing: a cartoon mouth shape while speaking, opening with the voice when
       // there is no shape, and a reaction's bigger mouth over either. A cheer is wide, a gasp is round.
       const want = mouthWant
       Object.assign(want, talkMouth ?? MOUTH_PARAMS[talkShape ?? 'X'])
       if (talkMouth) {
         // Drawn exactly as given: the track already has its in-betweens and holds.
-      } else if (talkShape) {
+      } else if (talkShape && talkShape !== 'X') {
         want.open *= 0.9 + 0.2 * talk
         want.speech = 1
+      } else if (talk > 0.02 && talkShape !== 'X') Object.assign(want, { open: 0.3 + 0.75 * Math.sqrt(talk), width: 0.95, teethUp: 0.5, teethLo: 0 })
+      // X denotes silence on the speech track. An actor keeps reacting
+      // while the other character is talking, including on silent cuts.
+      if (faceNow.mouth > 0.01 && talk < 0.02 && (!talkShape || talkShape === 'X') && !talkMouth) {
+        if (faceNow.mouth > mouthOpen) mouthRound = faceNow.round
+        mouthOpen = Math.max(mouthOpen, faceNow.mouth)
       }
-      else if (talk > 0.02) Object.assign(want, { open: 0.3 + 0.75 * Math.sqrt(talk), width: 0.95, teethUp: 0.5, teethLo: 0 })
       if (mouthOpen > want.open) {
         Object.assign(want, MOUTH_PARAMS.X)
         want.open = mouthOpen * (1 + 0.35 * mouthRound)
         want.width = ((1 - 0.42 * mouthRound) * (1 + 0.45 * (1 - mouthRound))) / 1.2
         // A cheer is an open smile, not an O; a gasp stays round.
         want.grin = Math.max(0, 1 - 1.6 * mouthRound)
+        want.teethUp = 0.7 * want.grin
       }
       // Shapes change within a frame or two: snappy like a drawn mouth, never a one-frame flicker.
       blendMouth(mouthNow, want, idle && !talkMouth ? 1 - Math.exp(-dt * 40) : 1)
-      placeMouth(mouthNow)
+      placeMouth(mouthNow, faceNow.lips)
     }
     for (const b of brows) {
       const tag = b.s === 1 ? 'L' : 'R'
@@ -1920,23 +1828,34 @@ export function buildCharacter(look: Avatar3DLook): Character3D {
         toe + Math.min((peel + stride / legLength) * 3, 0.35) * (walk.w > 0.2 ? 0 : 1) + strideToe[leg.tag],
       )
     }
-    if (idle && restBiasNow) {
-      eyeYaw = Math.min(30, Math.max(-30, eyeYaw)) + restBiasNow
-    }
-    if (eyeYaw || eyePitch) {
-      for (const tag of ['L', 'R'] as const) {
-        overlay(`eye${tag}`, Yaxis, (eyeYaw * Math.PI) / 180)
-        overlay(`eye${tag}`, X, (eyePitch * Math.PI) / 180)
+    const aiming = idle && directedWeight > 0.001
+    if (aiming) eyeYaw = Math.min(30, Math.max(-30, eyeYaw)) - directedWeight * face.restEyeYaw
+    for (const l of lidBase) {
+      if (eyeYaw) overlay(l.eye.name, Yaxis, radOf(eyeYaw))
+      let pitch = radOf(eyePitch)
+      if (aiming) {
+        // Each eye sits on a different slope of the shell. Counter the
+        // actual tilt after nods, leans and turns so a directed look stays
+        // on its mark. Straight ahead meets our slightly raised camera.
+        along.set(0, 0, 1).applyQuaternion(inRootQ(l.eye, boneQ))
+        const elevation = Math.asin(Math.min(1, Math.max(-1, along.y)))
+        pitch += directedWeight * Math.min(0.46, Math.max(-0.46, elevation - radOf(4)))
       }
+      if (pitch) overlay(l.eye.name, X, pitch)
     }
+    for (const l of lidBase) shadeEye(l.material, inv.copy(l.eye.quaternion).invert(), l.up.quaternion, l.lo.quaternion, faceNow.pupil)
     if (kickLater >= 0) {
       kickLater -= dt
       // A little down and to one side, varying from one pose change to the next.
       if (kickLater < 0) spring.kick(kickAt.set(Math.sin(time * 7.3) * 0.6, -1.1, 0.4).multiplyScalar(POSE_KICK))
     }
     spring.update(dt, idle)
+    placeProps()
     rig.root.updateMatrixWorld(true)
-    if (avoiding) solveContacts(Math.max(dt, 1e-4))
+    if (avoiding) {
+      solveContacts(Math.max(dt, 1e-4))
+      placeProps()
+    }
     occluders.update()
   }
 
@@ -1950,6 +1869,15 @@ export function buildCharacter(look: Avatar3DLook): Character3D {
       const spec = FOCUS[slot]
       if (!spec) return null
       rig.root.updateMatrixWorld(true)
+      const held = grips.find((g) => spec.on.includes(g.bone))
+      if (held) {
+        const centre = held.model.localToWorld(held.centre.clone())
+        return {
+          at: rig.root.worldToLocal(centre).multiplyScalar(stature.scale),
+          size: Math.max(0.24, held.span * 1.32) * stature.scale,
+          yaw: held.bone === 'clawL' ? 0.32 : -0.32,
+        }
+      }
       const sum = new Vector3()
       const p = new Vector3()
       let n = 0
@@ -2089,6 +2017,7 @@ export function buildCharacter(look: Avatar3DLook): Character3D {
     settleContacts() {
       if (!avoiding) return
       solveContacts()
+      placeProps()
       occluders.update()
     },
     contacts() {

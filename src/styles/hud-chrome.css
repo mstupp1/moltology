@@ -572,6 +572,13 @@ input[type="range"].dial-range:focus-visible {
     padding: 0.5rem var(--hud-band-inset, 1rem);
   }
 }
+/* On short landscape screens the figure and tabs can fill the entire
+   space below the header. Let them scroll so the editor stays reachable. */
+@media (max-width: 1023px) and (max-height: 520px) {
+  .character-stage-pinned {
+    position: static;
+  }
+}
 
 /* A band with section tabs ends with them: the tabs sit on its bottom border, so it has no
    bottom padding (BandSectionNav). Last in the file so it wins over the per-size paddings. */

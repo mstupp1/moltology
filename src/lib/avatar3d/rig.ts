@@ -7,9 +7,10 @@
  * aims at the next joint gets its local -Y along the limb, so limb geometry is always authored
  * hanging straight down. Sockets are named mount points for gear.
  */
-import { BufferAttribute, BufferGeometry, Group, Matrix4, Mesh, Object3D, Quaternion, Skeleton, SkinnedMesh, Vector3, type Bone, type Material } from 'three'
+import { BufferAttribute, BufferGeometry, Group, Matrix4, Mesh, Object3D, Quaternion, Skeleton, SkinnedMesh, Vector3, type Bone, type CatmullRomCurve3, type Material } from 'three'
+import type { AvatarAntennae } from '../avatar/traits'
 import type { Loft } from './loft'
-import { merge, type ClawStyle } from './parts'
+import { captureSurface, merge, type ClawStyle } from './parts'
 
 /** `fin` is shell that is thin enough for light to come through: antennae, the tail fan, swimmerets. */
 export type MaterialSlot = 'shell' | 'fin' | 'belly' | 'eye' | 'eyeR' | 'mouth' | 'brow' | 'teeth' | 'tongue' | 'glow'
@@ -45,7 +46,7 @@ export interface Wearable {
   arm: { radius: number; upper: number; fore: number; clawSize: number; claw: ClawStyle; palm: Loft }
   leg: { radius: number; thigh: number; shin: number; ankle: number; footWidth: number; footLength: number }
   /** The left antenna's path in character space, and its thickness at the base. */
-  antenna: { path: Vector3[]; thick: number }
+  antenna: { path: Vector3[]; style: AvatarAntennae; thick: number; radiusAt: (u: number) => number }
 }
 
 const FORWARD = new Vector3(0, 0, 1)
@@ -146,22 +147,12 @@ export class Rig {
    * A bendy chain along a path (character space) from an existing base bone at path[0]: one
    * extra bone starts at each fraction of the path's length in `at`, each aimed along the path.
    */
-  addChain(base: string, path: Vector3[], at: number[]): string[] {
-    const lengths = [0]
-    for (let i = 1; i < path.length; i++) lengths.push(lengths[i - 1] + path[i].distanceTo(path[i - 1]))
-    const total = lengths[lengths.length - 1] || 1
-    const pointAt = (u: number) => {
-      const d = u * total
-      let i = 1
-      while (i < path.length - 1 && lengths[i] < d) i++
-      const t = (d - lengths[i - 1]) / Math.max(lengths[i] - lengths[i - 1], 1e-6)
-      return path[i - 1].clone().lerp(path[i], Math.min(Math.max(t, 0), 1))
-    }
+  addChain(base: string, curve: CatmullRomCurve3, at: number[]): string[] {
     const bones = [base]
     const stops = [0, ...at, 1]
     for (let k = 1; k < stops.length - 1; k++) {
       const name = `${base}${k}`
-      this.addBone(name, bones[k - 1], pointAt(stops[k]), { aim: pointAt(stops[k + 1]) })
+      this.addBone(name, bones[k - 1], curve.getPointAt(stops[k]), { aim: curve.getPointAt(stops[k + 1]) })
       bones.push(name)
     }
     this.chains.set(base, { bones, at: stops.slice(0, -1) })
@@ -216,7 +207,7 @@ export class Rig {
       const move = toRoot.clone().multiply(this.bone(anchor).matrixWorld).multiply(new Matrix4().compose(r.position, r.quaternion, new Vector3(1, 1, 1)).invert())
       const pos = geo.getAttribute('position')
       // Markings are painted from where each point sat when the body was authored.
-      if (!geo.getAttribute('restPos')) geo.setAttribute('restPos', new BufferAttribute(new Float32Array(pos.array as Float32Array), 3))
+      captureSurface(geo, 'restPos')
       const index = new Uint16Array(pos.count * 4)
       const weight = new Float32Array(pos.count * 4)
       for (let i = 0; i < pos.count; i++) {
