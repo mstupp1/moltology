@@ -234,7 +234,7 @@ describe('AIChatPanel Guest Mode Gating', () => {
     expect(screen.queryByText(/Welcome! I am the/i)).not.toBeInTheDocument()
     expect(screen.queryByText(/Welcome back!/i)).not.toBeInTheDocument()
 
-    // In-message CTA card appears on assistant responses
+    // The save prompt follows the latest guest reply
     expect(screen.getAllByText(/Sign up free to save this chat/i).length).toBeGreaterThan(0)
     const accountButtons = screen.getAllByRole('button', { name: /Sign Up/i })
     expect(accountButtons.length).toBeGreaterThan(0)
@@ -283,8 +283,9 @@ describe('AIChatPanel Guest Mode Gating', () => {
 
   it('does not render the extra moltology logo emblem in the top left header', () => {
     const { container } = render(<AIChatPanel userId="usr_valid_user" />)
-    const header = container.querySelector('.border-b')
+    const header = container.querySelector('.oracle-chat-header')
     expect(header).toBeInTheDocument()
+    expect(header).not.toHaveClass('border-b')
     const headerLogo = header?.querySelector('svg path[fill-rule="evenodd"]')
     expect(headerLogo).toBeNull()
     expect(screen.queryByText('SYNAPTIC ORACLE')).toBeNull()
@@ -848,7 +849,7 @@ describe('AIChatPanel Thinking State & Error Handling', () => {
   })
 })
 
-describe('AIChatPanel Core & Full Conversation Mode', () => {
+describe('AIChatPanel continuous conversation', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     localStorage.removeItem('moltology:oracle_view_mode')
@@ -860,19 +861,30 @@ describe('AIChatPanel Core & Full Conversation Mode', () => {
   })
 
   it('opens in 3D Core by default, clears legacy view mode storage, and hides toggle on an empty new chat', async () => {
+    const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(390)
+    const height = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(420)
     localStorage.setItem('moltology:oracle_view_mode', 'standard')
-    render(<AIChatPanel userId="usr_valid_user" />)
+    try {
+      render(<AIChatPanel userId="usr_valid_user" />)
 
-    expect(screen.getByTestId('synaptic-entity-hud')).toBeInTheDocument()
-    expect(await screen.findByTestId('synaptic-entity-canvas')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Ask the Oracle' })).toBeInTheDocument()
-    expect(screen.queryByTestId('oracle-core-toggle')).not.toBeInTheDocument()
-    expect(localStorage.getItem('moltology:oracle_view_mode')).toBeNull()
+      expect(screen.getByTestId('synaptic-entity-hud')).toBeInTheDocument()
+      expect(await screen.findByTestId('synaptic-entity-canvas')).toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: 'Ask the Oracle' })).toBeInTheDocument()
+      expect(screen.queryByTestId('oracle-core-toggle')).not.toBeInTheDocument()
+      expect(localStorage.getItem('moltology:oracle_view_mode')).toBeNull()
+    } finally {
+      height.mockRestore()
+      width.mockRestore()
+    }
   })
 
   it('integrates Suggested and More ideas on the Core start screen and closes More ideas on Escape without closing the panel', async () => {
     const onClose = vi.fn()
-    render(<AIChatPanel userId="usr_valid_user" closeOnEscape onClose={onClose} />)
+    render(
+      <div role="dialog" aria-label="Synaptic Oracle">
+        <AIChatPanel userId="usr_valid_user" closeOnEscape onClose={onClose} />
+      </div>
+    )
 
     const views = screen.getByRole('tablist', { name: 'Prompt views' })
     expect(within(views).getByRole('tab', { name: 'Suggested' })).toHaveAttribute('aria-selected', 'true')
@@ -901,144 +913,70 @@ describe('AIChatPanel Core & Full Conversation Mode', () => {
     fireEvent.click(within(reopenedCard).getByRole('button', { name: /A verse for a hard morning/i }))
 
     await waitFor(() => {
-      expect(screen.getByTestId('entity-live-turn-card')).toBeInTheDocument()
+      expect(screen.getByRole('log', { name: 'Conversation' })).toBeInTheDocument()
       expect(screen.getByText(/Stage 3 Exoshell requires complete chitin hardening/i)).toBeInTheDocument()
     })
     expect(screen.queryByTestId('oracle-more-ideas')).not.toBeInTheDocument()
   })
 
-  it('toggles between 3D Core and Full Conversation from card controls while keeping draft and state, and resets on New chat', async () => {
-    render(<AIChatPanel userId="usr_valid_user" />)
-
-    expect(screen.queryByTestId('oracle-core-toggle')).not.toBeInTheDocument()
-
-    // Type a draft and send a suggested shortcut in Core mode
+  it('keeps one composer and all turns visible without a view switch', async () => {
+    render(<AIChatPanel userId={null} />)
     const input = screen.getByRole('textbox', { name: 'Message' })
-    fireEvent.change(input, { target: { value: 'Protocol status check' } })
-    expect(input).toHaveValue('Protocol status check')
-
+    const core = screen.getByTestId('synaptic-core-space')
+    fireEvent.change(input, { target: { value: 'Follow up question' } })
     fireEvent.click(screen.getByRole('button', { name: /what is moltology/i }))
-    await waitFor(() => {
-      expect(screen.getByTestId('entity-live-turn-card')).toBeInTheDocument()
-      expect(screen.getByText(/Stage 3 Exoshell requires complete chitin hardening/i)).toBeInTheDocument()
-    })
 
-    // No Query label, no Focus Core eye button, and no top-right toggle while in Core view
-    expect(screen.queryByText(/^Query$/i)).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Minimize response HUD/i })).not.toBeInTheDocument()
-    expect(screen.queryByTestId('oracle-core-toggle')).not.toBeInTheDocument()
+    const log = screen.getByRole('log', { name: 'Conversation' })
+    await within(log).findByText(/You're browsing as a guest/)
+    expect(screen.getByRole('textbox', { name: 'Message' })).toBe(input)
+    expect(input).toHaveValue('Follow up question')
+    expect(screen.getByTestId('synaptic-core-space')).toBe(core)
+    expect(core).toHaveClass('oracle-dock')
+    expect(log).not.toContainElement(core)
+    expect(log).not.toContainElement(input)
+    expect(screen.queryByRole('button', { name: /Full conversation|Minimize conversation/i })).toBeNull()
 
-    // Draft is preserved and the card header places Full conversation right beside Minimize
-    expect(screen.getByRole('textbox', { name: 'Message' })).toHaveValue('Protocol status check')
-    const expandFullBtn = screen.getByTestId('entity-expand-full')
-    expect(screen.getByTestId('entity-minimize-card').nextElementSibling).toBe(expandFullBtn)
-    fireEvent.click(expandFullBtn)
+    fireEvent.keyDown(input, { key: 'Enter' })
+    await waitFor(() => expect(within(log).getAllByRole('button', { name: 'Copy message' })).toHaveLength(2))
+    expect(within(log).getByText('What is Moltology and why should I molt?')).toBeVisible()
+    expect(within(log).getByText('Follow up question')).toBeVisible()
+    expect(within(log).getAllByText(/You're browsing as a guest/)).toHaveLength(2)
+    expect(within(log).getAllByRole('button', { name: /Sign up free/ })).toHaveLength(1)
 
-    expect(screen.queryByTestId('synaptic-entity-hud')).not.toBeInTheDocument()
-    const chatView = document.querySelector('[data-oracle-view="chat"]') as HTMLElement
-    expect(chatView).toBeInTheDocument()
-    expect(within(chatView).queryByTestId('oracle-core-glyph')).not.toBeInTheDocument()
-    expect(within(chatView).getByText('SYNAPTIC ORACLE').parentElement).toHaveClass('sr-only')
-    expect(screen.getByText('What is Moltology and why should I molt?')).toBeInTheDocument()
-    expect(screen.getByText(/Stage 3 Exoshell requires complete chitin hardening/i)).toBeInTheDocument()
-    expect(screen.getByRole('textbox', { name: 'Message' })).toHaveValue('Protocol status check')
-
-    // Return to Core via Exit full conversation
-    fireEvent.click(screen.getByRole('button', { name: 'Exit full conversation' }))
-    expect(screen.getByTestId('synaptic-entity-hud')).toBeInTheDocument()
-
-    // Toggle back to Full Conversation, then click New chat to verify return to Core start screen
-    fireEvent.click(screen.getByTestId('entity-expand-full'))
-    expect(screen.queryByTestId('synaptic-entity-hud')).not.toBeInTheDocument()
-
-    fireEvent.click(screen.getByRole('button', { name: /^New chat$/i }))
-    await waitFor(() => {
-      expect(screen.getByTestId('synaptic-entity-hud')).toBeInTheDocument()
-      expect(screen.getByRole('heading', { name: 'Ask the Oracle' })).toBeInTheDocument()
-    })
-    expect(screen.queryByTestId('oracle-core-toggle')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'New chat' }))
+    expect(screen.queryByRole('log')).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Ask the Oracle' })).toBeVisible()
+    expect(screen.getByTestId('synaptic-core-space')).toBe(core)
+    expect(core).not.toHaveClass('oracle-dock')
   })
 
-  it('keeps a preselected thread expanded on mount and opens newly switched threads expanded', async () => {
-    const { getAIThreadsFn, getAIMessagesFn } = await import('@/lib/server/api')
-    ;(getAIThreadsFn as any).mockResolvedValue([
-      { id: 'thread-a', title: 'Alpha shell' },
-      { id: 'thread-b', title: 'Beta pincer' },
-    ])
-    ;(getAIMessagesFn as any).mockImplementation(async ({ data }: { data: { threadId: string } }) => {
-      if (data.threadId === 'thread-b') {
-        return [
-          { id: 'b1', role: 'user', content: 'Beta question' },
-          { id: 'b2', role: 'assistant', content: 'Beta response' },
-        ]
-      }
-      return [
-        { id: 'a1', role: 'user', content: 'Alpha question' },
-        { id: 'a2', role: 'assistant', content: '**Alpha** [response](/codex)' },
-      ]
+  it('keeps the reader in place when earlier messages are prepended', async () => {
+    const { getAIMessagesFn } = await import('@/lib/server/api')
+    const rows = Array.from({ length: 51 }, (_, i) => ({
+      id: String(i), role: i % 2 ? 'user' : 'assistant', content: `Turn ${i}`,
+    }))
+    vi.mocked(getAIMessagesFn).mockResolvedValueOnce(rows as any).mockResolvedValueOnce(rows.slice(0, 1) as any)
+    render(<AIChatPanel userId="usr_valid_user" threadId="thread-long" />)
+    const load = await screen.findByRole('button', { name: /Load earlier messages/i })
+    const log = screen.getByRole('log')
+    expect(within(log).queryByText('Turn 0')).toBeNull()
+    Object.defineProperty(log, 'scrollHeight', {
+      get: () => within(log).queryByText('Turn 0') ? 1600 : 1200,
     })
-
-    // Mounting a preselected thread keeps the card expanded (mount autoFocus must not minimize)
-    const preselected = render(<AIChatPanel userId="usr_valid_user" threadId="thread-a" />)
-    await waitFor(() => {
-      expect(screen.getByTestId('entity-live-turn-card')).toBeInTheDocument()
-      expect(screen.getByText('Alpha question')).toBeInTheDocument()
-    })
-    preselected.unmount()
-
-    // Uncontrolled panel: open thread-a from Chats, test minimize/auto-minimize/expand, then switch to thread-b
-    render(<AIChatPanel userId="usr_valid_user" />)
-    fireEvent.click(screen.getByRole('button', { name: 'Open chats' }))
-    fireEvent.click(await screen.findByRole('button', { name: /Alpha shell/i }))
-    await waitFor(() => {
-      expect(screen.getByTestId('entity-live-turn-card')).toBeInTheDocument()
-      expect(screen.getByText('Alpha question')).toBeInTheDocument()
-    })
-
-    // Clicking Minimize collapses the card into the bar directly above the text box with Show & Full conversation controls
-    fireEvent.click(screen.getByTestId('entity-minimize-card'))
-    expect(screen.queryByTestId('entity-live-turn-card')).not.toBeInTheDocument()
-    const bar = screen.getByTestId('entity-minimized-bar')
-    expect(bar).toHaveTextContent('Alpha response')
-    expect(within(bar).getByRole('button', { name: 'Show reply' })).toBeInTheDocument()
-    expect(within(bar).getByTestId('entity-expand-full')).toBeInTheDocument()
-
-    // Clicking the bar expands the card again
-    fireEvent.click(within(bar).getByRole('button', { name: 'Expand reply' }))
-    expect(screen.getByTestId('entity-live-turn-card')).toBeInTheDocument()
-
-    // Focusing the text box to reply auto-minimizes the current conversation
-    const box = screen.getByRole('textbox', { name: 'Message' })
-    fireEvent.focus(box)
-    expect(screen.queryByTestId('entity-live-turn-card')).not.toBeInTheDocument()
-    expect(screen.getByTestId('entity-minimized-bar')).toBeInTheDocument()
-
-    // Expanding again and typing a follow-up also auto-minimizes; sending expands the new reply
-    fireEvent.click(screen.getByRole('button', { name: 'Show reply' }))
-    expect(screen.getByTestId('entity-live-turn-card')).toBeInTheDocument()
-    fireEvent.change(box, { target: { value: 'Follow up question' } })
-    expect(screen.getByTestId('entity-minimized-bar')).toBeInTheDocument()
-
-    fireEvent.keyDown(box, { key: 'Enter' })
-    await waitFor(() => {
-      expect(screen.getByTestId('entity-live-turn-card')).toBeInTheDocument()
-      expect(screen.getByText('Follow up question')).toBeInTheDocument()
-      expect(screen.getByText(/Stage 3 Exoshell requires complete chitin hardening/i)).toBeInTheDocument()
-    })
-
-    // Typing minimizes again, then switching threads in Chats opens the new thread expanded
-    fireEvent.change(box, { target: { value: 'Draft before switch' } })
-    expect(screen.getByTestId('entity-minimized-bar')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Open chats' }))
-    fireEvent.click(await screen.findByRole('button', { name: /Beta pincer/i }))
-    await waitFor(() => {
-      expect(screen.getByTestId('entity-live-turn-card')).toBeInTheDocument()
-      expect(screen.getByText('Beta question')).toBeInTheDocument()
-      expect(screen.getByText('Beta response')).toBeInTheDocument()
-    })
+    log.scrollTop = 40
+    fireEvent.scroll(log)
+    expect(log).not.toContainElement(screen.getByRole('button', { name: 'Jump to latest' }))
+    fireEvent.click(load)
+    expect(await within(log).findByText('Turn 0')).toBeInTheDocument()
+    expect(log.scrollTop).toBe(440)
+    log.scrollTop = 1600
+    fireEvent.scroll(log)
+    expect(screen.queryByRole('button', { name: 'Jump to latest' })).toBeNull()
+    expect(within(log).getByText('Turn 50')).toBeInTheDocument()
+    expect(screen.queryByTestId('oracle-load-earlier')).toBeNull()
   })
 
-  it('shows skills, read cards, and Full conversation control beside Minimize in Core mode', async () => {
+  it('opens a saved thread with earlier turns, skills and read cards in the same transcript', async () => {
     const { getAIMessagesFn, getOracleCardsFn } = await import('@/lib/server/api')
     ;(getOracleCardsFn as any).mockResolvedValue({
       forum: [],
@@ -1065,23 +1003,18 @@ describe('AIChatPanel Core & Full Conversation Mode', () => {
     render(<AIChatPanel userId="usr_valid_user" threadId="thread-multi" />)
 
     await waitFor(() => {
-      expect(screen.getByTestId('entity-live-turn-card')).toBeInTheDocument()
+      expect(screen.getByRole('log', { name: 'Conversation' })).toBeInTheDocument()
       expect(screen.getByText('Latest benthic query')).toBeInTheDocument()
       expect(screen.getByText('Latest benthic response')).toBeInTheDocument()
     })
     expect(screen.getByText('Using Deep Focus')).toBeInTheDocument()
     expect(await screen.findByTestId('oracle-read-cards')).toBeInTheDocument()
-    expect(screen.queryByTestId('entity-context-drawer')).not.toBeInTheDocument()
-
-    const expandFullBtn = screen.getByTestId('entity-expand-full')
-    expect(expandFullBtn).toHaveAttribute('title', 'Full conversation (2 earlier)')
-    fireEvent.click(expandFullBtn)
-
-    expect(screen.queryByTestId('synaptic-entity-hud')).not.toBeInTheDocument()
-    expect(screen.getByText('First benthic query')).toBeInTheDocument()
-    expect(screen.getByText('First benthic response')).toBeInTheDocument()
-    expect(screen.getByText('Latest benthic query')).toBeInTheDocument()
-    expect(screen.getByText('Latest benthic response')).toBeInTheDocument()
+    const log = screen.getByRole('log')
+    expect(within(log).getByText('First benthic query')).toBeVisible()
+    expect(within(log).getByText('First benthic response')).toBeVisible()
+    expect(within(log).getByText('Latest benthic query')).toBeVisible()
+    expect(within(log).getByText('Latest benthic response')).toBeVisible()
+    expect(within(log).getByTestId('oracle-read-cards')).toBeVisible()
   })
 
   it('uses a single-row horizontal strip for Suggested chips on narrow panels and wraps on wide panels', () => {

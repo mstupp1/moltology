@@ -199,9 +199,9 @@ export const MessageThinkingDots: React.FC<{ className?: string }> = ({
       aria-label="Thinking..."
       role="status"
     >
-      <span className="w-1.5 h-1.5 rounded-full bg-cyan-glow animate-bounce [animation-delay:-0.3s]" />
-      <span className="w-1.5 h-1.5 rounded-full bg-cyan-glow animate-bounce [animation-delay:-0.15s]" />
-      <span className="w-1.5 h-1.5 rounded-full bg-cyan-glow animate-bounce" />
+      <span className="w-1.5 h-1.5 rounded-full bg-cyan-glow motion-safe:animate-bounce [animation-delay:-0.3s]" />
+      <span className="w-1.5 h-1.5 rounded-full bg-cyan-glow motion-safe:animate-bounce [animation-delay:-0.15s]" />
+      <span className="w-1.5 h-1.5 rounded-full bg-cyan-glow motion-safe:animate-bounce" />
       <span className="sr-only">Thinking...</span>
     </div>
   )

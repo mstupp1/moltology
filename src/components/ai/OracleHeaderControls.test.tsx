@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import React from 'react'
 import { render, screen, fireEvent } from '@testing-library/react'
-import { OracleEntityModeToggle, OracleModeMenu } from './OracleHeaderControls'
+import { OracleModeMenu } from './OracleHeaderControls'
 
 const openMenu = () => {
   const trigger = screen.getByRole('button', { name: /Display mode/i })
@@ -41,25 +41,5 @@ describe('OracleModeMenu', () => {
     openMenu()
     fireEvent.click(await screen.findByRole('menuitemradio', { name: 'Floating' }))
     expect(onSelect).not.toHaveBeenCalled()
-  })
-})
-
-describe('OracleEntityModeToggle', () => {
-  it('offers Full conversation in core view and Exit full conversation in conversation view', () => {
-    const onToggle = vi.fn()
-    const { rerender } = render(<OracleEntityModeToggle viewMode="core" onToggle={onToggle} />)
-
-    const toConversation = screen.getByRole('button', { name: 'Full conversation' })
-    expect(toConversation).toHaveAttribute('data-view', 'core')
-    expect(toConversation).not.toHaveAttribute('aria-pressed')
-    fireEvent.click(toConversation)
-    expect(onToggle).toHaveBeenCalledTimes(1)
-
-    rerender(<OracleEntityModeToggle viewMode="conversation" onToggle={onToggle} />)
-    const backToCore = screen.getByRole('button', { name: 'Exit full conversation' })
-    expect(backToCore).toHaveAttribute('data-view', 'conversation')
-    expect(backToCore.querySelector('[data-testid="oracle-core-glyph"]')).toBeNull()
-    fireEvent.click(backToCore)
-    expect(onToggle).toHaveBeenCalledTimes(2)
   })
 })

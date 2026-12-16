@@ -3,8 +3,6 @@ import {
   Check,
   ChevronsUpDown,
   Fullscreen,
-  Maximize2,
-  Minimize2,
   PanelRight,
   PictureInPicture2,
   type LucideIcon,
@@ -18,7 +16,6 @@ import {
 import type { OracleMode } from '../hud/OracleContext'
 
 export type OracleDisplayMode = Exclude<OracleMode, 'closed'>
-export type OracleViewMode = 'core' | 'conversation'
 
 export const LEGACY_STORAGE_KEY_ORACLE_VIEW_MODE = 'moltology:oracle_view_mode'
 
@@ -41,40 +38,6 @@ export const headerIconButtonClasses = (touch: boolean) =>
   `inline-flex items-center justify-center shrink-0 rounded-control text-ink-muted hover:text-ink hover:bg-surface-2 transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-ink-muted ${
     touch ? 'min-w-11 min-h-11' : 'w-8 h-8'
   }`
-
-interface OracleEntityModeToggleProps {
-  viewMode: OracleViewMode
-  onToggle: () => void
-  touch?: boolean
-}
-
-/**
- * Full-conversation toggle using standard window expand/collapse controls.
- */
-export const OracleEntityModeToggle = React.forwardRef<HTMLButtonElement, OracleEntityModeToggleProps>(
-  function OracleEntityModeToggle({ viewMode, onToggle, touch = false }, ref) {
-    const isConversation = viewMode === 'conversation'
-    const label = isConversation ? 'Exit full conversation' : 'Full conversation'
-    return (
-      <button
-        ref={ref}
-        type="button"
-        onClick={onToggle}
-        data-view={viewMode}
-        aria-label={label}
-        title={label}
-        data-testid="oracle-core-toggle"
-        className={`${headerIconButtonClasses(touch)} relative`}
-      >
-        {isConversation ? (
-          <Minimize2 aria-hidden="true" className="w-4 h-4" />
-        ) : (
-          <Maximize2 aria-hidden="true" className="w-4 h-4" />
-        )}
-      </button>
-    )
-  },
-)
 
 /** Two stacked lines, the long one on top: the chat list toggle. */
 export const ChatListIcon: React.FC<{ className?: string }> = ({ className }) => (
