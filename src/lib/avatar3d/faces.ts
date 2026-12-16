@@ -55,11 +55,11 @@ const EXTRAS: Partial<Record<FaceName, Partial<Omit<FaceSpec, 'lids'>>>> = {
   worried: { antennae: 0.16, lips: { width: 0.71, rise: -0.025, skew: 0.012 } },
   sad: { antennae: 0.32, lips: { width: 0.84, rise: -0.042, skew: 0 } },
   smug: { lips: { width: 0.84, rise: 0.022, skew: 0.027 } },
-  shocked: { antennae: -0.3, mouth: 0.32, round: 1 },
+  shocked: { antennae: -0.3, mouth: 0.38, round: 1 },
   cheerful_squint: { antennae: -0.1, bright: 0.3 },
   deadpan: { antennae: 0.06, lips: { width: 0.84, rise: 0, skew: 0 } },
   skeptical: { antennae: 0.04, lips: { width: 0.75, rise: -0.003, skew: -0.018 } },
-  delighted: { antennae: -0.18, mouth: 0.43, round: 0, bright: 0.6, pupil: 1.12 },
+  delighted: { antennae: -0.18, mouth: 0.52, round: 0, bright: 0.6, pupil: 1.12 },
 }
 
 /** The full face for a name; `own` is the character's built expression. */

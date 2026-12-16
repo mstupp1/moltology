@@ -992,7 +992,7 @@ export function buildMaterials(look: LookMaterials): Record<MaterialSlot, Materi
     eyeR: eyeMaterial(look.eyeColorRight ?? look.eyeColor, look.pupilScale, look.eyeStretch, look.sparkle),
     mouth: new MeshStandardMaterial({ color: new Color(p.deep), roughness: 0.88, vertexColors: true }),
     teeth: new MeshStandardMaterial({ color: new Color('#fff8e9'), roughness: 0.42, vertexColors: true }),
-    tongue: new MeshStandardMaterial({ color: new Color('#ff7890'), roughness: 0.46, vertexColors: true }),
+    tongue: new MeshStandardMaterial({ color: new Color('#ec667d'), roughness: 0.54, vertexColors: true }),
     glow: beaconLens(),
   }
 }

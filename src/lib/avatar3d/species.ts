@@ -379,7 +379,7 @@ function addMouth(rig: Rig, kind: AvatarMouth, f: FaceLayout, clearance: (p: Vec
   stroke(ridge(line, normal, 0.0095, 0.008, 36))
 
   // Things inside or hanging from the mouth are thin patches laid on the shell between two curves.
-  const patch = (slot: 'mouth' | 'teeth' | 'tongue', a0: number, a1: number, upper: (a: number) => number, lower: (a: number) => number, lift: number) =>
+  const patch = (slot: 'mouth' | 'teeth' | 'tongue', a0: number, a1: number, upper: (a: number) => number, lower: (a: number) => number, lift: number, tint: 'mouth' | 'teeth' | 'tongue' | 'tongueOut' = slot) =>
     rig.addWorld(
       'mouthLine',
       slot,
@@ -391,15 +391,30 @@ function addMouth(rig: Rig, kind: AvatarMouth, f: FaceLayout, clearance: (p: Vec
           return f.shell.point(sp, theta(a)).addScaledVector(f.shell.normal(sp, theta(a)), lift + Math.sin(Math.PI * t) * Math.sin(Math.PI * u) * lift * 0.8)
         },
         normal,
-      ), slot, 24, 8),
+      ), tint, 24, 8),
     )
   if (m.open) {
-    const depth = (a: number) => lineY(a) - m.open! * Math.pow(1 - a * a, 0.6)
+    const openH = f.chin !== undefined ? Math.min(m.open, Math.max(0.04, lineY(0) - f.chin + 0.006)) : m.open
+    const depth = (a: number) => lineY(a) - openH * Math.pow(1 - a * a, 0.6)
     patch('mouth', -0.94, 0.94, lineY, depth, 0.003)
-    patch('teeth', -0.8, 0.8, (a) => lineY(a) - 0.002, (a) => lineY(a) - 0.002 - m.open! * 0.3 * Math.pow(1 - (a / 0.8) ** 2, 0.5), 0.0055)
-    patch('tongue', -0.5, 0.5, (a) => depth(a) + m.open! * 0.5 * (1 - (a / 0.5) ** 2), (a) => depth(a) + 0.004, 0.0055)
+    patch('teeth', -0.8, 0.8, (a) => lineY(a) - 0.002, (a) => lineY(a) - 0.002 - openH * 0.3 * Math.pow(1 - (a / 0.8) ** 2, 0.5), 0.0055)
+    const tongueFloor = (a: number) => depth(a) + 0.004
+    const side = tongueFloor(0.5)
+    const peak = Math.max(side + openH * 0.18, depth(0) + openH * 0.44)
+    patch(
+      'tongue',
+      -0.5,
+      0.5,
+      (a) => {
+        const u = a / 0.5
+        const dome = Math.pow(Math.max(0, 1 - u * u), 0.75) * (1 - 0.08 * Math.exp(-16 * u * u))
+        return Math.max(tongueFloor(a), side + (peak - side) * dome)
+      },
+      tongueFloor,
+      0.0055,
+    )
   }
-  if (m.tongue) patch('tongue', -0.02, 0.5, (a) => lineY(a) - 0.002, (a) => lineY(a) - 0.002 - 0.07 * Math.pow(Math.max(1 - ((a - 0.24) / 0.26) ** 2, 0), 0.5), 0.007)
+  if (m.tongue) patch('tongue', -0.02, 0.5, (a) => lineY(a) - 0.002, (a) => lineY(a) - 0.002 - 0.07 * Math.pow(Math.max(1 - ((a - 0.24) / 0.26) ** 2, 0), 0.5), 0.007, 'tongueOut')
   if (m.fang) patch('teeth', 0.3, 0.52, (a) => lineY(a) - 0.002, (a) => lineY(a) - 0.002 - 0.05 * (1 - Math.abs((a - 0.41) / 0.11)), 0.006)
 
   // Cheek creases where the smile ends.
@@ -662,7 +677,7 @@ export function buildLobster(rig: Rig, look: Avatar3DLook): SpeciesBuild {
   }
 
   const fit = headFit(LOBSTER_HEAD, head)
-  const face = addFace(rig, look, { shell: carapace, bone: 'chest', eyeY: fit.y(1.525), eyeSpread: 0.47, headWidth: fit.width(1.525), eyeRadius: 0.105, browY: fit.y(1.688), browSpan: 0.46 / fit.width(1.688), browArch: 0.22, mouthY: fit.y(1.35), mouthHalf: 0.44 / fit.width(1.35) })
+  const face = addFace(rig, look, { shell: carapace, bone: 'chest', eyeY: fit.y(1.525), eyeSpread: 0.47, headWidth: fit.width(1.525), eyeRadius: 0.105, browY: fit.y(1.688), browSpan: 0.46 / fit.width(1.688), browArch: 0.22, mouthY: fit.y(1.35), mouthHalf: 0.44 / fit.width(1.35), chin: fit.y(1.14) })
 
   // The antennae root on the crown, wherever the head shape puts it.
   const lift = fit.lift(1.74)

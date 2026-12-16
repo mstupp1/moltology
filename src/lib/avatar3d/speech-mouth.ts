@@ -14,7 +14,7 @@ const ROWS = 8
 
 /** Warm bounce in the lower mouth, shade at the roots of the teeth and
  * a soft crease in the tongue. These are RGB colours, unlike shell data. */
-export function mouthTint(geo: BufferGeometry, part: 'mouth' | 'tongue' | 'teeth' | 'lower', cols: number, rows: number) {
+export function mouthTint(geo: BufferGeometry, part: 'mouth' | 'tongue' | 'tongueOut' | 'teeth' | 'lower', cols: number, rows: number) {
   const color = geo.getAttribute('color')
   for (let i = 0; i < color.count; i++) {
     const u = (i % (cols + 1)) * 2 / cols - 1
@@ -24,8 +24,16 @@ export function mouthTint(geo: BufferGeometry, part: 'mouth' | 'tongue' | 'teeth
       const v = light * (0.22 + 0.65 * t)
       color.setXYZ(i, v, v * 0.64, v * 0.9)
     } else if (part === 'tongue') {
-      const v = light * (0.94 - 0.42 * t * t - 0.14 * (1 - t) / (1 + 85 * u * u))
-      color.setXYZ(i, v, v * v, v)
+      // Rounded 3D dome: shaded slightly in the back recess (t=0), warmly lit across the
+      // upper-front surface, and falling off cleanly into shadow at the mouth floor (t=1),
+      // with a soft median crease along u=0.
+      const v = light * (0.86 + 0.12 * Math.sin(Math.PI * Math.min(1, t * 1.4)) - 0.52 * t * t - 0.14 * (1 - t) / (1 + 85 * u * u))
+      color.setXYZ(i, v, v * v * 0.88, v * (0.68 + 0.24 * v))
+    } else if (part === 'tongueOut') {
+      // Hanging tongue below a closed smile: shaded under the upper lip (t=0), warmly lit toward
+      // the protruding tip, with a soft median crease down the middle.
+      const v = light * (0.58 + 0.4 * Math.sin(Math.PI * (0.15 + 0.72 * t)) - 0.16 * (1 - t * 0.4) / (1 + 85 * u * u))
+      color.setXYZ(i, v, v * v * 0.88, v * (0.68 + 0.24 * v))
     } else {
       const root = part === 'lower' ? t : 1 - t
       const v = light * (1 - 0.53 * root ** 3) * (part === 'lower' ? 0.73 : 1)
@@ -112,32 +120,59 @@ export function bindSpeechMouth(rig: Rig, bend: MouthBend) {
     const hold = posed ? Math.max(0, 1 - m.open / 0.075) * (1 - m.press) : 0
     const shape = hold + (1 - hold) * 0.32 * lips.weight * (1 - m.press) * m.speech *
       Math.min(1, Math.max(0, (m.width - 0.62) / 0.34))
-    const base = W * m.width * 1.2 * big * (1 + 0.12 * m.grin)
+    const base = W * m.width * 1.2 * big * (1 + 0.16 * m.grin)
     const w = base + hold * (0.144 * lips.width - base)
     // On a short crab face the lower lip has less room to travel. Limit
-    // the drop first, then the vowel height as it nears the breastplate.
-    const h = Math.min(bend.jawRoom, H * m.open * big * (1 + 0.85 * m.grin) + hold * 0.0078)
-    const jaw = Math.max(h - bend.jawRoom, -0.22 * Math.max(0, h - H * 0.3) * m.speech)
-    const up = Math.min(0.024, 0.94 * h) * m.teethUp + m.bite * 0.54 * h
-    const lo = Math.min(0.019, 0.88 * h) * m.teethLo
-    const tongueRise = Math.min(1, Math.max(0, (m.open + m.grin - 0.39) * 6))
-    const tongueTop = -h + tongueRise * (0.75 * h + m.tongueUp * (1.26 * h - up))
-    const tongueY = (tongueTop - h) * 0.5
+    // the height against jawRoom and keep wide smiles horizontal rather than tall.
+    const h = Math.min(bend.jawRoom, 0.088, H * m.open * big * (1 + 0.22 * m.grin) + hold * 0.0078)
     line.visible = !open
     line.scale.set(1 - 0.18 * m.press, 1 - 0.5 * m.press, 1)
-    hole.show(open, jaw)
-    lip.show(open, jaw)
-    upper.show(open && up > 0.0006, jaw + h - up / 2)
-    lower.show(open && lo > 0.0006, jaw - h + lo / 2)
-    tongue.show(open && tongueRise > 0, jaw + tongueY)
-    if (!open) return
+    if (!open) {
+      hole.show(false, 0)
+      lip.show(false, 0)
+      upper.show(false, 0)
+      lower.show(false, 0)
+      tongue.show(false, 0)
+      return
+    }
 
-    // A very round pucker, a flatter top on vowels, corners lifted for a smile.
+    // A very round pucker, a flatter top on vowels, a wide crescent smile with lifted corners for a grin.
     const stretch = Math.min(1, Math.max(0, (w - 0.075) * 22))
-    const curve = (u: number) => h * (0.19 * stretch + 0.94 * m.grin) * u * u +
+    const curve = (u: number) => h * (0.19 * stretch * (1 - m.grin) * u * u + 0.72 * m.grin * (u * u - 0.32)) +
       shape * (lips.rise * (u * u - 0.4) + lips.skew * u)
-    const aperture = (u: number, v: number) => curve(u) + h * v *
-      (1 - 0.25 * stretch * u * u) * (v > 0 ? 1 - 0.4 * m.grin : 1)
+    const aperture = (u: number, v: number) => {
+      const pinch = 1 - 0.25 * stretch * (1 - m.grin) * u * u
+      const taper = 1 - 0.28 * m.grin * u * u
+      const scale = v > 0 ? pinch * (1 - 0.84 * m.grin) : pinch * taper
+      return curve(u) + h * v * scale
+    }
+    const yTop0 = aperture(0, 1)
+    const yBot0 = aperture(0, -1)
+    const span0 = Math.max(0.001, yTop0 - yBot0)
+    const rawJaw = -0.22 * Math.max(0, h - H * 0.3) * Math.max(m.speech, 0.55 * m.grin)
+    const jaw = Math.max(-yBot0 - bend.jawRoom, rawJaw)
+
+    const up = Math.min(0.024, span0 * (0.42 + 0.3 * m.bite), 0.94 * h) * m.teethUp + m.bite * 0.54 * h
+    const lo = Math.min(0.019, span0 * 0.44, 0.88 * h) * m.teethLo
+    // Mute the tongue on tiny narrow "o" mouths unless raised for L; keep it off lip closures.
+    const roundMute = Math.min(1, Math.max(0, (m.width - 0.38) / 0.28))
+    const tongueRise = Math.min(1, Math.max(0, (m.open - 0.38) * 5.5)) * (m.tongueUp > 0.01 ? 1 : roundMute)
+    const tongueHalf = 0.52 - 0.1 * m.tongueUp
+    const tongueInset = Math.min(0.0042, span0 * 0.085) * (1 - 0.75 * m.tongueUp)
+    const sideFloor = aperture(tongueHalf, -Math.sqrt(1 - tongueHalf * tongueHalf)) + tongueInset
+    const basePeak = yBot0 + tongueInset + tongueRise * 0.36 * span0
+    const raisedPeak = yTop0 - up * 0.85
+    const peak = basePeak + m.tongueUp * Math.max(0, raisedPeak - basePeak) * 0.92
+    const tongueCrest = Math.min(yTop0 - up * 0.9, Math.max(peak, sideFloor + 0.1 * span0 * tongueRise))
+    const tongueY = (tongueCrest + yBot0) * 0.5
+    const showTongue = tongueRise > 0.01 && tongueCrest > sideFloor + 0.0004
+
+    hole.show(true, jaw)
+    lip.show(true, jaw)
+    upper.show(up > 0.0006, jaw + yTop0 - up / 2)
+    lower.show(lo > 0.0006, jaw + yBot0 + lo / 2)
+    tongue.show(showTongue, jaw + tongueY)
+
     const put = (p: typeof hole, i: number, x: number, y: number, z: number, offset = 0, nx = 0, ny = 0, nz = 1) => {
       const Y = y + jaw
       const by = Y > 0 ? bend.up : bend.down
@@ -146,31 +181,38 @@ export function bindSpeechMouth(rig: Rig, bend: MouthBend) {
       p.nor.setXYZ(i, normal.x, normal.y, normal.z)
     }
     const surface = (j: number, p: typeof hole, x: number, top: number, bottom: number, offset: number, z: number) => {
+      const puff = p === hole ? 0 : p === tongue ? 0.0005 : 0.001
       for (let r = 0; r <= ROWS; r++) {
         const t = r / ROWS
         const bulge = p === hole ? 0 : 4 * t * (1 - t) * (1 - x * x)
-        put(p, r * (COLS + 1) + j, x * w, top + t * (bottom - top), z + 0.001 * bulge, offset, 0.16 * x, (0.5 - t) * bulge)
+        put(p, r * (COLS + 1) + j, x * w, top + t * (bottom - top), z + puff * bulge, offset, 0.16 * x, (0.5 - t) * bulge)
       }
     }
     for (let j = 0; j <= COLS; j++) {
       const u = columns[j]
       const round = Math.sqrt(Math.max(0, 1 - u * u))
       surface(j, hole, u, aperture(u, round), aperture(u, -round), 0, 0.0056)
-      const toothX = u * (0.81 + m.bite * 0.055)
+      const toothX = u * (0.82 + m.bite * 0.05)
       const side = Math.sqrt(1 - toothX * toothX)
       if (up > 0.0006) {
         const top = aperture(toothX, side)
-        surface(j, upper, toothX, top, top - up * round, h - up / 2, 0.0078)
+        const floor = aperture(toothX, -side)
+        const drop = up * Math.pow(round, 0.7)
+        const bottom = m.bite > 0.01 ? top - drop : Math.max(floor + 0.001, top - drop)
+        surface(j, upper, toothX, top, bottom, yTop0 - up / 2, 0.0078)
       }
       if (lo > 0.0006) {
         const bottom = aperture(toothX, -side)
-        surface(j, lower, toothX, bottom + lo * round, bottom, -h + lo / 2, 0.0078)
+        const ceiling = aperture(toothX, side)
+        const top = Math.min(ceiling - 0.001, bottom + lo * Math.pow(round, 0.7))
+        surface(j, lower, toothX, top, bottom, yBot0 + lo / 2, 0.0078)
       }
-      if (tongueRise > 0) {
-        const x = u * (0.68 - 0.18 * m.tongueUp)
-        const bottom = aperture(x, -Math.sqrt(1 - x * x))
-        const arch = round * (1 - 0.33 * u * u) * (1 - 0.045 / (1 + u * u * 80))
-        surface(j, tongue, x, bottom + (tongueTop + h) * arch, bottom, tongueY, 0.0066)
+      if (showTongue) {
+        const x = u * tongueHalf
+        const floor = aperture(x, -Math.sqrt(1 - x * x)) + tongueInset
+        const dome = Math.pow(round, 0.8) * (1 - 0.08 * Math.exp(-16 * u * u))
+        const top = Math.max(floor, sideFloor + (tongueCrest - sideFloor) * dome)
+        surface(j, tongue, x, top, floor, tongueY, 0.006)
       }
     }
 

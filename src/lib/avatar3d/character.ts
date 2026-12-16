@@ -876,9 +876,11 @@ export function buildCharacter(look: Avatar3DLook, castIndex = 0): Character3D {
     let toe = 0
     let eyeYaw = extra.eyes[0]
     let eyePitch = extra.eyes[1]
-    // How open the mouth is (0 shut), how round, how far the brows rise and knit, how squashed the eyes are.
+    // How open the mouth is (0 shut), how round, grin vs clenched teeth, how far the brows rise and knit, how squashed the eyes are.
     let mouthOpen = 0
     let mouthRound = 0
+    let mouthGrin = 0
+    let mouthGrit = 0
     let browUp = 0
     let browKnit = 0
     let squash = 0
@@ -1090,6 +1092,7 @@ export function buildCharacter(look: Avatar3DLook, castIndex = 0): Character3D {
         fanSpread += (0.1 + 0.08 * power) * w
         // Effort on the stroke: a small open mouth, brows set.
         mouthOpen = Math.max(mouthOpen, 0.25 * power * w)
+        mouthRound = Math.max(mouthRound, 0.7 * w)
         browKnit = Math.max(browKnit, 0.12 * w)
       }
 
@@ -1158,6 +1161,7 @@ export function buildCharacter(look: Avatar3DLook, castIndex = 0): Character3D {
         // Effort: brows set, a little open mouth on each breath.
         browKnit = Math.max(browKnit, 0.1 * run)
         mouthOpen = Math.max(mouthOpen, (0.12 + 0.1 * Math.abs(Math.sin(ph))) * run)
+        mouthRound = Math.max(mouthRound, 0.55 * run)
 
         if (duck > 0.001) {
           // Flattened low: knees folded deep, chest pitched forward over them, claws tucked in front,
@@ -1187,6 +1191,7 @@ export function buildCharacter(look: Avatar3DLook, castIndex = 0): Character3D {
           }
           for (const leg of sideLegs) legPose(leg, -0.1 * air, 0.3 * air, 0.45 * air, 0.2 * air)
           mouthOpen = Math.max(mouthOpen, 0.55 * air)
+          mouthGrin = Math.max(mouthGrin, 0.85 * air)
           bright = Math.max(bright, 0.6 * air)
           browUp += 0.012 * air
           fanSpread += 0.12 * air
@@ -1225,7 +1230,8 @@ export function buildCharacter(look: Avatar3DLook, castIndex = 0): Character3D {
             aim(`arm${tag}`, aimAt.set(s * (0.6 + 0.15 * k), 0.8, 0.1), 0.5 * stretch * Math.min(1, 0.6 + 0.2 * k))
             overlay(`antenna${tag}`, X, 0.4 * squash - 0.2 * stretch)
           }
-          mouthOpen = Math.max(mouthOpen, (0.35 + 0.2 * k) * stretch)
+          mouthOpen = Math.max(mouthOpen, Math.min(0.84, (0.35 + 0.18 * k) * stretch))
+          mouthGrin = Math.max(mouthGrin, 0.9 * stretch)
           bright = Math.max(bright, 0.4 * k * stretch)
           fanSpread += 0.1 * k * stretch
         }
@@ -1245,7 +1251,9 @@ export function buildCharacter(look: Avatar3DLook, castIndex = 0): Character3D {
           }
           closed = Math.max(closed, 0.85 * k)
           squint = Math.max(squint, 0.6 * k)
-          mouthOpen = Math.max(mouthOpen, 0.4 * k)
+          mouthOpen = Math.max(mouthOpen, 0.38 * k)
+          mouthGrit = Math.max(mouthGrit, k)
+          mouthRound = 0
           browKnit = Math.max(browKnit, 0.25 * k)
           dy -= 0.04 * k * legLength
         }
@@ -1426,7 +1434,9 @@ export function buildCharacter(look: Avatar3DLook, castIndex = 0): Character3D {
           browUp -= 0.005 * arc(p)
           // A wince on the snap itself.
           squint = 0.45 * Math.max(0, 1 - Math.abs(p - 0.3) / 0.25)
-          mouthOpen = 0.3 * arc(p)
+          mouthOpen = Math.max(mouthOpen, 0.34 * arc(p))
+          mouthGrit = Math.max(mouthGrit, arc(p))
+          mouthRound = 0
         } else if (reaction.kind === 'equip') {
           // Tries it on: a look down, a little bob and a turn each way to see it.
           dy -= 0.035 * hops(p, 2) * legLength
@@ -1436,8 +1446,9 @@ export function buildCharacter(look: Avatar3DLook, castIndex = 0): Character3D {
           squint = 0.6 * arc(p)
           bright = 0.6 * arc(p)
           // Pleased with it: a small open smile and raised brows.
-          mouthOpen = 0.35 * arc(p)
-          mouthRound = 0.4
+          mouthOpen = Math.max(mouthOpen, 0.4 * arc(p))
+          mouthGrin = Math.max(mouthGrin, 0.85 * arc(p))
+          mouthRound = 0
           browUp += 0.012 * arc(p)
           for (const [tag, s] of [['L', 1], ['R', -1]] as const) overlay(`arm${tag}`, Zaxis, s * 0.12 * arc(p))
         } else if (reaction.kind === 'doubletake') {
@@ -1463,8 +1474,8 @@ export function buildCharacter(look: Avatar3DLook, castIndex = 0): Character3D {
         } else if (reaction.kind === 'jawdrop') {
           // The jaw falls open and stays there, eyes wide, the body sagging back, claws going slack.
           const k = holdCurve(p, 0.12, 0.2)
-          mouthOpen = Math.max(mouthOpen, 1.7 * k)
-          mouthRound = Math.max(mouthRound, 0.35)
+          mouthOpen = Math.max(mouthOpen, 1.25 * k)
+          mouthRound = Math.max(mouthRound, 0.55)
           wide = Math.max(wide, 0.9 * k)
           closed *= 1 - k
           browUp += 0.026 * k
@@ -1507,7 +1518,8 @@ export function buildCharacter(look: Avatar3DLook, castIndex = 0): Character3D {
           dy += 0.018 * ha * k * legLength
           squint = Math.max(squint, 0.85 * k)
           bright = Math.max(bright, 0.7 * k)
-          mouthOpen = Math.max(mouthOpen, (0.6 + 0.4 * ha) * k)
+          mouthOpen = Math.max(mouthOpen, (0.56 + 0.36 * ha) * k)
+          mouthGrin = Math.max(mouthGrin, k)
           mouthRound = 0
           browUp += 0.014 * k
           for (const [tag, sd] of [['L', 1], ['R', -1]] as const) {
@@ -1531,7 +1543,8 @@ export function buildCharacter(look: Avatar3DLook, castIndex = 0): Character3D {
           squint = Math.max(squint, 0.5 * k * Math.min(1, p * 3))
           browKnit = Math.max(browKnit, 0.18 * k)
           browUp += 0.01 * k
-          mouthOpen = Math.max(mouthOpen, 0.3 * k)
+          mouthOpen = Math.max(mouthOpen, 0.36 * k)
+          mouthGrit = Math.max(mouthGrit, k)
           mouthRound = 0
           for (const [tag, sd] of [['L', 1], ['R', -1]] as const) {
             aim(`arm${tag}`, aimAt.set(sd * 0.7 + s * 0.2, -0.2, 0.75), 0.45 * k)
@@ -1603,7 +1616,8 @@ export function buildCharacter(look: Avatar3DLook, castIndex = 0): Character3D {
           fanSpread += 0.16 * joy
           fanCurl = joy
           bright = Math.max(bright, 0.75 * smile)
-          mouthOpen = Math.max(mouthOpen, (0.92 + 0.12 * Math.abs(Math.sin(p * Math.PI * 6))) * smile)
+          mouthOpen = Math.max(mouthOpen, (0.86 + 0.08 * Math.abs(Math.sin(p * Math.PI * 4))) * smile)
+          mouthGrin = Math.max(mouthGrin, smile)
           mouthRound = 0
           browUp += 0.014 * smile
           eyePitch -= 8 * airborne
@@ -1623,7 +1637,8 @@ export function buildCharacter(look: Avatar3DLook, castIndex = 0): Character3D {
           const held = Math.min(1, p * 6, (1 - p) * 5)
           squint = held
           bright = held
-          mouthOpen = held
+          mouthOpen = Math.max(mouthOpen, 0.88 * held)
+          mouthGrin = Math.max(mouthGrin, held)
           browUp += 0.016 * held
           fanSpread += 0.14 * held
           fanCurl = held
@@ -1784,16 +1799,30 @@ export function buildCharacter(look: Avatar3DLook, castIndex = 0): Character3D {
       // X denotes silence on the speech track. An actor keeps reacting
       // while the other character is talking, including on silent cuts.
       if (faceNow.mouth > 0.01 && talk < 0.02 && (!talkShape || talkShape === 'X') && !talkMouth) {
-        if (faceNow.mouth > mouthOpen) mouthRound = faceNow.round
+        if (faceNow.mouth > mouthOpen) {
+          mouthRound = faceNow.round
+          mouthGrin = Math.max(0, 1 - 1.6 * faceNow.round)
+          mouthGrit = 0
+        }
         mouthOpen = Math.max(mouthOpen, faceNow.mouth)
       }
       if (mouthOpen > want.open) {
         Object.assign(want, MOUTH_PARAMS.X)
-        want.open = mouthOpen * (1 + 0.35 * mouthRound)
-        want.width = ((1 - 0.42 * mouthRound) * (1 + 0.45 * (1 - mouthRound))) / 1.2
-        // A cheer is an open smile, not an O; a gasp stays round.
-        want.grin = Math.max(0, 1 - 1.6 * mouthRound)
-        want.teethUp = 0.7 * want.grin
+        if (mouthGrit > 0.01 && mouthGrit >= mouthGrin) {
+          want.open = mouthOpen
+          want.width = 1.04
+          want.grin = 0
+          want.teethUp = 0.95 * mouthGrit
+          want.teethLo = 0.95 * mouthGrit
+        } else {
+          want.open = mouthOpen * (1 + 0.35 * mouthRound)
+          // Round gasps scale width with opening instead of flattening into a horizontal slot.
+          const roundW = Math.max(0.24, 0.52 * Math.min(want.open, 1.05))
+          const grinW = 1.12 + 0.12 * mouthGrin
+          want.width = grinW * (1 - mouthRound) + roundW * mouthRound
+          want.grin = mouthGrin * Math.max(0, 1 - 1.6 * mouthRound)
+          want.teethUp = 0.85 * want.grin
+        }
       }
       // Shapes change within a frame or two: snappy like a drawn mouth, never a one-frame flicker.
       blendMouth(mouthNow, want, idle && !talkMouth ? 1 - Math.exp(-dt * 40) : 1)
