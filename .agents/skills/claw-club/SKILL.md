@@ -29,9 +29,36 @@ Skip Fish voice and the lesson sticker. The renderer draws its own opening line.
 
 1. Copy [the bass house example](../../../content/animation/examples/claw-club-dad.json) or [the drum and bass example](../../../content/animation/examples/claw-club-lag.json) to `tmp/anim-next/dance.json`. Assign a fresh id and episode. Replace or remove the example’s `holidayOrEvent` and `themeSource` (original URL) for the new brief. Use three cast IDs in lead, left, right order. Optional head and face gear use catalog keys. Write six shot descriptions for the archive. The `reluctant` lead joins on beat 17. In `copycat`, each dancer follows two beats late.
    Use `cutaways` for four-beat breaks starting at count 12 or 28 (count 0 is the opening). Choose a `location` of `rooftop`, `marquee` or `club`. Choose `action` from `cover` (album-cover poses), `paparazzi` (flex, then victory pose) or `strut` (walk out and back). Use at least one contrasting location in the weekly video. Return to the club on the beat. The camera moves the whole set. The headline and shared Moltology emblem stay fixed on screen.
-2. Put the genre, BPM, instrumental-only requirement and musical gag in `prompt`. Run `npm run anim:dance -- --episode tmp/anim-next/dance.json --music-only` with GEMINI_API_KEY. This makes one paid Lyria request on a cache miss. Keep the prompt and id unchanged to reuse the audio. Stop on audio failure.
-3. Inspect the returned MP3. Set `offset` in seconds to the first downbeat of the chosen 48 beats. For a reluctant lead subtract `16 * 60 / bpm` from the actual drop time. The examples' offsets describe the original takes. Measure each new generation and adjust bpm to the actual pulse. Run again with `--preview` instead of `--music-only`. Watch the full preview, check sync and inspect every cut.
-4. Omit both flags to render the 1080×1920 master and draft. If encoding was interrupted after all frames were drawn, use `--reuse-frames` with the same cast, timing and direction. The flag checks dimensions and frame count only. Inspect `tmp/anim-<id>/final.mp4` for framing, contact, readable opening, lower-right emblem from opening through final frame, audio levels and payoff. Keep YouTube synthetic media enabled for generated music. Archive and queue only on an authorized production run.
+2. Generate a custom backdrop for the club each week. Run `npm run anim:dance -- --episode tmp/anim-next/dance.json --art-brief` for one prompt per active location. Give the setting a visual joke that rewards a replay. Add separate artwork for a rooftop or marquee cutaway when it helps the story. Follow the [native image provider order](../../../docs/assets-and-media.md#native-image-provider), ChatGPT ImageGen first, then Antigravity. If neither is available, report it and use the built-in sets. Leave the performers, floor, headline and watermark to the renderer.
+
+   Save and inspect each opaque square PNG, JPEG or WebP (at least 1024 pixels per side) beside the episode JSON. Add an `art` entry per generated location with the actual provider, relative file path and complete prompt. For example:
+
+   ```json
+   {
+     "art": {
+       "club": {
+         "path": "club.png",
+         "provider": "ChatGPT ImageGen",
+         "prompt": "Square underwater holiday concert hall. Glowing jellyfish tangled in fairy lights over a distant city. Leave the lower center dark. No floor, performers, lettering or logos."
+       }
+     }
+   }
+   ```
+
+   **Optional Omni loop.** When a moving detail helps the joke, animate one approved wall with the existing paid video generator. Give each episode a fresh output path because the CLI reuses existing files. For example:
+
+   ```sh
+   npm run video:generate -- "Locked camera. The jellyfish pulse gently in place and the fairy lights twinkle. Keep the skyline still. No cuts, lettering or new subjects." \
+     --image tmp/anim-next/club.png --aspect 16:9 --duration 4 --resolution 720p \
+     --no-upload --out tmp/anim-next/club-lights.mp4
+   ```
+
+   Inspect the center crop. Add `"motion": { "path": "club-lights.mp4", "model": "gemini-omni-1.2-flash", "prompt": "…" }` inside `art.club`, recording the exact prompt. The renderer uses up to six seconds of muted footage and plays it forward for eight beats and backward for eight. Choose reversible movement such as swaying kelp or pulsing lights. Check both turns and the return from each cutaway. If generation fails, the camera drifts or the movement distracts from the cast, omit `motion` and keep the still.
+
+   Keep the source files and episode JSON with the working draft. The master render records the artwork details in `art.json`. Check that details survive the portrait crop, move with the zoom and leave the cast readable in side close-ups and after the drop.
+3. Put the genre, BPM, instrumental-only requirement and musical gag in `prompt`. Run `npm run anim:dance -- --episode tmp/anim-next/dance.json --music-only` with GEMINI_API_KEY. This makes one paid Lyria request on a cache miss. Keep the prompt and id unchanged to reuse the audio. Stop on audio failure.
+4. Inspect the returned MP3. Set `offset` in seconds to the first downbeat of the chosen 48 beats. For a reluctant lead subtract `16 * 60 / bpm` from the actual drop time. The examples' offsets describe the original takes. Measure each new generation and adjust bpm to the actual pulse. Run again with `--preview` instead of `--music-only`. Watch the full preview, check sync and inspect every cut.
+5. Omit both flags to render the 1080×1920 master and draft. If encoding was interrupted after all frames were drawn, use `--reuse-frames` with the same cast, timing and direction. The flag checks the timeline, image bytes, dimensions and frame count. Render fresh after renderer changes. Inspect `tmp/anim-<id>/final.mp4` for framing, contact, readable opening, lower-right emblem from opening through final frame, audio levels and payoff. Keep YouTube synthetic media enabled for generated music. Archive and queue only on an authorized production run.
 
 ## Archive and queue
 

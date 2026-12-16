@@ -8,6 +8,7 @@ import {
   PlaneGeometry,
   SRGBColorSpace,
   TorusGeometry,
+  Texture,
 } from 'three'
 
 export const locations = ['club', 'rooftop', 'marquee'] as const
@@ -16,6 +17,7 @@ export interface DanceFloor {
   bpm: number
   headline: string
   hue: number
+  art?: Partial<Record<Location, string | string[]>>
   scenes: { beat: number; location: Location }[]
 }
 
@@ -77,9 +79,54 @@ function backdrop(location: Location, hue: number) {
   })
 }
 
-function room(location: Location, hue: number) {
+// Keep the full wall for extreme camera angles. Frame the illustration in the
+// visible 7.5-unit square at its natural aspect, with clamp-to-edge overscan.
+function artWall(image: HTMLImageElement) {
+  const map = new Texture(image)
+  map.colorSpace = SRGBColorSpace
+  const y = 16 / 7.5
+  const x = (y * image.naturalHeight) / image.naturalWidth
+  map.repeat.set(x, y)
+  map.offset.set((1 - x) / 2, 0.24)
+  map.needsUpdate = true
+  return new MeshBasicMaterial({ map, toneMapped: false })
+}
+
+// Eight beats out and eight back. Both turnarounds meet on the same source
+// frame even when the generated clip has different first and last poses.
+export function loopIndex(beat: number, length: number) {
+  return Math.round((1 - Math.abs((beat % 16) - 8) / 8) * (length - 1))
+}
+
+type Pictures = Partial<Record<Location, { material: MeshBasicMaterial; seek?: (beat: number) => Promise<void> }>>
+export async function decodeDanceArt(art: DanceFloor['art']) {
+  const pictures: Pictures = {}
+  for (const location of locations) {
+    const url = art?.[location]
+    if (!url) continue
+    const image = new Image()
+    image.src = typeof url === 'string' ? url : url[0]
+    await image.decode()
+    const material = artWall(image)
+    pictures[location] = { material }
+    if (Array.isArray(url)) {
+      let current = 0
+      pictures[location].seek = async (beat) => {
+        const next = loopIndex(beat, url.length)
+        if (next === current) return
+        image.src = url[next]
+        await image.decode()
+        material.map!.needsUpdate = true
+        current = next
+      }
+    }
+  }
+  return pictures
+}
+
+function room(location: Location, hue: number, picture?: Pictures[Location]) {
   const root = new Group()
-  const wall = new Mesh(new PlaneGeometry(16, 16), backdrop(location, hue))
+  const wall = new Mesh(new PlaneGeometry(16, 16), picture?.material ?? backdrop(location, hue))
   wall.position.set(0, 8, -4)
   root.add(wall)
   const tiles = surface(2048, (ctx) => {
@@ -147,7 +194,7 @@ function room(location: Location, hue: number) {
       root.add(beam)
       beams.push(beam)
     }
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < (picture ? 2 : 5); i++) {
       const ring = new Mesh(
         new TorusGeometry(1.72 + i * 0.14, 0.022, 8, 128),
         new MeshBasicMaterial({ color: i % 2 ? '#ff90da' : '#90ffff', toneMapped: false }),
@@ -169,12 +216,14 @@ function room(location: Location, hue: number) {
   return { root, rings, tiles, beams }
 }
 
-export function danceFloor({ bpm, hue, scenes }: DanceFloor) {
+export function danceFloor({ bpm, hue, scenes }: DanceFloor, pictures: Pictures = {}) {
   const root = new Group()
   const newestFirst = [...scenes].reverse()
-  const rooms = new Map([...new Set(scenes.map((s) => s.location))].map((name) => [name, room(name, hue)]))
+  const rooms = new Map(
+    [...new Set(scenes.map((s) => s.location))].map((name) => [name, room(name, hue, pictures[name])]),
+  )
   // Change the club lighting on the drop without moving the set.
-  const drop = room('club', hue + 85)
+  const drop = room('club', hue + 85, pictures.club)
   root.add(drop.root)
   for (const set of rooms.values()) root.add(set.root)
   return {
@@ -192,6 +241,7 @@ export function danceFloor({ bpm, hue, scenes }: DanceFloor) {
       const pulse = Math.exp(-4 * (beat % 1))
       active.tiles.color.setScalar(0.76 + 0.24 * pulse)
       active.rings.forEach((ring, i) => ring.scale.setScalar(1 + 0.025 * Math.sin(beat * Math.PI - i * 0.75)))
+      return pictures[location]?.seek?.(beat)
     },
   }
 }

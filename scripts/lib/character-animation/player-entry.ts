@@ -2,7 +2,7 @@
  * Browser side of the animation renderer: bundled by render.ts and run in headless Chrome. It
  * builds one manual stage the size of the video and hands back each frame as a PNG.
  */
-import { danceFloor, danceTitle, type DanceFloor } from './dance-floor'
+import { danceFloor, danceTitle, decodeDanceArt, type DanceFloor } from './dance-floor'
 import { createStage } from '../../../src/lib/avatar3d/stage'
 import { withLoftDetail } from '../../../src/lib/avatar3d/loft'
 import { timelinePlayer, type AnimationTimeline } from '../../../src/lib/avatar3d/scripted'
@@ -12,7 +12,7 @@ declare global {
   interface Window {
     __anim: {
       setup: (timeline: AnimationTimeline & { dance?: DanceFloor }, options?: { shadows?: boolean; master?: boolean }) => Promise<void>
-      frame: (index: number) => string
+      frame: (index: number) => Promise<string>
     }
   }
 }
@@ -34,7 +34,7 @@ window.__anim = {
     // at a 4096 px drawing buffer for large reference sheets.
     const oversample = master && (!options?.master || Math.max(timeline.width, timeline.height) <= 2048)
     const title = timeline.dance && danceTitle(timeline.dance, timeline.width, timeline.height)
-    floor = timeline.dance && danceFloor(timeline.dance)
+    floor = timeline.dance && danceFloor(timeline.dance, await decodeDanceArt(timeline.dance.art))
     composite = title && ((frame, cast) => title(frame / timeline.fps, cast))
     fps = timeline.fps
     contextLost = false
@@ -71,10 +71,10 @@ window.__anim = {
     if (floor) stage.setProps(floor.root)
     await player.ready
   },
-  frame(index) {
+  async frame(index) {
     if (!player || !canvas) throw new Error('setup() first')
     if (contextLost) throw new Error(`WebGL context lost before frame ${index}`)
-    floor?.update(index / fps)
+    if (floor) await floor.update(index / fps)
     player.seek(index)
     if (resolveFrame) {
       const output = resolveFrame.canvas

@@ -20,6 +20,17 @@ export const danceSpec = z.object({
     .max(2)
     .refine((cuts) => new Set(cuts.map((c) => c.beat)).size === cuts.length, 'Duplicate cutaway')
     .default([]),
+  art: z
+    .partialRecord(
+      z.enum(locations),
+      z.object({
+        path: text.regex(/\.(png|jpe?g|webp)$/i),
+        provider: z.enum(['ChatGPT ImageGen', 'Antigravity']),
+        prompt: text,
+        motion: z.object({ path: text.regex(/\.mp4$/i), model: text.regex(/^gemini-omni-/), prompt: text }).optional(),
+      }),
+    )
+    .optional(),
   genre: text,
   prompt: text,
   headline: text.max(30),
