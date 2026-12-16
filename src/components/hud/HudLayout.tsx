@@ -171,12 +171,21 @@ function HudContent() {
       )}
       {/* Dedicated Portal CRT Screen Background (Behind UI) */}
       <div className="absolute inset-0 z-0 pointer-events-none overflow-hidden bg-abyss">
-        {/* The water: painting, moving surface light and bubbles. */}
-        <div className="absolute inset-0">
+        {/* The water: painting, bubbles, and moving surface light. */}
+        <div className="absolute inset-0 isolate">
           <div
             className="absolute inset-0 bg-cover bg-center bg-no-repeat opacity-95 scene-breathe"
             style={{ backgroundImage: `url('${getAssetUrl(UNDERWATER_BACKGROUND)}')` }}
           />
+
+          {/* Clear glass bubbles rising from the seabed fissures and canyon floor, moved by the GPU */}
+          {!isFullscreenRoute && (
+            <UnderwaterBubbles
+              bubbleCount={32}
+              paused={backdropCovered}
+              className="absolute inset-0 pointer-events-none"
+            />
+          )}
 
           {/* Light shafts sway and the surface shimmers. Hidden on phones, where the page tint covers it. */}
           {!lowPowerDevice && !isFullscreenRoute && (
@@ -193,20 +202,11 @@ function HudContent() {
               <div className="scene-surface-glow" />
             </div>
           )}
-
-          {/* Clear glass bubbles rising from the vents in the painting, moved by the GPU */}
-          {!isFullscreenRoute && (
-            <UnderwaterBubbles
-              bubbleCount={32}
-              paused={backdropCovered}
-              className="absolute inset-0 pointer-events-none z-[1]"
-            />
-          )}
         </div>
 
         {/* Phosphor Ambient Radial Glow (Electric Cyan) */}
         <div
-          className="absolute inset-0 z-[2] transition-opacity duration-150 pointer-events-none bg-[radial-gradient(circle_at_center,rgba(0,255,255,0.21)_0%,rgba(0,195,255,0.1)_55%,transparent_85%)]"
+          className="absolute inset-0 transition-opacity duration-150 pointer-events-none bg-[radial-gradient(circle_at_center,rgba(0,255,255,0.21)_0%,rgba(0,195,255,0.1)_55%,transparent_85%)]"
         />
 
         {/* High-Tech CRT Scanlines Overlay on Background Image */}

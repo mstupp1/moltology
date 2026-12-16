@@ -18,12 +18,12 @@ describe('scene mapping', () => {
     expect(x0).toBeCloseTo(0)
     expect(x1).toBeCloseTo(1672)
     expect(y1).toBeCloseTo(941)
-    // A tall phone crops the sides, so the left vent falls off screen and the sub stays near the middle.
+    // A tall phone crops the sides, so outer fissures fall off screen and the central trench stays near the middle.
     const [ventX] = mapScenePoint(BUBBLE_VENTS[0].x, BUBBLE_VENTS[0].y, 390, 844)
-    const [subX] = mapScenePoint(0.51, 0.84, 390, 844)
+    const [trenchX] = mapScenePoint(0.5, 0.97, 390, 844)
     expect(ventX).toBeLessThan(0)
-    expect(subX).toBeGreaterThan(150)
-    expect(subX).toBeLessThan(250)
+    expect(trenchX).toBeGreaterThan(150)
+    expect(trenchX).toBeLessThan(250)
   })
 
   it('puts the most light in the shafts at the top centre', () => {
@@ -60,9 +60,9 @@ describe('planBubbleRise', () => {
       const rise = planBubbleRise(1440, 900, random)
       expect(rise.distance).toBeGreaterThan(rise.y)
       expect(rise.size).toBeGreaterThan(4)
-      expect(rise.size).toBeLessThan(130)
-      expect(rise.opacity).toBeGreaterThan(0.3)
-      expect(rise.opacity).toBeLessThanOrEqual(0.9)
+      expect(rise.size).toBeLessThan(80)
+      expect(rise.opacity).toBeGreaterThan(0.2)
+      expect(rise.opacity).toBeLessThanOrEqual(0.85)
       // Between about 3 and 60 seconds from start to surface.
       expect(rise.durationMs).toBeGreaterThan(3000)
       expect(rise.durationMs).toBeLessThan(60000)
@@ -75,7 +75,7 @@ describe('planBubbleRise', () => {
     let fromVent = 0
     for (let i = 0; i < 400; i++) {
       const rise = planBubbleRise(1440, 900, random)
-      if (vents.some(([x, y]) => Math.abs(rise.x - x) <= 9 && Math.abs(rise.y - y) < 1)) fromVent++
+      if (vents.some(([x, y]) => Math.abs(rise.x - x) <= 12 && Math.abs(rise.y - y) < 1)) fromVent++
     }
     expect(fromVent / 400).toBeGreaterThan(0.5)
     expect(fromVent / 400).toBeLessThan(0.8)
@@ -97,11 +97,52 @@ describe('planBubbleRise', () => {
       expect(frames.length).toBeLessThanOrEqual(49)
       expect(frames[0].opacity).toBe(0)
       expect(frames.at(-1)?.opacity).toBe(0)
-      expect(frames.some((f) => f.opacity === plan.opacity)).toBe(true)
+      const opacities = frames.map((f) => Number(f.opacity))
+      expect(Math.max(...opacities)).toBeGreaterThan(0)
+      expect(Math.max(...opacities)).toBeLessThanOrEqual(Number(plan.opacity.toFixed(4)))
       const paths = frames.map((f) => String(f.transform).match(/translate3d\(([-.\d]+)px,([-.\d]+)px/)!)
       expect(new Set(paths.map((p) => p[1])).size).toBeGreaterThan(5)
       expect(paths.slice(1).every((p, i) => Number(p[2]) < Number(paths[i][2]))).toBe(true)
     }
+  })
+
+  it('brightens bubbles dynamically as they rise from the deep trench into upper light shafts', () => {
+    const frames = bubbleKeyframes(
+      {
+        x: 720,
+        y: 855,
+        z: 0.4,
+        width: 1440,
+        height: 900,
+        flipX: false,
+        oblate: 0.02,
+        size: 28,
+        sprite: 'glassLit',
+        opacity: 0.75,
+        distance: 900,
+        durationMs: 14000,
+        sway: 6,
+        swayMs: 4000,
+      },
+      0.2,
+    )
+    const lowFrame = frames[Math.round((frames.length - 1) * 0.15)]
+    const highFrame = frames[Math.round((frames.length - 1) * 0.65)]
+    expect(Number(highFrame.opacity)).toBeGreaterThan(Number(lowFrame.opacity))
+  })
+
+  it('mirrors left-half bubbles toward the central light cone and keeps right-half unflipped', () => {
+    const random = seeded(19)
+    const plans = Array.from({ length: 120 }, () => planBubbleRise(1440, 900, random))
+    const leftPlan = plans.find((p) => p.x < 720)!
+    const rightPlan = plans.find((p) => p.x >= 720)!
+    expect(leftPlan.flipX).toBe(true)
+    expect(rightPlan.flipX).toBe(false)
+
+    const leftScaleX = Number(String(bubbleKeyframes(leftPlan, 0)[1].transform).match(/scale\(([-.\d]+),/)![1])
+    const rightScaleX = Number(String(bubbleKeyframes(rightPlan, 0)[1].transform).match(/scale\(([-.\d]+),/)![1])
+    expect(leftScaleX).toBeLessThan(0)
+    expect(rightScaleX).toBeGreaterThan(0)
   })
 
   it('uses the soft sprite for far bubbles and beads for tiny ones', () => {
