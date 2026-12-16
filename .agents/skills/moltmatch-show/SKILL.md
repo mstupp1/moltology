@@ -39,6 +39,8 @@ Read before writing:
 
 ---
 
+Full voiced renders automatically score `series: "MoltMatch"` with Lyria. Give the verdict scene `musicRest: true` for a clean pause. Keep `bgVolume: 0` for a dry fallback. Preserve the generated draft’s YouTube music disclosure.
+
 ## 2. Script Shape & Studio SFX (`scene.sfx`)
 
 Target **22–34 seconds** (**55–85 words** across **6–9 scenes**) with `"format": "short"`, `"set": "moltmatch-stage"`, `"outro": "none"`, `"turnGap": 0.16`, `"tail": 0.45`, `"bgVolume": 0`, `"loudness": 4`, and `"ctaGoal": "moltmatch"`.
@@ -78,4 +80,4 @@ Available built-in cues for `scene.sfx`: `game-show-sting`, `applause-short`, `a
      --custom-video tmp/anim-<id>/final.mp4 --mascot none --cta-goal moltmatch \
      --scheduled-for <NEXT_WEDNESDAY_18:30_EST_ISO> --dry-run
    ```
-   Once a dedicated `MoltMatch` Zernio queue is configured, pass `--queue-id <moltmatchQueueId>` instead of `--scheduled-for`. Confirm `firstComment` links directly to `https://moltology.org/moltmatch` and verify platform schedule plus `isAiGenerated: false` (Instagram) and `containsSyntheticMedia: false` (YouTube) via `GET /posts/<postId>?include=platformOptions`.
+   Once a dedicated `MoltMatch` Zernio queue is configured, pass `--queue-id <moltmatchQueueId>` instead of `--scheduled-for`. Confirm `firstComment` links directly to `https://moltology.org/moltmatch` and verify platform schedule plus `isAiGenerated: false` (Instagram) and the draft’s YouTube `containsSyntheticMedia` value (true with generated music) via `GET /posts/<postId>?include=platformOptions`.

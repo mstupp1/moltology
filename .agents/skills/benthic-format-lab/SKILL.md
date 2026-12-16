@@ -2,7 +2,7 @@
 name: benthic-format-lab
 description: >-
   Write and produce weekly rotating experimental 3D character video formats (Abyssal Court,
-  Shell Check 3D, 3D Field Notes, Costumed Ad Parody) for Instagram Reels and YouTube Shorts
+  Shell Check 3D, 3D Field Notes, Costumed Ad Parody, Claw Club) for Instagram Reels and YouTube Shorts
   using Three.js + Fish Audio (npm run anim:create) paired with native image gen (monitorImage
   exhibits, custom 9:16 backdrops, or scene.overlay props), then archive and queue strictly to
   the dedicated Moltology 3D Format Lab Zernio queue (6b10f0a6904f9044c99cc13c, Fri 18:30 EST).
@@ -13,13 +13,13 @@ description: >-
 
 Before starting, read and follow [content worktree hygiene](../../../docs/content-worktree-hygiene.md). Commit all intentional run-owned changes and sync content/ledger updates back to `main` (auto-merge PR when touching only `content/**`, normal PR for review if adding code or reusable sets in `src/`). Preserve and report unrelated work.
 
-The **3D Format Lab** tests new 3D character video formats cheaply (`~$0.005`/episode via `npm run anim:create`, or `~$0.28` when adding a 4s `gemini-omni-1.2-flash` `brollVideo`/`monitorVideo` cutaway) in one dedicated Friday evening slot (**Fri 18:30 EST**, produced Thu 14:00 EST) to find high-comment, high-share winners that can graduate into permanent weekly slots. Use [molt-pod-forum](../molt-pod-forum/SKILL.md) when testing **Molt Pod Forum** episodes (`forumCard`, `brollVideo`, `monitorVideo`) in the Friday Lab slot.
+The **3D Format Lab** tests new 3D character video formats cheaply (`~$0.005`/episode via `npm run anim:create`, or `~$0.28` when adding a 4s `gemini-omni-1.2-flash` `brollVideo`/`monitorVideo` cutaway) plus $0.10 per new Lyria score in one dedicated Friday evening slot (**Fri 18:30 EST**, produced Thu 14:00 EST) to find high-comment, high-share winners that can graduate into permanent weekly slots. Use [molt-pod-forum](../molt-pod-forum/SKILL.md) when testing **Molt Pod Forum** episodes (`forumCard`, `brollVideo`, `monitorVideo`) in the Friday Lab slot.
 
 Read before writing:
 
 - `STYLE_GUIDE.md` (voice and bans, especially BAN 6: commit to the bit, never wink) and `BRAND_BIBLE.md` (world rules and cast).
 - The [writing playbook](../../../content/writing-playbook.md): loudness 4–5, concrete hooks, boredom check, cut list.
-- **Required [opening sticker](../animated-lessons/references/lesson-format.md#opening-sticker).** Write 3–6 everyday words without cast names or lore. Generate one scenario-specific transparent `hookSticker` with oversized lettering, measure the smallest letters and inspect all `checks/hook-120x*.png` crops at actual size before queueing.
+- **Spoken formats require an [opening sticker](../animated-lessons/references/lesson-format.md#opening-sticker).** Write 3–6 everyday words without cast names or lore. Generate one scenario-specific transparent `hookSticker` with oversized lettering, measure the smallest letters and inspect all `checks/hook-120x*.png` crops at actual size before queueing.
 - The [creative direction](../../../content/creative-direction.md) playbook: series voice, cast jobs, phone readability.
 - [Lesson format](../../animated-lessons/references/lesson-format.md): exact JSON fields (`monitorImage`, `overlay`, `backdrop`, `speaker: "narrator"`, shots, reactions, clipping checks).
 - [Reels production reference](../../reels-and-shorts-creator/references/production.md) for caption/disclosure/archive/queue guardrails.
@@ -32,7 +32,7 @@ Read before writing:
 
 Always check `npm run social:continuity` and pick the **next format in rotation** (or the least-recently-run format) so no two consecutive Fridays use the same series:
 
-**Rotation order:** `Abyssal Court` → `Shell Check 3D` → `3D Field Notes` → `Costumed Ad Parody` → repeat.
+**Rotation order:** `Abyssal Court` → `Shell Check 3D` → `3D Field Notes` → `Costumed Ad Parody` → `Claw Club` → repeat.
 
 ### 1. `Abyssal Court` (15–22s · Petty Habit Trials)
 - **Settings:** `series: "Abyssal Court"`, `format: "sketch"`, `set: "abyssal-court"`, `outro: "none"`, `turnGap: 0.14`, `tail: 0.3`, `bgVolume: 0`, `loudness: 4`–`5`, `queueId: "6b10f0a6904f9044c99cc13c"`.
@@ -59,9 +59,20 @@ Always check `npm run social:continuity` and pick the **next format in rotation*
 
 ---
 
+### 5. Claw Club (instrumental dance videos)
+
+Use the existing Thursday T3 production run and Friday Lab queue. Pitch three visual jokes. Rotate the lead, two backup dancers, wardrobe, lighting hue and EDM style. The movement should tell the joke with the sound off. A reluctant chaperone takes over a bass house drop. A laggy video call turns a liquid drum and bass lesson into a delayed canon. Try a synchronized warmup gone wrong over UK garage next.
+
+For this format use the following steps in place of the spoken lesson, Fish voice, sticker and rehearsal commands. The renderer draws its own opening line. Check that it reads at phone size.
+
+1. Copy [the bass house example](../../../content/animation/examples/claw-club-dad.json) or [the drum and bass example](../../../content/animation/examples/claw-club-lag.json) to `tmp/anim-next/dance.json`. Assign a fresh id and episode. Use three cast IDs in lead, left, right order. Optional head and face gear use catalog keys. Write six shot descriptions for the archive. The `reluctant` lead joins on beat 17. In `copycat`, each dancer follows two beats late.
+2. Put the genre, BPM, instrumental-only requirement and musical gag in `prompt`. Run `npm run anim:dance -- --episode tmp/anim-next/dance.json --music-only` with GEMINI_API_KEY. This makes one paid Lyria request on a cache miss. Keep the prompt and id unchanged to reuse the audio. Stop on audio failure.
+3. Inspect the returned MP3. Set `offset` in seconds to the first downbeat of the chosen 48 beats. For a reluctant lead subtract `16 * 60 / bpm` from the actual drop time. The examples' offsets describe the original takes. Measure each new generation and adjust bpm to the actual pulse. Run again with `--preview` instead of `--music-only`. Watch the full preview, check sync and inspect every cut.
+4. Omit both flags to render the 1080×1920 master and draft. Inspect `tmp/anim-<id>/final.mp4` for framing, contact, readable opening, audio levels and payoff. Follow section 3 from the dry run onward with that directory. Keep YouTube synthetic media enabled for generated music. Archive and queue only on an authorized production run.
+
 ## 2. Pitch Three, Author & Rehearse
 
-1. Run `npm run social:continuity` to confirm which of the 4 Lab formats is up next, avoid repeating recent casts or hooks, and read the **Seasonal & 3D Wardrobe Brief** for the Friday slot date:
+1. Run `npm run social:continuity` to confirm which of the 5 Lab formats is up next, avoid repeating recent casts or hooks, and read the **Seasonal & 3D Wardrobe Brief** for the Friday slot date:
    - **Apply all 3 seasonal dials where natural:** Dress cast in `cast[].equipment` (`head` + `face` + `carapace`/`belt`, e.g., Otto in a deadpan `santa-hat` for `Abyssal Court` or Vera/Bo in festive sweaters for `Shell Check 3D`), apply `"setVariant"` on recurring sets (or seasonal Path A plates for `3D Field Notes` / `Costumed Ad Parody`, festive `monitorImage` tier cards for `Shell Check 3D`), and weave seasonal habits into the premise during active windows.
    - **Self-evolving seasonal set plates:** If `social:continuity` flags `<set>@<variant>` as **missing** for your chosen set (`abyssal-court`, `podcast-studio`, `surface-window`), generate/import/inspect/upload it once with `npm run anim:art -- <prompts|generate|import|upload> --set <set> --variant <variant>` and commit `content/animation/sets/manifest.json`.
 2. Pitch three concrete hooks/premises for that format in `tmp/anim-next/pitches.md`, scoring each 1–5 on **Stop**, **Laugh**, **Debate/Comment**, **Share**, and **Fresh**. Rewrite any pitch under 3 on Stop or Laugh; build the highest score.
@@ -102,7 +113,7 @@ Always check `npm run social:continuity` and pick the **next format in rotation*
      --queue-id 6b10f0a6904f9044c99cc13c --commit
    ```
 4. **Verify Zernio & sync Git:**
-   - Confirm via `GET /posts/<postId>` that `status` is `scheduled`, `queueId` is `6b10f0a6904f9044c99cc13c`, Instagram `isAiGenerated: false`, YouTube `containsSyntheticMedia: false` (default for deterministic 3D renders; opt in via lesson JSON or `--ai-label` / `--youtube-synthetic-media` if a `Costumed Ad Parody` plate or exhibit uses photorealistic AI visuals), and native `firstComment` entries match.
+   - Confirm via `GET /posts/<postId>` that `status` is `scheduled`, `queueId` is `6b10f0a6904f9044c99cc13c`, Instagram `isAiGenerated: false`, YouTube `containsSyntheticMedia: true` for generated music or `false` for unscored animation (default for deterministic 3D renders; opt in via lesson JSON or `--ai-label` / `--youtube-synthetic-media` if a `Costumed Ad Parody` plate or exhibit uses photorealistic AI visuals), and native `firstComment` entries match.
    - Sync committed `content/**` updates back to `main` via PR per `docs/content-worktree-hygiene.md`.
 
 ---

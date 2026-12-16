@@ -133,6 +133,7 @@
     },
     {
       "speaker": "vera",
+      "musicRest": true,
       "line": "Number three scares me. Put me down for number one.",
       "shot": "close",
       "move": "cut",

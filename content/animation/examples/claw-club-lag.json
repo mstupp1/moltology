@@ -1,0 +1,28 @@
+{
+  "id": "claw-club-lag",
+  "episode": 2,
+  "routine": "copycat",
+  "genre": "Liquid drum and bass",
+  "bpm": 173.2,
+  "offset": 0.13,
+  "hue": 155,
+  "title": "The Wi-Fi reached the reef",
+  "headline": "Everyone’s on a delay",
+  "cast": [
+    { "id": "nell" },
+    { "id": "moss" },
+    { "id": "cora" }
+  ],
+  "prompt": "Original 48 second liquid drum and bass instrumental at 174 BPM. Absolutely no vocals or speech. Start on the downbeat with a crisp rolling break, warm sub and a very short glass pluck phrase. Two increasingly silly echoes answer exactly two and four beats late, like a video call with a bad connection. Keep the break steady throughout. Bring in bright rushing chords after 16 beats, then reprise the pluck over a spacious dub breakdown after 48 beats.",
+  "caption": "Nell taught them the whole routine on a video call.",
+  "firstComment": "How far behind is your screen?",
+  "youtubeDescription": "Moss and Cora follow Nell’s dance lesson on the slowest connection in the reef. Original liquid drum and bass instrumental for Claw Club.",
+  "shots": [
+    "Nell starts the lesson.",
+    "Moss and Cora spin late.",
+    "Nell tries again.",
+    "The delayed spin travels across the stage.",
+    "All three pick up the footwork.",
+    "Cora gets the last word."
+  ]
+}
