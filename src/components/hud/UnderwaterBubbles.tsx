@@ -8,8 +8,8 @@ import { getAssetUrl } from '@/lib/assets'
  * graphics card (Web Animations on transform and opacity only). Nothing runs per
  * frame on the main thread: JavaScript only picks a new start point once each time
  * a bubble finishes rising (every 8 to 25 seconds). Most bubbles rise in streams from
- * the vents and the little sub in the painting, far ones are softer and dimmer, and
- * bubbles in the light shafts are brighter.
+ * the glowing seabed fissures and canyon floor in the painting, far ones are softer
+ * and dimmer, and each rise catches surface light dynamically as it enters the shafts.
  */
 
 export interface UnderwaterBubblesProps {
@@ -30,23 +30,24 @@ export interface UnderwaterBubblesProps {
  */
 export const SCENE_IMAGE_SIZE = { width: 1672, height: 941 }
 export const BUBBLE_VENTS = [
-  { x: 0.262, y: 0.7, weight: 2.2 },
-  { x: 0.282, y: 0.75, weight: 1.4 },
-  { x: 0.752, y: 0.66, weight: 2 },
-  { x: 0.51, y: 0.84, weight: 0.8 }, // the little sub
+  { x: 0.15, y: 0.89, weight: 1.4 }, // lower-left glowing fissure
+  { x: 0.34, y: 0.93, weight: 2.2 }, // left canyon seam
+  { x: 0.5, y: 0.97, weight: 1.4 }, // central abyssal trench
+  { x: 0.65, y: 0.88, weight: 2.2 }, // right canyon seam
+  { x: 0.86, y: 0.92, weight: 1.4 }, // lower-right glowing fissure
 ]
-const VENT_SHARE = 0.65
+const VENT_SHARE = 0.68
 
 /**
  * Bubble sprites. The glass bubble comes pre-lit three ways (scripts/brand/bake-bubble-light.mjs):
  * `glassLit` in the light shafts, `glass` in open water, `glassShade` at the dark edges.
  */
 export const BUBBLE_SPRITES = {
-  glass: '/images/bubbles/glass.webp?v=2',
-  glassLit: '/images/bubbles/glass-lit.webp?v=2',
-  glassShade: '/images/bubbles/glass-shade.webp?v=2',
-  soft: '/images/bubbles/glass-soft.webp?v=2',
-  bead: '/images/bubbles/bead.webp?v=2',
+  glass: '/images/bubbles/glass.webp?v=3',
+  glassLit: '/images/bubbles/glass-lit.webp?v=3',
+  glassShade: '/images/bubbles/glass-shade.webp?v=3',
+  soft: '/images/bubbles/glass-soft.webp?v=3',
+  bead: '/images/bubbles/bead.webp?v=3',
 } as const
 
 /** Maps a point in the painting to the screen, matching background-size: cover. */
@@ -112,6 +113,15 @@ export interface BubbleRise {
   /** Start centre, in px from the top left of the scene. */
   x: number
   y: number
+  /** Depth from far (0) to near (1). */
+  z: number
+  /** Scene dimensions for sampling light along the rise path. */
+  width: number
+  height: number
+  /** Mirror specular highlights horizontally when left of the central sunbeams. */
+  flipX: boolean
+  /** Slight oblate widening for larger rising bubbles. */
+  oblate: number
   /** Diameter in px. */
   size: number
   sprite: keyof typeof BUBBLE_SPRITES
@@ -143,11 +153,11 @@ export function planBubbleRise(width: number, height: number, random: () => numb
       }
     }
     ;[x, y] = mapScenePoint(vent.x, vent.y, width, height)
-    x += (random() - 0.5) * 18
+    x += (random() - 0.5) * 24
     z = 0.2 + random() * 0.45 // vents sit in the middle distance
   }
-  // Cover-cropping can put all but the sub outside a phone. Spend those
-  // rises in open water instead of piling every stream on the remaining vent.
+  // Cover-cropping can put outer fissures outside a phone. Spend those
+  // rises in open water instead of piling every stream on the central trench.
   if (x < 12 || x > width - 12 || y <= 0 || y > height) {
     const margin = Math.min(width / 4, 26)
     x = margin + random() * (width - 2 * margin)
@@ -155,23 +165,27 @@ export function planBubbleRise(width: number, height: number, random: () => numb
     z = random()
   }
 
-  // Mostly small and medium bubbles, a few big near ones.
+  // Biased toward fine ocean-scale streams with fewer medium and soft foreground bubbles.
   const roll = random()
-  const diameter = roll < 0.38 ? 12 + random() * 10 : roll < 0.87 ? 24 + random() * 26 : 52 + random() * 30
-  const size = Math.max(9, diameter * (0.65 + z * 0.48) * (phone ? 0.78 : 1))
+  const diameter = roll < 0.48 ? 8 + random() * 10 : roll < 0.88 ? 18 + random() * 20 : 38 + random() * 18
+  const size = Math.max(7, diameter * (0.64 + z * 0.44) * (phone ? 0.78 : 1))
 
   const light = sceneLightAt(x, y * 0.5, width, height)
-  // The path stays close to its starting light shaft, so pick the
-  // glass baked for that light once, here, and nothing changes while it moves.
-  const glass: BubbleRise['sprite'] = light > 0.55 ? 'glassLit' : light < 0.12 ? 'glassShade' : 'glass'
-  const sprite: BubbleRise['sprite'] = size < 16 ? 'bead' : z < 0.24 || size > 74 ? 'soft' : glass
-  const opacity = Math.min(0.9, 0.36 + z * 0.42 + light * 0.35)
+  // Pick the base light tint for the bubble's column; per-frame intensity still tracks the shaft overhead.
+  const glass: BubbleRise['sprite'] = light > 0.48 ? 'glassLit' : light < 0.12 ? 'glassShade' : 'glass'
+  const sprite: BubbleRise['sprite'] = size < 14 ? 'bead' : z < 0.25 || size > 46 ? 'soft' : glass
+  const opacity = Math.min(0.85, 0.34 + z * 0.28 + light * 0.44)
   const speed = (29 + size * 0.82 + random() * 14) * (0.67 + z * 0.5) // px per second
   const distance = y + size + 20
 
   return {
     x,
     y,
+    z,
+    width,
+    height,
+    flipX: x < width / 2,
+    oblate: Math.min(0.06, Math.max(0, (size - 16) / 420)),
     size,
     sprite,
     opacity,
@@ -182,23 +196,30 @@ export function planBubbleRise(width: number, height: number, random: () => numb
   }
 }
 
-/** Sample a slow cross-current and a quicker wobble once per rise. The compositor
- * interpolates the whole path on the image, with no second layer or frame loop. */
+/** Sample a slow cross-current, wobble, and vertical shaft brightness once per rise.
+ * The compositor interpolates the whole path on the image, with no second layer or frame loop. */
 export function bubbleKeyframes(plan: BubbleRise, phase: number): Keyframe[] {
-  const { size, sway, durationMs, swayMs, distance, opacity } = plan
+  const { x, y, z, width, height, flipX, oblate, size, sway, durationMs, swayMs, distance, opacity } = plan
   const cycles = durationMs / swayMs
   const steps = Math.min(48, Math.max(12, Math.ceil(cycles * 8)))
   const fade = Math.min(0.22, (size + 60) / distance)
+  const dir = flipX ? -1 : 1
   return Array.from({ length: steps + 1 }, (_, i) => {
     const t = i / steps
     const wave = Math.sin(phase + t * cycles * 2 * Math.PI)
     const drift = Math.sin(phase + t * 4) - Math.sin(phase)
     const dx = sway * (wave + drift * 1.6)
+    const dy = -distance * t
     const scale = 0.85 + 0.15 * t
     const squash = wave * Math.min(0.043, size / 1200)
+    const sx = dir * (scale + oblate + squash)
+    const sy = scale - oblate - squash
+    const localLight = sceneLightAt(x + dx, y + dy, width, height)
+    const lightFactor = Math.min(1, 0.48 + z * 0.2 + localLight * 0.78)
+    const envelope = Math.min(1, t / 0.1, (1 - t) / fade)
     return {
-      transform: `translate3d(${dx.toFixed(2)}px,${(-distance * t).toFixed(2)}px,0) scale(${(scale + squash).toFixed(3)},${(scale - squash).toFixed(3)})`,
-      opacity: opacity * Math.min(1, t / 0.07, (1 - t) / fade),
+      transform: `translate3d(${dx.toFixed(2)}px,${dy.toFixed(2)}px,0) scale(${sx.toFixed(3)},${sy.toFixed(3)})`,
+      opacity: Number((opacity * lightFactor * envelope).toFixed(4)),
     }
   })
 }
@@ -258,8 +279,12 @@ export function UnderwaterBubbles({
       const src = getAssetUrl(BUBBLE_SPRITES[plan.sprite])
       if (img.getAttribute('src') !== src) img.src = src
       if (motion?.matches) {
-        img.style.opacity = String(plan.opacity)
-        img.style.transform = `translateY(${((1 - progress) * Math.min(plan.y, height) - plan.y).toFixed(1)}px)`
+        const dy = (1 - progress) * Math.min(plan.y, height) - plan.y
+        const restY = plan.y + dy
+        const localLight = sceneLightAt(plan.x, restY, width, height)
+        const lightFactor = Math.min(1, 0.48 + plan.z * 0.2 + localLight * 0.78)
+        img.style.opacity = String(plan.opacity * lightFactor)
+        img.style.transform = `translateY(${dy.toFixed(1)}px) scale(${plan.flipX ? -1 : 1},1)`
         return
       }
       img.style.opacity = ''

@@ -178,4 +178,26 @@ describe('HUD Welcome Splash (Guest Demo & User First Visit)', () => {
 
     expect(screen.getByText('Welcome to Moltology, Commander')).toBeInTheDocument()
   })
+
+  it('isolates the water layer and places bubbles underneath scanlines and vignette overlays', () => {
+    localStorage.setItem('moltology:welcomed:guest', '1')
+    const { container } = renderHud()
+
+    const bubbles = container.querySelector('[data-testid="underwater-bubbles"]')
+    expect(bubbles).not.toBeNull()
+    expect(bubbles).not.toHaveClass('z-[1]')
+    expect(bubbles?.parentElement).toHaveClass('isolate')
+
+    const vignette = container.querySelector('.bg-benthic-vignette')
+    const scanlines = container.querySelector('.crt-scanlines')
+    expect(vignette).not.toBeNull()
+    expect(scanlines).not.toBeNull()
+    expect(bubbles!.compareDocumentPosition(vignette!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(bubbles!.compareDocumentPosition(scanlines!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+
+    const backdropRoot = bubbles!.parentElement!.parentElement!
+    for (const child of Array.from(backdropRoot.children)) {
+      expect(child).not.toHaveClass('z-[2]')
+    }
+  })
 })
