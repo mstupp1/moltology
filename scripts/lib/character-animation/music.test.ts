@@ -83,8 +83,20 @@ describe('Claw Club', () => {
     expect(timeline.cues.find((c) => c.who === 0 && c.walk)?.t).toBe(7.5)
     expect(timeline.cues.find((c) => c.who === 1 && c.walk)?.t).toBe(0)
     expect(timeline.talk).toEqual([])
-    expect(danceDraft(spec)).toMatchObject({ queueId: '6b10f0a6904f9044c99cc13c', containsSyntheticMedia: true })
+    expect(danceDraft(spec)).toMatchObject({ queueId: '6b220a2e375622287eccc272', containsSyntheticMedia: true })
   })
+  it('replaces steps with four-beat cutaways and returns to the club', () => {
+    const { dance, cues } = danceTimeline(spec, 360)
+    expect(dance.scenes.map(s => [s.beat, s.location])).toEqual([
+      [0, 'club'], [12, 'marquee'], [16, 'club'], [28, 'rooftop'], [32, 'club'],
+    ])
+    const portraits = cues.filter(c => c.snap && c.t === 28 * 60 / spec.bpm)
+    expect(portraits.map(c => c.pose)).toEqual(['flex', 'flex', 'flex'])
+    expect(danceSpec.safeParse({ ...spec, cutaways: [spec.cutaways[0], spec.cutaways[0]] }).success).toBe(false)
+    const simple = danceSpec.parse({ ...spec, cutaways: undefined })
+    expect(danceTimeline(simple, 360).dance.scenes).toEqual([{ beat: 0, location: 'club' }])
+  })
+
   it('cuts on beats, covers every dancer and lands before the finish', () => {
     for (const episode of [spec, danceSpec.parse(example('claw-club-lag'))]) {
       const { cues, frames, fps } = danceTimeline(episode, 360)

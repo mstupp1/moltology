@@ -2,7 +2,7 @@
  * Browser side of the animation renderer: bundled by render.ts and run in headless Chrome. It
  * builds one manual stage the size of the video and hands back each frame as a PNG.
  */
-import { danceFloor, type DanceFloor } from './dance-floor'
+import { danceFloor, danceTitle, type DanceFloor } from './dance-floor'
 import { createStage } from '../../../src/lib/avatar3d/stage'
 import { withLoftDetail } from '../../../src/lib/avatar3d/loft'
 import { timelinePlayer, type AnimationTimeline } from '../../../src/lib/avatar3d/scripted'
@@ -21,6 +21,8 @@ let player: ReturnType<typeof timelinePlayer> | null = null
 let canvas: HTMLCanvasElement | null = null
 let resolveFrame: CanvasRenderingContext2D | null = null
 let contextLost = false
+let fps = 30
+let floor: ReturnType<typeof danceFloor> | undefined
 let composite: ((frame: number, cast: HTMLCanvasElement) => HTMLCanvasElement) | undefined
 
 window.__anim = {
@@ -31,8 +33,10 @@ window.__anim = {
     // Keep the film sampling rate. Cap the new still supersampling path
     // at a 4096 px drawing buffer for large reference sheets.
     const oversample = master && (!options?.master || Math.max(timeline.width, timeline.height) <= 2048)
-    const floor = timeline.dance && danceFloor(timeline.dance, timeline.width, timeline.height)
-    composite = floor && ((frame, cast) => floor(frame / timeline.fps, cast))
+    const title = timeline.dance && danceTitle(timeline.dance, timeline.width, timeline.height)
+    floor = timeline.dance && danceFloor(timeline.dance)
+    composite = title && ((frame, cast) => title(frame / timeline.fps, cast))
+    fps = timeline.fps
     contextLost = false
     resolveFrame = null
     if (oversample) {
@@ -64,11 +68,13 @@ window.__anim = {
       shadows: options?.shadows,
     })
     player = withLoftDetail(master ? 1.4 : 1, () => timelinePlayer(stage, timeline))
+    if (floor) stage.setProps(floor.root)
     await player.ready
   },
   frame(index) {
     if (!player || !canvas) throw new Error('setup() first')
     if (contextLost) throw new Error(`WebGL context lost before frame ${index}`)
+    floor?.update(index / fps)
     player.seek(index)
     if (resolveFrame) {
       const output = resolveFrame.canvas

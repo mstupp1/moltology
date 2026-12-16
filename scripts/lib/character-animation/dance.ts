@@ -1,6 +1,7 @@
 import type { AnimationTimeline, TimelineCue } from '../../../src/lib/avatar3d/scripted'
 import { castLook, type CastSpot } from './lesson'
-import type { DanceFloor } from './dance-floor'
+import { locations, type DanceFloor } from './dance-floor'
+import { QUEUE_IDS } from '../zernio-client'
 import { z } from 'zod'
 
 const text = z.string().trim().min(1)
@@ -8,6 +9,17 @@ export const danceSpec = z.object({
   id: z.string().regex(/^[a-z0-9-]+$/),
   episode: z.number().int().positive(),
   routine: z.enum(['reluctant', 'copycat']),
+  cutaways: z
+    .array(
+      z.object({
+        beat: z.union([z.literal(12), z.literal(28)]),
+        location: z.enum(locations),
+        action: z.enum(['cover', 'paparazzi', 'strut']),
+      }),
+    )
+    .max(2)
+    .refine((cuts) => new Set(cuts.map((c) => c.beat)).size === cuts.length, 'Duplicate cutaway')
+    .default([]),
   genre: text,
   prompt: text,
   headline: text.max(30),
@@ -35,6 +47,10 @@ export function danceTimeline(spec: Dance, width: number): AnimationTimeline & {
     return { look: castLook(id, undefined, equipment), x: [0, -1.38, 1.38][i], z: i ? -1.25 : 0 }
   })
   const cues: TimelineCue[] = []
+  const scenes: DanceFloor['scenes'] = [{ beat: 0, location: 'club' }]
+  for (const cut of [...spec.cutaways].sort((a, b) => a.beat - b.beat)) {
+    scenes.push({ beat: cut.beat, location: cut.location }, { beat: cut.beat + 4, location: 'club' })
+  }
   // Hold the wide through the big moves. Cut from one face to the next on the answer beats.
   function shot(count: number, subject: number, fromZoom: number, zoom: number, tilt: number, lift = 0) {
     cues.push({
@@ -49,13 +65,15 @@ export function danceTimeline(spec: Dance, width: number): AnimationTimeline & {
   shot(6, 0, 0.56, 0.48, 0.24)
   shot(8, 0, reluctant ? 1.7 : 0.67, reluctant ? 2.1 : 0.51, 0.02)
   shot(10, 0, 0.5, 0.53, 0.32)
-  shot(12, 0, 1.15, 1.65, -0.06)
+  if (spec.cutaways.some((c) => c.beat === 12 && c.action === 'strut')) shot(12, 0, 0.48, 0.61, 0.09)
+  else shot(12, 0, 1.15, 1.65, -0.06)
   shot(14, 0, 1.9, 2.68, 0.03)
   shot(16, 0, 0.65, 0.5, 0.16)
   shot(20, 0, 1.14, 1.44, -0.1)
   shot(22, 0, 1.82, 2.15, 0.26, -0.92)
   shot(24, 0, 0.47, 0.53, 0.28)
-  shot(28, 1, 2.1, 2.85, 0.03)
+  if (spec.cutaways.some((c) => c.beat === 28 && c.location === 'rooftop')) shot(28, 0, 0.46, 0.57, 0.05)
+  else shot(28, 1, 2.1, 2.85, 0.03)
   shot(30, 2, 2.1, 2.85, 0.03)
   shot(32, 0, 0.5, 0.54, 0.13)
   shot(36, 0, 1.1, 1.5, -0.08)
@@ -69,23 +87,46 @@ export function danceTimeline(spec: Dance, width: number): AnimationTimeline & {
     cues.push(
       { t: 0, pose: 'rest', snap: true, face: 'deadpan', react: { kind: 'stare' } },
       { t: 8 * beat, gesture: { kind: 'headshake' } },
-      { t: 12 * beat, face: 'skeptical', react: { kind: 'doubletake' } },
-      { t: 15 * beat, duck: true },
+      ...(spec.cutaways.some((c) => c.beat === 12)
+        ? []
+        : [
+            { t: 12 * beat, face: 'skeptical' as const, react: { kind: 'doubletake' as const } },
+            { t: 15 * beat, duck: true },
+          ]),
     )
   for (const [who, dancer] of cast.entries()) {
     const delay = reluctant ? 0 : who * 2
-    const start = reluctant && !who ? 16 : delay
+    const start = reluctant && !who ? (spec.cutaways.some((c) => c.beat === 12) ? 12 : 16) : delay
     for (let n = start; n < 48; n++) {
       const step = n - delay
       const side = (step + (reluctant ? who : 0)) % 2 ? -1 : 1
       const t = n * beat
-      const move = (dir: TimelineCue) => cues.push({ t, who, ...dir })
+      const move = (dir: Omit<TimelineCue, 't' | 'who'>) => cues.push({ t, who, ...dir })
       const travel = (dx: number, dz = 0, beats = 0.91) => ({
         x: dancer.x + dx,
         z: dancer.z + dz,
         seconds: beat * beats,
         sideways: true,
       })
+      // Drop the regular steps for a four-beat vignette. Hit a still pose on each camera cut.
+      const cut = spec.cutaways.find((c) => n >= c.beat && n < c.beat + 4)
+      if (cut) {
+        const offset = n - cut.beat
+        if (offset === 0 || offset === 2) {
+          const angle = (who === 2 ? -1 : 1) * (offset ? -0.38 : 0.38)
+          const base = { snap: true, yaw: angle, look: { x: 0, y: 0 }, duck: false }
+          if (cut.action === 'strut') {
+            move({ ...base, pose: 'strut', walk: travel(0, offset ? 0 : 0.48, 1.85), face: 'skeptical' })
+          } else if (cut.action === 'paparazzi') {
+            move({ ...base, pose: offset ? 'victory' : 'flex', face: offset ? 'delighted' : 'deadpan' })
+          } else {
+            move({ ...base, pose: offset ? 'point' : 'think', face: 'skeptical' })
+          }
+        }
+        if (offset === 3 && reluctant && !who && n === 15) move({ duck: true })
+        continue
+      }
+      if (spec.cutaways.some((c) => n === c.beat + 4)) move({ face: 'delighted', look: null })
       if (n === 47 && who === (reluctant ? 0 : 2)) {
         move({ pose: 'victory', yaw: 0, face: 'delighted', look: { x: 0, y: 0 }, walk: travel(0) })
         continue
@@ -140,7 +181,7 @@ export function danceTimeline(spec: Dance, width: number): AnimationTimeline & {
     cues: cues.sort((a, b) => a.t - b.t),
     talk: [],
     lighting: 'cinematic',
-    dance: { bpm: spec.bpm, headline: spec.headline, hue: spec.hue },
+    dance: { scenes, bpm: spec.bpm, headline: spec.headline, hue: spec.hue },
   }
 }
 
@@ -149,12 +190,12 @@ export function danceDraft(spec: Dance) {
     series: 'Claw Club',
     episode: spec.episode,
     format: 'instrumental-dance',
-    queueId: '6b10f0a6904f9044c99cc13c',
+    queueId: QUEUE_IDS.CLAW_CLUB,
     cast: spec.cast.map((c) => c.id),
     title: spec.title,
     holidayOrEvent: spec.holidayOrEvent,
     themeSource: spec.themeSource,
-    wardrobe: spec.cast.flatMap(c => [c.head, c.face].filter(Boolean)),
+    wardrobe: spec.cast.flatMap((c) => [c.head, c.face].filter(Boolean)),
     topic: spec.genre + ' · ' + spec.title,
     hookHeadline: spec.headline,
     narrationScript: 'Instrumental only. ' + spec.genre,

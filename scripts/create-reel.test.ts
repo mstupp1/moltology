@@ -14,11 +14,20 @@ import {
   resolveReelSceneFrames,
   resolveReelThumbnailPath,
   loadReviewedReelScript,
+  reelQueue,
   resolveReelDisclosures,
 } from './create-reel'
 import { getImageMimeType } from './generate-video'
 
 describe('Reviewed reel production inputs', () => {
+  it('routes old dance drafts to the dedicated queue and leaves other shows alone', () => {
+    const lab = '6b10f0a6904f9044c99cc13c'
+    const oldDraft = { format: 'instrumental-dance', queueId: lab }
+    expect(reelQueue(oldDraft)).toBe('6b220a2e375622287eccc272')
+    expect(() => reelQueue(oldDraft, lab)).toThrow('dedicated queue')
+    expect(reelQueue({ format: 'animated-sketch', queueId: lab })).toBe(lab)
+  })
+
   it('allows a longer Omni plan inside the budget and stops an expensive plan', () => {
     expect(checkReelVideoBudget([4, 6, 4, 6, 4, 6], 'gemini-omni-1.2-flash')).toBe(2.1)
     expect(() => checkReelVideoBudget([8, 8, 8, 8, 8, 8], 'gemini-omni-1.2-flash')).toThrow('exceeds')

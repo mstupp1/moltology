@@ -3,6 +3,10 @@
   "episode": 1,
   "holidayOrEvent": "Christmas",
   "routine": "reluctant",
+  "cutaways": [
+    { "beat": 12, "location": "marquee", "action": "cover" },
+    { "beat": 28, "location": "rooftop", "action": "paparazzi" }
+  ],
   "genre": "Bass house",
   "bpm": 128,
   "offset": 8.49,
@@ -28,9 +32,9 @@
   "youtubeDescription": "Otto promised Sol and Bo one song at the Christmas party. Now they can’t get him off the floor. Original instrumental bass house for Claw Club.",
   "shots": [
     "Otto refuses to dance.",
-    "Sol and Bo warm up behind him.",
+    "Sol and Bo warm up. Otto strikes a record sleeve pose under the marquee.",
     "Otto takes the first step on the drop.",
-    "He spins in the middle of the floor.",
+    "He spins on the floor, then the trio poses above the skyline.",
     "All three crouch and jump together.",
     "A victory pose and one very pleased dad."
   ]

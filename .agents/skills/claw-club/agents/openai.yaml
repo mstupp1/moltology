@@ -1,0 +1,4 @@
+interface:
+  display_name: "Claw Club"
+  short_description: "Produce weekly 3D dance shorts with original EDM"
+  default_prompt: "Use $claw-club to create a Claw Club music video."

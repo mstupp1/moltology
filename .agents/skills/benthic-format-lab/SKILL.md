@@ -2,7 +2,7 @@
 name: benthic-format-lab
 description: >-
   Write and produce weekly rotating experimental 3D character video formats (Abyssal Court,
-  Shell Check 3D, 3D Field Notes, Costumed Ad Parody, Claw Club) for Instagram Reels and YouTube Shorts
+  Shell Check 3D, 3D Field Notes, Costumed Ad Parody) for Instagram Reels and YouTube Shorts
   using Three.js + Fish Audio (npm run anim:create) paired with native image gen (monitorImage
   exhibits, custom 9:16 backdrops, or scene.overlay props), then archive and queue strictly to
   the dedicated Moltology 3D Format Lab Zernio queue (6b10f0a6904f9044c99cc13c, Fri 18:30 EST).
@@ -32,7 +32,7 @@ Read before writing:
 
 Always check `npm run social:continuity` and pick the **next format in rotation** (or the least-recently-run format) so no two consecutive Fridays use the same series:
 
-**Rotation order:** `Abyssal Court` → `Shell Check 3D` → `3D Field Notes` → `Costumed Ad Parody` → `Claw Club` → repeat.
+**Rotation order:** `Abyssal Court` → `Shell Check 3D` → `3D Field Notes` → `Costumed Ad Parody` → repeat.
 
 ### 1. `Abyssal Court` (15–22s · Petty Habit Trials)
 - **Settings:** `series: "Abyssal Court"`, `format: "sketch"`, `set: "abyssal-court"`, `outro: "none"`, `turnGap: 0.14`, `tail: 0.3`, `bgVolume: 0`, `loudness: 4`–`5`, `queueId: "6b10f0a6904f9044c99cc13c"`.
@@ -59,26 +59,9 @@ Always check `npm run social:continuity` and pick the **next format in rotation*
 
 ---
 
-### 5. Claw Club (instrumental dance videos)
-
-Use the existing Thursday T3 production run and Friday Lab queue. Pitch three visual jokes. Rotate the lead, two backup dancers, wardrobe, lighting hue and EDM style. The movement should tell the joke with the sound off. A reluctant chaperone takes over a bass house drop. A laggy video call turns a liquid drum and bass lesson into a delayed canon. Try a synchronized warmup gone wrong over UK garage next.
-
-**Choose a timely opening.** Before pitching, check the calendar for the actual Friday slot, then run `npm run anim:trends -- "dance challenge #shorts"`. The separate short-video search uses YOUTUBE_API_KEY or an eligible GEMINI_API_KEY and saves a dated report in `tmp/claw-club/`. It samples US search results from the past seven days, up to 60 seconds long. Views per day help surface leads. A single high-view title cannot establish a trend. Check multiple independent creators before calling something viral.
-
-Pitch a calendar joke, a challenge inspired by recent clips and a current-event or evergreen alternative. For TikTok or news, check original public posts or reliable reporting and verify dates. Record sources, check date and expiry in the working brief. Recheck before scheduling. Use a seasonal or evergreen idea when research is unavailable or the joke will expire. Keep the score, choreography and wording original. No celebrity likenesses or recycled audio.
-
-Write a short opening that the dance answers. A holiday party gives Dad a reason to break his promise. “Who missed the beat?” invites a replay when the trio jumps in sequence. Match the cast, props and movement to the premise. Check the solo close-ups, footwork insert, landing shadows and final reaction at phone size.
-
-For this format use the following steps in place of the spoken lesson, Fish voice, sticker and rehearsal commands. The renderer draws its own opening line. Check that it reads at phone size.
-
-1. Copy [the bass house example](../../../content/animation/examples/claw-club-dad.json) or [the drum and bass example](../../../content/animation/examples/claw-club-lag.json) to `tmp/anim-next/dance.json`. Assign a fresh id and episode. Replace or remove the example’s `holidayOrEvent` and `themeSource` (original URL) for the new brief. Use three cast IDs in lead, left, right order. Optional head and face gear use catalog keys. Write six shot descriptions for the archive. The `reluctant` lead joins on beat 17. In `copycat`, each dancer follows two beats late.
-2. Put the genre, BPM, instrumental-only requirement and musical gag in `prompt`. Run `npm run anim:dance -- --episode tmp/anim-next/dance.json --music-only` with GEMINI_API_KEY. This makes one paid Lyria request on a cache miss. Keep the prompt and id unchanged to reuse the audio. Stop on audio failure.
-3. Inspect the returned MP3. Set `offset` in seconds to the first downbeat of the chosen 48 beats. For a reluctant lead subtract `16 * 60 / bpm` from the actual drop time. The examples' offsets describe the original takes. Measure each new generation and adjust bpm to the actual pulse. Run again with `--preview` instead of `--music-only`. Watch the full preview, check sync and inspect every cut.
-4. Omit both flags to render the 1080×1920 master and draft. If encoding was interrupted after all frames were drawn, use `--reuse-frames` with the same cast, timing and direction. The flag checks dimensions and frame count only. Inspect `tmp/anim-<id>/final.mp4` for framing, contact, readable opening, audio levels and payoff. Follow section 3 from the dry run onward with that directory. Keep YouTube synthetic media enabled for generated music. Archive and queue only on an authorized production run.
-
 ## 2. Pitch Three, Author & Rehearse
 
-1. Run `npm run social:continuity` to confirm which of the 5 Lab formats is up next, avoid repeating recent casts or hooks, and read the **Seasonal & 3D Wardrobe Brief** for the Friday slot date:
+1. Run `npm run social:continuity` to confirm which of the 4 Lab formats is up next, avoid repeating recent casts or hooks, and read the **Seasonal & 3D Wardrobe Brief** for the Friday slot date:
    - **Apply all 3 seasonal dials where natural:** Dress cast in `cast[].equipment` (`head` + `face` + `carapace`/`belt`, e.g., Otto in a deadpan `santa-hat` for `Abyssal Court` or Vera/Bo in festive sweaters for `Shell Check 3D`), apply `"setVariant"` on recurring sets (or seasonal Path A plates for `3D Field Notes` / `Costumed Ad Parody`, festive `monitorImage` tier cards for `Shell Check 3D`), and weave seasonal habits into the premise during active windows.
    - **Self-evolving seasonal set plates:** If `social:continuity` flags `<set>@<variant>` as **missing** for your chosen set (`abyssal-court`, `podcast-studio`, `surface-window`), generate/import/inspect/upload it once with `npm run anim:art -- <prompts|generate|import|upload> --set <set> --variant <variant>` and commit `content/animation/sets/manifest.json`.
 2. Pitch three concrete hooks/premises for that format in `tmp/anim-next/pitches.md`, scoring each 1–5 on **Stop**, **Laugh**, **Debate/Comment**, **Share**, and **Fresh**. Rewrite any pitch under 3 on Stop or Laugh; build the highest score.

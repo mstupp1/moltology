@@ -5,6 +5,7 @@ import { execFileSync } from 'node:child_process'
 import { parseArgs } from 'node:util'
 import { rehearse } from '../src/lib/avatar3d/rehearse'
 import { danceDraft, danceSpec, danceTimeline } from './lib/character-animation/dance'
+import { renderHudWatermarkCard } from './lib/reel-compositor'
 import { instrumental } from './lib/character-animation/lyria'
 import { renderFrames, checkCachedFrames } from './lib/character-animation/render'
 import { ANIMATION_YUV, SCENE_ENCODE, checkAnimationMaster } from './lib/character-animation/encode'
@@ -29,6 +30,10 @@ async function main() {
   const music = await instrumental(dir, spec.prompt, duration + spec.offset)
   console.log(music)
   if (values['music-only']) return
+  // The shared reel helper permits a blank fallback. Claw Club requires the real emblem.
+  const emblemPath = path.resolve('public/images/order_emblem.png')
+  fs.accessSync(emblemPath, fs.constants.R_OK)
+  const watermark = await renderHudWatermarkCard(path.join(dir, 'hud-watermark.png'), { emblemPath })
   const frames = path.join(dir, values.preview ? 'preview-frames' : 'frames')
   if (values['reuse-frames']) checkCachedFrames(frames, timeline)
   else await renderFrames(timeline, { outDir: frames, onProgress: (n, total, ms) => console.log(n, total, ms.toFixed(0)) })
@@ -45,10 +50,16 @@ async function main() {
     String(spec.offset),
     '-i',
     music,
+    '-i',
+    watermark,
     '-t',
     String(duration),
-    '-vf',
-    ANIMATION_YUV,
+    '-filter_complex',
+    `[2:v]scale=${timeline.width}:${timeline.height}:flags=lanczos[mark];[0:v][mark]overlay=0:0:format=rgb:repeatlast=1,${ANIMATION_YUV}[out]`,
+    '-map',
+    '[out]',
+    '-map',
+    '1:a',
     '-af',
     `afade=t=in:d=0.012,afade=t=out:st=${duration - 0.09}:d=0.09,volume=-1.5dB`,
     ...SCENE_ENCODE,
