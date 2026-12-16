@@ -275,7 +275,8 @@ function HudContent() {
                 // cap their own column inside it.
                 <div
                   data-hud-page-panel
-                  className="mx-auto flex w-full min-w-0 flex-1 shrink-0 flex-col md:px-6 md:pb-6 md:pt-[var(--hud-band-top)] md:bg-surface-1/[0.68]"
+                  // Let the last row scroll clear of the floating phone launcher.
+                  className={`mx-auto flex w-full min-w-0 flex-1 shrink-0 flex-col md:px-6 md:pb-6 md:pt-[var(--hud-band-top)] md:bg-surface-1/[0.68] ${isMainOnly ? '' : 'mb-16 md:mb-0'}`}
                 >
                   <Outlet />
                 </div>

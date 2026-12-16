@@ -902,9 +902,6 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({
     document.addEventListener('keydown', handleKeyDown)
     return () => document.removeEventListener('keydown', handleKeyDown)
   }, [])
-  const activeThreadTitle = activeThreadId
-    ? (threads.find((t: any) => t.id === activeThreadId)?.title as string | undefined) || null
-    : null
   const lastAssistantId = [...messages].reverse().find((m) => m.role === 'assistant')?.id
 
   newChatRef.current = () => {
@@ -947,21 +944,6 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({
   const headerButton = headerIconButtonClasses(isPhone)
   const windowControls = (
     <>
-      <button
-        type="button"
-        aria-label="Jump to latest"
-        title="Jump to latest"
-        aria-hidden={!isAwayFromBottom}
-        disabled={!isAwayFromBottom}
-        onClick={handleJumpToLatest}
-        className={cn(
-          headerButton,
-          'text-cyan-glow transition-[opacity,transform] duration-150 motion-reduce:transition-none',
-          !isAwayFromBottom && 'pointer-events-none -translate-y-1 disabled:opacity-0',
-        )}
-      >
-        <ArrowDown className="size-4" aria-hidden />
-      </button>
       {/* Phones always use the full page, so there is nothing to switch to. */}
       {showModeControls && oracle && oracle.mode !== 'closed' && !isPhone && (
         <OracleModeMenu mode={oracle.mode} onSelect={handleModeSwitch} />
@@ -1048,15 +1030,6 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({
                       <SquarePen className="w-4 h-4" aria-hidden="true" />
                     </button>
                   </>
-                )}
-
-                {activeThreadTitle && (
-                  <span
-                    className="ml-1.5 text-ui font-medium text-ink-body truncate"
-                    title={activeThreadTitle}
-                  >
-                    {activeThreadTitle}
-                  </span>
                 )}
               </div>
 
@@ -1213,6 +1186,28 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({
                     })}
                   </ConversationContent>
                 </Conversation>
+                <div
+                  aria-hidden
+                  className={cn(
+                    'pointer-events-none absolute inset-x-0 bottom-0 h-16 max-h-full bg-gradient-to-t from-abyss via-abyss/70 to-transparent transition-opacity duration-150 motion-reduce:transition-none',
+                    !isAwayFromBottom && 'opacity-0',
+                  )}
+                />
+                <button
+                  type="button"
+                  aria-label="Jump to latest"
+                  aria-hidden={!isAwayFromBottom}
+                  disabled={!isAwayFromBottom}
+                  onClick={handleJumpToLatest}
+                  className={cn(
+                    'absolute bottom-3 left-1/2 -translate-x-1/2 z-20 inline-flex size-8 items-center justify-center rounded-full bg-surface-2 border border-line shadow-menu text-ink-body hover:text-ink hover:border-line-hover cursor-pointer',
+                    'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow transition duration-150 motion-reduce:transition-none',
+                    isPhone && 'after:absolute after:-inset-1.5 after:rounded-full',
+                    !isAwayFromBottom && 'pointer-events-none translate-y-1 opacity-0',
+                  )}
+                >
+                  <ArrowDown className="size-3.5" aria-hidden />
+                </button>
               </div>
             </SynapticEntityHud>
           </div>

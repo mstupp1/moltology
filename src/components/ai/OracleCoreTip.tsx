@@ -2,7 +2,6 @@ import React from 'react'
 import { X } from 'lucide-react'
 
 export interface OracleCoreTipProps {
-  /** `left`: beside the desktop launcher. `above`: over the phone bottom bar's core. */
   placement: 'left' | 'above'
   onOpen: () => void
   onDismiss: () => void

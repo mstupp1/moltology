@@ -486,6 +486,7 @@ describe('AIChatPanel Chats List Panel', () => {
     await waitFor(() => {
       expect(screen.queryByTestId('oracle-chats-panel')).not.toBeInTheDocument()
       expect(screen.queryByText('Synaptic Oracle')).not.toBeInTheDocument()
+      expect(screen.queryByText('Chitin Density Analysis')).not.toBeInTheDocument()
       expect(screen.getByText('What is my shell hardness?')).toBeInTheDocument()
       expect(screen.getByText('Your shell hardness index is 94%.')).toBeInTheDocument()
     })
@@ -965,7 +966,9 @@ describe('AIChatPanel continuous conversation', () => {
     })
     log.scrollTop = 40
     fireEvent.scroll(log)
-    expect(log).not.toContainElement(screen.getByRole('button', { name: 'Jump to latest' }))
+    const jump = screen.getByRole('button', { name: 'Jump to latest' })
+    expect(jump.parentElement).toBe(log.parentElement)
+    expect(jump).toHaveClass('absolute', 'bottom-3')
     fireEvent.click(load)
     expect(await within(log).findByText('Turn 0')).toBeInTheDocument()
     expect(log.scrollTop).toBe(440)

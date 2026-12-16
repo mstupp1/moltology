@@ -154,11 +154,11 @@ describe('HUDSidebar Component Navigation & Animations', () => {
     render(<HUDSidebar />)
 
     const bar = within(screen.getByRole('navigation', { name: 'Main' }))
-    expect(bar.getAllByRole('button').map((b) => b.textContent)).toEqual(['Dashboard', 'Character', 'Oracle', 'Forum', 'More'])
+    expect(bar.getAllByRole('button').map((b) => b.textContent)).toEqual(['Dashboard', 'Character', 'Forum', 'More'])
     fireEvent.click(bar.getByRole('button', { name: 'Forum' }))
     expect(mockNavigate).toHaveBeenCalledWith({ to: '/forum' })
-    // The middle slot is the synaptic core, opening the Oracle page.
-    const core = bar.getByTestId('mobile-oracle-core')
+    const core = screen.getByTestId('mobile-oracle-core')
+    expect(screen.getByRole('navigation', { name: 'Main' })).not.toContainElement(core)
     expect(within(core).getByTestId('oracle-core-glyph')).toBeInTheDocument()
     fireEvent.click(core)
     expect(mockNavigate).toHaveBeenCalledWith({ to: '/oracle' })

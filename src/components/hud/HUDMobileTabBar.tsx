@@ -23,7 +23,7 @@ export interface HUDMobileTabBarProps {
   onNavigate: (path: string) => void
   onToggleMore: () => void
   moreButtonRef?: React.Ref<HTMLButtonElement>
-  /** The Oracle in the middle of the bar. */
+  /** The floating Oracle above the right edge of the bar. */
   core?: {
     current: boolean
     onPress: () => void
@@ -46,7 +46,8 @@ export function HUDMobileTabBar({
   core,
 }: HUDMobileTabBarProps) {
   // First-visit tip over the core; held back while the More sheet or the Oracle itself is open.
-  const showIntro = useOracleCoreIntro(Boolean(core) && !core?.current && !moreOpen)
+  const showLauncher = Boolean(core) && !core?.current && !moreOpen
+  const showIntro = useOracleCoreIntro(showLauncher)
 
   // An overlay takes the active marker from the page underneath it.
   const currentTab = moreOpen ? 'more' : core?.current ? null : activeId
@@ -78,47 +79,15 @@ export function HUDMobileTabBar({
     </button>
   )
 
-  const renderCore = ({ current, onPress }: NonNullable<HUDMobileTabBarProps['core']>) => {
-    const isCurrent = current && !moreOpen
-    return (
-      <button
-        key="oracle-core"
-        type="button"
-        onClick={onPress}
-        aria-label="Oracle"
-        aria-current={isCurrent ? 'page' : undefined}
-        data-testid="mobile-oracle-core"
-        className={`${cell} group ${isCurrent ? 'bg-surface-2' : 'hover:bg-surface-2'}`}
-      >
-        {isCurrent && <span aria-hidden className="absolute inset-x-3 top-0 h-[2px] bg-cyan-glow" />}
-        <span className="relative -top-0.5 flex h-5 items-center justify-center transition-transform duration-150 group-active:scale-95 motion-reduce:transition-none">
-          <OracleCoreGlyph size={26} quiet={current} beacon={showIntro} />
-        </span>
-        <span
-          className={`relative text-2xs font-medium leading-none ${
-            isCurrent ? 'text-ink' : 'text-ink-muted'
-          }`}
-        >
-          Oracle
-        </span>
-      </button>
-    )
-  }
-
-  return (
+  const navigation = (
     <nav
       aria-label="Main"
       data-testid="mobile-tab-bar"
       className="md:hidden order-last shrink-0 relative z-[99991] flex items-stretch h-[calc(var(--hud-tabbar-height)+env(safe-area-inset-bottom,0px))] bg-surface-1 border-t border-line-subtle pb-[env(safe-area-inset-bottom,0px)] font-sans"
     >
-      {showIntro && core && (
-        <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-3">
-          <OracleCoreTip placement="above" onOpen={core.onPress} onDismiss={markOracleCoreIntroSeen} />
-        </div>
-      )}
-      {tabs.map((tab, index) => {
+      {tabs.map((tab) => {
         const current = currentTab === tab.id
-        const cellNode = renderCell(
+        return renderCell(
           tab.id,
           tab.label,
           tab.icon,
@@ -136,16 +105,6 @@ export function HUDMobileTabBar({
             />
           ) : null,
         )
-        // The core sits in the middle: after the first half of the page tabs.
-        if (core && index === Math.ceil(tabs.length / 2) - 1) {
-          return (
-            <React.Fragment key={tab.id}>
-              {cellNode}
-              {renderCore(core)}
-            </React.Fragment>
-          )
-        }
-        return cellNode
       })}
       {renderCell(
         'more',
@@ -173,5 +132,36 @@ export function HUDMobileTabBar({
         ) : null,
       )}
     </nav>
+  )
+
+  return (
+    <>
+      {navigation}
+      {core && (
+        <div
+          inert={!showLauncher}
+          aria-hidden={!showLauncher}
+          className={`md:hidden fixed z-40 right-4 bottom-[calc(var(--hud-tabbar-height)+env(safe-area-inset-bottom,0px)+1rem)] flex items-center gap-3 transition duration-200 ease-out motion-reduce:transition-none ${
+            showLauncher ? '' : 'opacity-0 translate-y-2 pointer-events-none'
+          }`}
+        >
+          {showIntro && (
+            <OracleCoreTip placement="left" onOpen={core.onPress} onDismiss={markOracleCoreIntroSeen} />
+          )}
+          <button
+            type="button"
+            onClick={core.onPress}
+            disabled={!showLauncher}
+            aria-label="Oracle"
+            aria-haspopup="dialog"
+            data-mobile-oracle-launcher
+            data-testid="mobile-oracle-core"
+            className="flex rounded-full cursor-pointer touch-manipulation transition-transform duration-150 active:scale-95 motion-reduce:transition-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cyan-glow"
+          >
+            <OracleCoreGlyph size={52} beacon={showIntro} quiet={!showLauncher} />
+          </button>
+        </div>
+      )}
+    </>
   )
 }

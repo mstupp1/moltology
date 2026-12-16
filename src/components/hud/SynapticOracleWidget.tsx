@@ -161,7 +161,7 @@ export const SynapticOracleWidget: React.FC<SynapticOracleWidgetProps> = ({ user
     }
   }, [oracle?.mode, updatePopoutSize])
 
-  // First-visit tip beside the launcher (phones show theirs on the bottom bar's core).
+  // The phone launcher manages its own tip alongside the mobile navigation.
   const launcherShown = isMounted && !isMobile && !isPopoutActive && !isRendered
   const showIntro = useOracleCoreIntro(launcherShown)
 
@@ -183,7 +183,9 @@ export const SynapticOracleWidget: React.FC<SynapticOracleWidgetProps> = ({ user
     if (isPopoutActive) wasPopoutOpenRef.current = true
     if (wasPopoutOpenRef.current && !isPopoutActive && !isRendered) {
       wasPopoutOpenRef.current = false
-      document.querySelector<HTMLButtonElement>('[aria-label="Open Oracle AI Popout"]')?.focus()
+      // The bottom navigation extends through tablet widths, beyond the phone overlay.
+      const launcher = window.innerWidth < 768 ? '[data-mobile-oracle-launcher]' : '[aria-label="Open Oracle AI Popout"]'
+      document.querySelector<HTMLButtonElement>(launcher)?.focus({ preventScroll: true })
     }
   }, [isPopoutActive, isRendered])
 
@@ -270,7 +272,7 @@ export const SynapticOracleWidget: React.FC<SynapticOracleWidgetProps> = ({ user
 
   return (
     <>
-      {/* Phones: the bottom bar's core opens the Oracle as a slide-up overlay over the current page. */}
+      {/* Phones open a slide-up overlay over the current page. */}
       {isMobile && (phoneOverlayReady || isPopoutActive) && (
         <React.Suspense fallback={null}>
           <LazyPhoneOracleOverlay isOpen={isPopoutActive} onClose={handleClose} userId={userId} />
