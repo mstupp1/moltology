@@ -67,6 +67,8 @@
     "image:generate": "tsx scripts/generate-image.ts",
     "video:generate": "tsx scripts/generate-video.ts",
     "reel:create": "tsx scripts/create-reel.ts",
+    "anim:trends": "tsx scripts/dance-trends.ts",
+    "anim:dance": "tsx scripts/animate-dance.ts",
     "anim:create": "tsx scripts/animate-character.ts",
     "anim:art": "tsx scripts/anim-art.ts",
     "anim:clip": "tsx scripts/fetch-reaction-clip.ts",

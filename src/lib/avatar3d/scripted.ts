@@ -67,6 +67,8 @@ export interface TimelineCue {
   /** Which cast member pose, react, yaw and look apply to (index into `cast`; default 0). */
   who?: number
   camera?: CameraCue
+  duck?: boolean
+  jump?: { seconds: number; height: number }
   pose?: AvatarPose
   /** Land the pose at once instead of blending (on a camera cut, where a blend would only show as a sweep). */
   snap?: boolean
@@ -189,6 +191,7 @@ export function timelinePlayer(stage: TimelineStage, timeline: AnimationTimeline
   // Where each member stands, and the walk each is on: from, to, when it started and how long it takes.
   const placed = Array.from({ length: members }, (_, m) => ({ x: timeline.cast?.[m]?.x ?? 0, z: timeline.cast?.[m]?.z ?? 0 }))
   const walks: ({ fromX: number; fromZ: number; toX: number; toZ: number; arc: number; start: number; seconds: number; sideways: boolean } | null)[] = placed.map(() => null)
+  const jumps = new Map<number, { start: number; seconds: number; height: number }>()
   const partners = new Map<number, number>()
   const position = new Vector3()
   const eyeHeight = (index: number) => {
@@ -255,6 +258,11 @@ export function timelinePlayer(stage: TimelineStage, timeline: AnimationTimeline
       dolly = cue.camera.dolly ? { start: cue.t, camera: cue.camera } : null
       if (!dolly) stage.setCamera(cue.camera)
     }
+    if (cue.duck !== undefined) character?.setDuck(cue.duck)
+    if (character && cue.jump && cue.jump.seconds > 0) {
+      character.leap()
+      jumps.set(who, { start: cue.t, ...cue.jump })
+    }
     if (cue.pose) character?.setPose(cue.pose, cue.snap)
     if (cue.face) character?.setFace(cue.face, cue.snap)
     if (cue.react) character?.react(cue.react.kind, cue.react.side)
@@ -295,6 +303,15 @@ export function timelinePlayer(stage: TimelineStage, timeline: AnimationTimeline
         const t = drawn * dt
         while (next < cues.length && cues[next].t <= t + 1e-6) apply(cues[next++])
         moveCamera(t)
+        for (const [who, jump] of jumps) {
+          const actor = stage.member(who)!
+          const phase = Math.min(1, Math.max(0, (t - jump.start) / jump.seconds))
+          actor.root.userData.jumpY = 4 * jump.height * phase * (1 - phase)
+          if (phase === 1) {
+            actor.land()
+            jumps.delete(who)
+          }
+        }
         // Walks: move each walker along its path and tell its legs how fast it is going.
         walks.forEach((w, m) => {
           if (!w) return

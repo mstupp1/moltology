@@ -15,6 +15,7 @@ import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { buildTimeline, castLook, castOf, groundingReport, lessonProblems, reelDraftFrom, resolveLessonSfxCues, softenClippingGestures, type Lesson } from './lib/character-animation/lesson'
 import { rehearse, type FrameClip } from '../src/lib/avatar3d/rehearse'
+import { lessonScore } from './lib/character-animation/lyria'
 import { voiceLesson } from './lib/character-animation/voices'
 import { mixSfxIntoAudio } from './lib/character-animation/sfx'
 import { checkCachedFrames, renderFrames } from './lib/character-animation/render'
@@ -539,17 +540,21 @@ async function main() {
 
   const final = path.join(outDir, 'final.mp4')
   const { compositeReel } = await import('./lib/reel-compositor')
-  // Regular subtitles start at the first body word: the hook is the big headline only.
+  const seconds = durations.reduce((sum, d) => sum + d, ctaDurationSeconds)
+  const score = args.silent || args.maxSeconds || args.scale !== 1 ? undefined : await lessonScore(lesson, windows, seconds, outDir, mixedAudio)
   const result = await compositeReel({
     videoClips: clips,
     animationScenes: !wide,
     clipDurations: durations,
     voiceoverPath: mixedAudio,
+    // The hook uses the big headline until the first body word.
     words: words.slice(hookCount),
     outputPath: final,
     colorGrading: 'none',
     ctaDurationSeconds,
-    ...(bgVolume !== undefined ? { backgroundAudioVolume: bgVolume } : {}),
+    backgroundAudioVolume: score ? 0.13 : bgVolume,
+    backgroundAudioPath: score,
+    backgroundAudioOffsetSeconds: score ? 0 : undefined,
     customOutroVideoPath: outroVideo,
     customOutroImagePath: outroImage,
     tempDir: path.join(outDir, 'composite'),
@@ -602,7 +607,7 @@ async function main() {
     result.durationSeconds,
   )
   if (sticker) await writeHookProofs(path.join(outDir, 'checks'))
-  fs.writeFileSync(path.join(outDir, 'draft.json'), JSON.stringify(reelDraftFrom(lesson), null, 2))
+  fs.writeFileSync(path.join(outDir, 'draft.json'), JSON.stringify(reelDraftFrom(score ? { ...lesson, containsSyntheticMedia: true } : lesson), null, 2))
   console.log(`\n✅ ${final} (${result.durationSeconds.toFixed(1)}s)\n   checks: ${path.join(outDir, 'checks')}\n   draft:  ${path.join(outDir, 'draft.json')}`)
   if (args.scale < 1 || args.maxSeconds) {
     console.warn('Preview only. Render without --scale or --max-seconds before uploading.')

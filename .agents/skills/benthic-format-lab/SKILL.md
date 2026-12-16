@@ -13,13 +13,13 @@ description: >-
 
 Before starting, read and follow [content worktree hygiene](../../../docs/content-worktree-hygiene.md). Commit all intentional run-owned changes and sync content/ledger updates back to `main` (auto-merge PR when touching only `content/**`, normal PR for review if adding code or reusable sets in `src/`). Preserve and report unrelated work.
 
-The **3D Format Lab** tests new 3D character video formats cheaply (`~$0.005`/episode via `npm run anim:create`, or `~$0.28` when adding a 4s `gemini-omni-1.2-flash` `brollVideo`/`monitorVideo` cutaway) in one dedicated Friday evening slot (**Fri 18:30 EST**, produced Thu 14:00 EST) to find high-comment, high-share winners that can graduate into permanent weekly slots. Use [molt-pod-forum](../molt-pod-forum/SKILL.md) when testing **Molt Pod Forum** episodes (`forumCard`, `brollVideo`, `monitorVideo`) in the Friday Lab slot.
+The **3D Format Lab** tests new 3D character video formats cheaply (`~$0.005`/episode via `npm run anim:create`, or `~$0.28` when adding a 4s `gemini-omni-1.2-flash` `brollVideo`/`monitorVideo` cutaway) plus $0.10 per new Lyria score in one dedicated Friday evening slot (**Fri 18:30 EST**, produced Thu 14:00 EST) to find high-comment, high-share winners that can graduate into permanent weekly slots. Use [molt-pod-forum](../molt-pod-forum/SKILL.md) when testing **Molt Pod Forum** episodes (`forumCard`, `brollVideo`, `monitorVideo`) in the Friday Lab slot.
 
 Read before writing:
 
 - `STYLE_GUIDE.md` (voice and bans, especially BAN 6: commit to the bit, never wink) and `BRAND_BIBLE.md` (world rules and cast).
 - The [writing playbook](../../../content/writing-playbook.md): loudness 4–5, concrete hooks, boredom check, cut list.
-- **Required [opening sticker](../animated-lessons/references/lesson-format.md#opening-sticker).** Write 3–6 everyday words without cast names or lore. Generate one scenario-specific transparent `hookSticker` with oversized lettering, measure the smallest letters and inspect all `checks/hook-120x*.png` crops at actual size before queueing.
+- **Spoken formats require an [opening sticker](../animated-lessons/references/lesson-format.md#opening-sticker).** Write 3–6 everyday words without cast names or lore. Generate one scenario-specific transparent `hookSticker` with oversized lettering, measure the smallest letters and inspect all `checks/hook-120x*.png` crops at actual size before queueing.
 - The [creative direction](../../../content/creative-direction.md) playbook: series voice, cast jobs, phone readability.
 - [Lesson format](../../animated-lessons/references/lesson-format.md): exact JSON fields (`monitorImage`, `overlay`, `backdrop`, `speaker: "narrator"`, shots, reactions, clipping checks).
 - [Reels production reference](../../reels-and-shorts-creator/references/production.md) for caption/disclosure/archive/queue guardrails.
@@ -102,7 +102,7 @@ Always check `npm run social:continuity` and pick the **next format in rotation*
      --queue-id 6b10f0a6904f9044c99cc13c --commit
    ```
 4. **Verify Zernio & sync Git:**
-   - Confirm via `GET /posts/<postId>` that `status` is `scheduled`, `queueId` is `6b10f0a6904f9044c99cc13c`, Instagram `isAiGenerated: false`, YouTube `containsSyntheticMedia: false` (default for deterministic 3D renders; opt in via lesson JSON or `--ai-label` / `--youtube-synthetic-media` if a `Costumed Ad Parody` plate or exhibit uses photorealistic AI visuals), and native `firstComment` entries match.
+   - Confirm via `GET /posts/<postId>` that `status` is `scheduled`, `queueId` is `6b10f0a6904f9044c99cc13c`, Instagram `isAiGenerated: false`, YouTube `containsSyntheticMedia: true` for generated music or `false` for unscored animation (default for deterministic 3D renders; opt in via lesson JSON or `--ai-label` / `--youtube-synthetic-media` if a `Costumed Ad Parody` plate or exhibit uses photorealistic AI visuals), and native `firstComment` entries match.
    - Sync committed `content/**` updates back to `main` via PR per `docs/content-worktree-hygiene.md`.
 
 ---

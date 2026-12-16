@@ -1,0 +1,33 @@
+{
+  "id": "claw-club-lag",
+  "episode": 2,
+  "themeSource": "https://www.youtube.com/watch?v=y_GqMoHH64s",
+  "routine": "copycat",
+  "cutaways": [
+    { "beat": 12, "location": "rooftop", "action": "strut" },
+    { "beat": 28, "location": "marquee", "action": "paparazzi" }
+  ],
+  "genre": "Liquid drum and bass",
+  "bpm": 173.2,
+  "offset": 0.13,
+  "hue": 155,
+  "title": "The Wi-Fi reached the reef",
+  "headline": "Who missed the beat?",
+  "cast": [
+    { "id": "nell" },
+    { "id": "moss" },
+    { "id": "cora" }
+  ],
+  "prompt": "Original 48 second liquid drum and bass instrumental at 174 BPM. Absolutely no vocals or speech. Start on the downbeat with a crisp rolling break, warm sub and a very short glass pluck phrase. Two increasingly silly echoes answer exactly two and four beats late, like a video call with a bad connection. Keep the break steady throughout. Bring in bright rushing chords after 16 beats, then reprise the pluck over a spacious dub breakdown after 48 beats.",
+  "caption": "Nell taught them the whole routine on a video call.",
+  "firstComment": "How far behind is your screen?",
+  "youtubeDescription": "Moss and Cora follow Nell’s dance lesson on the slowest connection in the reef. Original liquid drum and bass instrumental for Claw Club.",
+  "shots": [
+    "Nell starts the lesson.",
+    "A delayed spin cuts to a rooftop runway walk.",
+    "Nell tries again.",
+    "The trio breaks from the spin for a marquee photo shoot.",
+    "The jump travels down the line.",
+    "Cora gets the last word."
+  ]
+}

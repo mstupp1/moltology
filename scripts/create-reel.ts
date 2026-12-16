@@ -510,6 +510,15 @@ export function resolveReelDisclosures(
   return { isAiGenerated, containsSyntheticMedia }
 }
 
+// Older dance drafts carry the experimental Lab queue. Route them to their weekly home too.
+export function reelQueue(script: Pick<DailyReelScript, 'format' | 'queueId'>, override?: string) {
+  if (script.format === 'instrumental-dance') {
+    if (override && override !== QUEUE_IDS.CLAW_CLUB) throw Error('Claw Club requires its dedicated queue.')
+    return QUEUE_IDS.CLAW_CLUB
+  }
+  return override || script.queueId || DEFAULT_REELS_QUEUE_ID
+}
+
 export function loadReviewedReelScript(filePath: string): DailyReelScript {
   const draft = JSON.parse(fs.readFileSync(filePath, 'utf8'))
   for (const key of ['title', 'topic', 'hookHeadline', 'narrationScript', 'caption', 'firstComment', 'youtubeTitle', 'youtubeDescription']) {
@@ -900,6 +909,7 @@ export async function createDailyReel(options: CreateDailyReelOptions = {}): Pro
     throw new Error('A reviewed script is required: pass --content-json <draft.json> (see the reels-and-shorts-creator skill).')
   }
   const scriptData = loadReviewedReelScript(options.contentJsonPath)
+  const targetQueueId = reelQueue(scriptData, options.queueId)
   const disclosures = resolveReelDisclosures(options, scriptData)
   console.log(`   • Topic: "${scriptData.topic}"`)
   console.log(`   • Hook Headline: "${scriptData.hookHeadline}"`)
@@ -1251,7 +1261,6 @@ export async function createDailyReel(options: CreateDailyReelOptions = {}): Pro
       }
     }
 
-    const targetQueueId = options.queueId || scriptData.queueId || DEFAULT_REELS_QUEUE_ID
     const publication = {
       instagramCaption: scriptData.caption,
       youtubeTitle: scriptData.youtubeTitle || `${scriptData.hookHeadline} #Shorts`,
@@ -1334,7 +1343,6 @@ export async function createDailyReel(options: CreateDailyReelOptions = {}): Pro
       },
       scriptData,
     )
-    const targetQueueId = options.queueId || scriptData.queueId || DEFAULT_REELS_QUEUE_ID
     console.log(`\n5️⃣ [Dry Run] Skipped Drive archive and uploads. Master video saved at: ${masterReelPath}`)
     queueResult = await queueDualReelAndShort({
       videoUrl: publicUrl || `https://placeholder.storage.neon.tech/moltology-public-assets/videos/social/reels/${path.basename(masterReelPath)}`,

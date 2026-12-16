@@ -273,6 +273,7 @@ export interface LessonScene {
   brollVideo?: BrollVideo
   /** Timed studio/game-show sound effects mixed onto the soundtrack for this scene. */
   sfx?: SceneSfx[]
+  musicRest?: boolean
 }
 
 export interface Lesson {
@@ -332,6 +333,8 @@ export interface Lesson {
   handheld?: number
   /** Ambient music volume (default 0.14 for lessons, 0 for dry comedy sketches). */
   bgVolume?: number
+  /** Custom instrumental direction or false to disable series scoring. */
+  score?: string | false
   /** Optional Zernio queue ID override saved into draft.json. */
   queueId?: string
   /** Instagram AI label; defaults to false for deterministic 3D renders. Set true if photorealistic AI visuals are used. */
@@ -574,6 +577,8 @@ function hookStickerProblems(lesson: Lesson, required: boolean): string[] {
 /** Problems that would make a bad render or a bad short. */
 export function lessonProblems(lesson: Lesson, { requireHookSticker = false } = {}): string[] {
   const problems = hookStickerProblems(lesson, requireHookSticker)
+  if (Array.isArray(lesson.scenes) && lesson.scenes.some(s => s.musicRest !== undefined && typeof s.musicRest !== 'boolean')) problems.push('musicRest must be boolean')
+  if (lesson.score !== undefined && lesson.score !== false && (typeof lesson.score !== 'string' || !lesson.score.trim())) problems.push('score needs musical direction or false')
   if (lesson.format === 'clip') return [...problems, ...clipProblems(lesson)]
   for (const key of ['id', 'title', 'topic', 'series', 'host', 'hookHeadline', 'caption', 'firstComment', 'youtubeTitle', 'youtubeDescription'] as const) {
     if (typeof lesson[key] !== 'string' || !lesson[key].trim()) problems.push(`needs ${key}`)

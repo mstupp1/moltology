@@ -26,6 +26,7 @@ Active automated social distribution is **3D character video** (`Ask the Oracle`
 | Molt Pod Reacts (YouTube commentary) | [molt-pod-reacts](../.agents/skills/molt-pod-reacts/SKILL.md), `npm run anim:clip` + `npm run anim:create`; `Molt Pod Reacts` queue (`6b0a417a494a7f556edd91b9`) | Active · 2×/wk (Mon & Thu 18:30 EST) |
 | Molt Pod Forum (forum mailbag & reply spotlights) | [molt-pod-forum](../.agents/skills/molt-pod-forum/SKILL.md), `npm run anim:forum` + `npm run anim:create` (+ optional `gemini-omni-1.2-flash` cutaways) | Active (Lab / Sun rotation) |
 | MoltMatch (3D dating game show) | [moltmatch-show](../.agents/skills/moltmatch-show/SKILL.md), `npm run anim:create` on `moltmatch-stage` (`--cta-goal moltmatch`) | Active · 1×/wk (Wed 18:30 EST) |
+| Claw Club (3D music videos) | [claw-club](../.agents/skills/claw-club/SKILL.md), `npm run anim:dance`, Moltology Claw Club queue (`6b220a2e375622287eccc272`) | Weekly · T3 Fri 10:00, Zernio Sat 12:30 America/New_York |
 | 3D Format Lab (rotating experiments) | [benthic-format-lab](../.agents/skills/benthic-format-lab/SKILL.md), `npm run anim:create`; `Moltology 3D Format Lab` queue (`6b10f0a6904f9044c99cc13c`) | Active · 1×/wk (Fri 18:30 EST) |
 | 3D Molt Pod & Codex conflict shorts | [animated-lessons](../.agents/skills/animated-lessons/SKILL.md), `npm run anim:create`; `Moltology Reels & Shorts` queue (`6a84b7702421e968ac81f5bd`) | Active · 1×/wk (Sun 18:30 EST) |
 | Blog dispatches | [blog-creator](../.agents/skills/blog-creator/SKILL.md) | Active · 1×/wk (Mon 09:00 EST) |

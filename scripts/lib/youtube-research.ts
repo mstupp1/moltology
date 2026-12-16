@@ -152,6 +152,22 @@ export class YoutubeClient {
     return (await res.json()) as T
   }
 
+  /** Short videos are theme leads. Duration alone does not identify the Shorts feed. */
+  async recentShortVideos(query: string, since: Date) {
+    const data = await this.get<{ items?: { id?: { videoId?: string } }[] }>(
+      'search',
+      {
+        part: 'id', q: query, type: 'video', videoDuration: 'short', order: 'viewCount',
+        publishedAfter: since.toISOString(), maxResults: '50', regionCode: this.opts.regionCode ?? 'US',
+        relevanceLanguage: 'en', safeSearch: 'strict',
+      },
+      QUOTA_COST.search,
+    )
+    const ids = new Set((data.items ?? []).flatMap(item => item.id?.videoId ? [item.id.videoId] : []))
+    const videos = await this.videos([...ids], query)
+    return videos.filter(v => v.durationSeconds > 0 && v.durationSeconds <= 60 && Date.parse(v.publishedAt) >= since.getTime())
+  }
+
   /** Video ids for a keyword, long-form only (medium and long durations). */
   async searchVideoIds(query: string, max = 50): Promise<string[]> {
     const ids: string[] = []
