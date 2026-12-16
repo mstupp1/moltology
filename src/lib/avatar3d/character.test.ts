@@ -945,4 +945,174 @@ describe('avatar3d', () => {
       }
     }
   }, 60_000)
+
+  it('keeps twirl and celebrate open smiles wide, eye-clear, and with a convex inset tongue', () => {
+    const cases = [
+      { race: 'crab' as const, headShape: 'bean' as const },
+      { race: 'crab' as const, headShape: 'round' as const },
+      { race: 'lobster' as const, headShape: 'bean' as const },
+    ]
+    const cols = 32
+    const rows = 8
+    const stride = cols + 1
+    const v = new Vector3()
+    const d = new Vector3()
+    for (const { race, headShape } of cases) {
+      const character = buildCharacter({ ...baselineLook(race), headShape })
+      const r = character.rig.wear!.head.eyeRadius
+      const [wx, wy] = EYE_STRETCH[character.look.eyeShape]
+      const eyes = (['L', 'R'] as const).map((tag) => ({
+        pos: character.rig.restWorldOf(`eyeSocket${tag}`).position,
+        inv: character.rig.restWorldOf(`eyeSocket${tag}`).quaternion.clone().invert(),
+      }))
+      for (const kind of ['twirl', 'celebrate'] as const) {
+        character.react(kind, 1)
+        for (let i = 0; i < 18; i++) character.update(0.033, i * 0.033, true)
+        character.root.updateMatrixWorld(true)
+        const label = `${race} ${headShape} ${kind}`
+        const holeSize = openMouthSize(character)
+        expect(holeSize.x, label).toBeGreaterThan(holeSize.y * 1.4)
+
+        const chest = character.rig.bone('chest')
+        const invChest = chest.matrixWorld.clone().invert()
+        const restChest = character.rig.restWorldOf('chest').position
+        const lip = character.rig.mesh('mouthOpen', 'shell')!
+        const lipPos = lip.geometry.getAttribute('position')
+        let minClear = Infinity
+        for (let i = 0; i < lipPos.count; i++) {
+          v.fromBufferAttribute(lipPos, i).applyMatrix4(lip.matrixWorld).applyMatrix4(invChest).add(restChest)
+          for (const eye of eyes) {
+            d.copy(v).sub(eye.pos).applyQuaternion(eye.inv)
+            minClear = Math.min(minClear, Math.hypot(d.x / wx, d.y / wy, d.z) / r)
+          }
+        }
+        expect(minClear, `${label} eye clearance`).toBeGreaterThan(1.1)
+
+        // Tongue sits strictly inside the mouth aperture with top >= bottom and a convex center peak.
+        const hole = character.rig.mesh('mouthOpen', 'mouth')!
+        const tongue = character.rig.mesh('mouthTongue', 'tongue')!
+        expect(tongue.parent!.visible, label).toBe(true)
+        const tPos = tongue.geometry.getAttribute('position')
+        const hPos = hole.geometry.getAttribute('position')
+        let holeMinY = Infinity
+        for (let j = 0; j < hPos.count; j++) {
+          v.fromBufferAttribute(hPos, j).applyMatrix4(hole.matrixWorld).applyMatrix4(invChest).add(restChest)
+          holeMinY = Math.min(holeMinY, v.y)
+        }
+        let tongueMinY = Infinity
+        let centerTopY = -Infinity
+        let edgeTopY = -Infinity
+        let centerThick = 0
+        for (let j = 0; j <= cols; j++) {
+          const topY = v.fromBufferAttribute(tPos, j).applyMatrix4(tongue.matrixWorld).applyMatrix4(invChest).add(restChest).y
+          const botY = v.fromBufferAttribute(tPos, rows * stride + j).applyMatrix4(tongue.matrixWorld).applyMatrix4(invChest).add(restChest).y
+          expect(topY, `${label} col ${j}`).toBeGreaterThanOrEqual(botY - 1e-6)
+          tongueMinY = Math.min(tongueMinY, botY)
+          const u = Math.abs(Math.cos((Math.PI * j) / cols))
+          if (u < 0.35) {
+            centerTopY = Math.max(centerTopY, topY)
+            centerThick = Math.max(centerThick, topY - botY)
+          }
+          if (u > 0.98) edgeTopY = Math.max(edgeTopY, topY)
+        }
+        expect(centerTopY, `${label} convex tongue`).toBeGreaterThan(edgeTopY + 0.003)
+        expect(centerThick, `${label} tongue thickness`).toBeGreaterThan(0.015)
+        expect(tongueMinY, `${label} bottom inset`).toBeGreaterThan(holeMinY + 0.0005)
+      }
+      character.dispose()
+    }
+  })
+
+  it('shows clenched teeth on wince reactions and avoids grinning on jawdrop', () => {
+    for (const race of AVATAR_RACES) {
+      const character = buildCharacter(baselineLook(race))
+      const r = character.rig.wear!.head.eyeRadius
+      const [wx, wy] = EYE_STRETCH[character.look.eyeShape]
+      const eyes = (['L', 'R'] as const).map((tag) => ({
+        pos: character.rig.restWorldOf(`eyeSocket${tag}`).position,
+        inv: character.rig.restWorldOf(`eyeSocket${tag}`).quaternion.clone().invert(),
+      }))
+
+      for (const kind of ['recoil', 'snap'] as const) {
+        character.react(kind, 1)
+        for (let i = 0; i < 10; i++) character.update(0.033, 1 + i * 0.033, true)
+        expect(character.rig.bone('mouthOpen').visible, `${race} ${kind}`).toBe(true)
+        expect(character.rig.bone('mouthTeethUp').visible, `${race} ${kind} teethUp`).toBe(true)
+        expect(character.rig.bone('mouthTeethLo').visible, `${race} ${kind} teethLo`).toBe(true)
+        expect(character.rig.bone('mouthTongue').visible, `${race} ${kind} tongue`).toBe(false)
+      }
+
+      character.bonk()
+      character.update(0.03, 5, true)
+      character.update(0.06, 5.06, true)
+      expect(character.rig.bone('mouthOpen').visible, `${race} bonk`).toBe(true)
+      expect(character.rig.bone('mouthTeethUp').visible, `${race} bonk teethUp`).toBe(true)
+      expect(character.rig.bone('mouthTeethLo').visible, `${race} bonk teethLo`).toBe(true)
+      expect(character.rig.bone('mouthTongue').visible, `${race} bonk tongue`).toBe(false)
+
+      character.react('jawdrop', 1)
+      for (let i = 0; i < 18; i++) character.update(0.033, 7 + i * 0.033, true)
+      character.root.updateMatrixWorld(true)
+      expect(character.rig.bone('mouthOpen').visible, `${race} jawdrop`).toBe(true)
+      expect(character.rig.bone('mouthTeethUp').visible, `${race} jawdrop teethUp`).toBe(false)
+      expect(character.rig.bone('mouthTeethLo').visible, `${race} jawdrop teethLo`).toBe(false)
+      const chest = character.rig.bone('chest')
+      const invChest = chest.matrixWorld.clone().invert()
+      const restChest = character.rig.restWorldOf('chest').position
+      const lip = character.rig.mesh('mouthOpen', 'shell')!
+      const pos = lip.geometry.getAttribute('position')
+      const v = new Vector3()
+      const d = new Vector3()
+      let minClear = Infinity
+      for (let i = 0; i < pos.count; i++) {
+        v.fromBufferAttribute(pos, i).applyMatrix4(lip.matrixWorld).applyMatrix4(invChest).add(restChest)
+        for (const eye of eyes) {
+          d.copy(v).sub(eye.pos).applyQuaternion(eye.inv)
+          minClear = Math.min(minClear, Math.hypot(d.x / wx, d.y / wy, d.z) / r)
+        }
+      }
+      expect(minClear, `${race} jawdrop eye clearance`).toBeGreaterThan(1.1)
+      character.dispose()
+    }
+  })
+
+  it('draws shocked as a round open mouth and keeps static beam tongue non-inverted', () => {
+    for (const race of AVATAR_RACES) {
+      const shocked = buildCharacter(baselineLook(race))
+      shocked.setFace('shocked', true)
+      shocked.update(0, 0, false)
+      expect(shocked.rig.bone('mouthOpen').visible, race).toBe(true)
+      expect(shocked.rig.bone('mouthTongue').visible, `${race} shocked tongue`).toBe(false)
+      const holeSize = openMouthSize(shocked)
+      const ratio = holeSize.x / holeSize.y
+      expect(ratio, `${race} shocked ratio`).toBeGreaterThan(0.7)
+      expect(ratio, `${race} shocked ratio`).toBeLessThan(1.4)
+      shocked.dispose()
+    }
+
+    for (const { race, headShape } of [
+      { race: 'crab' as const, headShape: 'bean' as const },
+      { race: 'crab' as const, headShape: 'round' as const },
+      { race: 'lobster' as const, headShape: 'bean' as const },
+    ]) {
+      const beam = buildCharacter({ ...baselineLook(race), headShape, mouth: 'beam' })
+      const tongue = beam.rig.mesh('mouthLine', 'tongue')!
+      const pos = tongue.geometry.getAttribute('position')
+      const cols = 24
+      const rows = 8
+      const stride = cols + 1
+      let centerTopY = -Infinity
+      let edgeTopY = -Infinity
+      for (let j = 0; j <= cols; j++) {
+        const topY = pos.getY(j)
+        const botY = pos.getY(rows * stride + j)
+        expect(topY, `${race} ${headShape} col ${j}`).toBeGreaterThanOrEqual(botY - 1e-6)
+        const u = Math.abs(j / cols - 0.5) * 2
+        if (u < 0.25) centerTopY = Math.max(centerTopY, topY)
+        if (u > 0.9) edgeTopY = Math.max(edgeTopY, topY)
+      }
+      expect(centerTopY, `${race} ${headShape} static beam convex`).toBeGreaterThan(edgeTopY + 0.003)
+      beam.dispose()
+    }
+  })
 })
