@@ -36,6 +36,7 @@ import { rollSimulatedAvatarConfig } from '../simulated-avatar'
 import { dressNewSimulatedMember, simulateWardrobes } from './simulation-wardrobe'
 import { resolveMemberPublicName } from '../member-handle'
 import { slugifyForumTitle } from '../forum-utils'
+import { DEFAULT_ORACLE_MODEL_ID, getOracleGenerationOptions } from '../ai/oracle-models'
 import { validateInputGuardrails } from '../ai/guardrails'
 import { normalizeFriendPair } from '../connections'
 import { extractMentionHandles } from '../forum-mentions'
@@ -103,18 +104,17 @@ import {
   type PlannerTopic,
 } from '../simulation-social'
 
-export const SIMULATION_MODEL_ID = process.env.SIMULATION_MODEL_ID || 'zai/glm-5.3-flash'
-export const DEFAULT_SIMULATION_FALLBACK_MODEL_IDS = [
-  'alibaba/qwen3.7-flash',
-  'alibaba/qwen3.5-flash',
-]
+export const SIMULATION_MODEL_ID = process.env.SIMULATION_MODEL_ID || DEFAULT_ORACLE_MODEL_ID
+export const DEFAULT_SIMULATION_FALLBACK_MODEL_IDS: string[] = []
 
 /**
- * Returns the prioritized list of AI models to attempt for simulation tasks.
- * Starts with SIMULATION_MODEL_ID, followed by configured or default free-tier fallbacks.
+ * Returns the prioritized list of AI models to attempt for Mode 2 (headless AI Gateway) simulation.
+ * Weekly runs use Mode 1 (harness `prepare`/`apply`) with zero Gateway calls; Mode 2 defaults to
+ * the shared Oracle Lite model (`DEFAULT_ORACLE_MODEL_ID`) with optional comma-separated fallbacks
+ * via `SIMULATION_FALLBACK_MODEL_IDS`.
  */
 export function getSimulationCandidateModelIds(): string[] {
-  const primary = (process.env.SIMULATION_MODEL_ID || '').trim() || 'zai/glm-5.3-flash'
+  const primary = (process.env.SIMULATION_MODEL_ID || '').trim() || DEFAULT_ORACLE_MODEL_ID
   const fallbackEnv = process.env.SIMULATION_FALLBACK_MODEL_IDS
   const fallbacks = fallbackEnv
     ? fallbackEnv.split(',').map((s) => s.trim()).filter(Boolean)
@@ -138,6 +138,7 @@ export async function generateSimulationText(options: {
     try {
       return await generateText({
         model: model as any,
+        ...(model === DEFAULT_ORACLE_MODEL_ID ? getOracleGenerationOptions(model) : {}),
         prompt: options.prompt,
         temperature: options.temperature,
       })

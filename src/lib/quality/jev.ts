@@ -2,13 +2,14 @@ import { experimental_evaluate as evaluate, type Experimental_EvaluationQuestion
 
 /**
  * Moderation evaluation models on Vercel AI Gateway. The helpers below keep
- * their original Jev names. Laya (Convai) is the default and is free on the
- * gateway, but it rejects state over roughly 512 tokens, so longer inputs go
- * to Jev (TypeSafe), which costs about $0.04 per million input tokens.
+ * their original Jev names. Laya (Convai) is the default for short inputs
+ * (~$0.01/M input tokens; gateway endpoint has `has_no_training: false`), and
+ * rejects state over roughly 512 tokens, so longer inputs go to Jev
+ * (TypeSafe, ~$0.042/M input tokens, `has_no_training: true`).
  * MODERATION_MODEL_ID overrides the short-input model.
  */
 export const LAYA_GATEWAY_MODEL_ID = 'convaiinnovations/laya'
-export const JEV_GATEWAY_MODEL_ID = 'typesafe-ai/jev'
+export const JEV_GATEWAY_MODEL_ID = 'typesafe-ai/jev-1.14.0'
 
 export const MODERATION_MODEL_ID =
   (typeof process !== 'undefined' && process.env.MODERATION_MODEL_ID?.trim()) || LAYA_GATEWAY_MODEL_ID

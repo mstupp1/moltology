@@ -24,6 +24,7 @@ import {
   formatForumReplyPrompt,
   formatForumTopicPrompt,
 } from './simulation-engine'
+import { DEFAULT_ORACLE_MODEL_ID } from '../ai/oracle-models'
 import { CANONICAL_ALIGNMENT_TASKS } from '../alignment-tasks'
 import {
   profiles,
@@ -86,13 +87,11 @@ describe('Simulation Engine', () => {
   })
 
   describe('getSimulationCandidateModelIds', () => {
-    it('returns primary model followed by default fallbacks', () => {
+    it('defaults to the shared Oracle Lite model with no extra fallbacks', () => {
       delete process.env.SIMULATION_MODEL_ID
       delete process.env.SIMULATION_FALLBACK_MODEL_IDS
       const candidates = getSimulationCandidateModelIds()
-      expect(candidates[0]).toBe('zai/glm-5.3-flash')
-      expect(candidates).toContain('alibaba/qwen3.7-flash')
-      expect(candidates).toContain('alibaba/qwen3.5-flash')
+      expect(candidates).toEqual([DEFAULT_ORACLE_MODEL_ID])
     })
 
     it('respects SIMULATION_MODEL_ID and custom SIMULATION_FALLBACK_MODEL_IDS', () => {
@@ -103,25 +102,35 @@ describe('Simulation Engine', () => {
     })
 
     it('deduplicates if primary is included in fallbacks', () => {
-      process.env.SIMULATION_MODEL_ID = 'alibaba/qwen3.7-flash'
+      process.env.SIMULATION_MODEL_ID = 'custom/primary'
+      process.env.SIMULATION_FALLBACK_MODEL_IDS = 'custom/primary, fallback/two'
       const candidates = getSimulationCandidateModelIds()
-      expect(candidates[0]).toBe('alibaba/qwen3.7-flash')
-      const count = candidates.filter((id) => id === 'alibaba/qwen3.7-flash').length
-      expect(count).toBe(1)
+      expect(candidates).toEqual(['custom/primary', 'fallback/two'])
     })
   })
 
   describe('generateSimulationText', () => {
-    it('succeeds on primary model when call succeeds', async () => {
+    it('succeeds on primary model when call succeeds and applies Oracle Lite options by default', async () => {
+      delete process.env.SIMULATION_MODEL_ID
+      delete process.env.SIMULATION_FALLBACK_MODEL_IDS
       const { generateText } = await import('ai')
       vi.mocked(generateText).mockResolvedValueOnce({ text: 'Generated ok' } as any)
 
       const result = await generateSimulationText({ prompt: 'Hello' })
       expect(result.text).toBe('Generated ok')
       expect(generateText).toHaveBeenCalledTimes(1)
+      expect(generateText).toHaveBeenCalledWith(
+        expect.objectContaining({
+          model: DEFAULT_ORACLE_MODEL_ID,
+          reasoning: 'none',
+          prompt: 'Hello',
+        }),
+      )
     })
 
     it('falls back to secondary model when primary model fails (e.g. 403 or 429)', async () => {
+      delete process.env.SIMULATION_MODEL_ID
+      process.env.SIMULATION_FALLBACK_MODEL_IDS = 'fallback/model'
       const { generateText } = await import('ai')
       vi.mocked(generateText)
         .mockRejectedValueOnce(new Error('Free tier users do not have access to this model (403)'))

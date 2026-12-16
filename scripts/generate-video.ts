@@ -19,7 +19,7 @@ export interface GenerateVideoOptions {
   referenceImagePath?: string
   /** What the model should avoid (e.g. on-screen text). Omni takes it as prompt text; Veo drops it if the API rejects the field. */
   negativePrompt?: string
-  model?: 'gemini-omni-1.2-flash' | 'gemini-omni-1.1-flash' | 'veo-3.1-lite-generate-preview' | 'veo-3.1-fast-generate-preview' | 'veo-3.1-generate-preview' | string
+  model?: 'gemini-omni-1.2-flash' | 'gemini-omni-1.1-flash' | 'veo-3.1-lite-generate-001' | 'veo-3.1-fast-generate-001' | 'veo-3.1-generate-001' | string
   aspectRatio?: '9:16' | '16:9' | '1:1'
   /** Omni 1.2 sets response_format.duration ("3s"–"15s"); Veo takes durationSeconds as a parameter. */
   durationSeconds?: number

@@ -121,7 +121,7 @@ function mockupPrompt(product: MerchSeedProduct, color: string | null, angle: st
 }
 
 async function placeholderMockups() {
-  const model = flag('model') ?? 'nano-banana-pro'
+  const model = flag('model') ?? 'nano-banana-3'
   const { generateGeminiImage } = await import('./generate-image')
   fs.mkdirSync(MOCKUP_DIR, { recursive: true })
   for (const product of selected()) {

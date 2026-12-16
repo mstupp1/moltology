@@ -24,7 +24,7 @@ export interface TTSGenerationOptions {
   outputFilename?: string
   provider?: TTSProviderName
   referenceId?: string // Fish voice model id (overrides env default)
-  model?: string // Fish model, default s2.1-pro
+  model?: string // Fish model, default s3-pro
 }
 
 export interface TTSGenerationResult {
@@ -491,7 +491,7 @@ function toProviderOptions(options: TTSGenerationOptions, outputDir: string): Pr
 
 /**
  * Synthesize voiceover audio and generate word boundaries.
- * Primary: Fish Audio S2 (hosted). Fallback: Edge TTS.
+ * Primary: Fish Audio S3 Pro (hosted). Fallback: Edge TTS.
  */
 export async function generateVoiceover(text: string, options: TTSGenerationOptions = {}): Promise<TTSGenerationResult> {
   const outputDir = options.outputDir || path.resolve(process.cwd(), 'tmp')

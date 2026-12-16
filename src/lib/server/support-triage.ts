@@ -61,12 +61,13 @@ export interface SupportTriageDeps {
 }
 
 async function classifyWithLaya(body: string): Promise<TriageAnswers | null> {
+  // Laya's current gateway endpoint (`boundless`) has `has_no_training: false`,
+  // so setting `disallowPromptTraining: true` makes support triage fail open.
   const result = await evaluateWithJev({
     state: body,
     questions: SUPPORT_TRIAGE_QUESTIONS,
     model: LAYA_GATEWAY_MODEL_ID,
     timeoutMs: SUPPORT_TRIAGE_TIMEOUT_MS,
-    disallowPromptTraining: true,
   })
   return (result?.answers as TriageAnswers | undefined) ?? null
 }

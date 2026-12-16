@@ -5,18 +5,25 @@ import path from 'node:path'
 import { uploadLocalFileToS3 } from '../src/lib/ingest/s3-upload'
 import { DEFAULT_BUCKET } from '../src/lib/s3-client'
 
+export const DEFAULT_IMAGE_MODEL = 'gemini-nano-banana-3'
+
 export const MODEL_ALIASES: Record<string, string> = {
+  'nano-banana-3': 'gemini-nano-banana-3',
+  'gemini-nano-banana-3': 'gemini-nano-banana-3',
+  'nano-banana-2.1': 'gemini-nano-banana-2.1',
+  'gemini-nano-banana-2.1': 'gemini-nano-banana-2.1',
   'nano-banana-pro': 'gemini-3-pro-image',
   'nano-banana-2': 'gemini-3.1-flash-image',
   'nano-banana-2-lite': 'gemini-3.1-flash-lite-image',
   'nano-banana': 'gemini-2.5-flash-image',
-  'pro': 'gemini-3-pro-image',
-  'flash': 'gemini-3.1-flash-image',
+  'pro': 'gemini-nano-banana-3',
+  'flash': 'gemini-nano-banana-3',
   'gemini-3-pro': 'gemini-3-pro-image',
   'gemini-3-pro-image': 'gemini-3-pro-image',
-  'gemini-3-pro-image-preview': 'gemini-3-pro-image-preview',
+  'gemini-3-pro-image-preview': 'gemini-3-pro-image',
   'gemini-3.1-flash': 'gemini-3.1-flash-image',
   'gemini-3.1-flash-image': 'gemini-3.1-flash-image',
+  'gemini-3.1-flash-lite-image': 'gemini-3.1-flash-lite-image',
   'gemini-2.5-flash-image': 'gemini-2.5-flash-image',
 }
 
@@ -24,9 +31,13 @@ export interface GenerateImageOptions {
   prompt: string
   referenceImagePath?: string
   model?:
+    | 'gemini-nano-banana-3'
+    | 'gemini-nano-banana-2.1'
     | 'gemini-3-pro-image'
     | 'gemini-3.1-flash-image'
     | 'gemini-2.5-flash-image'
+    | 'nano-banana-3'
+    | 'nano-banana-2.1'
     | 'nano-banana-pro'
     | 'nano-banana-2'
     | 'pro'
@@ -61,7 +72,7 @@ export async function generateGeminiImage(options: GenerateImageOptions): Promis
     throw new Error('Missing API key in environment variables (GEMINI_API_KEY or VERTEX_API_KEY).')
   }
 
-  const rawModel = options.model || 'gemini-3-pro-image'
+  const rawModel = options.model || DEFAULT_IMAGE_MODEL
   const model = MODEL_ALIASES[rawModel.toLowerCase()] || rawModel
   const aspectRatio = options.aspectRatio || '9:16'
   const imageSize = options.imageSize || '2K'
@@ -74,8 +85,18 @@ export async function generateGeminiImage(options: GenerateImageOptions): Promis
   }
   const outputPath = options.outputFilePath || path.resolve(outDir, `gemini-img-${Date.now()}.png`)
 
+  const modelLabel =
+    model === 'gemini-nano-banana-3'
+      ? 'Nano Banana 3'
+      : model === 'gemini-nano-banana-2.1'
+        ? 'Nano Banana 2.1'
+        : model.includes('3-pro')
+          ? 'Nano Banana Pro'
+          : model.includes('3.1')
+            ? 'Nano Banana 2'
+            : 'Nano Banana'
   console.log(`\n🎨 Initiating Gemini image generation...`)
-  console.log(`   • Model: ${model} (${model.includes('3-pro') ? 'Nano Banana Pro' : model.includes('3.1') ? 'Nano Banana 2' : 'Nano Banana'})`)
+  console.log(`   • Model: ${model} (${modelLabel})`)
   console.log(`   • Aspect Ratio: ${aspectRatio}`)
   console.log(`   • Resolution: ${imageSize}`)
   if (options.referenceImagePath) {
@@ -104,6 +125,7 @@ export async function generateGeminiImage(options: GenerateImageOptions): Promis
   const requestBody: any = {
     contents: [{ parts }],
     generationConfig: {
+      responseModalities: ['IMAGE'],
       imageConfig: {
         aspectRatio,
         imageSize,
@@ -188,14 +210,14 @@ Options:
   --reference <path>, -r <path>   Path to reference image (for image-to-image elevation)
   --aspect <ratio>, -a <ratio>    Aspect ratio: 9:16 | 16:9 | 1:1 | 4:5 (default: 9:16)
   --size <size>, -s <size>        Resolution: 1K | 2K | 4K (default: 2K)
-  --model <name>, -m <name>       Gemini model: nano-banana-pro | nano-banana-2 | pro | flash (default: nano-banana-pro)
+  --model <name>, -m <name>       Gemini model: nano-banana-3 | nano-banana-2.1 | nano-banana-pro | nano-banana-2 | pro | flash (default: nano-banana-3)
   --out <path>, -o <path>         Output file path (default: tmp/gemini-img-<timestamp>.png)
   --upload                        Upload output image to Neon S3
   --s3-key <key>                  Custom S3 key destination
 
 Examples:
   npx tsx scripts/generate-image.ts "Benthic cybernetic crab in deep abyssal trench, bioluminescent neon cyan glow"
-  npx tsx scripts/generate-image.ts --model nano-banana-pro --size 2K --prompt "Cybernetic HUD terminal"
+  npx tsx scripts/generate-image.ts --model nano-banana-3 --size 2K --prompt "Cybernetic HUD terminal"
   npx tsx scripts/generate-image.ts --reference tmp/base-outro.png --prompt "Elevate into 3D glassmorphic HUD panel with deep caustics" --aspect 9:16 --out tmp/elevated-outro.png
 `)
     process.exit(0)

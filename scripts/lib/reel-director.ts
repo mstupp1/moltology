@@ -21,7 +21,7 @@ export const MAX_SLOW_MOTION = 1.35
 export const MIN_BEAT_SECONDS = 2
 
 /** Tried in order; a 404 (model retired for this key) moves on to the next. */
-export const DIRECTOR_MODELS = ['gemini-3.8-flash', 'gemini-3.5-flash', 'gemini-3-flash-preview']
+export const DIRECTOR_MODELS = ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3-flash']
 
 /** Things Veo likes to add that fight the burned-in captions or look broken. Scenes only, never the outro card. */
 export const SCENE_NEGATIVE_PROMPT =

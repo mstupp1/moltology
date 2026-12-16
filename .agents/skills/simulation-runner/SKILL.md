@@ -171,13 +171,10 @@ When ready to scale to unattended 24/7 cloud execution:
 
 ---
 
-## 5. AI Gateway & Model Fallbacks (Mode 2)
+## 5. Model Configuration (Mode 1 vs. Mode 2)
 
-When running Mode 2 (`npm run simulate:activity`), the engine automatically falls back across tiered models:
-
-1. **Primary Model**: `process.env.SIMULATION_MODEL_ID` or default `zai/glm-5.3-flash`
-2. **Fallback 1**: `alibaba/qwen3.7-flash`
-3. **Fallback 2**: `alibaba/qwen3.5-flash`
+- **Mode 1 (Active Weekly Schedule):** Uses the scheduled harness model directly via `simulate:prepare` and `simulate:apply` with zero AI Gateway calls.
+- **Mode 2 (Backup Headless Gateway via `npm run simulate:activity`):** Defaults to `process.env.SIMULATION_MODEL_ID` or the shared Oracle Lite model (`DEFAULT_ORACLE_MODEL_ID` in `src/lib/ai/oracle-models.ts`), with optional comma-separated fallbacks via `process.env.SIMULATION_FALLBACK_MODEL_IDS`.
 
 ---
 

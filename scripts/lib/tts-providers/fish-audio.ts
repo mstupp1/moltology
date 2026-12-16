@@ -107,6 +107,7 @@ export function getRandomFishVoice(exclude?: string): FishVoiceName {
   return pool[Math.floor(Math.random() * pool.length)]
 }
 
+export const DEFAULT_FISH_TTS_MODEL = 's3-pro'
 export const FISH_TTS_STREAM_URL = 'https://api.fish.audio/v1/tts/stream/with-timestamp'
 
 interface FishAlignmentSegment {
@@ -269,7 +270,7 @@ export function resolveFishConfig(options: ProviderGenerationOptions): {
     }
   }
 
-  const model = options.model || process.env.FISH_TTS_MODEL || 's2.1-pro'
+  const model = options.model || process.env.FISH_TTS_MODEL || DEFAULT_FISH_TTS_MODEL
 
   return { apiKey, referenceId, model, voiceName }
 }

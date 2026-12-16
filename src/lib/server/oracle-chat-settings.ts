@@ -38,12 +38,13 @@ const SCREEN_QUESTIONS = {
 export type InstructionsScreener = (text: string) => Promise<{ isUnsafe?: { probability?: number } } | null>
 
 async function screenWithLaya(text: string) {
+  // Laya's current gateway endpoint (`boundless`) has `has_no_training: false`,
+  // so setting `disallowPromptTraining: true` makes custom-instructions checks fail open.
   const result = await evaluateWithJev({
     state: text,
     questions: SCREEN_QUESTIONS,
     model: LAYA_GATEWAY_MODEL_ID,
     timeoutMs: CUSTOM_INSTRUCTIONS_SCREEN_TIMEOUT_MS,
-    disallowPromptTraining: true,
   })
   return (result?.answers as { isUnsafe?: { probability?: number } } | undefined) ?? null
 }

@@ -11,7 +11,7 @@ import { generateVoiceover } from './lib/tts-engine'
 import { getRandomFishVoice } from './lib/tts-providers/fish-audio'
 import { compositeReel, renderCtaOutroFrame, ColorGradingPreset } from './lib/reel-compositor'
 import { generateVeoVideo, DEFAULT_VIDEO_MODEL } from './generate-video'
-import { generateGeminiImage } from './generate-image'
+import { DEFAULT_IMAGE_MODEL, generateGeminiImage } from './generate-image'
 import { resolveThematicOutroCard } from './lib/outro-catalog'
 import {
   splitNarrationIntoBeats,
@@ -464,7 +464,7 @@ export interface CreateReelOptions {
   colorGrading?: ColorGradingPreset | ColorGradingPreset[] | string
   bgAudioVolume?: number
   bgAudioOffsetSeconds?: number
-  veoModel?: 'gemini-omni-1.2-flash' | 'gemini-omni-1.1-flash' | 'veo-3.1-lite-generate-preview' | 'veo-3.1-fast-generate-preview' | 'veo-3.1-generate-preview' | string
+  veoModel?: 'gemini-omni-1.2-flash' | 'gemini-omni-1.1-flash' | 'veo-3.1-lite-generate-001' | 'veo-3.1-fast-generate-001' | 'veo-3.1-generate-001' | string
   /** Override Instagram AI label (and YouTube default unless containsSyntheticMedia is also set). */
   isAiGenerated?: boolean
   /** Override YouTube synthetic-media disclosure independently. */
@@ -1139,7 +1139,7 @@ export async function createDailyReel(options: CreateDailyReelOptions = {}): Pro
           referenceImagePath: baseOutroPath,
           aspectRatio: '9:16',
           imageSize: '2K',
-          model: options.imageModel || 'gemini-3-pro-image',
+          model: options.imageModel || DEFAULT_IMAGE_MODEL,
           outputFilePath: elevatedOutroPath,
         })
         resolvedOutroPath = geminiResult.localPath
@@ -1419,7 +1419,7 @@ Options:
   --commit                  Automatically commit updated continuity ledger to git
   --ai-outro                Generate bespoke 3D outro card via Gemini API (needs an image generator)
   --no-director             Skip the Gemini shot list and use the curated scene prompts (still continuity-styled)
-  --image-model <name>      Image model for AI outro: nano-banana-pro | nano-banana-2 (default: nano-banana-pro)
+  --image-model <name>      Image model for AI outro: nano-banana-3 | nano-banana-2.1 | nano-banana-pro | nano-banana-2 (default: nano-banana-3)
   --platform <name>         Platform target: all | instagram | youtube (default: all)
   --queue-id <id>           Override target Zernio queue ID (default: script.queueId or Moltology Reels & Shorts)
   --custom-video <path/url> Path or URL to pre-rendered master video to skip generation

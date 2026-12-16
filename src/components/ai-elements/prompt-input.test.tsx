@@ -105,7 +105,7 @@ describe('PromptInput', () => {
     expect(within(menu).queryByText('Chat')).not.toBeInTheDocument()
     expect(within(menu).queryByText('Guest preview')).not.toBeInTheDocument()
     expect(within(menu).queryByText('Models')).not.toBeInTheDocument()
-    expect(within(menu).queryByText('DeepSeek V4.1 Flash 1017')).not.toBeInTheDocument()
+    expect(within(menu).queryByText('DeepSeek V4.1 Flash 1214')).not.toBeInTheDocument()
     expect(within(menu).queryByText('Claude Haiku 5.5')).not.toBeInTheDocument()
     expect(within(menu).queryByText(/Sonnet/)).not.toBeInTheDocument()
     expect(within(menu).queryByText('Mistral Nemo 12B')).not.toBeInTheDocument()
@@ -191,7 +191,7 @@ describe('PromptInput', () => {
   it('shows underlying model names only when enabled for admins', () => {
     render(<OracleModelPicker selectedModel={getOracleModel()} onSelectModel={vi.fn()} showModelNames />)
     fireEvent.keyDown(screen.getByRole('button', { name: 'Select model' }), { key: 'Enter' })
-    expect(screen.getByText('DeepSeek V4.1 Flash 1017')).toBeInTheDocument()
+    expect(screen.getByText('DeepSeek V4.1 Flash 1214')).toBeInTheDocument()
     expect(screen.getByText('Claude Haiku 5.5')).toBeInTheDocument()
     const menu = screen.getByRole('menu', { name: 'Oracle models' })
     expect(menu.querySelector('[data-oracle-provider=deepseek]')).toBeInTheDocument()
