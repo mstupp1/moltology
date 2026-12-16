@@ -23,7 +23,7 @@ on:
         type: boolean
         default: true
       simulation_model_id:
-        description: 'Override primary AI model ID (e.g. zai/glm-5.3-flash or alibaba/qwen3.7-flash)'
+        description: 'Override primary AI model ID (defaults to shared Oracle Lite model)'
         required: false
         type: string
 

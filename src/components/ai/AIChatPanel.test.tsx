@@ -192,7 +192,7 @@ describe('AIChatPanel Guest Mode Gating', () => {
     vi.mocked(getUserProfileFn).mockResolvedValueOnce({ role: 'admin' } as any)
     const { rerender } = render(<AIChatPanel userId="admin" />)
     fireEvent.keyDown(screen.getByRole('button', { name: 'Select model' }), { key: 'Enter' })
-    expect(await screen.findByText('DeepSeek V4.1 Flash 1017')).toBeInTheDocument()
+    expect(await screen.findByText('DeepSeek V4.1 Flash 1214')).toBeInTheDocument()
     expect(screen.getByText('Claude Haiku 5.5')).toBeInTheDocument()
     rerender(<AIChatPanel userId={null} />)
     await waitFor(() => expect(screen.queryByText('Claude Haiku 5.5')).not.toBeInTheDocument())

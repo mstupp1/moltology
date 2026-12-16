@@ -3,11 +3,11 @@ import path from 'node:path'
 import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import { generateVoiceover, type TTSGenerationResult } from '../tts-engine'
-import { FISH_VOICE_CATALOG } from '../tts-providers/fish-audio'
+import { DEFAULT_FISH_TTS_MODEL, FISH_VOICE_CATALOG } from '../tts-providers/fish-audio'
 import { invitation, type Reply } from './timing'
 
 async function take(dir: string, voice: 'Hannah' | 'OracleCore', text: string) {
-  const id = createHash('sha256').update(JSON.stringify([text, FISH_VOICE_CATALOG[voice], process.env.FISH_TTS_MODEL])).digest('hex').slice(0, 16)
+  const id = createHash('sha256').update(JSON.stringify([text, FISH_VOICE_CATALOG[voice], process.env.FISH_TTS_MODEL || DEFAULT_FISH_TTS_MODEL])).digest('hex').slice(0, 16)
   const cache = path.join(dir, id + '.json')
   const audioPath = path.join(dir, id + '.mp3')
   let data: TTSGenerationResult

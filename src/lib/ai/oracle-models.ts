@@ -25,7 +25,7 @@ export interface OracleModel {
   latency?: string
 }
 
-export const DEFAULT_ORACLE_MODEL_ID = 'deepseek/deepseek-v4.1-flash-1017'
+export const DEFAULT_ORACLE_MODEL_ID = 'deepseek/deepseek-v4.1-flash-1214'
 export const PREMIUM_ORACLE_MODEL_ID = 'anthropic/claude-haiku-5.5'
 export const ORACLE_TITLE_MODEL_ID = DEFAULT_ORACLE_MODEL_ID
 export const PREMIUM_ORACLE_TITLE_MODEL_ID = PREMIUM_ORACLE_MODEL_ID
@@ -45,7 +45,7 @@ export const ORACLE_MODELS: OracleModel[] = [
     id: DEFAULT_ORACLE_MODEL_ID,
     label: 'Oracle Lite',
     shortLabel: 'Oracle Lite',
-    modelName: 'DeepSeek V4.1 Flash 1017',
+    modelName: 'DeepSeek V4.1 Flash 1214',
     provider: 'deepseek',
     roles: ['chat', 'titles'],
     access: 'free',

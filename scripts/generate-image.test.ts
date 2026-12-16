@@ -72,10 +72,11 @@ describe('Gemini Image Generation Engine', () => {
 
     expect(mockFetch).toHaveBeenCalledTimes(1)
     const [callUrl, callInit] = mockFetch.mock.calls[0]
-    expect(callUrl).toContain('models/gemini-3-pro-image:generateContent?key=test_key')
+    expect(callUrl).toContain('models/gemini-nano-banana-3:generateContent?key=test_key')
     
     const body = JSON.parse(callInit.body)
     expect(body.contents[0].parts[0].text).toBe('A cybernetic crab in deep ocean')
+    expect(body.generationConfig.responseModalities).toEqual(['IMAGE'])
     expect(body.generationConfig.imageConfig.aspectRatio).toBe('9:16')
     expect(body.generationConfig.imageConfig.imageSize).toBe('2K')
 
@@ -166,6 +167,20 @@ describe('Gemini Image Generation Engine', () => {
 
     const [callUrl] = mockFetch.mock.calls[0]
     expect(callUrl).toContain('models/gemini-3.1-flash-image:generateContent')
+
+    await generateGeminiImage({
+      prompt: 'A cybernetic crab',
+      model: 'nano-banana-3',
+      outputFilePath: testOutPath,
+    })
+    expect(mockFetch.mock.calls[1][0]).toContain('models/gemini-nano-banana-3:generateContent')
+
+    await generateGeminiImage({
+      prompt: 'A cybernetic crab',
+      model: 'gemini-3-pro-image-preview',
+      outputFilePath: testOutPath,
+    })
+    expect(mockFetch.mock.calls[2][0]).toContain('models/gemini-3-pro-image:generateContent')
 
     if (fs.existsSync(testOutPath)) fs.unlinkSync(testOutPath)
   })

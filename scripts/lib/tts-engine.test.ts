@@ -12,8 +12,10 @@ import {
   type WordBoundaryEvent,
 } from './tts-engine'
 import {
+  DEFAULT_FISH_TTS_MODEL,
   parseEdgeRate,
   parseFishSseStream,
+  resolveFishConfig,
   segmentsToWordBoundaries,
   buildGlobalTimeline,
   getRandomFishVoice,
@@ -367,6 +369,20 @@ describe('Fish Audio provider helpers', () => {
     expect(words[2].word).toBe('quiz')
     expect(words[0].startMs).toBe(0)
     expect(words[2].endMs).toBe(1200)
+  })
+
+  it('defaults Fish TTS model to s3-pro and honors env and explicit overrides', () => {
+    vi.stubEnv('FISH_API_KEY', 'test-key')
+    vi.stubEnv('FISH_TTS_MODEL', '')
+    try {
+      expect(DEFAULT_FISH_TTS_MODEL).toBe('s3-pro')
+      expect(resolveFishConfig({ outputDir: '', voice: 'Ethan' }).model).toBe('s3-pro')
+      vi.stubEnv('FISH_TTS_MODEL', 's3-pro-free')
+      expect(resolveFishConfig({ outputDir: '', voice: 'Ethan' }).model).toBe('s3-pro-free')
+      expect(resolveFishConfig({ outputDir: '', voice: 'Ethan', model: 'drama-3' }).model).toBe('drama-3')
+    } finally {
+      vi.unstubAllEnvs()
+    }
   })
 })
 

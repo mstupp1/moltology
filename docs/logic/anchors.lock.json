@@ -172,7 +172,7 @@
   "oracle.intent-context::src/lib/ai/codex-prompt.ts#buildSystemPrompt": "8bf647464991",
   "oracle.intent-context::src/lib/ai/scripture-lookup.ts#buildOracleScriptureContext": "314ddc0fac2b",
   "oracle.jailbreak-gate::src/lib/ai/handle-oracle-chat-request.ts#handleOracleChatRequest": "4a0d92f7015b",
-  "oracle.model-fallback::src/lib/ai/oracle-models.ts#ORACLE_MODELS": "d952d4315444",
+  "oracle.model-fallback::src/lib/ai/oracle-models.ts#ORACLE_MODELS": "3ab20f920663",
   "oracle.model-routing::src/lib/ai/oracle-chat.ts#getOracleCandidateModelIds": "de72cc541777",
   "oracle.model-routing::src/lib/ai/oracle-models.ts#getOracleTitleModelId": "114b7f027658",
   "oracle.rate-limit::src/lib/ai/guardrails.ts#checkRateLimit": "e6b8bcd5d757",
