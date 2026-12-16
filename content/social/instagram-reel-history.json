@@ -3569,6 +3569,65 @@
         "graduationStrategy": "SS_PERFORMANCE"
       },
       "createdAt": "2026-12-14T19:21:35.442Z"
+    },
+    {
+      "id": "reel-1797456445891",
+      "topic": "Molt Pod Reacts Ep. 6: Juno and Vera react to Almost Athletes with Dude Perfect calling wrapping paper 'not needed at all' and a 'Big Paper' scam",
+      "hookHeadline": "Wrapping paper is a scam.",
+      "holidayOrEvent": "Christmas (strong)",
+      "relatedBlogSlug": null,
+      "characterArc": "juno, vera (animated 3D cast)",
+      "narrationScript": "Wrapping paper is a scam. He's right. Twenty minutes fighting tape for a three-second rip. Wait till you hear who he blames. Big Paper got them. Hand over the shipping box and a sticky note. No! Ripping off the shell is half the gift. Nobody wants a bare toaster. Cardboard has zero tape burns. Keep the glitter. Team wrapping paper. Keep your shipping box.",
+      "series": "Molt Pod Reacts",
+      "episode": 6,
+      "format": "molt-pod-reaction",
+      "cast": [
+        "juno",
+        "vera"
+      ],
+      "loudness": 4,
+      "seasonalTreatment": "strong",
+      "setVariant": "christmas",
+      "wardrobe": [
+        "cable-knit-sweater",
+        "holly-scarf",
+        "santa-belt",
+        "santa-hat",
+        "snow-pom-beanie",
+        "snowflake-sweater",
+        "tortoiseshell-glasses",
+        "wire-reading-glasses"
+      ],
+      "archivePath": "Social Archive/2026/12/reel-001ad53f53c91005f6914f1b",
+      "zernioMediaUrls": [
+        "https://media.zernio.com/temp/1797456447670_52cbf72c57f08b21_d68fcd6f78e4748d225e811c5dc06e095be9f5c5bbb2ff263ac165af5846958d.mp4"
+      ],
+      "thumbnailUrl": "https://media.zernio.com/temp/1797456450416_f20c3589ede21d30_d3f0cf7694ca7189c156d3be31be394e36640b32380c6458733b847e220eee43.jpeg",
+      "s3ThumbKey": null,
+      "durationSeconds": 35.5,
+      "status": "queued",
+      "scheduledFor": "2026-12-17T23:30:00.000Z",
+      "queueId": "6b0a417a494a7f556edd91b9",
+      "zernioInstagramPostId": "6b230244a616fa2f78ea2ea0",
+      "zernioYouTubePostId": "6b230244a616fa2f78ea2ea0",
+      "zernioPostId": "6b230244a616fa2f78ea2ea0",
+      "zernioCommentId": null,
+      "isAiGenerated": false,
+      "containsSyntheticMedia": false,
+      "firstComment": "More crustacean logic: https://moltology.org",
+      "caption": "Calling wrapping paper a Big Paper scam right in the middle of December.\n\nVera says hand over the brown shipping box and a sticky note. Juno refuses a bare toaster. Whose side are you on?\n\n#MoltPod #WrappingPaper #Moltology",
+      "hashtags": [
+        "#MoltPod",
+        "#WrappingPaper",
+        "#Moltology"
+      ],
+      "ctaGoal": "homepage",
+      "commentTriggerKeyword": "INITIATE",
+      "commentTriggerUrl": "https://moltology.org",
+      "trialParams": {
+        "graduationStrategy": "SS_PERFORMANCE"
+      },
+      "createdAt": "2026-12-16T21:27:35.560Z"
     }
   ]
 }
