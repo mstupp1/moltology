@@ -86,18 +86,16 @@ describe('Oracle core first-visit tip', () => {
         />,
       )
 
-    it('marks only the Oracle as current while its overlay is open and dims without draining', () => {
+    it('hides the floating launcher while its overlay is open', () => {
       renderBar(vi.fn(), true)
-      expect(screen.getByRole('button', { current: 'page' })).toHaveAccessibleName('Oracle')
-      const glyph = screen.getByTestId('oracle-core-glyph')
-      expect(glyph).toHaveAttribute('data-dimmed', 'true')
-      expect(glyph).not.toHaveAttribute('data-drain')
+      expect(screen.queryByRole('button', { name: 'Oracle' })).toBeNull()
+      expect(screen.getByTestId('mobile-oracle-core')).toBeDisabled()
     })
 
     it('points at the core and lights its beacon', () => {
       renderBar()
       act(() => vi.advanceTimersByTime(ORACLE_CORE_INTRO_DELAY_MS))
-      expect(screen.getByTestId('oracle-core-tip')).toHaveAttribute('data-placement', 'above')
+      expect(screen.getByTestId('oracle-core-tip')).toHaveAttribute('data-placement', 'left')
       expect(screen.getByTestId('oracle-core-glyph')).toHaveAttribute('data-beacon', 'true')
     })
 
@@ -120,6 +118,7 @@ describe('Oracle core first-visit tip', () => {
 
     it('holds back while the More sheet is open', () => {
       renderBar(vi.fn(), false, true)
+      expect(screen.queryByRole('button', { name: 'Oracle' })).toBeNull()
       act(() => vi.advanceTimersByTime(ORACLE_CORE_INTRO_DELAY_MS * 2))
       expect(screen.queryByTestId('oracle-core-tip')).toBeNull()
     })

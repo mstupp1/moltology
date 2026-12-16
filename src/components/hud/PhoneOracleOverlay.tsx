@@ -19,9 +19,8 @@ export interface PhoneOracleOverlayProps {
 }
 
 /**
- * Phone Oracle: a full-screen overlay that slides up over the current page from the bottom
- * bar's core and slides back down to close, so the page underneath keeps its place.
- * Closes from the core, the X, Escape, a swipe down on its header, or the back gesture.
+ * The phone overlay slides up above navigation and preserves the underlying scroll position.
+ * Close with the X, Escape, a swipe down on its header, or the back gesture.
  */
 export function PhoneOracleOverlay({ isOpen, onClose, userId }: PhoneOracleOverlayProps) {
   const { mounted, visible } = usePanelPresence(isOpen, SLIDE_MS)
@@ -47,7 +46,7 @@ export function PhoneOracleOverlay({ isOpen, onClose, userId }: PhoneOracleOverl
     window.addEventListener('popstate', onPop)
     return () => {
       window.removeEventListener('popstate', onPop)
-      // Closed some other way (core, X, swipe): drop the entry we added so Back still leaves the page.
+      // Closed some other way (tab, X, swipe): drop the entry we added so Back still leaves the page.
       if (!poppedByUser && window.history.state?.[HISTORY_KEY]) {
         try {
           window.history.back()

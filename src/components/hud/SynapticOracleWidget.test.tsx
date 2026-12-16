@@ -254,7 +254,7 @@ describe('SynapticOracleWidget', () => {
     expect(container.querySelector('.fixed.rounded-card')).toHaveStyle({ width: '480px', height: '680px' })
   })
 
-  it('shows no floating launcher on phones, where the bottom bar core opens Oracle', () => {
+  it('leaves the phone launcher to the mobile navigation', () => {
     window.innerWidth = 375
     window.innerHeight = 667
 

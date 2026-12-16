@@ -48,7 +48,6 @@ import { SUPPORT_PAGE_COPY } from '@/lib/support-tickets'
 
 /**
  * Pages in the phone bottom bar; the rest go in its More sheet, in this order.
- * The Oracle is not a page tab: it sits in the middle of the bar as the synaptic core.
  */
 const MOBILE_TAB_IDS = ['hub', 'character', 'forum']
 const MOBILE_MORE_IDS = ['codex', 'academy', 'arcade']
@@ -748,18 +747,13 @@ export const HUDSidebar: React.FC<HUDSidebarProps> = ({
         core={{
           current: isOnPath('/oracle') || isOracleOverlayOpen,
           onPress: () => {
-            // On the Oracle page itself (a direct link) the core has nothing to open.
-            if (isOnPath('/oracle')) return
-            if (isMobileOpen) closeMobileMenu()
             if (oracle) oracle.toggleMode('popout')
             else handleNavClick('/oracle')
           },
         }}
       />
 
-      {/* Phone More sheet: sized to its rows and sitting on the bottom bar, over a dimmed page.
-          Rendered beside the bottom bar (not portalled to body) so the bar's raised Oracle core,
-          one z-index step higher, stays on top of the sheet. */}
+      {/* The More sheet leaves the bottom navigation available. */}
       {isMounted &&
         (isMobileOpen || isMobileClosing) && (
           <>
