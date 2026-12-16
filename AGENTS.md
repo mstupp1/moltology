@@ -37,9 +37,12 @@ Before any content pipeline, read [content workflows and skill routing](content/
 
 ## Handing work to the Codex agent
 
-This section is for Claude Code sessions on Myles's Mac, which have the OpenAI Codex plugin (`/codex:rescue`). If you are Codex, skip it. Here, "Codex" means the OpenAI coding agent, not the in-app scripture Codex. Claude tokens are worth more to Myles than Codex usage, and spreading work across both matters as much as raw savings.
+If you are Codex, skip this section. Here, "Codex" means the OpenAI coding agent, not the in-app scripture Codex.
 
-- **When the shared image policy selects ChatGPT ImageGen**, hand it to Codex through the CLI. Save the prompts, references, and output paths in `brief.txt`. Ask Codex to copy each image to its output path as soon as it is generated. From the worktree, run `codex exec -s workspace-write -m gpt-6-luna -c model_reasoning_effort=low - < brief.txt` as a background task. Use medium effort when Codex has to choose between references or compose the shot. Claude reviews the images.
+- **All non-Codex sessions on Myles's Mac (Claude Code, Antigravity, T3 Code) — ChatGPT ImageGen first:** Whenever the shared [native image provider order](docs/assets-and-media.md#native-image-provider) selects ChatGPT ImageGen, hand image generation to Codex through the CLI instead of falling back to Antigravity's image subagent. Save the prompts, references, and output paths in `brief.txt`. Ask Codex to copy each image to its output path as soon as it is generated. From the worktree, run `codex exec -s workspace-write --add-dir ~/.codex -m gpt-6-luna -c model_reasoning_effort=low - < brief.txt` as a background task (passing `--add-dir ~/.codex` gives Codex read access to `~/.codex/generated_images/<session-id>/`). Use medium effort when Codex has to choose between references or compose the shot. Review the generated images before staging them. Only fall back to Antigravity's native image generator if `codex` is genuinely unavailable in the environment, fails with an error/quota block, or the user explicitly asks for Antigravity.
+
+The remaining bullets apply to Claude Code sessions on Myles's Mac, which have the OpenAI Codex plugin (`/codex:rescue`). Claude tokens are worth more to Myles than Codex usage, and spreading work across both matters as much as raw savings.
+
 - **Offer Codex once the decision is made and what's left is repeating it.** Use Sol 6.2 at medium effort (Codex's default model, so omit `--model`): `/codex:rescue --background --effort medium <task>`. Ask in one line before handing off; if Myles says no, do it in Claude. Good fits:
   - Sweeps that apply a settled rule across many files (renames and redirects, token or class swaps, copy rules). Claude fixes one example first, and the brief points to it.
   - Screenshot and recapture sets, `mockups:stale`, and before/after sets.
