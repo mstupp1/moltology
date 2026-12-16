@@ -111,7 +111,7 @@ describe('explainApiError', () => {
 function fakeYoutube(): FetchLike & ReturnType<typeof vi.fn> {
   const vid = (id: string, channelId: string, views: number, title = id, duration = 'PT10M') => ({
     id,
-    snippet: { title, channelId, channelTitle: channelId },
+    snippet: { title, channelId, channelTitle: channelId, publishedAt: '2026-12-12T00:00:00Z' },
     statistics: { viewCount: String(views) },
     contentDetails: { duration },
   })
@@ -132,7 +132,7 @@ function fakeYoutube(): FetchLike & ReturnType<typeof vi.fn> {
     if (endpoint === 'search') {
       const q = u.searchParams.get('q')
       const ids = q === 'procrastination' ? ['hit', 'meh', 'shortie'] : q === 'procrastination tips' ? ['deep'] : []
-      return json({ items: u.searchParams.get('videoDuration') === 'medium' ? ids.map((videoId) => ({ id: { videoId } })) : [] })
+      return json({ items: ['medium', 'short'].includes(u.searchParams.get('videoDuration') ?? '') ? ids.map((videoId) => ({ id: { videoId } })) : [] })
     }
     if (endpoint === 'videos') return json({ items: u.searchParams.get('id')!.split(',').map((id) => catalog[id]).filter(Boolean) })
     if (endpoint === 'channels') {
@@ -178,5 +178,19 @@ describe('runResearch', () => {
     expect(result.keywords).toEqual(['procrastination'])
     expect(result.stoppedEarly).toMatch(/Quota budget reached/)
     expect(result.videos.length).toBeGreaterThan(0)
+  })
+})
+
+describe('short video leads', () => {
+  it('keeps recent clips under a minute within one search and one details call', async () => {
+    const fetchImpl = fakeYoutube()
+    const client = new YoutubeClient({ apiKey: 'k', budget: new QuotaBudget(101), fetchImpl })
+    const since = new Date('2026-12-09T00:00:00Z')
+    const leads = await client.recentShortVideos('procrastination', since)
+    expect(leads.map(v => v.id)).toEqual(['shortie'])
+    const params = new URL(fetchImpl.mock.calls[0][0]).searchParams
+    expect(params.get('publishedAfter')).toBe(since.toISOString())
+    expect(params.get('videoDuration')).toBe('short')
+    expect(client.budget.used).toBe(101)
   })
 })

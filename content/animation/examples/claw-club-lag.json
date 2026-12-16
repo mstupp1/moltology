@@ -1,13 +1,14 @@
 {
   "id": "claw-club-lag",
   "episode": 2,
+  "themeSource": "https://www.youtube.com/watch?v=y_GqMoHH64s",
   "routine": "copycat",
   "genre": "Liquid drum and bass",
   "bpm": 173.2,
   "offset": 0.13,
   "hue": 155,
   "title": "The Wi-Fi reached the reef",
-  "headline": "Everyone’s on a delay",
+  "headline": "Who missed the beat?",
   "cast": [
     { "id": "nell" },
     { "id": "moss" },
@@ -22,7 +23,7 @@
     "Moss and Cora spin late.",
     "Nell tries again.",
     "The delayed spin travels across the stage.",
-    "All three pick up the footwork.",
+    "The jump travels down the line.",
     "Cora gets the last word."
   ]
 }

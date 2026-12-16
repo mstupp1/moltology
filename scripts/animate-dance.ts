@@ -1,3 +1,4 @@
+import 'dotenv/config'
 import fs from 'node:fs'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
@@ -5,7 +6,7 @@ import { parseArgs } from 'node:util'
 import { rehearse } from '../src/lib/avatar3d/rehearse'
 import { danceDraft, danceSpec, danceTimeline } from './lib/character-animation/dance'
 import { instrumental } from './lib/character-animation/lyria'
-import { renderFrames } from './lib/character-animation/render'
+import { renderFrames, checkCachedFrames } from './lib/character-animation/render'
 import { ANIMATION_YUV, SCENE_ENCODE, checkAnimationMaster } from './lib/character-animation/encode'
 
 async function main() {
@@ -13,6 +14,7 @@ async function main() {
     options: {
       episode: { type: 'string' },
       preview: { type: 'boolean' },
+      'reuse-frames': { type: 'boolean' },
       'music-only': { type: 'boolean' },
     },
   })
@@ -28,7 +30,8 @@ async function main() {
   console.log(music)
   if (values['music-only']) return
   const frames = path.join(dir, values.preview ? 'preview-frames' : 'frames')
-  await renderFrames(timeline, { outDir: frames, onProgress: (n, total, ms) => console.log(n, total, ms.toFixed(0)) })
+  if (values['reuse-frames']) checkCachedFrames(frames, timeline)
+  else await renderFrames(timeline, { outDir: frames, onProgress: (n, total, ms) => console.log(n, total, ms.toFixed(0)) })
   const file = path.join(dir, values.preview ? 'preview.mp4' : 'final.mp4')
   execFileSync('ffmpeg', [
     '-y',

@@ -12,6 +12,8 @@ export const danceSpec = z.object({
   prompt: text,
   headline: text.max(30),
   title: text,
+  holidayOrEvent: text.optional(),
+  themeSource: z.string().url().optional(),
   bpm: z.number().min(100).max(180),
   hue: z.number().min(0).max(360),
   offset: z.number().min(0).max(15),
@@ -33,46 +35,99 @@ export function danceTimeline(spec: Dance, width: number): AnimationTimeline & {
     return { look: castLook(id, undefined, equipment), x: [0, -1.38, 1.38][i], z: i ? -1.25 : 0 }
   })
   const cues: TimelineCue[] = []
-  for (const [count, zoom, tilt] of [
-    [0, 1, 0.05],
-    [4, 0.49, 0.22],
-    [8, 0.52, 0.15],
-    [12, 1.28, 0.04],
-    [16, 0.49, 0.23],
-    [24, 0.84, -0.04],
-    [32, 0.49, 0.25],
-    [40, 0.92, 0.06],
-    [44, 0.49, 0.2],
-  ]) {
+  // Hold the wide through the big moves. Cut from one face to the next on the answer beats.
+  function shot(count: number, subject: number, fromZoom: number, zoom: number, tilt: number, lift = 0) {
     cues.push({
       t: count * beat,
-      camera: { zoom, tilt, pan: 0, cut: true, dolly: { fromZoom: zoom * 0.93, seconds: beat * 4 } },
+      camera: { subject, zoom, tilt, lift, pan: cast[subject].x, cut: true, dolly: { fromZoom, seconds: beat * 1.8 } },
     })
   }
-  if (spec.routine === 'reluctant')
+  const reluctant = spec.routine === 'reluctant'
+  shot(0, 0, 1.16, 1.55, 0.03, 0.14)
+  shot(2, 1, 1.42, 1.85, 0.06, 0.07)
+  shot(4, 2, 1.85, 1.48, 0.05, 0.07)
+  shot(6, 0, 0.56, 0.48, 0.24)
+  shot(8, 0, reluctant ? 1.7 : 0.67, reluctant ? 2.1 : 0.51, 0.02)
+  shot(10, 0, 0.5, 0.53, 0.32)
+  shot(12, 0, 1.15, 1.65, -0.06)
+  shot(14, 0, 1.9, 2.68, 0.03)
+  shot(16, 0, 0.65, 0.5, 0.16)
+  shot(20, 0, 1.14, 1.44, -0.1)
+  shot(22, 0, 1.82, 2.15, 0.26, -0.92)
+  shot(24, 0, 0.47, 0.53, 0.28)
+  shot(28, 1, 2.1, 2.85, 0.03)
+  shot(30, 2, 2.1, 2.85, 0.03)
+  shot(32, 0, 0.5, 0.54, 0.13)
+  shot(36, 0, 1.1, 1.5, -0.08)
+  shot(38, 0, 0.5, 0.46, 0.38)
+  shot(40, 0, 0.84, 1.15, 0.06)
+  shot(42, 1, 2.6, 2.9, 0.04)
+  shot(43, 2, 2.6, 2.9, 0.04)
+  shot(44, 0, 0.57, 0.49, 0.2)
+  shot(47, reluctant ? 0 : 2, 2.1, 2.6, 0.03)
+  if (reluctant)
     cues.push(
-      { t: 0, pose: 'rest', snap: true, react: { kind: 'stare' } },
+      { t: 0, pose: 'rest', snap: true, face: 'deadpan', react: { kind: 'stare' } },
       { t: 8 * beat, gesture: { kind: 'headshake' } },
-      { t: 12 * beat, react: { kind: 'doubletake' } },
+      { t: 12 * beat, face: 'skeptical', react: { kind: 'doubletake' } },
+      { t: 15 * beat, duck: true },
     )
   for (const [who, dancer] of cast.entries()) {
-    const delay = spec.routine === 'copycat' ? who * 2 : 0
-    const start = spec.routine === 'reluctant' && !who ? 16 : delay
+    const delay = reluctant ? 0 : who * 2
+    const start = reluctant && !who ? 16 : delay
     for (let n = start; n < 48; n++) {
       const step = n - delay
-      const side = (step + (spec.routine === 'copycat' ? 0 : who)) % 2 ? -1 : 1
+      const side = (step + (reluctant ? who : 0)) % 2 ? -1 : 1
       const t = n * beat
-      const turn = step % 16 === 8
-      if (turn) cues.push({ t, who, react: { kind: 'twirl', side } })
-      if (step % 16 >= 8 && step % 16 < 12) continue
-      cues.push({
-        t,
-        who,
-        yaw: side * 0.32,
-        walk: { x: dancer.x + side * 0.17, seconds: beat * 0.91, sideways: true },
-        pose: (['flex', 'ready', 'cheer', 'strut', 'victory', 'ready', 'wave', 'strut'] as const)[step % 8],
-        gesture: { kind: step % 4 < 2 ? 'jab' : 'beat', side },
+      const move = (dir: TimelineCue) => cues.push({ t, who, ...dir })
+      const travel = (dx: number, dz = 0, beats = 0.91) => ({
+        x: dancer.x + dx,
+        z: dancer.z + dz,
+        seconds: beat * beats,
+        sideways: true,
       })
+      if (n === 47 && who === (reluctant ? 0 : 2)) {
+        move({ pose: 'victory', yaw: 0, face: 'delighted', look: { x: 0, y: 0 }, walk: travel(0) })
+        continue
+      }
+      if (step === 0 || step === 16) move({ face: 'delighted', duck: false })
+      // Side shuffle, two claps and a turn. The delayed trio repeats the lead's exact steps.
+      if (step < 8) {
+        move({
+          walk: travel(side * 0.16),
+          yaw: side * 0.29,
+          pose: step % 2 ? 'strut' : 'ready',
+          gesture: { kind: step >= 4 ? 'clap' : 'jab', side },
+        })
+      } else if (step === 8 || step === 24) {
+        move({ react: { kind: 'twirl', side }, walk: travel(0, 0, 2) })
+      } else if (step >= 12 && step < 16) {
+        move({ yaw: side * 0.55, pose: 'flex', gesture: { kind: 'tilt', side } })
+      } else if (step >= 16 && step < 20) {
+        // March downstage and back, punching alternating claws overhead.
+        move({
+          walk: travel(side * 0.1, [0.2, 0.38, 0.18, 0][step - 16]),
+          yaw: side * 0.24,
+          pose: step % 2 ? 'victory' : 'cheer',
+          gesture: { kind: 'beat', side },
+        })
+      } else if (step >= 20 && step < 24) {
+        move({ pose: 'point', yaw: side * 0.63, walk: travel(side * 0.2), gesture: { kind: 'point', side } })
+      } else if (step >= 28 && step < 32) {
+        move({ yaw: side * 0.42, pose: 'wave', gesture: { kind: 'wave', side } })
+      } else if (step >= 32 && step < 40) {
+        // Squat on the pickup, jump on the downbeat, settle before the next pickup.
+        if (step % 4 === 0) move({ duck: true, pose: 'ready', yaw: 0 })
+        if (step % 4 === 1) move({ duck: false, jump: { seconds: beat * 1.35, height: 0.38 }, pose: 'cheer' })
+        if (step % 4 === 3) move({ gesture: { kind: 'clap' } })
+      } else if (step >= 40) {
+        move({
+          pose: step >= 44 ? 'victory' : 'flex',
+          yaw: side * 0.27,
+          walk: travel(side * 0.12),
+          gesture: { kind: step >= 44 ? 'open' : 'jab', side },
+        })
+      }
     }
   }
   return {
@@ -97,6 +152,9 @@ export function danceDraft(spec: Dance) {
     queueId: '6b10f0a6904f9044c99cc13c',
     cast: spec.cast.map((c) => c.id),
     title: spec.title,
+    holidayOrEvent: spec.holidayOrEvent,
+    themeSource: spec.themeSource,
+    wardrobe: spec.cast.flatMap(c => [c.head, c.face].filter(Boolean)),
     topic: spec.genre + ' · ' + spec.title,
     hookHeadline: spec.headline,
     narrationScript: 'Instrumental only. ' + spec.genre,

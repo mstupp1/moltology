@@ -562,13 +562,13 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     const primarySeatY = (character?.root.userData.seatY as number | undefined) ?? 0
     if (character) {
       character.root.rotation.y = yaw
-      character.root.position.set(primaryX, primarySeatY, primaryZ)
+      character.root.position.set(primaryX, primarySeatY + (character.root.userData.jumpY ?? 0), primaryZ)
       character.update(dt, time, !options.reducedMotion)
     }
     blob.position.set(primaryX, 0.002, primaryZ)
     for (const e of extras) {
       e.character.root.rotation.y = e.yaw
-      e.character.root.position.set(e.x, (e.character.root.userData.seatY as number | undefined) ?? 0, e.z)
+      e.character.root.position.set(e.x, ((e.character.root.userData.seatY as number | undefined) ?? 0) + (e.character.root.userData.jumpY ?? 0), e.z)
       e.blob.position.set(e.x, 0.002, e.z)
       e.character.update(dt, time, !options.reducedMotion)
     }

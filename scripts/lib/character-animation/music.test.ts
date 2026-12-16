@@ -78,11 +78,29 @@ describe('Claw Club', () => {
   const spec = danceSpec.parse(example('claw-club-dad'))
   it('reserves the lead for the drop and keeps the backup dancers moving', () => {
     const timeline = danceTimeline(spec, 1080)
+    expect(danceDraft(spec)).toMatchObject({ holidayOrEvent: 'Christmas', wardrobe: ['dark-sunglasses', 'santa-hat'] })
     expect(timeline.frames).toBe(675)
     expect(timeline.cues.find((c) => c.who === 0 && c.walk)?.t).toBe(7.5)
     expect(timeline.cues.find((c) => c.who === 1 && c.walk)?.t).toBe(0)
     expect(timeline.talk).toEqual([])
     expect(danceDraft(spec)).toMatchObject({ queueId: '6b10f0a6904f9044c99cc13c', containsSyntheticMedia: true })
+  })
+  it('cuts on beats, covers every dancer and lands before the finish', () => {
+    for (const episode of [spec, danceSpec.parse(example('claw-club-lag'))]) {
+      const { cues, frames, fps } = danceTimeline(episode, 360)
+      const shots = cues.filter((c) => c.camera)
+      expect(shots.length).toBeGreaterThanOrEqual(20)
+      for (const shot of shots) {
+        const count = (shot.t * episode.bpm) / 60
+        expect(count).toBeCloseTo(Math.round(count))
+      }
+      expect(new Set(shots.filter((c) => c.camera!.zoom > 2.4).map((c) => c.camera!.subject))).toEqual(
+        new Set([0, 1, 2]),
+      )
+      const jumps = cues.filter((c) => c.jump)
+      expect(jumps).toHaveLength(6)
+      for (const jump of jumps) expect(jump.t + jump.jump!.seconds).toBeLessThan(frames / fps)
+    }
   })
   it('staggers a copycat routine and recalculates timing for a faster track', () => {
     const timeline = danceTimeline({ ...spec, routine: 'copycat', bpm: 160 }, 360)
