@@ -379,7 +379,7 @@ input[type="range"].dial-range:focus-visible {
 }
 .oracle-core__art {
   position: absolute;
-  inset: -27%;
+  inset: -32%;
   transition: transform 640ms cubic-bezier(0.2, 0.75, 0.3, 1), opacity 300ms ease;
 }
 .oracle-core[data-full-size] .oracle-core__art {
@@ -399,6 +399,10 @@ input[type="range"].dial-range:focus-visible {
   background-image: url('/images/oracle-core-orbits.webp');
   mix-blend-mode: screen;
   transition: transform 520ms ease, opacity 360ms ease;
+}
+/* Keep the small orbits close to the body and clear of adjacent labels. */
+.oracle-core:not([data-full-size]) .oracle-core__art::after {
+  inset: 10%;
 }
 /* On narrow canvases pull the rings inside the same radial fade as the live ones. */
 .oracle-core-box .oracle-core[data-full-size] .oracle-core__art::after {
@@ -455,12 +459,6 @@ input[type="range"].dial-range:focus-visible {
 .oracle-core-ignite-out {
   opacity: 0;
   transition: opacity 220ms ease-out;
-}
-.oracle-core-echo {
-  opacity: 0;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, transparent 72%, rgba(0, 195, 255, 0.12) 89%,
-    rgba(204, 248, 255, 0.82) 91%, rgba(0, 195, 255, 0.25) 92%, transparent 100%);
 }
 @media (prefers-reduced-motion: reduce) {
   .oracle-core-ignite-out {
@@ -524,12 +522,67 @@ input[type="range"].dial-range:focus-visible {
   }
 }
 
+/* Fit the core to the conversation pane, including a resized popout or keyboard. */
+.oracle-hud {
+  container: oracle / size;
+}
+.oracle-pane {
+  container-type: size;
+}
+.oracle-pane textarea {
+  max-height: clamp(40px, 25cqh, 200px);
+}
+.oracle-hud .oracle-space {
+  min-height: clamp(4rem, 16cqh, 9rem);
+}
+/* On the shortest keyboards let the categories scroll with the questions. */
+@container oracle (height < 22rem) {
+  .oracle-ideas > div {
+    flex: none;
+    overflow: visible;
+  }
+}
+/* The header and the live canvas share one slot. The transcript takes all
+   remaining space, regardless of the number or length of the messages. */
+.oracle-chat-header, .oracle-dock {
+  --dock: clamp(44px, 6cqh, 48px);
+  height: var(--dock);
+}
+.oracle-thread {
+  mask-image: linear-gradient(to bottom, transparent, black 8px, black calc(100% - 8px), transparent);
+}
+.oracle-chat-header {
+  gap: var(--dock);
+}
+.oracle-chat-header > div {
+  flex: 1 1 0%;
+  min-width: 0;
+}
+.oracle-dock {
+  --core-fade-start: 80%;
+  position: absolute;
+  width: var(--dock);
+  top: 0;
+  left: 50%;
+  translate: -50% 0;
+  z-index: 10;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .oracle-enter {
+    animation: oracle-enter 180ms ease-out backwards;
+  }
+}
+@keyframes oracle-enter {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
 /* Oracle core view: the 3D core draws in a square around itself, fading out at the edges. */
 .oracle-core-box {
   container-type: inline-size;
   pointer-events: none;
-  -webkit-mask-image: radial-gradient(circle closest-side, #000 62%, transparent 100%);
-  mask-image: radial-gradient(circle closest-side, #000 62%, transparent 100%);
+  -webkit-mask-image: radial-gradient(circle closest-side, #000 var(--core-fade-start, 62%), transparent 100%);
+  mask-image: radial-gradient(circle closest-side, #000 var(--core-fade-start, 62%), transparent 100%);
 }
 
 /* Character (layout route /character): on phones and tablets Customize pins the header band and,

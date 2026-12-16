@@ -23,7 +23,7 @@ export interface HUDMobileTabBarProps {
   onNavigate: (path: string) => void
   onToggleMore: () => void
   moreButtonRef?: React.Ref<HTMLButtonElement>
-  /** The Oracle as a raised synaptic core in the middle of the bar. */
+  /** The Oracle in the middle of the bar. */
   core?: {
     current: boolean
     onPress: () => void
@@ -88,23 +88,12 @@ export function HUDMobileTabBar({
         aria-label="Oracle"
         aria-current={isCurrent ? 'page' : undefined}
         data-testid="mobile-oracle-core"
-        className="group relative flex-1 min-w-0 flex flex-col items-center justify-center gap-1 py-2 cursor-pointer select-none touch-manipulation focus-visible:outline-none"
+        className={`${cell} group ${isCurrent ? 'bg-surface-2' : 'hover:bg-surface-2'}`}
       >
-        {/* Raised socket: only its top arc shows above the bar's edge. */}
-        <span
-          aria-hidden
-          className={`absolute left-1/2 -top-[20px] -translate-x-1/2 w-[54px] h-[54px] rounded-full bg-surface-1 border-t transition-colors duration-200 ${
-            isCurrent ? 'border-cyan-glow/50' : 'border-line-subtle'
-          } group-focus-visible:outline group-focus-visible:outline-2 group-focus-visible:outline-cyan-glow`}
-        />
-        <span
-          className="absolute left-1/2 -top-[15px] -translate-x-1/2 transition-transform duration-150 ease-out group-active:scale-[0.92] motion-reduce:transition-none"
-        >
-          {/* Lit while closed; dimmed while the Oracle is open. */}
-          <OracleCoreGlyph size={42} dimmed={current} beacon={showIntro} />
+        {isCurrent && <span aria-hidden className="absolute inset-x-3 top-0 h-[2px] bg-cyan-glow" />}
+        <span className="relative -top-0.5 flex h-5 items-center justify-center transition-transform duration-150 group-active:scale-95 motion-reduce:transition-none">
+          <OracleCoreGlyph size={26} quiet={current} beacon={showIntro} />
         </span>
-        {/* Same icon-height spacer as the other cells, so the labels share a baseline. */}
-        <span aria-hidden className="w-5 h-5 shrink-0" />
         <span
           className={`relative text-2xs font-medium leading-none ${
             isCurrent ? 'text-ink' : 'text-ink-muted'
@@ -123,8 +112,7 @@ export function HUDMobileTabBar({
       className="md:hidden order-last shrink-0 relative z-[99991] flex items-stretch h-[calc(var(--hud-tabbar-height)+env(safe-area-inset-bottom,0px))] bg-surface-1 border-t border-line-subtle pb-[env(safe-area-inset-bottom,0px)] font-sans"
     >
       {showIntro && core && (
-        // Clear the raised socket and point down at the core.
-        <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-[30px]">
+        <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-3">
           <OracleCoreTip placement="above" onOpen={core.onPress} onDismiss={markOracleCoreIntroSeen} />
         </div>
       )}

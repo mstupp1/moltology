@@ -75,8 +75,8 @@ export function computeCoreFraming(
   if (width <= 0 || height <= 0) return { fov: BASE_FOV, offsetY: 0 }
   let target: number
   if (coreSize && coreSize > 0) {
-    // Fixed core size on every surface, capped so it still fits the open area.
-    target = Math.min(coreSize, width * 0.7, focus && focus.height > 0 ? focus.height * 0.92 : height * 0.8)
+    // The chat measures the space left by the controls and the current reply.
+    target = Math.min(coreSize, width * 0.8, focus && focus.height > 0 ? focus.height * 0.92 : height * 0.8)
   } else {
     if (!fitPortrait || width >= height) return { fov: BASE_FOV, offsetY: 0 }
     target = width * 0.6
@@ -336,11 +336,13 @@ export function SynapticEntityCanvas({
       const box = focusRef?.current?.getBoundingClientRect()
       const focus = box ? { top: box.top - rect.top, height: box.height } : null
       const first = width === 0
-      if (width !== w || height !== h || uniforms.uPixelRatio.value !== pixelRatio) {
+      // Scale down the sparks in small slots so they don't obscure the glass.
+      const moteRatio = pixelRatio * THREE.MathUtils.clamp(Math.min(w, h) / 128, 0.4, 1)
+      if (width !== w || height !== h || uniforms.uPixelRatio.value !== moteRatio) {
         width = w
         height = h
         renderer.setDrawingBufferSize(width, height, pixelRatio)
-        uniforms.uPixelRatio.value = pixelRatio
+        uniforms.uPixelRatio.value = moteRatio
       }
       target = computeCoreFraming(width, height, layout.current.fitPortrait, focus, layout.current.coreSize)
       if (first || media.matches) Object.assign(view, target)
@@ -495,7 +497,7 @@ export function SynapticEntityCanvas({
               type="button"
               aria-label="Pulse the Oracle core"
               style={{ width: coreSize, height: coreSize }}
-              className="absolute rounded-full pointer-events-auto touch-none cursor-pointer active:cursor-grabbing focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow"
+              className="absolute min-w-11 min-h-11 rounded-full pointer-events-auto touch-none cursor-pointer active:cursor-grabbing focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow"
               onPointerDown={(event) => {
                 if (!event.isPrimary || event.button !== 0) return
                 const button = event.currentTarget
