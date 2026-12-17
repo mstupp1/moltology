@@ -13,6 +13,7 @@ const v = (x: number, y: number, z: number) => new Vector3(x, y, z)
 
 interface AntennaLayout {
   fitted: boolean
+  behindCrown?: boolean
   parent: string
   /** Where the left antenna leaves the head. */
   base: Vector3
@@ -73,6 +74,8 @@ function collar(rows: [number, number][], size: number, curve: CatmullRomCurve3,
 
 export function addAntennae(rig: Rig, style: AvatarAntennae, a: AntennaLayout): Wearable['antenna'] {
   const path = style === 'whip' ? a.whip : ANTENNA_PATHS[style].map(([out, up]) => v(a.base.x + out * a.reach, a.base.y + up * a.reach, a.base.z + a.sweep * up * a.reach))
+  // Sweep back under the felt cap, leaving the candle stand unobstructed.
+  if (a.behindCrown) for (const p of path) p.z = 0.012 - 0.62 * (p.z - a.base.z)
   const t = a.thick
   const tip = style === 'beacon' ? t * 0.61 : style === 'bolt' ? t * 0.5 : style === 'curl' ? Math.max(a.tip, t * 0.31) : a.tip
   const radiusAt = (u: number) => t + (tip - t) * u * (1.26 - 0.26 * u)

@@ -3,10 +3,9 @@
  * overshoot, breathing, blinking, and springy antennae, tail, claws and hats. Changing the look
  * rebuilds the character; changing the pose only retargets bones.
  */
-import { Box3, Mesh, Quaternion, SkinnedMesh, Vector3, Vector4, type Group, type Material, type Object3D, type WebGLRenderer } from 'three'
+import { Box3, Matrix4, Mesh, Quaternion, SkinnedMesh, Vector3, Vector4, type Group, type Material, type Object3D, type WebGLRenderer } from 'three'
 import type { AvatarPose, AvatarTemperament } from '../avatar/traits'
-import { equipAll } from './equipment'
-import { getEquipmentVisual } from '../avatar/equipment'
+import { equipAll, type MountedGear } from './equipment'
 import { shapeKey, type Avatar3DLook } from './look'
 import { loftDetail } from './loft'
 import { bakeOcclusion, prepareBake, type BakeOptions } from './bake'
@@ -235,13 +234,45 @@ export interface Focus3D {
 const FOCUS: Record<string, { on: string[]; size: number; yaw: number }> = {
   head: { on: ['head', 'face'], size: 0.95, yaw: 0.35 },
   face: { on: ['face', 'head'], size: 0.9, yaw: 0.25 },
-  antennae: { on: ['antennaL', 'antennaR', 'head'], size: 1.05, yaw: -0.3 },
+  antennae: { on: ['antennaL', 'antennaR', 'head'], size: 1.05, yaw: -0.09 },
   carapace: { on: ['chest', 'waist'], size: 1.25, yaw: 0.3 },
   belt: { on: ['waist'], size: 1, yaw: 0.45 },
   legs: { on: ['thighL', 'thighR', 'footL', 'footR'], size: 1.3, yaw: 0.55 },
   // The character's own left claw sits on the viewer's right, so it turns that way to show it.
   'claws-1': { on: ['clawL'], size: 0.85, yaw: -0.6 },
   'claws-2': { on: ['clawR'], size: 0.85, yaw: 0.6 },
+}
+
+/**
+ * Fit the whole worn piece, including a wide brim or the last link of a
+ * feeler. Measure once in head space: a turn or a nod moves the target
+ * without changing the crop. Empty slots keep the anatomical defaults.
+ */
+function gearFrame(rig: Rig, item?: MountedGear) {
+  const anchor = rig.sockets.get('head')?.node
+  if (!item || !anchor || !rig.wear) return null
+  const box = new Box3()
+  const point = new Vector3()
+  const local = anchor.matrixWorld.clone().invert()
+  const matrix = new Matrix4()
+  for (const mesh of item.meshes) {
+    const pos = mesh.geometry.attributes.position
+    matrix.multiplyMatrices(local, mesh.matrixWorld)
+    for (let i = 0; i < pos.count; i++) box.expandByPoint(point.fromBufferAttribute(pos, i).applyMatrix4(matrix))
+  }
+  if (box.isEmpty()) return null
+  const feelers = item.slot === 'antennae'
+  const head = rig.wear.head
+  // Keep the eyes in the picture under a cap, the base of both stalks
+  // beneath the fittings, and some cheek below a pair of glasses.
+  box.expandByPoint(point.set(0, feelers ? -0.12 : head.mouthY - head.top - 0.035, 0))
+  const span = box.getSize(point)
+  const width = Math.max(span.x, span.z)
+  const min = feelers ? 0.75 : 0.83
+  const size = Math.max(min, width * 1.13, span.y * 1.14)
+  const centre = box.getCenter(new Vector3())
+  if (feelers) centre.y -= Math.max(0, size - span.y) * 0.19
+  return { anchor, centre, size }
 }
 
 /** Frame the resting eyes, leaving the same space above the crown with or without gear. */
@@ -377,7 +408,7 @@ export function buildCharacter(look: Avatar3DLook, castIndex = 0): Character3D {
     const span = grip.model.scale.x * Math.max(size.y, Math.hypot(size.x, size.z))
     return [{ ...grip, centre: box.getCenter(new Vector3()), span }]
   })
-  const hat = look.equipment?.head ? getEquipmentVisual(look.equipment.head.visualKey)?.hat : look.accessory
+  const closeUps = new Map<string, ReturnType<typeof gearFrame>>()
   const stature = applyStature(rig, look.heightScale, built.height)
   // The bendy parts are built once the legs have their final length.
   rig.finalizeSkinned(materials)
@@ -1907,6 +1938,14 @@ export function buildCharacter(look: Avatar3DLook, castIndex = 0): Character3D {
           yaw: held.bone === 'clawL' ? 0.32 : -0.32,
         }
       }
+      if (slot === 'head' || slot === 'antennae' || slot === 'face') {
+        if (!closeUps.has(slot)) closeUps.set(slot, gearFrame(rig, gear.find((item) => item.slot === slot)))
+        const frame = closeUps.get(slot)
+        if (frame) {
+          const at = rig.root.worldToLocal(frame.anchor.localToWorld(frame.centre.clone()))
+          return { at: at.multiplyScalar(stature.scale), size: frame.size * stature.scale, yaw: spec.yaw }
+        }
+      }
       const sum = new Vector3()
       const p = new Vector3()
       let n = 0
@@ -1926,16 +1965,6 @@ export function buildCharacter(look: Avatar3DLook, castIndex = 0): Character3D {
       }
       if (!n) return null
       sum.divideScalar(n)
-      if (slot === 'head' && hat === 'halo') sum.y += 0.14 * stature.scale
-      // The sun hat extends past the normal head crop. Centre the turn on
-      // the crown so the near edge of the brim stays inside the shop tile.
-      if (slot === 'head' && hat === 'sun_hat') {
-        const seat = rig.sockets.get('head')!
-        seat.node.getWorldPosition(p)
-        rig.root.worldToLocal(p).multiplyScalar(stature.scale)
-        sum.z = p.z
-        return { at: sum, size: seat.radius * 6 * stature.scale, yaw: spec.yaw }
-      }
       return { at: sum, size: spec.size * stature.scale, yaw: spec.yaw }
     },
     setPose(next, immediate = false) {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { AVATAR_ACCESSORIES, AVATAR_ANTENNAE, AVATAR_BUILDS, AVATAR_CLAWS, AVATAR_HEAD_SHAPES, AVATAR_MOUTHS, AVATAR_POSES, AVATAR_RACES, AVATAR_TEMPERAMENTS, SHELL_MARKINGS, SHELL_PALETTES } from '../avatar/traits'
 import { Box3, PerspectiveCamera, Quaternion, Vector3, type Mesh, type Object3D } from 'three'
-import { EQUIPMENT_VISUALS } from '../avatar/equipment'
+import { EQUIPMENT_VISUALS, getEquipmentVisual } from '../avatar/equipment'
 import { STARTER_CHARACTER_EQUIPMENT } from '../avatar/starter-equipment'
 import type { EquippedAppearance } from '../character-appearance'
 import { ALL_EQUIPMENT_CATALOG } from '../equipment-seed-data'
@@ -173,7 +173,7 @@ describe('avatar3d', () => {
   })
 
   it.each(AVATAR_RACES)('plants %s shoes at the bare foot height and restores covered feet on removal', (race) => {
-    for (const visualKey of ['soft-sole-clogs', 'street-hi-tops', 'lead-sole-boots', 'rope-sandals']) {
+    for (const { key: visualKey } of Object.values(EQUIPMENT_VISUALS).filter(v => v.shape === 'shoes')) {
       const equipment: EquippedAppearance = { legs: { visualKey, rarity: 'common' } }
       const character = withLoftDetail(0.7, () => buildCharacter({ ...baselineLook(race), equipment }))
       const { rig } = character
@@ -195,6 +195,31 @@ describe('avatar3d', () => {
     }
   })
 
+  it.each(AVATAR_RACES)('keeps tools upright and off the floor in either %s claw', (race) => {
+    const tools = Object.values(EQUIPMENT_VISUALS).filter(v => v.shape === 'held-prop' || v.shape === 'hammer')
+    const box = new Box3()
+    const orientation = new Quaternion()
+    const up = new Vector3()
+    for (const tool of tools) {
+      const piece = { visualKey: tool.key, rarity: 'common' as const }
+      const equipment = { 'claws-1': piece, 'claws-2': piece }
+      const c = withLoftDetail(0.7, () => buildCharacter({ ...baselineLook(race), equipment }))
+      for (const pose of AVATAR_POSES) {
+        c.setPose(pose, true)
+        c.update(0, 0, false)
+        c.root.updateMatrixWorld(true)
+        for (const tag of ['L', 'R']) {
+          const model = c.rig.sockets.get('claw' + tag)!.node.children[0]
+          const label = [tool.key, pose, tag].join(' ')
+          up.set(0, 1, 0).applyQuaternion(model.getWorldQuaternion(orientation))
+          expect(up.y, label).toBeGreaterThan(0.85)
+          expect(box.setFromObject(model, true).min.y, label).toBeGreaterThanOrEqual(0)
+        }
+      }
+      c.dispose()
+    }
+  }, 30_000)
+
   it.each(AVATAR_RACES)('keeps a %s badge in front of the hoodie in every pose', (race) => {
     const equipment: EquippedAppearance = {
       carapace: { visualKey: 'zip-hoodie', rarity: 'common' },
@@ -204,21 +229,28 @@ describe('avatar3d', () => {
       const c = buildCharacter({ ...baselineLook(race), build, equipment })
       const gear = gearMeshes(c.root)
       const badge = gear.find((m) => m.name.startsWith('gear:badge-lanyard:') && m.name.endsWith(':soft'))!
-      const pelvis = c.rig.bone('pelvis')
-      const hoodie = gear.filter((m) => m.parent === pelvis && m.name.startsWith('gear:zip-hoodie:'))
-      const front = Math.max(...hoodie.map((m) => {
-        m.geometry.computeBoundingBox()
-        return m.geometry.boundingBox!.max.z
-      }))
+      const hoodie = gear.filter((m) => m.name.startsWith('gear:zip-hoodie:bend:'))
+      expect(hoodie.length).toBeGreaterThan(0)
+      badge.geometry.computeBoundingBox()
+      const card = badge.geometry.boundingBox!
+      const point = new Vector3()
       for (const pose of AVATAR_POSES) {
         c.setPose(pose, true)
         c.update(0, 0, false)
         c.root.updateMatrixWorld(true)
-        const toPelvis = pelvis.matrixWorld.clone().invert().multiply(badge.matrixWorld)
-        const card = badge.geometry.getAttribute('position')
-        let back = Infinity
-        for (let i = 0; i < card.count; i++) back = Math.min(back, new Vector3().fromBufferAttribute(card, i).applyMatrix4(toPelvis).z)
-        expect(back, build + ' ' + pose).toBeGreaterThan(front)
+        // Compare the posed fabric directly behind the card in the card's
+        // frame. The hoodie flexes between two bones as the wearer turns.
+        let front = -Infinity
+        for (const m of hoodie) {
+          const toCard = badge.matrixWorld.clone().invert().multiply(m.matrixWorld)
+          for (let i = 0; i < m.geometry.attributes.position.count; i++) {
+            m.getVertexPosition(i, point).applyMatrix4(toCard)
+            if (point.x < card.min.x || point.x > card.max.x || point.y < card.min.y || point.y > card.max.y) continue
+            front = Math.max(front, point.z)
+          }
+        }
+        expect(Number.isFinite(front), build + ' ' + pose).toBe(true)
+        expect(card.min.z, build + ' ' + pose).toBeGreaterThan(front)
       }
       c.dispose()
     }
@@ -231,13 +263,21 @@ describe('avatar3d', () => {
     }
     const c = buildCharacter({ ...baselineLook(race), equipment })
     const gear = gearMeshes(c.root)
-    const fur = gear.find((m) => m.name === 'gear:santa-suit:pelvis:soft')!
+    const fur = gear.filter((m) => m.name === 'gear:santa-suit:bend:soft')
     const frame = gear.find((m) => m.name === 'gear:santa-belt:pelvis:trim')!
     const waist = c.rig.wear!.torso.belt - c.rig.restWorldOf('pelvis').position.y
-    const pos = fur.geometry.getAttribute('position')
+    // Skinned geometry is authored in character space. The rigid buckle
+    // is in pelvis space, so bring the bind-pose waist into that frame.
+    const pelvis = c.rig.restWorldOf('pelvis')
+    const inverse = pelvis.quaternion.clone().invert()
+    const point = new Vector3()
     let front = -Infinity
-    for (let i = 0; i < pos.count; i++) {
-      if (Math.abs(pos.getY(i) - waist) < 0.045) front = Math.max(front, pos.getZ(i))
+    for (const mesh of fur) {
+      const pos = mesh.geometry.getAttribute('position')
+      for (let i = 0; i < pos.count; i++) {
+        point.fromBufferAttribute(pos, i).sub(pelvis.position).applyQuaternion(inverse)
+        if (Math.abs(point.y - waist) < 0.045) front = Math.max(front, point.z)
+      }
     }
     expect(front).toBeGreaterThan(0)
     frame.geometry.computeBoundingBox()
@@ -327,17 +367,20 @@ describe('avatar3d', () => {
     const frame = bare.portrait
     bare.dispose()
     const slotsFor = { carapace: ['carapace'], belt: ['belt'], legs: ['legs'], antennae: ['antennae'], head: ['head'], face: ['face'], claws: ['claws-1', 'claws-2'] } as const
-    for (const visual of Object.values(EQUIPMENT_VISUALS)) {
+    for (const item of ALL_EQUIPMENT_CATALOG) {
+      const visual = getEquipmentVisual(item.appearanceKey ?? item.slug)!
       for (const slot of slotsFor[visual.category]) {
-        const equipment: EquippedAppearance = { [slot]: { visualKey: visual.key, rarity: 'common' } }
+        const equipment: EquippedAppearance = { [slot]: { visualKey: visual.key, rarity: item.rarity } }
         const character = buildCharacter({ ...baselineLook(race), equipment })
         expect(character.portrait, `${visual.key} on ${slot}`).toEqual(frame)
         const gear = gearMeshes(character.root)
         expect(gear.length, `${visual.key} on ${slot}`).toBeGreaterThan(0)
         for (const mesh of gear) {
-          const array = mesh.geometry.getAttribute('position').array
-          expect(array.length).toBeGreaterThan(0)
-          for (let i = 0; i < array.length; i++) if (!Number.isFinite(array[i])) throw new Error(`${visual.key}: bad vertex`)
+          for (const attribute of ['position', 'normal']) {
+            const array = mesh.geometry.getAttribute(attribute).array
+            expect(array.length).toBeGreaterThan(0)
+            for (let i = 0; i < array.length; i++) if (!Number.isFinite(array[i])) throw new Error(`${visual.key}: bad ${attribute}`)
+          }
         }
         character.dispose()
         expect(gearMeshes(character.root)).toHaveLength(0)

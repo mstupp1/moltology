@@ -51,11 +51,17 @@ export function MarketPieceCard({
   onSelect: () => void
 }) {
   const style = RARITY_FRAME[shown.rarity]
+  const statsId = React.useId()
+  const bonuses = [
+    primaryStatLine({ category: piece.category, primaryStat: shown.primaryStat }),
+    ...shown.affixes.map(formatAffixLine),
+  ]
   return (
     <button
       type="button"
       onClick={onSelect}
       aria-pressed={selected}
+      aria-describedby={bonuses.map((_, i) => `${statsId}-${i}`).join(' ')}
       aria-label={`${piece.name}, ${RARITY_LABELS[shown.rarity]} ${CATEGORY_LABELS[piece.category]}`}
       className={cn(
         'group relative flex flex-col gap-2 rounded-card border-2 bg-surface-1 p-2 text-left transition-[background-color,transform] duration-150 active:scale-[0.98] motion-reduce:transition-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow',
@@ -77,10 +83,12 @@ export function MarketPieceCard({
         ) : null}
       </span>
       <span className="text-xs sm:text-ui leading-tight text-ink font-semibold line-clamp-2 min-h-[2lh]">{piece.name}</span>
-      <span className="text-2xs font-semibold text-cyan-glow tabular-nums">
-        {primaryStatLine({ category: piece.category, primaryStat: shown.primaryStat })}
+      <span className="flex flex-wrap gap-x-2 text-2xs font-semibold tabular-nums">
+        {bonuses.map((bonus, i) => (
+          <span key={bonus} id={`${statsId}-${i}`} className={i === 0 ? 'text-cyan-glow' : 'text-ink-body'}>{bonus}</span>
+        ))}
       </span>
-      <span className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
+      <span className="mt-auto flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
         <span className={cn('text-2xs font-semibold', style.text)}>{RARITY_LABELS[shown.rarity]}</span>
         {shown.owned ? null : <GemAmount value={shown.price} size="sm" />}
       </span>

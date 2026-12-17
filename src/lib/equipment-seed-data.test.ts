@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   ALL_EQUIPMENT_CATALOG,
+  BASE_EQUIPMENT_CATALOG,
   INITIAL_EQUIPMENT_CATALOG,
   CREATOR_EQUIPMENT_CATALOG, LATER_EQUIPMENT_CATALOG,
   STARTER_EQUIPMENT_CATALOG_IDS,
@@ -9,16 +10,20 @@ import {
 import {
   CHASSIS_VISUAL_TYPES,
   EQUIPMENT_CATEGORIES,
-  VISUAL_TYPE_SLOT,
+  SLOT_DEFAULT_VISUAL,
   chassisTypeImageUrl,
 } from './chassis-loadout'
 
 describe('equipment catalog seed', () => {
-  it('keeps a small original stash with at least two pieces per hardpoint', () => {
-    expect(INITIAL_EQUIPMENT_CATALOG.length).toBeGreaterThanOrEqual(12)
-    expect(INITIAL_EQUIPMENT_CATALOG.length).toBeLessThanOrEqual(30)
+  it('keeps the original stash intact and offers multiple base pieces for each slot', () => {
+    expect(INITIAL_EQUIPMENT_CATALOG).toHaveLength(24)
+    // The original visor became the first face item when the head and
+    // face slots split. The creator and collections supply the others.
+    expect(INITIAL_EQUIPMENT_CATALOG.filter(item => item.category === 'face').map(item => item.slug)).toEqual(['soft-shell-visor'])
     for (const slot of EQUIPMENT_CATEGORIES) {
-      const count = INITIAL_EQUIPMENT_CATALOG.filter((item) => item.category === slot).length
+      const originals = INITIAL_EQUIPMENT_CATALOG.filter(item => item.category === slot)
+      if (slot !== 'face') expect(originals.length, slot).toBeGreaterThanOrEqual(2)
+      const count = BASE_EQUIPMENT_CATALOG.filter(item => item.category === slot && !item.retired).length
       expect(count, `${slot} count`).toBeGreaterThanOrEqual(2)
     }
   })
@@ -42,7 +47,9 @@ describe('equipment catalog seed', () => {
     for (const item of INITIAL_EQUIPMENT_CATALOG) {
       expect(item.imageUrl).toBe(chassisTypeImageUrl(item.visualType))
       expect(item.imageUrl).toMatch(/^\/images\/chassis\/[a-z]+\.webp$/)
-      expect(VISUAL_TYPE_SLOT[item.visualType]).toBe(item.category)
+      // The legacy art maps both head and face to helm.
+      if (item.visualType === 'hammer') expect(item.category).toBe('claws')
+      else expect(item.visualType).toBe(SLOT_DEFAULT_VISUAL[item.category])
     }
   })
 

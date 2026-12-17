@@ -114,7 +114,7 @@ rules:
   - id: progression.vector-stats
     title: Five vector stats
     kind: invariant
-    statement: Members have one stat set, the five Moltmax vectors. The base is the member's audit scores (0 to 100); before the audit it is a provisional roll from the member id, 35 to 65 each. Equipped gear adds its primary bonus to its slot's vector plus any secondary bonuses, and totals may pass 100. The Moltmax rating weighs the vectors with the audit index weights.
+    statement: The five Moltmax vectors start at audit scores (0 to 100) or provisional scores from the member id (35 to 65). Gear adds 2, 6, 9, 14 or 19 points from common to legendary. The slot vector gets the primary bonus and any matching secondary bonus. Totals can exceed 100. The rating uses the audit index weights.
     anchors:
       - file: src/lib/vectors.ts
         symbol: resolveVectorBase
@@ -122,7 +122,15 @@ rules:
         symbol: buildVectorSheet
       - file: src/lib/vectors.ts
         symbol: SLOT_VECTOR
-    tests: [src/lib/vectors.test.ts]
+      - file: src/lib/gear/stats.ts
+        symbol: PRIMARY
+      - file: src/lib/gear/stats.ts
+        symbol: LEAN
+      - file: src/lib/gear/stats.ts
+        symbol: tierStats
+      - file: src/lib/gear-variants.ts
+        symbol: variantStats
+    tests: [src/lib/vectors.test.ts, src/lib/gear-variants.test.ts]
   - id: progression.referral-rewards
     title: Qualified referral XP
     kind: threshold

@@ -115,16 +115,28 @@ export function renderStill(look: Avatar3DLook, px: number, shot: StillShot = 'p
   const slot = shot.startsWith('gear:') ? shot.slice(5) : null
   // Handheld props use their own bounds. Turn gauntlets to show the decorated face.
   let view = slot ? ICON_VIEW[slot] : undefined
+  if (slot === 'legs' && look.equipment?.legs) {
+    const shoes = getEquipmentVisual(look.equipment.legs.visualKey)?.shape === 'shoes'
+    view = { yaw: shoes ? 0.67 : 0.41, zoom: shoes ? 0.848 : 0.91 }
+  }
+  if (slot === 'face' && look.equipment?.face) {
+    const type = getEquipmentVisual(look.equipment.face.visualKey)?.faceGear
+    if (type === 'headset' || type === 'headset_mic') view = { yaw: -0.45, zoom: 1 }
+  }
   if (slot === 'claws-1' || slot === 'claws-2') {
     const piece = getEquipmentVisual(look.equipment?.[slot]?.visualKey ?? '')
-    if (piece?.shape === 'held-prop') view = undefined
+    if (piece?.shape === 'held-prop' || piece?.shape === 'hammer') view = undefined
     if (piece?.shape === 'gauntlet') view = { yaw: slot === 'claws-1' ? 0.22 : -0.22, zoom: 1.02 }
   }
   // Neckwear shares the belt slot, but the waist crop cuts off the collar
   // and the ends of a scarf. Centre the whole drape on the torso.
   const motif = slot === 'belt' && look.equipment?.belt ? getEquipmentVisual(look.equipment.belt.visualKey)?.motif : undefined
   const neckwear = motif === 'scarf' || motif === 'stole' || motif === 'lanyard'
-  const focus = neckwear ? 'carapace' : slot
+  const cut = slot === 'carapace' && look.equipment?.carapace ? getEquipmentVisual(look.equipment.carapace.visualKey)?.motif : undefined
+  const long = cut === 'robe' || cut === 'coat' || motif === 'cape'
+  const focus = long ? 'belt' : neckwear ? 'carapace' : slot
+  if (long) view = { yaw: motif === 'cape' ? 2.81 : 0.28, zoom: 1.56 }
+  if (cut === 'turkey') view = { yaw: 0.34, zoom: 1.38 }
   if (neckwear) view = { yaw: 0.15, zoom: 0.84 }
   stage.focus(focus, view?.zoom)
   const close = focus ? stage.character()?.focusOf(focus) : null

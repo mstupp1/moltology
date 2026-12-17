@@ -39,7 +39,7 @@ function payload(balance: number, owned = false): MarketPayload {
     pieces: [
       {
         baseKey: 'tide-braced-carapace',
-        name: 'Tide-Braced Carapace',
+        name: 'Tide-braced carapace',
         flavorText: 'Ribbed against surface weather.',
         category: 'carapace',
         variants: [
@@ -48,8 +48,8 @@ function payload(balance: number, owned = false): MarketPayload {
             rarity: 'uncommon',
             appearanceKey: 'tide-braced-carapace',
             price: 150,
-            primaryStat: 28,
-            affixes: [],
+            primaryStat: 4,
+            affixes: [{ stat: 'depthTolerance', value: 2 }],
             uniquePower: null,
             owned,
           },
@@ -58,8 +58,8 @@ function payload(balance: number, owned = false): MarketPayload {
             rarity: 'legendary',
             appearanceKey: 'tide-braced-carapace--legendary',
             price: 2000,
-            primaryStat: 19,
-            affixes: [{ stat: 'neuralLatency', value: 3 }],
+            primaryStat: 15,
+            affixes: [{ stat: 'depthTolerance', value: 4 }],
             uniquePower: { name: 'Abyssal Bulwark', description: 'Criticism arrives pre-sorted.' },
             owned: false,
           },
@@ -116,9 +116,12 @@ describe('MarketShopPage', () => {
   it('filters to a rarity and shows that version of each piece', async () => {
     getMarketFn.mockResolvedValue(payload(320))
     renderMarket()
-    await screen.findByText('Tide-Braced Carapace')
+    await screen.findByText('Tide-braced carapace')
     fireEvent.change(screen.getByRole('combobox', { name: 'Rarity' }), { target: { value: 'legendary' } })
-    expect(screen.getByRole('button', { name: /Tide-Braced Carapace, Legendary/ })).toBeInTheDocument()
+    const card = screen.getByRole('button', { name: /Tide-braced carapace, Legendary/ })
+    expect(within(card).getByText('+15 Shell')).toBeInTheDocument()
+    expect(within(card).getByText('+4 Depth')).toBeInTheDocument()
+    expect(card).toHaveAccessibleDescription('+15 Shell +4 Depth')
   })
 
   it('pages through a long list and hides owned pieces', async () => {
@@ -216,7 +219,7 @@ describe('MarketShopPage', () => {
     getMarketFn.mockResolvedValueOnce(payload(320)).mockResolvedValue(payload(170, true))
     buyGearFn.mockResolvedValue({ ok: true, balance: 170 })
     renderMarket()
-    fireEvent.click(await screen.findByRole('button', { name: /Tide-Braced Carapace, Uncommon/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /Tide-braced carapace, Uncommon/ }))
     const detail = await screen.findByTestId('market-detail')
     fireEvent.click(within(detail).getByRole('button', { name: 'Buy for 150 gems' }))
     await waitFor(() =>
@@ -231,7 +234,7 @@ describe('MarketShopPage', () => {
     session = { userId: null, isPending: false }
     getMarketFn.mockResolvedValue({ ...payload(0), guest: true })
     renderMarket()
-    fireEvent.click(await screen.findByRole('button', { name: /Tide-Braced Carapace, Uncommon/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /Tide-braced carapace, Uncommon/ }))
     const detail = await screen.findByTestId('market-detail')
     expect(screen.queryByTestId('gem-balance')).not.toBeInTheDocument()
     fireEvent.click(within(detail).getByRole('button', { name: 'Sign up to buy' }))
@@ -250,7 +253,7 @@ describe('MarketShopPage', () => {
   it("won't let a member buy what they can't afford", async () => {
     getMarketFn.mockResolvedValue(payload(320))
     renderMarket()
-    fireEvent.click(await screen.findByRole('button', { name: /Tide-Braced Carapace, Uncommon/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /Tide-braced carapace, Uncommon/ }))
     const detail = await screen.findByTestId('market-detail')
     fireEvent.click(within(detail).getByRole('radio', { name: /Legendary/ }))
     expect(within(detail).getByRole('button', { name: 'Buy for 2,000 gems' })).toBeDisabled()
@@ -260,7 +263,7 @@ describe('MarketShopPage', () => {
   it('lets admins add a piece for free instead of buying it', async () => {
     getMarketFn.mockResolvedValue({ ...payload(0), addFree: true })
     renderMarket()
-    fireEvent.click(await screen.findByRole('button', { name: /Tide-Braced Carapace, Uncommon/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /Tide-braced carapace, Uncommon/ }))
     const detail = await screen.findByTestId('market-detail')
     fireEvent.click(within(detail).getByRole('radio', { name: /Legendary/ }))
     expect(within(detail).getByRole('button', { name: 'Add to collection' })).toBeEnabled()
@@ -270,7 +273,7 @@ describe('MarketShopPage', () => {
   it('lists ways to earn and recent gems', async () => {
     getMarketFn.mockResolvedValue(payload(320))
     renderMarket()
-    await screen.findByText('Tide-Braced Carapace')
+    await screen.findByText('Tide-braced carapace')
     fireEvent.click(screen.getByRole('tab', { name: 'Earn gems' }))
     expect(screen.getByText('Finish every daily liturgy')).toBeInTheDocument()
     expect(screen.getByText('Welcome to the market')).toBeInTheDocument()

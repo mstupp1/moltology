@@ -4,30 +4,59 @@
  */
 import {
   BufferGeometry, ConeGeometry, CylinderGeometry, Euler, ExtrudeGeometry, Group,
-  LatheGeometry, OctahedronGeometry, Quaternion, Shape, SphereGeometry, TorusGeometry, Vector2,
+  OctahedronGeometry, Quaternion, Shape, SphereGeometry, TorusGeometry, type Object3D, type Vector3,
 } from 'three'
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
+import { panel, roundedFrame, turned as lathe } from './gear-detail'
 import type { Prop } from '../gear/types'
 import { Kit, tube, v, type Tone, type Fixed } from './gear-kit'
-import { loft, uprightFrame } from './loft'
+import { loft, loftDetail, uprightFrame } from './loft'
 import { taperedTube } from './parts'
 import type { Wearable } from './rig'
 
 /** Dimensions are fractions of a claw, so its grip and all details scale together. */
 type Add = (tone: Tone | Fixed, geo: BufferGeometry, x?: number, y?: number, z?: number) => void
 
-/** A rounded panel with independent corner radius and depth. */
-function panel(w: number, h: number, d: number, r: number, segments = 2) {
-  const thick = Math.max(2 * r, d)
-  return new RoundedBoxGeometry(w, h, thick, segments, r).scale(1, 1, d / thick)
-}
-
-const lathe = (profile: [number, number][], segments = 32) =>
-  new LatheGeometry(profile.map(([r, y]) => new Vector2(r, y)), segments)
-const band = (r: number, thickness: number) => new TorusGeometry(r, thickness, 8, 32).rotateX(Math.PI / 2)
+const band = (r: number, thickness: number) => new TorusGeometry(r, thickness, 6, Math.max(12, Math.ceil((r < 0.062 ? 18 : 32) * loftDetail()))).rotateX(Math.PI / 2)
 const disc = (r: number, d: number) => new CylinderGeometry(r, r, d, 20).rotateX(Math.PI / 2)
 
-const BUILDS: Record<Prop, (add: Add, kit: Kit) => void> = {
+// The two hammers have their own catalog shape but share the same articulated
+// grip and thumbnail bounds as the other tools.
+type Tool = Prop | 'hammer'
+
+const BUILDS: Record<Tool, (add: Add, kit: Kit) => void> = {
+  hammer: (add, kit) => {
+    const { surface, construction: n } = kit.visual
+    const maul = surface === 'bone'
+    const y = 0.63
+    const half = 0.185 + 0.012 * n
+    const r = (maul ? 0.107 : 0.091) + 0.005 * n
+    // A turned pommel, wrapped handle and tapered neck seated in the eye.
+    add('dark', lathe([[0, -0.169], [0.034, -0.16], [0.03, 0.1], [0.023, 0.32], [0.039, y], [0, y]], 14))
+    add('trim', lathe([[0, -0.185], [0.037, -0.178], [0.043, -0.153], [0.034, -0.14],
+      [0.034, 0.091], [0.04, 0.101], [0.04, 0.121], [0.026, 0.131]], 16))
+    for (let i = 0; i < 6; i++) add('dark', band(0.032, 0.009).rotateZ(0.22), 0, i * 0.037 - 0.116)
+    add('trim', lathe([[0.028, -0.176], [0.048, -0.168], [0.045, -0.143], [0.07, -0.089], [0.06, 0]], 16), 0, y)
+    // The maul has a barrel head and round striking faces. The forge hammer
+    // is an octagonal billet with broader bevels and an inset on each cheek.
+    const sides = maul ? 24 : 8
+    const head = (tone: Tone, profile: [number, number][]) =>
+      add(tone, lathe(profile, sides).rotateY(Math.PI / sides).rotateZ(-Math.PI / 2), 0, y)
+    head('plate', [[0, -half], [r * 0.88, -half], [r, -half * 0.68], [r * (maul ? 1.11 : 1), 0],
+      [r, half * 0.68], [r * 0.88, half], [0, half]])
+    for (const side of [-1, 1]) {
+      const end: [number, number][] = [[0.84 * r, half - 0.058], [1.04 * r, half - 0.046],
+        [1.08 * r, half - 0.03], [1.08 * r, half], [0.95 * r, half + 0.014], [0, half + 0.014]]
+      head('trim', side > 0 ? end : end.reverse().map(([radius, x]) => [radius, -x]))
+      add('accent', band(r * 0.994, 0.007).rotateZ(Math.PI / 2), side * (half - 0.064), y)
+    }
+    add('trim', panel(0.119, r * 2.4, r * 2.36, 0.024, 1), 0, y)
+    for (const side of [-1, 1]) {
+      add('plate', disc(0.045, 0.016), 0, y, side * r * 1.18)
+      add('accent', new OctahedronGeometry(0.037).scale(1, 1.35, 0.46), 0, y, side * (r * 1.18 + 0.008))
+    }
+    if (!maul) add('trim', lathe([[0.038, r], [0.04, r + 0.03], [0, r + 0.087]], 8), 0, y)
+    if (n >= 3) for (const side of [-1, 1]) add('accent', band(0.033, 0.006), 0, y - 0.188 + side * 0.012)
+  },
   dreidel: (add) => {
     // A square top with bevelled silver shoulders, a raised border on
     // each face, a turned stem and a small metal point.
@@ -37,14 +66,22 @@ const BUILDS: Record<Prop, (add: Add, kit: Kit) => void> = {
     add('trim', panel(0.202, 0.017, 0.202, 0.008), 0, 0.011)
     add('trim', lathe([[0.051, 0.195], [0.045, 0.207], [0.021, 0.214], [0.02, 0.285], [0.015, 0.29], [0, 0.29]], 20))
     add('trim', new SphereGeometry(0.015, 12, 8), 0, -0.095)
-    for (let i = 0; i < 4; i++) {
+    // Raised shin, nun, gimel and he on the four faces. Model the strokes
+    // so a spinning top needs neither a font nor four textures.
+    const letters = [
+      [[[-4, 4], [-3, -3], [-1, -4], [3, -3], [4, 4]], [[0, 4], [-1, -2]]],
+      [[[-1, 4], [2, 4], [2, -4], [-3, -4]]],
+      [[[-1, 4], [1, 4], [2, -2], [3, -4]], [[2, -1], [-3, -4]]],
+      [[[-4, 4], [3, 4], [3, -4]], [[-3, 1], [-3, -4]]],
+    ]
+    letters.forEach((letter, i) => {
       const a = i * Math.PI / 2
-      const face = (tone: Tone, w: number, r: number, turn = 0) =>
-        add(tone, panel(w, w, 0.005, 0.009, 1).rotateZ(turn).translate(0, 0, r).rotateY(a), 0, 0.1)
-      face('trim', 0.128, 0.107)
-      face('paint', 0.111, 0.11)
-      face('paper', 0.06, 0.114, Math.PI / 4)
-    }
+      add('trim', roundedFrame(0.138, 0.138, 0.02, 0.005).translate(0, 0, 0.107).rotateY(a), 0, 0.1)
+      for (const stroke of letter) {
+        const path = stroke.map(([x, y]) => v(x * 0.011, y * 0.011, 0.108))
+        add('paper', tube(path, 0.009, 4 * path.length).rotateY(a), 0, 0.1)
+      }
+    })
   },
   kinara: (add) => {
     const w = 0.7
@@ -59,10 +96,12 @@ const BUILDS: Record<Prop, (add: Add, kit: Kit) => void> = {
     colours.forEach((colour, i) => {
       const x = (i - 3) * (w / 7.4)
       const lift = (3 - Math.abs(i - 3)) * w * 0.035
-      add('paint', new CylinderGeometry(w * 0.03, w * 0.035, lift + w * 0.04, 10), x, w * 0.16 + (lift + w * 0.04) / 2, 0)
       const cupY = w * 0.2 + lift
-      add('trim', new CylinderGeometry(w * 0.035, w * 0.028, w * 0.035, 12), x, cupY, 0)
-      add(colour, new CylinderGeometry(w * 0.02, w * 0.02, w * 0.2, 10), x, cupY + w * 0.115, 0)
+      // Turn each support down to the shared plinth, including the raised centre.
+      add('paint', lathe([[0.033, 0.087], [0.033, 0.099], [0.016, 0.108],
+        [0.015, cupY - 0.018], [0.028, cupY - 0.01]], 12), x)
+      add('trim', lathe([[0.017, -0.014], [0.031, 0], [0.033, 0.012], [0, 0.012]], 14), x, cupY)
+      add(colour, new CylinderGeometry(w * 0.026, w * 0.026, w * 0.2, 12), x, cupY + w * 0.115, 0)
       add(colour, new CylinderGeometry(0.002, 0.002, 0.012, 6), x, cupY + 0.156)
       const flame = lathe([[0, 0], [0.01, 0.006], [0.012, 0.016], [0.009, 0.029], [0, 0.045]], 10)
       add('accent', flame.rotateZ(0.08 * Math.cos(i)), x, cupY + 0.16)
@@ -81,6 +120,10 @@ const BUILDS: Record<Prop, (add: Add, kit: Kit) => void> = {
       add(ink, panel(0.164 - i * 0.009, 0.01, 0.003, 0.004, 1), 0.032 - i * 0.0045, y + 0.009, 0.022)
       add('seam', panel(0.102 + i * 0.012, 0.007, 0.003, 0.003, 1), 0.001 + i * 0.006, y - 0.01, 0.022)
     }
+    // A pen retained by its clip along the outside edge.
+    add(ink, lathe([[0, -0.146], [0.011, -0.12], [0.011, 0.103], [0.013, 0.12], [0, 0.122]], 12), 0.156, 0.091, 0.021)
+    add('trim', panel(0.033, 0.021, 0.021, 0.004, 1), 0.151, 0.154, 0.014)
+    add('trim', panel(0.009, 0.058, 0.007, 0.003, 1), 0.156, 0.178, 0.033)
     // Rolled hinge, spring clip and the hanging eye on top.
     add('trim', panel(0.148, 0.058, 0.026, 0.011), 0, 0.303, 0.02)
     add('trim', new TorusGeometry(0.025, 0.009, 8, 22), 0, 0.332, 0.017)
@@ -106,6 +149,11 @@ const BUILDS: Record<Prop, (add: Add, kit: Kit) => void> = {
       const p = geo.getAttribute('position')
       for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + 0.28 * p.getX(i))
       add(tone, geo, 0, y)
+    }
+    // Two little banks of condensation beads follow the can, away from the label.
+    for (const [angle, h, r] of [[0.74, 0.18, 0.009], [0.87, 0.159, 0.005], [0.63, 0.203, 0.004],
+      [-0.87, 0.02, 0.008], [-1, 0.038, 0.005], [-0.55, -0.052, 0.006], [0.23, 0.217, 0.006]]) {
+      add('glass', new SphereGeometry(r, 10, 6).scale(1, 1.3, 0.7).translate(0, 0, 0.134).rotateY(angle), 0, h)
     }
     stripe(0.1, 0.089, 'paper')
     stripe(0.039, 0.008, 'seam')
@@ -140,6 +188,11 @@ const BUILDS: Record<Prop, (add: Add, kit: Kit) => void> = {
       add(rubber, disc(0.032, 0.016), x, 0.063, 0.071)
       add('paint', new TorusGeometry(0.026, 0.005, 6, 18), x, 0.063, 0.078)
     }
+    // Grip inserts continue onto the back so it reads from behind.
+    for (const side of [-1, 1]) {
+      add(rubber, new SphereGeometry(1, 14, 10).scale(0.041, 0.094, 0.023)
+        .rotateZ(0.28 * side), 0.172 * side, 0.011, -0.033)
+    }
     add(rubber, panel(0.157, 0.061, 0.016, 0.015), 0, 0.147, 0.046)
     add('accent', panel(0.12, 0.011, 0.005, 0.005), 0, 0.165, 0.055)
     add(rubber, disc(0.05, 0.022), -0.144, 0.123, 0.04)
@@ -149,6 +202,7 @@ const BUILDS: Record<Prop, (add: Add, kit: Kit) => void> = {
       const y = 0.123 + 0.034 * dy
       add(rubber, disc(0.021, 0.021), x, y, 0.043)
       add('seam', disc(0.015, 0.014), x, y, 0.055)
+      add(rubber, disc(0.006, 0.003), x + dx * 0.003, y + dy * 0.003, 0.062)
     }
   },
   tea_cup: (add) => {
@@ -167,6 +221,10 @@ const BUILDS: Record<Prop, (add: Add, kit: Kit) => void> = {
     add('seam', band(0.127, 0.003), 0, 0.111)
     add('paint', tube([v(0.119, 0.108, 0), v(0.173, 0.11, 0), v(0.188, 0.08, 0), v(0.155, 0.037, 0), v(0.106, 0.025, 0)], 0.012, 36))
     add('paper', lathe([[0.118, 0.101], [0.109, 0.098], [0, 0.098]]))
+    // Tie the loop into the glaze and pick out the foot on the saucer.
+    add('seam', band(0.077, 0.004), 0, -0.018)
+    add('seam', band(0.165, 0.003), 0, -0.021)
+    add('paint', new SphereGeometry(0.018, 12, 8), 0.127, 0.109, 0)
     // A single leaf painted on the front of the cup.
     for (const side of [-1, 1]) {
       add('seam', new SphereGeometry(1, 12, 8).scale(0.01, 0.027, 0.003).rotateZ(-side * 0.65)
@@ -194,6 +252,10 @@ const BUILDS: Record<Prop, (add: Add, kit: Kit) => void> = {
       const a = i * Math.PI / 4
       rose('paint', new CylinderGeometry(0.005, 0.005, 0.004, 8), 0.031 * Math.cos(a), 0.34, 0.031 * Math.sin(a))
     }
+    // Return handle on the heel, with a rolled lip on the spray rose.
+    add('paint', tube([v(-0.13, 0.16, 0), v(-0.21, 0.16, 0), v(-0.233, 0.094, 0),
+      v(-0.206, 0.038, 0), v(-0.139, 0.015, 0)], 0.014, 22))
+    rose('trim', band(0.052, 0.004), 0, 0.34)
     add('trim', disc(0.052, 0.018), 0, 0.053, 0.144)
     add('seam', disc(0.041, 0.003), 0, 0.053, 0.153)
     for (const side of [-1, 1]) {
@@ -222,10 +284,11 @@ const BUILDS: Record<Prop, (add: Add, kit: Kit) => void> = {
     add('seam', panel(0.035, 0.082, 0.006, 0.002, 1).rotateZ(-0.08), 0.078, y - 0.216, 0)
     // A stamped shell on the cover, with a separate gilt border on the tome.
     const z = d + 0.011
-    for (const side of [-1, 1]) {
-      if (tome) {
-        add('trim', panel(0.005, 0.367, 0.004, 0.002, 1), 0.014 + side * 0.119, y, z)
-        add('trim', panel(0.24, 0.005, 0.004, 0.002, 1), 0.014, y + side * 0.182, z)
+    for (const face of [-1, 1]) {
+      add('trim', roundedFrame(0.242, 0.364, 0.024, tome ? 0.004 : 0.0025, 0.002), 0.014, y, face * z)
+      if (tome) for (const side of [-1, 1]) {
+        add('trim', new TorusGeometry(0.027, 0.004, 6, 12, Math.PI / 2)
+          .rotateZ(side > 0 ? Math.PI : Math.PI / 2), 0.13, y + side * 0.177, face * z)
       }
     }
     for (let i = -2; i <= 2; i++) {
@@ -259,6 +322,13 @@ const BUILDS: Record<Prop, (add: Add, kit: Kit) => void> = {
     for (let i = 0; i < 3; i++) add('paint', disc(0.0076, 0.002), -0.065 + i * 0.021, y - 0.043, 0.029)
     add('accent', disc(0.018, 0.002), 0.066, y - 0.133, 0.027)
     add('paint', panel(0.118, 0.031, 0.003, 0.014), -0.026, y - 0.133, 0.027)
+    // A three-bar signal, battery and a tiny front camera above the conversation.
+    for (let i = 0; i < 3; i++) {
+      add('#fff3fc', panel(0.006, 0.005 + i * 0.005, 0.002, 0.002, 1), -0.079 + i * 0.01, y + 0.175 + i * 0.0025, 0.027)
+    }
+    add('#fff3fc', roundedFrame(0.032, 0.013, 0.004, 0.002, 0.001), 0.068, y + 0.18, 0.027)
+    add('accent', panel(0.018, 0.008, 0.002, 0.002, 1), 0.064, y + 0.18, 0.027)
+    add('trim', disc(0.004, 0.002), 0.026, y + 0.179, 0.028)
     add('#fff3fc', panel(0.075, 0.005, 0.002, 0.002, 1), 0, y - 0.178, 0.027)
     // Two glass lenses and a flash on the reverse for over-the-shoulder shots.
     add('#3c2e59', panel(0.096, 0.106, 0.011, 0.022), -0.052, y + 0.14, -0.024)
@@ -272,12 +342,26 @@ const BUILDS: Record<Prop, (add: Add, kit: Kit) => void> = {
     add('#fff3fc', disc(0.009, 0.004), -0.075, y + 0.168, -0.031)
   },
   marshmallow_stick: (add) => {
-    const tilt = 0.35
-    add('paint', new CylinderGeometry(0.011, 0.016, 1.22, 12).translate(0, 0.54, 0).rotateX(tilt))
-    const top = lathe([[0.092, -0.026], [0.09, 0.051], [0.078, 0.069], [0.064, 0.071], [0, 0.069]], 24)
-    const toast = lathe([[0, -0.07], [0.066, -0.07], [0.082, -0.066], [0.091, -0.05], [0.092, -0.026]], 24)
-    add('paper', top.translate(0, 1.047, 0).rotateX(tilt))
-    add('#c47b3c', toast.translate(0, 1.047, 0).rotateX(tilt))
+    const tip = 1.015
+    const skewer = (tone: Tone | Fixed, geo: BufferGeometry) => add(tone, geo.rotateX(0.27))
+    skewer('paint', lathe([[0, -0.135], [0.019, -0.127], [0.019, 0.16], [0.012, 0.18],
+      [0.011, tip + 0.11], [0, tip + 0.143]], 12))
+    for (const h of [-0.108, 0.147]) skewer('trim', band(0.02, 0.005).translate(0, h, 0))
+    // A swollen, uneven edge where the sugar has toasted on the underside.
+    const sugar = (tone: Tone | Fixed, profile: [number, number][]) => {
+      const g = lathe(profile, 32)
+      const p = g.attributes.position
+      for (let i = 0; i < p.count; i++) {
+        const a = Math.atan2(p.getX(i), p.getZ(i))
+        const y = p.getY(i)
+        const wave = 0.008 * Math.sin(4 * a) + 0.006 * Math.cos(7 * a)
+        p.setY(i, tip + y + wave * Math.max(0, 1 - Math.abs(y + 0.024) * 19))
+      }
+      g.computeVertexNormals()
+      skewer(tone, g)
+    }
+    sugar('paper', [[0.109, -0.024], [0.107, 0.051], [0.097, 0.078], [0.076, 0.088], [0.034, 0.087], [0, 0.078]])
+    sugar('#c47b3c', [[0, -0.084], [0.079, -0.087], [0.099, -0.078], [0.107, -0.058], [0.109, -0.024]])
   },
   lantern: (add, kit) => {
     const jelly = kit.visual.construction > 1
@@ -300,6 +384,12 @@ const BUILDS: Record<Prop, (add: Add, kit: Kit) => void> = {
       const a = (i + 0.5) * Math.PI / 2
       add('trim', new CylinderGeometry(0.006, 0.006, 0.2, 8), Math.cos(a) * 0.107, -0.223, Math.sin(a) * 0.107)
     }
+    // Crown vents and a foot below the glass.
+    for (let i = 0; i < 8; i++) {
+      const a = i * Math.PI / 4
+      add('trim', panel(0.022, 0.009, 0.006, 0.003, 1).rotateX(-0.51).translate(0, -0.081, 0.06).rotateY(a))
+    }
+    add('trim', band(0.098, 0.006), 0, -0.359)
     if (jelly) {
       // Rounded bell, scalloped skirt and five curling oral arms, all
       // kept inside the glass even when the lantern is seen in profile.
@@ -332,7 +422,9 @@ const BUILDS: Record<Prop, (add: Add, kit: Kit) => void> = {
         v(side * 0.109, 0.936, -0.013), v(side * 0.067, 1 + side * 0.032, -0.019),
       ], 0.042, 0.009, 30))
     }
-    add('accent', new SphereGeometry(0.085, 24, 16), 0, 0.904, 0)
+    add('accent', new SphereGeometry(0.094, 24, 16), 0, 0.904, 0)
+    add('trim', band(0.098, 0.009).rotateZ(0.49), 0, 0.904)
+    add('trim', band(0.099, 0.006).rotateZ(-0.49), 0, 0.904)
     add('trim', band(0.051, 0.012), -0.023, 0.771)
     add('trim', band(0.042, 0.007), -0.005, 0.724)
     add('trim', new CylinderGeometry(0.036, 0.026, 0.087, 16), 0, -0.476)
@@ -350,6 +442,11 @@ const BUILDS: Record<Prop, (add: Add, kit: Kit) => void> = {
     for (let i = 0; i < 8; i++) {
       const a = i * Math.PI / 4
       add('trim', new SphereGeometry(0.013, 10, 6), Math.cos(a) * 0.089, 0.374, Math.sin(a) * 0.089)
+    }
+    // A gilded cage cradles the orb and runs into the gem setting.
+    for (let i = 0; i < 4; i++) {
+      add('trim', new TorusGeometry(0.086, 0.007, 6, 16, 2.26)
+        .rotateZ(-1.13).rotateY(i * Math.PI / 2 + 0.36), 0, 0.374)
     }
     add('trim', band(0.039, 0.01), 0, 0.451)
     add('accent', new OctahedronGeometry(0.055).scale(0.9, 1.25, 0.9).rotateY(0.52), 0, 0.491)
@@ -382,6 +479,14 @@ const BUILDS: Record<Prop, (add: Add, kit: Kit) => void> = {
     } else {
       add('seam', new CylinderGeometry(0.131, 0.13, 0.036, 40, 1, true), 0, 0.06)
     }
+    add('seam', band(0.124, 0.004), 0, 0.18)
+    if (!peppermint) {
+      // Snow crystal, painted over the centre band.
+      add('paint', disc(0.052, 0.012), 0, 0.062, 0.128)
+      for (let i = 0; i < 3; i++) {
+        add('seam', panel(0.011, 0.078, 0.004, 0.004, 1).rotateZ(i * Math.PI / 3), 0, 0.062, 0.134)
+      }
+    }
     add('#542116', lathe([[0.115, 0.155], [0.111, 0.152], [0, 0.152]]))
     for (const side of [-1, 1]) {
       const marshmallow = lathe([[0, -0.022], [0.03, -0.022], [0.034, -0.017], [0.034, 0.018], [0.03, 0.024], [0, 0.024]], 18)
@@ -410,6 +515,9 @@ const BUILDS: Record<Prop, (add: Add, kit: Kit) => void> = {
       depth: 0.058, bevelSize: 0.008, bevelThickness: 0.008, bevelSegments: 3, curveSegments: 10,
     }), 0, 0, -0.029)
     for (const side of [-1, 1]) {
+      for (const x of [-0.028, 0.028]) {
+        add('paint', panel(0.022, 0.116, 0.01, 0.01, 1), x, 0.151, side * 0.036)
+      }
       add('seam', panel(0.011, 0.041, 0.007, 0.005), -0.051, 0.245, side * 0.036)
       add('seam', new SphereGeometry(0.006, 8, 6), -0.051, 0.195, side * 0.035)
     }
@@ -427,6 +535,9 @@ const BUILDS: Record<Prop, (add: Add, kit: Kit) => void> = {
       add('trim', loop, side * 0.051, 0.241)
       add('trim', panel(0.126, 0.01, 0.039, 0.004).rotateY(-side * 0.67), side * 0.059, 0.208, 0.046)
     }
+    // An ivory card tucked under the ribbon with a punched red eyelet.
+    add('#ffefce', panel(0.076, 0.04, 0.005, 0.007, 1).rotateZ(-0.36), 0.056, 0.167, 0.146)
+    add('accent', disc(0.007, 0.003), 0.034, 0.174, 0.149)
     add('paint', new SphereGeometry(0.025, 16, 10), 0, 0.226)
     add('accent', new SphereGeometry(0.022, 16, 10), 0, 0.228, 0.011)
   },
@@ -448,6 +559,12 @@ const BUILDS: Record<Prop, (add: Add, kit: Kit) => void> = {
     }
     crust.computeVertexNormals()
     add('paint', crust.rotateX(-Math.PI / 2), 0, 0.078)
+    // Toasted fluting inside the crust and a piped rosette at the centre.
+    add('paint', band(0.248, 0.006), 0, 0.074)
+    for (let i = 0; i < 8; i++) {
+      add('seam', new SphereGeometry(1, 9, 6).scale(0.021, 0.02, 0.047)
+        .rotateY(0.28).translate(0, 0.082, 0.055).rotateY(i * Math.PI / 4))
+    }
     const swirl = Array.from({ length: 29 }, (_, i) => {
       const t = i / 28
       const r = 0.064 * (1 - t)
@@ -459,7 +576,8 @@ const BUILDS: Record<Prop, (add: Add, kit: Kit) => void> = {
 }
 
 /** Width between the fingertips and depth in front of the palm, in claw units. */
-const GRIPS: Record<Prop, [number, number]> = {
+const GRIPS: Record<Tool, [number, number]> = {
+  hammer: [0.078, 0.053],
   phone: [0.21, 0.016], book: [0.27, 0.052], clipboard: [0.27, 0.023],
   mug: [0.21, 0.062], tea_cup: [0.22, 0.112], can: [0.23, 0.057],
   controller: [0.22, 0.067], lantern: [0.06, 0.06], watering_can: [0.24, 0.084],
@@ -468,14 +586,45 @@ const GRIPS: Record<Prop, [number, number]> = {
   staff: [0.056, 0.023], sceptre: [0.046, 0.024],
 }
 
+/** Bend the elbow forward when a hanging tool would hit the floor. Work
+ * in character space, including the current pose and breathing, before
+ * the normal matrix update. The tool stays seated between the fingers. */
+function carryingArm(root: Object3D, wrist: Object3D, seat: Vector3, reach: number) {
+  const elbow = wrist.parent!
+  const pivot = v(0, 0, 0)
+  const arm = v(0, 0, 0)
+  const axis = v(-1, 0, 0)
+  const bend = new Quaternion()
+  const parent = new Quaternion()
+  return (orientation: Quaternion) => {
+    pivot.copy(elbow.position)
+    arm.copy(seat).applyQuaternion(wrist.quaternion).add(wrist.position).applyQuaternion(elbow.quaternion)
+    parent.identity()
+    let scale = 1
+    for (let p = elbow.parent; p && p !== root; p = p.parent) {
+      pivot.multiply(p.scale).applyQuaternion(p.quaternion).add(p.position)
+      parent.premultiply(p.quaternion)
+      scale *= p.scale.y
+    }
+    arm.applyQuaternion(parent)
+    const low = reach - pivot.y / scale
+    if (arm.y >= low) return
+    const radius = Math.hypot(arm.y, arm.z)
+    const angle = Math.acos(Math.max(-1, -low / radius)) - Math.atan2(arm.z, -arm.y)
+    bend.setFromAxisAngle(axis, Math.min(1.4, angle))
+    orientation.premultiply(bend)
+    elbow.quaternion.premultiply(bend.multiply(parent).premultiply(parent.invert()))
+  }
+}
+
 export function heldProp(kit: Kit, wear: Wearable, tag: 'L' | 'R'): void {
-  const prop = kit.visual.prop
+  const prop = kit.visual.shape === 'hammer' ? 'hammer' : kit.visual.prop
   const bone = `claw${tag}`
   const socket = kit.rig.sockets.get(bone)
   if (!prop || !socket) return
   const { clawSize: S, claw } = wear.arm
   const [width, depth] = GRIPS[prop]
-  const long = prop === 'staff' || prop === 'marshmallow_stick'
+  const long = prop === 'hammer' || prop === 'staff' || prop === 'marshmallow_stick'
   const sign = tag === 'L' ? 1 : -1
   const thumb = kit.rig.bone(`thumb${tag}`)
   const opening = Math.max(0, (width - 0.04) / (0.46 * claw.reach))
@@ -484,12 +633,22 @@ export function heldProp(kit: Kit, wear: Wearable, tag: 'L' | 'R'): void {
   model.name = `held:${prop}`
   socket.node.add(model)
   model.scale.setScalar(S)
+  let reach = 0
   const add: Add = (tone, geo, x = 0, y = 0, z = 0) => {
-    kit.add(bone, tone, geo.translate(x, y, z))
+    const pos = geo.translate(x, y, z).attributes.position
+    // Bound the part below the grip through the allowed tilt. A tall
+    // staff's finial shouldn't lift the hand like the foot of the staff.
+    for (let i = 0; i < pos.count; i++) {
+      const radius = Math.hypot(pos.getX(i), pos.getZ(i))
+      const h = pos.getY(i)
+      reach = Math.max(reach, h < -0.75 * radius ? Math.hypot(radius, h) : 0.6 * radius - 0.8 * h)
+    }
+    kit.add(bone, tone, geo)
   }
   BUILDS[prop](add, kit)
 
   const centre = v(-sign * (0.02 + width * 0.48), -0.07 * claw.reach, 0).multiplyScalar(S)
+  const carry = carryingArm(kit.rig.root, kit.rig.bone(bone), socket.node.position.clone().add(centre), S * reach + 0.015)
   const across = v(0, 0, 0)
   const tip = v(0, 0, 0)
   const inverse = new Quaternion()
@@ -498,6 +657,7 @@ export function heldProp(kit: Kit, wear: Wearable, tag: 'L' | 'R'): void {
   kit.grip = {
     bone, model,
     update(orientation) {
+      carry(orientation)
       // A waving claw rolls half a turn. Follow its travel and a little of
       // its tilt, keeping the item upright in the character's own space.
       thumb.quaternion.copy(pinch)
@@ -508,7 +668,7 @@ export function heldProp(kit: Kit, wear: Wearable, tag: 'L' | 'R'): void {
       const offset = depth + drop * (0.045 + 0.06 * (claw.bulk - 1)) + 0.1 * across.y ** 2
       model.position.set(0, 0, S * offset).applyQuaternion(inverse).add(centre)
       const lean = long ? -sign * (0.21 + 0.21 * Math.max(0, tip.y)) : 0
-      tilt.set((long ? -0.03 : 0.12) + 0.23 * drop, -0.54 * across.z, 0.36 * across.y + lean, 'YXZ')
+      tilt.set((long ? -0.03 : 0.12) + 0.23 * drop, -0.54 * across.z, Math.max(-0.46, Math.min(0.46, 0.36 * across.y + lean)), 'YXZ')
       model.quaternion.copy(inverse).multiply(turn.setFromEuler(tilt))
     },
   }

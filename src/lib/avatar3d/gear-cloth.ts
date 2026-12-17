@@ -3,48 +3,36 @@
  * the shell, tailored jackets span the plates on a smooth form, and longer
  * pieces bend from the hip over the walking legs.
  */
-import { BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, Matrix4, Quaternion, SphereGeometry, TorusGeometry, Vector3 } from 'three'
+import { BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, Vector3 } from 'three'
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { Loft } from './loft'
-import { Kit, SIDES, above, below, fromFront, onBody, piping, seam, smooth, stud, tube, v, within } from './gear-kit'
-import { lookQuaternion, type Wearable } from './rig'
+import { Kit, SIDES, onBody, piping, smooth, stud, tube, v } from './gear-kit'
+import type { Wearable } from './rig'
 import { placed } from './parts'
 import { SWIMMERETS } from './species'
 import { tailoredJacket } from './tailoring'
-import type { Print } from '../gear/types'
+import { bodice } from './gear-bodice'
+import { sleeves } from './gear-fabric'
+import { panel, roundedFrame } from './gear-detail'
 
-const LIFT = 0.03
 /** How far a crab's neckline stays below its mouth line. */
 const MOUTH_CLEAR = 0.115
 
-/**
- * A garment's cut comes from its motif: `tank` (no sleeves), `jacket` (sleeves, to the hip),
- * `blazer` (a jacket with satin lapels in the trim colour), `coat` (sleeves and a skirt), `wrap`
- * (crossed over and tied with a sash, short skirt) or `hoodie` (hood down, drawstrings).
- * Construction adds detail: 1 trim stripes or a zip, 2 lapels and buttons or a pocket, 3 a
- * turtleneck (coat) or shirt, tie and pocket square (jacket), 4 a belt and double row of
- * buttons (trench).
- */
 export function garment(kit: Kit, wear: Wearable): void {
-  const { loft: host, bone, top, bottom, belt } = wear.torso
+  const { bottom, belt } = wear.torso
   const { motif, construction: n } = kit.visual
   const tailored = motif === 'coat' || motif === 'jacket' || motif === 'blazer'
-  // A puffer stands well off the body in quilted channels; knit and canvas sit a little prouder too.
-  const puffer = motif === 'puffer'
-  const bodyLift = puffer || motif === 'turkey' || motif === 'snowman' ? 0.05 : motif === 'sweater' || motif === 'divesuit' || motif === 'robe' || motif === 'santa' ? 0.036 : LIFT
-
   // A lobster's swimmerets and both species' short walking legs would poke through the cloth.
   for (const { tag } of SIDES) {
     for (let i = 0; i < SWIMMERETS.length; i++) kit.tuck(`swimmeret${i}${tag}`)
     for (const leg of [1, 2]) kit.tuck(`sideLeg${leg}a${tag}`)
   }
 
-  if (motif !== 'tank' && motif !== 'snowman') sleeves(kit, wear, tailored)
+  if (motif !== 'tank' && motif !== 'snowman') sleeves(kit, wear)
   // The body, all the way round, from just under the belt line up to the neck.
-  const hip = Math.min(bottom, belt) - 0.04
+  const hip = Math.min(bottom, belt) - (wear.race === 'crab' ? 0.08 : 0.04)
   // A coat needs to start flaring above a crab's wide upper legs.
   const hem = motif === 'coat' && wear.race === 'crab' ? belt - 0.025 : hip
-  const height = top - hem
   const neck = collarLine(wear, motif)
   if (tailored) {
     const waist = tailoredJacket(kit, wear, neck.y, hem)
@@ -54,120 +42,13 @@ export function garment(kit: Kit, wear: Wearable): void {
     }
     return
   }
-  // Quilted channels: the fill bulges between stitch lines every 7.5 cm.
-  // A snowman: two snowballs, the cloth pinched in between them (the head is the third).
-  const snowball = (y: number) => snowLift((y - hem) / height) / 0.05
-  const quilt = motif === 'snowman' ? snowball : puffer ? (y: number) => 0.55 + 0.45 * Math.pow(Math.abs(Math.sin(((y - hem) * Math.PI) / 0.075)), 0.6) : () => 1
-  // A camp shirt and a robe open in a shallow V at the collar.
-  const openCollar = motif === 'shirt' || motif === 'robe'
-  const vee = motif === 'wrap' || openCollar
-  const vBottom = motif === 'wrap' ? hem + height * 0.58 : openCollar ? hem + height * 0.7 : hem
-  const opening = (y: number) =>
-    motif === 'wrap' ? 0.55 * smooth(vBottom, top, y) : openCollar ? 0.42 * smooth(vBottom, top, y) : 0
-  const covered = (w: Vector3) => (vee && w.y > vBottom ? above(fromFront(host, w), opening(w.y), 0.03) : 1)
-  // What shows in the V: a dark knit under a coat, a pressed shirt under a jacket, a soft layer under a wrap.
-  const under = motif === 'robe' ? 'dark' : 'soft'
-  const print = kit.visual.print
-  // On a crab the belly plates reach up under the mouth: the cloth stops at the neckline.
-  const underNeck = wear.race === 'crab' ? (w: Vector3) => below(w.y, neck.y(fromFront(host, w)), 0.02) : () => 1
-  for (const slot of ['shell', 'belly'] as const) {
-    // Closed fronts span the ridges in one sheet. A second copy over every
-    // belly plate would bury zips, knit cables and prints in the fabric.
-    if (slot === 'belly' && (!vee || motif === 'shirt')) continue
-    const lift = slot === 'shell' ? bodyLift : bodyLift - 0.002
-    // Each cut is signed. Multiplying two negative cuts puts cloth back above the
-    // collar in the open V. Clip the lining at the same neckline as the outer layer.
-    kit.puff(bone, 'fabric', (_p, w) => (vee ? lift : Math.max(LIFT, lift * quilt(w.y))) * Math.min(above(w.y, hem, 0.025), covered(w), underNeck(w)), slot)
-    if (vee && motif !== 'shirt') {
-      kit.puff(bone, 'soft', (_p, w) => LIFT * 0.55 * Math.min(above(w.y, vBottom - 0.03, 0.02), 1 - covered(w), underNeck(w)), slot)
-    }
-  }
-  if (print) {
-    // The print stops short of the neck, the hem and the open V.
-    const keep = (y: number, phi: number) => y < Math.min(top, neck.y(Math.abs(phi))) - 0.03 && (!vee || Math.abs(phi) > opening(y) + 0.05)
-    printOn((tone, geo) => kit.addWorld(bone, tone, geo), print, bodyPlace(wear, bodyLift + 0.002, keep), -1.2, 1.2, hem + 0.035, top - 0.03)
-  }
-  if (wear.race === 'crab') {
-    // A crab's shell is its body too: the cloth comes up round the lower shell to a collar under
-    // the face, higher at the sides and back, so the shell sits in the garment like a head.
-    const { loft: shell, bone: shellBone } = wear.head
-    kit.puff(shellBone, 'fabric', (_p, w) => LIFT * below(w.y, neck.y(fromFront(shell, w)), 0.03))
-    kit.addWorld(shellBone, 'fabric', tube(neck.ring(LIFT + 0.002), 0.016, 160))
-  }
-  if (motif === 'tank') {
-    // A crab has only a narrow strip between neckline and belt.
-    const crab = wear.race === 'crab'
-    const stripes = crab ? [neck.y(0) - 0.064, neck.y(0) - 0.03] : [hem + height * 0.62, hem + height * 0.74]
-    for (const y of stripes) {
-      kit.addWorld(bone, 'trim', piping(ringAt(wear, y, LIFT + 0.003).slice(0, -1), crab ? 0.012 : 0.016))
-    }
-    return
-  }
-  if (motif === 'hoodie') return hoodie(kit, wear, hem, height, neck)
-  if (motif === 'pilgrim') return pilgrimDetails(kit, wear, hem, neck)
-  if (motif === 'turkey') return turkeyDetails(kit, wear, hem, height, neck)
-  if (motif === 'shirt') return campShirt(kit, wear, hem, vBottom, opening)
-  if (motif === 'puffer') return pufferDetails(kit, wear, hem, neck)
-  if (motif === 'sweater') return sweaterDetails(kit, wear, hem, height, neck)
-  if (motif === 'robe') return robe(kit, wear, hem, vBottom, opening, neck)
-  if (motif === 'divesuit') return diveSuit(kit, wear, hem, neck)
-  if (motif === 'wrap') return wrap(kit, wear, hem, vBottom, opening)
-  if (motif === 'santa') return santaDetails(kit, wear, hem, neck)
-  if (motif === 'snowman') return snowmanDetails(kit, wear, hem, height)
-  if (motif === 'elf') return elfDetails(kit, wear, hem, neck)
-}
 
-function sleeves(kit: Kit, wear: Wearable, tailored: boolean) {
-  const { motif, construction: n, print } = kit.visual
-  const puffer = motif === 'puffer'
-  const { fore, upper } = wear.arm
-  const short = motif === 'shirt'
-  const sleeveLift = puffer ? 0.042 : motif === 'sweater' || motif === 'divesuit' ? 0.03 : LIFT * 0.8
-  const ridges = (y: number) => (puffer ? 0.6 + 0.4 * Math.pow(Math.abs(Math.sin((y * Math.PI) / 0.07)), 0.6) : 1)
-  for (const { tag } of SIDES) {
-    if (short) {
-      // Short sleeves to just above the elbow, with a turned-back cuff.
-      kit.puff(`arm${tag}`, 'fabric', (p) => sleeveLift * 1.15 * above(p.y, -upper * 0.62, 0.02))
-      const band = new TorusGeometry(wear.arm.radius * 1.08 + sleeveLift * 1.15, 0.013, 8, 28)
-      band.rotateX(Math.PI / 2)
-      band.translate(0, -upper * 0.58, 0)
-      kit.add(`arm${tag}`, print ? 'seam' : 'fabric', band)
-      if (print) printLimb(kit, `arm${tag}`, print, wear.arm.radius, sleeveLift * 1.15, -0.02, -upper * 0.52)
-      continue
-    }
-    kit.puff(`arm${tag}`, 'fabric', (p) => sleeveLift * ridges(p.y))
-    kit.puff(`forearm${tag}`, 'fabric', (p) => sleeveLift * ridges(p.y) * above(p.y, -fore * 0.86, 0.02))
-    if (print) {
-      printLimb(kit, `arm${tag}`, print, wear.arm.radius, sleeveLift, -0.02, -upper * 0.9)
-      printLimb(kit, `forearm${tag}`, print, wear.arm.radius, sleeveLift, -0.02, -fore * 0.76)
-    }
-    // Knit cuffs on a hoodie or sweater are thicker and in the body colour; a robe's sleeve
-    // flares into a wide bell; a dive suit ends in a dark rubber seal.
-    const knit = motif === 'hoodie' || motif === 'sweater' || puffer || motif === 'turkey'
-    const bell = motif === 'robe'
-    // A pilgrim's sleeves end in deep turned-back white cuffs.
-    const pilgrim = motif === 'pilgrim'
-    const cuff = new TorusGeometry(wear.arm.radius * (bell ? 1.5 : pilgrim ? 1.2 : 1.05) + sleeveLift, knit ? 0.024 : bell ? 0.02 : pilgrim ? 0.03 : 0.014, 8, 28)
-    cuff.rotateX(Math.PI / 2)
-    cuff.translate(0, -fore * 0.82, 0)
-    kit.add(`forearm${tag}`, motif === 'divesuit' ? 'dark' : pilgrim ? 'soft' : (n >= 2 && tailored) || bell ? 'trim' : 'fabric', cuff)
-    if (pilgrim) {
-      const turn = new CylinderGeometry(wear.arm.radius * 1.2 + sleeveLift, wear.arm.radius * 1.05 + sleeveLift, fore * 0.16, 28, 1, true)
-      turn.translate(0, -fore * 0.74, 0)
-      kit.add(`forearm${tag}`, 'soft', turn)
-    }
-    if (bell) {
-      // The bell: a short flared cone from the forearm to the cuff.
-      const r0 = wear.arm.radius + sleeveLift
-      const flare = new CylinderGeometry(r0, wear.arm.radius * 1.5 + sleeveLift, fore * 0.3, 28, 1, true)
-      flare.translate(0, -fore * 0.67, 0)
-      kit.add(`forearm${tag}`, 'fabric', flare)
-      const lining = new CylinderGeometry(r0 * 0.97, (wear.arm.radius * 1.5 + sleeveLift) * 0.97, fore * 0.3, 28, 1, true)
-      lining.translate(0, -fore * 0.67, 0)
-      lining.scale(-1, 1, 1)
-      kit.add(`forearm${tag}`, 'dark', lining)
-    }
-  }
+  const waist = bodice(kit, wear, neck.y, hem)
+  const { thigh, shin } = wear.leg
+  if (motif === 'robe') skirt(kit, wear, hem, thigh + shin, 'trim', 0.011, waist)
+  if (motif === 'wrap') skirt(kit, wear, hem, thigh * 0.57, 'seam', 0.007, waist)
+  if (motif === 'santa') skirt(kit, wear, hem, thigh * 0.61, 'soft', 0.031, waist)
+  if (motif === 'elf' || motif === 'pilgrim') skirt(kit, wear, hem, thigh * 0.51, 'soft', 0.007, waist)
 }
 
 /** Where a garment's neckline runs: round the top of the torso, or on a crab round the lower shell under the face. */
@@ -176,8 +57,6 @@ interface Neckline {
   bone: string
   /** Height of the neckline at an angle from the front. */
   y: (phi: number) => number
-  /** The closed neckline, lifted off the cloth and `drop` below it (a thick trim sits lower so its top stays at the line). */
-  ring: (lift: number, drop?: number) => Vector3[]
 }
 
 function collarLine(wear: Wearable, motif: string): Neckline {
@@ -195,173 +74,7 @@ function collarLine(wear: Wearable, motif: string): Neckline {
   } else {
     y = () => wear.torso.top - 0.015
   }
-  const ring = (lift: number, drop = 0) => {
-    const pts: Vector3[] = []
-    for (let i = 0; i <= 64; i++) {
-      const phi = -Math.PI + (i / 64) * Math.PI * 2
-      pts.push(onBody(host, y(Math.abs(phi)) - drop, phi, lift).at)
-    }
-    return pts
-  }
-  return { host, bone, y, ring }
-}
-
-/** A band of cloth lying on the shoulders just under the neckline, open a little at the front. */
-function flatCollar(kit: Kit, neck: Neckline, tone: 'soft' | 'seam' | 'fabric', depth: number, lift: number): void {
-  for (const slot of ['shell', 'belly'] as const) {
-    kit.puff(neck.bone, tone, (_p, w) => {
-      const phi = fromFront(neck.host, w)
-      const y = neck.y(phi)
-      return lift * Math.min(within(w.y, y - depth, y + 0.006, 0.01), above(phi, 0.08, 0.02))
-    }, slot)
-  }
-  const edge: Vector3[] = []
-  for (let i = 0; i <= 64; i++) {
-    const phi = 0.1 + (i / 64) * (Math.PI * 2 - 0.2)
-    const a = phi > Math.PI ? phi - Math.PI * 2 : phi
-    edge.push(onBody(neck.host, neck.y(Math.abs(a)) - depth + 0.004, a, lift - 0.002).at)
-  }
-  kit.addWorld(neck.bone, tone, tube(edge, 0.008, 128))
-}
-
-/**
- * A pilgrim doublet: plain dark cloth, a wide white collar over the shoulders, white cuffs, a row
- * of buttons down the front and a short skirt to the hip.
- */
-function pilgrimDetails(kit: Kit, wear: Wearable, hem: number, neck: Neckline): void {
-  const { loft: host, bone, top } = wear.torso
-  const crab = wear.race === 'crab'
-  flatCollar(kit, neck, 'soft', crab ? 0.11 : 0.09, LIFT + 0.016)
-  const from = crab ? hem + (top - hem) * 0.9 : top - 0.1
-  for (let i = 0; i < 4; i++) {
-    const y = from - i * ((from - hem - 0.03) / 3)
-    const at = onBody(host, y, 0, LIFT + 0.004)
-    kit.addWorld(bone, 'trim', stud(at.at, at.normal, 0.014))
-  }
-  kit.addWorld(bone, 'seam', seam(host, [top - 0.02, 0], [hem + 0.01, 0], LIFT + 0.002, 0.005, 8))
-  skirt(kit, wear, hem, wear.leg.thigh * 0.3, 'seam')
-}
-
-/**
- * A turkey suit: plump brown feathered cloth, rows of rust breast feathers, and a big fan of tail
- * feathers standing up behind, each banded brown, rust and a pale tip.
- */
-function turkeyDetails(kit: Kit, wear: Wearable, hem: number, height: number, neck: Neckline): void {
-  const { construction: n } = kit.visual
-  const crab = wear.race === 'crab'
-  // Breast feathers: overlapping scallops down the front under the neckline.
-  const chest = neck.host
-  const rows = crab ? 3 : 4
-  for (let r = 0; r < rows; r++) {
-    const y = neck.y(0) - 0.035 - r * 0.045
-    const across = r % 2 ? [-0.36, -0.12, 0.12, 0.36] : [-0.48, -0.24, 0, 0.24, 0.48]
-    for (const phi of across) {
-      const at = onBody(chest, y, phi, 0.05 + 0.006)
-      kit.addWorld(neck.bone, r % 2 ? 'seam' : 'fabric', stud(at.at.clone().add(v(0, -0.01, 0)), at.normal, 0.034, 0.03, 0.012))
-    }
-  }
-  // The fan rises from the back, centred behind the body and tipped back a little.
-  const yBase = crab ? neck.y(Math.PI) - 0.04 : hem + height * 0.45
-  const base = onBody(neck.host, yBase, Math.PI, 0.05)
-  const back = base.normal.clone().setY(0).normalize()
-  const side = new Vector3(0, 1, 0).cross(back).normalize()
-  const k = neck.host.key(neck.host.sAt(yBase))
-  const bodyR = Math.hypot(base.at.x - (k.x ?? 0), base.at.z - (k.z ?? 0))
-  const L = Math.max(0.6, bodyR * (crab ? 2.6 : 3.8)) * (0.85 + 0.05 * n)
-  const count = 11
-  for (let i = 0; i < count; i++) {
-    const a = -1.45 + (i / (count - 1)) * 2.9
-    const dir = side.clone().multiplyScalar(Math.sin(a)).add(new Vector3(0, Math.cos(a), 0)).addScaledVector(back, 0.35).normalize()
-    const face = back.clone().addScaledVector(dir, -back.dot(dir)).normalize()
-    const xAxis = dir.clone().cross(face).normalize()
-    const q = new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(xAxis, dir, face))
-    const len = L * (1 - 0.12 * Math.abs(a) / 1.45)
-    const width = len * 0.17
-    // The longest layer (pale tip) in the middle, shorter rust and brown layers on both faces.
-    for (const [tone, f, dz] of [['soft', 1, 0], ['seam', 0.8, -0.006], ['fabric', 0.56, -0.012], ['seam', 0.8, 0.006], ['fabric', 0.56, 0.012]] as const) {
-      const feather = new SphereGeometry(1, 18, 10)
-      feather.scale(width * (0.75 + 0.25 * f), (len * f) / 2, 0.012)
-      feather.translate(0, (len * f) / 2, dz)
-      kit.addWorld(neck.bone, tone, placed(feather, base.at.clone().addScaledVector(back, 0.02 + (i % 2) * 0.008), q))
-    }
-    // A dark eye band across each tip.
-    const band = new SphereGeometry(1, 14, 8)
-    band.scale(width * 0.8, len * 0.05, 0.013)
-    band.scale(1, 1, 1.25)
-    band.translate(0, len * 0.86, 0)
-    kit.addWorld(neck.bone, 'dark', placed(band, base.at.clone().addScaledVector(back, 0.02 + (i % 2) * 0.008), q))
-  }
-  kit.addWorld(neck.bone, 'fabric', stud(base.at.clone().addScaledVector(back, 0.01), back, 0.08, 0.07, 0.05))
-  const band: Vector3[] = []
-  for (let i = 0; i <= 48; i++) band.push(onBody(wear.torso.loft, hem + 0.025, -Math.PI + (i / 48) * Math.PI * 2, 0.054).at)
-  kit.addWorld(wear.torso.bone, 'seam', tube(band, 0.02, 120))
-}
-
-/**
- * A hoodie: the hood lies folded behind the neck, drawstrings hang in front, knit band at the hem.
- * At construction 1 it zips up the front; from 2 it is a pullover with a front pocket.
- */
-function hoodie(kit: Kit, wear: Wearable, hem: number, height: number, neck: Neckline): void {
-  const { loft: host, bone } = wear.torso
-  const { construction: n } = kit.visual
-  // The folded hood: a soft roll round the back of the neck, a second fold above it.
-  for (const [lift, r, rise, reach] of [[LIFT + 0.04, 0.05, 0, 1.0], [LIFT + 0.06, 0.04, 0.05, 0.75]]) {
-    const pts: Vector3[] = []
-    for (let i = 0; i <= 32; i++) {
-      const phi = (Math.PI - reach) + (i / 32) * reach * 2
-      const a = phi > Math.PI ? phi - Math.PI * 2 : phi
-      pts.push(onBody(neck.host, neck.y(Math.abs(a)) + rise, a, lift).at)
-    }
-    kit.addWorld(neck.bone, 'fabric', tube(pts, r, 64))
-  }
-  // Knit band round the neckline and the hem.
-  kit.addWorld(neck.bone, 'fabric', tube(neck.ring(LIFT + 0.004), 0.02, 160))
-  const band: Vector3[] = []
-  for (let i = 0; i <= 48; i++) band.push(onBody(host, hem + 0.025, -Math.PI + (i / 48) * Math.PI * 2, LIFT + 0.004).at)
-  kit.addWorld(bone, 'fabric', tube(band, 0.024, 120))
-  // Drawstrings hang from the front of the neckline.
-  for (const { s } of SIDES) {
-    const phi = s * 0.2
-    const start = onBody(neck.host, neck.y(0.2) - 0.01, phi, LIFT + 0.02)
-    const end = onBody(neck.host, neck.y(0.2) - 0.16, s * 0.24, LIFT + 0.03)
-    const mid = start.at.clone().lerp(end.at, 0.5).addScaledVector(start.normal, 0.01)
-    kit.addWorld(neck.bone, 'soft', tube([start.at, mid, end.at], 0.007, 12))
-    kit.addWorld(neck.bone, 'trim', stud(end.at, end.normal, 0.011, 0.018, 0.011))
-  }
-  if (n <= 1) {
-    // A zip from the neckline to the hem, with its pull a little below the collar.
-    if (wear.race === 'crab') kit.addWorld(neck.bone, 'trim', seam(neck.host, [neck.y(0), 0], [neck.y(0) - 0.3, 0], LIFT + 0.003, 0.008, 10))
-    kit.addWorld(bone, 'trim', seam(host, [wear.race === 'crab' ? wear.torso.top : wear.torso.top - 0.02, 0], [hem + 0.01, 0], LIFT + 0.003, 0.008, 10))
-    const pull = onBody(neck.host, neck.y(0) - 0.07, 0, LIFT + 0.012)
-    kit.addWorld(neck.bone, 'trim', stud(pull.at, pull.normal, 0.012, 0.026, 0.008))
-    return
-  }
-  // A kangaroo pocket across the lower front, its edges stitched in the trim colour.
-  const lo = hem + 0.045
-  const hi = hem + height * 0.36
-  kit.puff(bone, 'fabric', (_p, w) => (LIFT + 0.01) * Math.min(below(fromFront(host, w), 0.8 - 0.25 * smooth(lo, hi, w.y), 0.03), within(w.y, lo, hi, 0.02)), 'belly')
-  for (const { s } of SIDES) kit.addWorld(bone, 'seam', seam(host, [hi, s * 0.55], [lo + 0.02, s * 0.8], LIFT + 0.012, 0.005, 8))
-  kit.addWorld(bone, 'seam', seam(host, [hi, -0.55], [hi, 0.55], LIFT + 0.012, 0.005, 10))
-}
-
-/** A wrap: the left front crossed over the right, a sash tied at the side, a short skirt. */
-function wrap(kit: Kit, wear: Wearable, hem: number, vBottom: number, opening: (y: number) => number): void {
-  const { loft: host, bone, top, belt } = wear.torso
-  // The crossover edge, from the left shoulder down across the front to the right side.
-  kit.addWorld(bone, 'seam', seam(host, [top - 0.02, opening(top - 0.02) + 0.01], [vBottom, 0], LIFT + 0.004, 0.006, 10))
-  kit.addWorld(bone, 'seam', seam(host, [vBottom, 0], [belt + 0.02, -0.7], LIFT + 0.004, 0.006, 10))
-  kit.addWorld(bone, 'seam', seam(host, [top - 0.02, -opening(top - 0.02) - 0.01], [vBottom + 0.01, -0.04], LIFT + 0.004, 0.005, 10))
-  // The sash: a soft band round the waist, knotted at the right hip, two ends hanging.
-  const ring: Vector3[] = []
-  for (let i = 0; i <= 48; i++) ring.push(onBody(host, belt, -Math.PI + (i / 48) * Math.PI * 2, LIFT + 0.01).at)
-  kit.addWorld(bone, 'soft', tube(ring, 0.024, 120))
-  const knot = onBody(host, belt, -0.85, LIFT + 0.03)
-  kit.addWorld(bone, 'soft', stud(knot.at, knot.normal, 0.038, 0.034, 0.03))
-  for (const [phi, len] of [[-0.78, 0.22], [-0.95, 0.17]]) {
-    const pts = [0, 0.5, 1].map((t) => onBody(host, belt - 0.02 - len * t, phi + t * (phi > -0.85 ? 0.08 : -0.06), LIFT + 0.03 + t * 0.02).at)
-    kit.addWorld(bone, 'soft', tube(pts, 0.016, 16))
-  }
-  skirt(kit, wear, hem, wear.leg.thigh * 0.55, 'seam')
+  return { host, bone, y }
 }
 
 /**
@@ -369,26 +82,29 @@ function wrap(kit: Kit, wear: Wearable, hem: number, vBottom: number, opening: (
  * outside of the walking legs, wherever the species and build put them, with a little room to
  * spare. It rides the torso bone, open a little at the front so the legs show as it walks.
  */
-function skirt(kit: Kit, wear: Wearable, hem: number, drop: number, edges: 'trim' | 'seam' | 'soft' = 'trim', edgeR = 0.008, waist?: (phi: number) => Vector3): void {
+function skirt(kit: Kit, wear: Wearable, hem: number, drop: number, edges: 'trim' | 'seam' | 'soft', edgeR: number, waist: (phi: number) => Vector3): void {
   const { bone } = wear.torso
   // On a crab the coat hangs from the underside of the shell, which it already covers, so it
   // drops cleanly round the wide stance instead of starting from the narrow body below.
   const crab = wear.race === 'crab'
   const host = crab ? wear.head.loft : wear.torso.loft
-  const top = waist ? hem : crab ? hem + 0.2 : hem + 0.01
-  const length = drop + (top - hem)
+  const top = hem
+  const length = Math.min(drop, top - kit.rig.restWorldOf('footL').position.y - wear.leg.ankle * 1.12 - 0.025)
+  // A short tunic falls almost straight. A full-length coat needs more
+  // room to swing, without forcing the same flare into a short hem.
+  const flare = smooth(0.12, 0.52, length)
   const cols = 64
-  const rows = 24
+  const rows = Math.round(10 + 14 * flare)
   // The fronts meet at the waist; the legs show only when they move apart.
   const split = 0.018
   const k = host.key(host.sAt(top))
   const cx = k.x ?? 0
-  const cz = waist ? (waist(0).z + waist(Math.PI).z) / 2 : k.z ?? 0
+  const cz = (waist(0).z + waist(Math.PI).z) / 2
   const verts: number[] = []
   const index: number[] = []
   const ring = Array.from({ length: cols + 1 }, (_, c) => {
     const phi = split + (c / cols) * (Math.PI * 2 - split * 2)
-    return waist ? waist(phi) : onBody(host, top, phi > Math.PI ? phi - Math.PI * 2 : phi, LIFT + 0.004).at
+    return waist(phi)
   })
   const legs = legLines(kit)
   // Above the thigh centre line the rounded hip still fills the skirt.
@@ -408,7 +124,7 @@ function skirt(kit: Kit, wear: Wearable, hem: number, drop: number, edges: 'trim
       const base = Math.hypot(dx, dz)
       const ux = dx / base
       const uz = dz / base
-      let need = base * (1 + 0.32 * t * t + 0.05 * t)
+      let need = base * (1 + (0.047 + 0.19 * flare) * t * t + 0.045 * t)
       for (const hip of hips) {
         const dy = y - hip.y
         if (dy <= 0 || dy >= hipRadius) continue
@@ -430,10 +146,10 @@ function skirt(kit: Kit, wear: Wearable, hem: number, drop: number, edges: 'trim
       }
       // A tailored waist meets its matching ring exactly. Release the
       // first few rows gradually over the hips, then follow the legs.
-      return waist ? base + (need - base) * smooth(top, hipY - 0.014, y) : need
+      return base + (need - base) * smooth(top, hipY - 0.014, y)
     })
     // Smooth round the ring (never pulling in past a leg), and never narrower than the row above.
-    for (let pass = 0; (!waist || r > 0) && pass < 4; pass++) {
+    for (let pass = 0; r > 0 && pass < 4; pass++) {
       const copy = reach.slice()
       for (let c = 0; c <= cols; c++) reach[c] = Math.max(copy[c], (copy[Math.max(0, c - 1)] + copy[c] * 2 + copy[Math.min(cols, c + 1)]) / 4)
     }
@@ -461,7 +177,7 @@ function skirt(kit: Kit, wear: Wearable, hem: number, drop: number, edges: 'trim
     for (let c = 0; c <= cols; c++) {
       const i = (r * (cols + 1) + c) * 3
       const phi = c / cols * 2 * Math.PI
-      const fold = (0.025 * Math.sin(8 * phi) + 0.012 * Math.cos(13 * phi)) * t * t + t ** 3 * 0.055
+      const fold = (0.025 * Math.sin(8 * phi) + 0.012 * Math.cos(13 * phi)) * t * t + t ** 3 * 0.038 * flare
       verts[i] += (verts[i] - cx) * fold
       verts[i + 2] += (verts[i + 2] - cz) * fold
     }
@@ -553,274 +269,6 @@ function legLines(kit: Kit): ((y: number) => Vector3 | null)[] {
   })
 }
 
-/** Where a print mark lands: a point on the cloth and the way out of it, or nothing off the cloth. */
-type Place = (u: number, y: number) => { at: Vector3; normal: Vector3 } | null
-
-/**
- * A printed pattern, laid on the cloth as small flat marks so it stays crisp on any body: stripes
- * round it, dots, plaid (crossed bands with a fine line) or flowers (five petals in the accent
- * colour round a trim centre). `place` maps flat (across, up) coordinates in metres onto the
- * cloth, so the pattern keeps its size everywhere; `u0..u1` and `y0..y1` bound the area.
- */
-function printOn(emit: (tone: 'seam' | 'soft', geo: BufferGeometry) => void, print: Print, place: Place, u0: number, u1: number, y0: number, y1: number): void {
-  const line = (pts: ({ at: Vector3 } | null)[], r: number, tone: 'seam' | 'soft') => {
-    let run: Vector3[] = []
-    const flush = () => {
-      if (run.length >= 3) emit(tone, tube(run, r, run.length * 2))
-      run = []
-    }
-    for (const p of pts) {
-      if (p) run.push(p.at)
-      else flush()
-    }
-    flush()
-  }
-  const across = (y: number, step: number) => {
-    const pts: ({ at: Vector3 } | null)[] = []
-    for (let u = u0; u <= u1 + 1e-6; u += step) pts.push(place(u, y))
-    return pts
-  }
-  const down = (u: number, step: number) => {
-    const pts: ({ at: Vector3 } | null)[] = []
-    for (let y = y1; y >= y0 - 1e-6; y -= step) pts.push(place(u, y))
-    return pts
-  }
-  const mark = (u: number, y: number, tone: 'seam' | 'soft', rx: number, ry = rx) => {
-    const p = place(u, y)
-    if (p) emit(tone, stud(p.at, p.normal, rx, ry, 0.004))
-  }
-  const grid = (pitch: number, each: (u: number, y: number, k: number) => void) => {
-    let row = 0
-    for (let y = Math.ceil(y0 / pitch) * pitch; y <= y1; y += pitch, row++) {
-      const shift = row % 2 ? pitch / 2 : 0
-      let k = 0
-      for (let u = Math.ceil((u0 - shift) / pitch) * pitch + shift; u <= u1; u += pitch, k++) each(u, y, row * 7 + k)
-    }
-  }
-  if (print === 'stripes') {
-    for (let y = Math.ceil(y0 / 0.07) * 0.07; y <= y1; y += 0.07) line(across(y, 0.02), 0.011, 'seam')
-    return
-  }
-  if (print === 'dots') {
-    grid(0.07, (u, y) => mark(u, y, 'seam', 0.014))
-    return
-  }
-  if (print === 'plaid') {
-    const pitch = 0.09
-    for (let y = Math.ceil(y0 / pitch) * pitch; y <= y1; y += pitch) {
-      line(across(y, 0.02), 0.01, 'seam')
-      line(across(y + pitch / 2, 0.02), 0.0035, 'seam')
-    }
-    for (let u = Math.ceil(u0 / pitch) * pitch; u <= u1; u += pitch) {
-      line(down(u, 0.02), 0.01, 'seam')
-      line(down(u + pitch / 2, 0.02), 0.0035, 'seam')
-    }
-    return
-  }
-  // Flowers.
-  grid(0.1, (u, y, k) => {
-    const turn = (k % 5) * 0.25
-    for (let i = 0; i < 5; i++) {
-      const a = turn + (i / 5) * Math.PI * 2
-      mark(u + Math.cos(a) * 0.021, y + Math.sin(a) * 0.021, 'soft', 0.017, 0.014)
-    }
-    mark(u, y, 'seam', 0.009)
-  })
-}
-
-/** Places on the torso: across = arc length round the front, up = height. */
-function bodyPlace(wear: Wearable, lift: number, keep: (y: number, phi: number) => boolean): Place {
-  const host = wear.torso.loft
-  return (u, y) => {
-    const left = onBody(host, y, Math.PI / 2, 0).at
-    const right = onBody(host, y, -Math.PI / 2, 0).at
-    const r = Math.max(0.05, left.distanceTo(right) / 2)
-    const phi = u / r
-    if (Math.abs(phi) > Math.PI || !keep(y, phi)) return null
-    return onBody(host, y, phi, lift)
-  }
-}
-
-/** Places round a limb bone: across = arc length round it, up = along it. */
-function limbPlace(radius: number, lift: number): Place {
-  const R = radius + lift
-  return (u, y) => {
-    const a = u / R
-    return { at: v(Math.sin(a) * R, y, Math.cos(a) * R), normal: v(Math.sin(a), 0, Math.cos(a)) }
-  }
-}
-
-/** Print a limb's sleeve between two heights on the bone (both at or below 0). */
-function printLimb(kit: Kit, bone: string, print: Print, radius: number, lift: number, from: number, to: number): void {
-  const R = radius + lift
-  // Limb marks are built in the bone's own space.
-  printOn((tone, geo) => kit.add(bone, tone, geo), print, limbPlace(radius, lift + 0.002), -Math.PI * R, Math.PI * R, to, from)
-}
-
-/** A row of buttons down the front of the body, from `from` to `to`. */
-function buttons(kit: Kit, wear: Wearable, from: number, to: number, count: number, lift: number, tone: 'trim' | 'dark' | 'soft' = 'trim', r = 0.013): void {
-  const { loft: host, bone } = wear.torso
-  for (let i = 0; i < count; i++) {
-    const y = from + (to - from) * (count === 1 ? 0 : i / (count - 1))
-    const at = onBody(host, y, 0, lift)
-    kit.addWorld(bone, tone, stud(at.at, at.normal, r))
-  }
-}
-
-/** A ring round the torso at height `y`, `lift` off the body. */
-function ringAt(wear: Wearable, y: number, lift: number, from = -Math.PI, to = Math.PI): Vector3[] {
-  const pts: Vector3[] = []
-  for (let i = 0; i <= 48; i++) pts.push(onBody(wear.torso.loft, y, from + (i / 48) * (to - from), lift).at)
-  return pts
-}
-
-/** A camp shirt: a little collar folded flat either side of the open neck, buttons below, an untucked hem. */
-function campShirt(kit: Kit, wear: Wearable, hem: number, vBottom: number, opening: (y: number) => number): void {
-  const { loft: host, bone, top } = wear.torso
-  // The camp collar: flat triangles folded out over the shoulders.
-  for (const { s } of SIDES) {
-    kit.puff(bone, 'fabric', (_p, w) => {
-      const phi = fromFront(host, w)
-      if (Math.sign(w.x || 1) !== s) return -LIFT
-      const from = opening(w.y)
-      return (LIFT + 0.01) * Math.min(within(phi, from, from + 0.3 * smooth(vBottom, top, w.y) + 0.04, 0.02), within(w.y, vBottom + 0.02, top - 0.01, 0.015))
-    })
-    kit.addWorld(bone, 'seam', seam(host, [top - 0.015, s * (opening(top - 0.015) + 0.02)], [vBottom + 0.02, s * 0.03], LIFT + 0.011, 0.004, 10))
-  }
-  kit.addWorld(bone, 'seam', seam(host, [vBottom, 0], [hem + 0.01, 0], LIFT + 0.002, 0.004, 8))
-  buttons(kit, wear, vBottom - 0.03, hem + 0.05, 3, LIFT + 0.004, 'soft', 0.011)
-  // The hem, worn out, with a slight flare.
-  kit.addWorld(bone, 'fabric', tube(ringAt(wear, hem + 0.012, LIFT + 0.008), 0.012, 120))
-}
-
-/** A puffer: a tall quilted collar, a zip and a pocket flap each side. */
-function pufferDetails(kit: Kit, wear: Wearable, hem: number, neck: Neckline): void {
-  const { loft: host, bone, top } = wear.torso
-  const { construction: n } = kit.visual
-  // Keep the full height of both padded rolls under a crab's tongue.
-  const drop = wear.race === 'crab' ? 0.085 : 0
-  kit.addWorld(neck.bone, 'fabric', piping(neck.ring(0.05, drop).slice(0, -1), 0.05))
-  kit.addWorld(neck.bone, 'fabric', piping(neck.ring(0.045, drop).slice(0, -1).map((p) => p.add(v(0, 0.04, 0))), 0.04))
-  const zipTop = Math.min(top, neck.y(0) - drop)
-  kit.addWorld(bone, 'trim', seam(host, [zipTop, 0], [hem + 0.01, 0], 0.058, 0.007, 10))
-  const pull = onBody(host, zipTop - 0.05, 0, 0.064)
-  kit.addWorld(bone, 'trim', stud(pull.at, pull.normal, 0.012, 0.028, 0.008))
-  kit.addWorld(bone, 'fabric', tube(ringAt(wear, hem + 0.02, 0.05), 0.026, 120))
-  if (n >= 2) {
-    for (const { s } of SIDES) {
-      const y = hem + 0.11
-      kit.addWorld(bone, 'trim', seam(host, [y + 0.03, s * 0.45], [y - 0.03, s * 0.7], 0.062, 0.005, 6))
-    }
-  }
-  if (n >= 3) {
-    // A hood lying folded behind the neck.
-    const pts: Vector3[] = []
-    for (let i = 0; i <= 32; i++) {
-      const phi = Math.PI - 1 + (i / 32) * 2
-      const a = phi > Math.PI ? phi - Math.PI * 2 : phi
-      pts.push(onBody(neck.host, neck.y(Math.abs(a)) + 0.02, a, 0.1).at)
-    }
-    kit.addWorld(neck.bone, 'fabric', tube(pts, 0.055, 64))
-  }
-}
-
-/** A sweater: ribbed crew neck, cuffs and hem, and cables down the front from construction 2. */
-function sweaterDetails(kit: Kit, wear: Wearable, hem: number, height: number, neck: Neckline): void {
-  const { loft: host, bone } = wear.torso
-  const { construction: n } = kit.visual
-  kit.addWorld(neck.bone, 'fabric', tube(neck.ring(0.04), 0.028, 160))
-  for (let i = 0; i < 3; i++) kit.addWorld(bone, 'fabric', tube(ringAt(wear, hem + 0.012 + i * 0.018, 0.04), 0.011, 120))
-  if (n >= 2) {
-    // Cables: a twisted rope of knots down the middle and either side.
-    for (const phi of n >= 3 ? [-0.5, 0, 0.5] : [0]) {
-      for (let k = 0; k < 9; k++) {
-        const y = hem + 0.07 + (k / 9) * (height - 0.12)
-        for (const side of [-1, 1]) {
-          const a = onBody(host, y, phi + side * 0.05, 0.04)
-          const b = onBody(host, y + height / 18, phi - side * 0.05, 0.04)
-          kit.addWorld(bone, 'fabric', tube([a.at, a.at.clone().lerp(b.at, 0.5).addScaledVector(a.normal, 0.008), b.at], 0.009, 8))
-        }
-      }
-    }
-  }
-}
-
-/** A robe: a cord at the waist, an edge in the trim colour down the open front, a skirt to the ankle. */
-function robe(kit: Kit, wear: Wearable, hem: number, vBottom: number, opening: (y: number) => number, neck: Neckline): void {
-  const { loft: host, bone, top, belt } = wear.torso
-  const { construction: n } = kit.visual
-  for (const { s } of SIDES) kit.addWorld(bone, 'trim', seam(host, [top - 0.01, s * (opening(top - 0.01) + 0.02)], [vBottom, 0], 0.04, 0.014, 12))
-  kit.addWorld(bone, 'trim', seam(host, [vBottom, 0], [hem + 0.01, 0], 0.04, 0.012, 8))
-  // The hood, down: a deep fold round the back of the neck.
-  for (const [lift, r, rise, reach] of [[0.07, 0.07, 0, 1.2], [0.1, 0.055, 0.06, 0.9]] as const) {
-    const pts: Vector3[] = []
-    for (let i = 0; i <= 32; i++) {
-      const phi = Math.PI - reach + (i / 32) * reach * 2
-      const a = phi > Math.PI ? phi - Math.PI * 2 : phi
-      pts.push(onBody(neck.host, neck.y(Math.abs(a)) + rise, a, lift).at)
-    }
-    kit.addWorld(neck.bone, 'fabric', tube(pts, r, 64))
-  }
-  // A knotted cord at the waist with two tasselled ends.
-  kit.addWorld(bone, 'trim', tube(ringAt(wear, belt, 0.05), 0.012, 120))
-  const knot = onBody(host, belt, 0.35, 0.06)
-  kit.addWorld(bone, 'trim', stud(knot.at, knot.normal, 0.024))
-  for (const d of [0.02, -0.03]) {
-    const pts = [0, 0.5, 1].map((t) => onBody(host, belt - 0.02 - 0.2 * t, 0.35 + d + t * d, 0.06 + t * 0.015).at)
-    kit.addWorld(bone, 'trim', tube(pts, 0.007, 12))
-    kit.addWorld(bone, 'trim', stud(pts[2], v(0, -1, 0), 0.016, 0.016, 0.03))
-  }
-  if (n >= 3) {
-    // Embroidered bands round the sleeves' bells are on the cuffs; a sigil sits on the back.
-    const back = onBody(host, (top + belt) / 2, Math.PI, 0.045)
-    kit.addWorld(bone, 'accent', stud(back.at, back.normal, 0.05, 0.05, 0.006))
-    kit.addWorld(bone, 'trim', placedRing(back.at, back.normal, 0.07))
-  }
-  skirt(kit, wear, hem, wear.leg.thigh + wear.leg.shin * 0.92)
-}
-
-/** A flat ring lying on a surface. */
-function placedRing(at: Vector3, normal: Vector3, r: number): BufferGeometry {
-  const ring = new TorusGeometry(r, 0.007, 8, 40)
-  const q = new Vector3(0, 0, 1)
-  ring.lookAt(normal.clone().add(q.multiplyScalar(0)))
-  ring.translate(at.x, at.y, at.z)
-  return ring
-}
-
-/**
- * A canvas dive suit: covers the legs as well, with a brass corselet round the neck (bolted,
- * for the helmet to seat on) and dark rubber seals at the cuffs and ankles.
- */
-function diveSuit(kit: Kit, wear: Wearable, hem: number, neck: Neckline): void {
-  const { construction: n } = kit.visual
-  const { thigh, shin, radius } = wear.leg
-  for (const { tag } of SIDES) {
-    kit.puff(`thigh${tag}`, 'fabric', () => 0.03)
-    kit.puff(`shin${tag}`, 'fabric', (p) => 0.03 * above(p.y, -shin * 0.84, 0.02))
-    const seal = new TorusGeometry(radius * 1.05 + 0.03, 0.018, 8, 28)
-    seal.rotateX(Math.PI / 2)
-    seal.translate(0, -shin * 0.8, 0)
-    kit.add(`shin${tag}`, 'dark', seal)
-    if (n >= 2) {
-      // Knee pads in dark leather.
-      kit.puff(`shin${tag}`, 'dark', (p, _w, nm) => 0.044 * Math.min(above(p.y, -shin * 0.22, 0.03), above(nm.z, 0.1, 0.3)))
-    }
-    void thigh
-  }
-  // Brass corselet: a broad collar plate round the neck with bolts.
-  const ring = neck.ring(0.07)
-  kit.addWorld(neck.bone, 'trim', tube(ring, 0.05, 160))
-  kit.addWorld(neck.bone, 'trim', tube(neck.ring(0.11).map((p) => p.clone().add(v(0, 0.03, 0))), 0.022, 160))
-  for (let i = 0; i < 8; i++) {
-    const p = ring[Math.floor((i / 8) * (ring.length - 1))]
-    kit.addWorld(neck.bone, 'dark', stud(p.clone().add(v(0, 0.05, 0)), v(0, 1, 0), 0.016))
-  }
-  // A canvas belt band at the waist.
-  kit.addWorld(wear.torso.bone, 'dark', tube(ringAt(wear, wear.torso.belt, 0.045), 0.02, 120))
-  void hem
-}
-
 /** Neckwear sits over any garment, so it rides out past the cloth (as belts do). */
 const OVER = 0.05
 
@@ -861,12 +309,16 @@ export function lanyard(kit: Kit, wear: Wearable): void {
   mid.z = clip.z
   kit.addWorld(bone, 'fabric', tube([clip, mid, ...strap, v(-mid.x, mid.y, mid.z), clip], 0.012, 128))
   const box = (tone: 'trim' | 'soft' | 'paint' | 'dark', w: number, h: number, d: number, x: number, y: number, z: number) =>
-    kit.addWorld(bone, tone, new BoxGeometry(w, h, d).translate(clip.x + x, clip.y + y, clip.z + z))
+    kit.addWorld(bone, tone, panel(w, h, d, Math.min(h / 3, 0.011), 1).translate(clip.x + x, clip.y + y, clip.z + z))
   box('soft', 0.124, 0.148, 0.012, 0, -0.094, 0)
   box('paint', 0.125, 0.036, 0.015, 0, -0.037, 0)
   box('trim', 0.026, 0.048, 0.018, 0, -0.012, 0.005)
   kit.addWorld(bone, 'trim', stud(clip.clone().add(v(0, 0, 0.008)), v(0, 0, 1), 0.019))
-  box('dark', 0.082, 0.009, 0.004, 0, -0.094, 0.007)
+  kit.addWorld(bone, 'trim', roundedFrame(0.038, 0.029, 0.008, 0.004).translate(0, clip.y, clip.z + 0.009))
+  kit.addWorld(bone, 'paint', stud(clip.clone().add(v(-0.031, -0.083, 0.006)), v(0, 0, 1), 0.018))
+  box('dark', 0.05, 0.009, 0.004, 0.019, -0.076, 0.007)
+  box('dark', 0.038, 0.007, 0.004, 0.013, -0.093, 0.007)
+  for (let i = 0; i < 13; i++) box('dark', i % 3 ? 0.003 : 0.006, 0.018, 0.004, (i - 6) * 0.007, -0.143, 0.007)
   box('dark', 0.056, 0.009, 0.004, -0.013, -0.12, 0.007)
 }
 
@@ -875,13 +327,14 @@ export function lanyard(kit: Kit, wear: Wearable): void {
 function hangingStrip(start: Vector3, length: number, sway: number, fall: number) {
   const point = (t: number) => start.clone().add(v(sway * smooth(0, 1, t), -length * t, fall * smooth(0, 1, t)))
   const block = (a: number, b: number, depth = 0.022) => {
-    const geo = new BoxGeometry(0.096, 1, depth)
+    const geo = new BoxGeometry(0.096, 1, depth, 8, 2, 1)
     const pos = geo.getAttribute('position')
-    const top = point(a)
-    const bottom = point(b)
     for (let i = 0; i < pos.count; i++) {
-      const p = pos.getY(i) > 0 ? top : bottom
-      pos.setXYZ(i, p.x + pos.getX(i), p.y, p.z + pos.getZ(i))
+      const t = a + (b - a) * (0.5 - pos.getY(i))
+      const p = point(t)
+      const x = pos.getX(i)
+      const ripple = 0.007 * Math.cos(x * 87 + t * 4) * (0.3 + 0.7 * t)
+      pos.setXYZ(i, p.x + x, p.y, p.z + pos.getZ(i) + ripple)
     }
     geo.computeVertexNormals()
     return geo
@@ -924,19 +377,17 @@ export function cape(kit: Kit, wear: Wearable): void {
   const neck = collarLine(wear, 'cape')
   const { construction: n } = kit.visual
   const crab = wear.race === 'crab'
-  const ground = -0.02
-  const cols = 40
-  const rows = 16
+  const ground = kit.rig.restWorldOf('footL').position.y - wear.leg.ankle
+  const cols = 60
+  const rows = 20
   const spread = crab ? 1.35 : 1.3
   const tops = Array.from({ length: cols + 1 }, (_, c) => {
     const phi = Math.PI - spread + (c / cols) * spread * 2
     const a = phi > Math.PI ? phi - Math.PI * 2 : phi
     return onBody(neck.host, neck.y(Math.abs(a)) + 0.01, a, OVER + 0.02).at
   })
-  const cx = tops.reduce((sum, p) => sum + p.x, 0) / tops.length
   const k = neck.host.key(neck.host.sAt(tops[0].y))
   const centre = v(k.x ?? 0, 0, k.z ?? 0)
-  void cx
   const top = Math.max(...tops.map((p) => p.y))
   const length = top - ground - 0.08
   const torso = wear.torso
@@ -978,7 +429,7 @@ export function cape(kit: Kit, wear: Wearable): void {
       const dz = p.z - centre.z
       const base = Math.hypot(dx, dz)
       // Soft folds: a gentle wave across the width that grows toward the hem.
-      const fold = 1 + 0.04 * t * Math.sin((c / cols) * Math.PI * 7)
+      const fold = 1 + 0.09 * t * Math.cos((c / cols) * Math.PI * 10)
       verts.push(centre.x + (dx / base) * reach[c] * fold, p.y - length * t, centre.z + (dz / base) * reach[c] * fold)
     })
   }
@@ -1036,85 +487,6 @@ export function cape(kit: Kit, wear: Wearable): void {
       kit.addWorld(neck.bone, i === 2 ? 'trim' : 'fabric', tube(pts, 0.025, 48))
     }
   }
-}
-
-/** How far a snowman's snow stands off the body, `t` from hem (0) to neck (1): two round balls. */
-const snowLift = (t: number) => 0.02 + 0.075 * Math.pow(Math.abs(Math.sin(t * Math.PI * 2)), 0.6)
-
-/** Fur trim: a fat soft roll in the accent colour (white plush on a Santa suit). */
-const FUR = 0.034
-
-/**
- * A Santa suit: plush red with thick white fur at the collar, down the front, round the cuffs
- * and along the hem of a short skirt. The wide black belt is its own piece.
- */
-function santaDetails(kit: Kit, wear: Wearable, hem: number, neck: Neckline): void {
-  const { loft: host, bone, top } = wear.torso
-  const { fore } = wear.arm
-  const crab = wear.race === 'crab'
-  // On a crab the collar wraps the underside of the face: a fat roll there stands out in front of
-  // the mouth, so it sits a roll's width below the neckline and closer in.
-  const drop = crab ? FUR * 2.2 : 0
-  kit.addWorld(neck.bone, 'soft', tube(neck.ring(0.036 + FUR * 0.7, drop), FUR * 1.2, 160))
-  if (crab) kit.addWorld(neck.bone, 'soft', seam(neck.host, [neck.y(0) - drop - 0.03, 0], [neck.y(0) - 0.3, 0], 0.036 + FUR * 0.5, FUR * 0.8, 10))
-  kit.addWorld(bone, 'soft', seam(host, [crab ? Math.min(top, neck.y(0) - drop - 0.03) : top - 0.03, 0], [hem + 0.02, 0], 0.036 + FUR * 0.5, FUR * 0.8, 10))
-  for (const { tag } of SIDES) {
-    const cuff = new TorusGeometry(wear.arm.radius * 1.05 + LIFT * 0.8 + FUR * 0.6, FUR, 10, 28)
-    cuff.rotateX(Math.PI / 2)
-    cuff.translate(0, -fore * 0.8, 0)
-    kit.add(`forearm${tag}`, 'soft', cuff)
-  }
-  skirt(kit, wear, hem, wear.leg.thigh * 0.5, 'soft', FUR)
-}
-
-/**
- * A snowman: two packed snowballs (the head makes the third), three coal buttons down the front
- * and a rolled lip of snow at the hem. No sleeves: the arms are the twigs.
- */
-function snowmanDetails(kit: Kit, wear: Wearable, hem: number, height: number): void {
-  const { loft: host, bone } = wear.torso
-  for (const t of [0.78, 0.6, 0.25]) {
-    const at = onBody(host, hem + height * t, 0, snowLift(t) + 0.006)
-    kit.addWorld(bone, 'seam', stud(at.at, at.normal, 0.026, 0.024, 0.016))
-  }
-  kit.addWorld(bone, 'fabric', tube(ringAt(wear, hem + 0.02, 0.045), 0.03, 120))
-}
-
-/**
- * An elf tunic: green, a collar cut into points in the trim colour, gold buttons, a black belt
- * with a gold buckle, and a short skirt edged in the trim colour.
- */
-function elfDetails(kit: Kit, wear: Wearable, hem: number, neck: Neckline): void {
-  const { loft: host, bone, top, belt } = wear.torso
-  const crab = wear.race === 'crab'
-  // The collar: a band under the neckline that hangs down in eight points.
-  const points = 8
-  const depth = (phi: number) => {
-    const k = ((phi / (Math.PI * 2)) * points + 0.5) % 1
-    return (crab ? 0.04 : 0.03) + (crab ? 0.09 : 0.08) * (1 - Math.abs(k * 2 - 1))
-  }
-  for (const slot of ['shell', 'belly'] as const) {
-    kit.puff(neck.bone, 'seam', (_p, w) => {
-      const phi = fromFront(neck.host, w)
-      const y = neck.y(phi)
-      return (LIFT + 0.014) * within(w.y, y - depth(phi), y + 0.006, 0.008)
-    }, slot)
-  }
-  // Gold buttons above the belt.
-  const from = crab ? top - 0.02 : top - 0.12
-  for (let i = 0; i < 3; i++) {
-    const y = from - i * ((from - belt - 0.05) / 2)
-    const at = onBody(host, y, 0, LIFT + 0.004)
-    kit.addWorld(bone, 'soft', stud(at.at, at.normal, 0.014))
-  }
-  // A black belt and a square gold buckle.
-  kit.addFixedWorld(bone, '#19171c', tube(ringAt(wear, belt, LIFT + 0.01), 0.026, 120))
-  const buckle = onBody(host, belt, 0, LIFT + 0.03)
-  const q = lookQuaternion(buckle.normal)
-  for (const [bw, bh, x, y] of [[0.09, 0.016, 0, 0.037], [0.09, 0.016, 0, -0.037], [0.016, 0.09, 0.037, 0], [0.016, 0.09, -0.037, 0]]) {
-    kit.addWorld(bone, 'soft', placed(new BoxGeometry(bw, bh, 0.014), buckle.at.clone().add(v(x, y, 0).applyQuaternion(q)), q))
-  }
-  skirt(kit, wear, hem, wear.leg.thigh * 0.35, 'seam', 0.014)
 }
 
 /** Kente blocks down a stole, in order: gold, green, gold, red, black, then round again. */

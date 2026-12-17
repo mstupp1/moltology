@@ -11,6 +11,7 @@ import type {
   EquipmentRarity,
   EquipmentUniquePower,
 } from '../db/schema'
+import { tierStats } from './gear/stats'
 
 export const RARITY_ORDER: EquipmentRarity[] = ['common', 'uncommon', 'rare', 'epic', 'legendary']
 
@@ -67,23 +68,6 @@ export function mixHex(a: string, b: string, f: number): string {
     return Math.round(x + (y - x) * f)
   })
   return `#${ch.map((c) => c.toString(16).padStart(2, '0')).join('')}`
-}
-
-/** Primary bonus floor per tier. Sized to sit beside a 0 to 100 audit base. */
-const TIER_STAT: Record<EquipmentRarity, number> = {
-  common: 2,
-  uncommon: 4,
-  rare: 7,
-  epic: 11,
-  legendary: 15,
-}
-
-const TIER_AFFIX: Record<EquipmentRarity, number> = {
-  common: 0,
-  uncommon: 0,
-  rare: 1,
-  epic: 2,
-  legendary: 3,
 }
 
 const SECONDARY_STAT: Record<EquipmentCategory, EquipmentAffix['stat']> = {
@@ -155,20 +139,13 @@ export function tierAbility(category: EquipmentCategory, rarity: EquipmentRarity
 
 /** Stats for a base piece raised to a higher tier. */
 export function variantStats(base: VariantBase, rarity: EquipmentRarity): VariantStats {
-  const primaryStat = TIER_STAT[rarity] + Math.round(base.primaryStat * 0.25)
-  const scale = TIER_STAT[rarity] / Math.max(TIER_STAT[base.rarity], 1)
-  const affixes = base.affixes.map((a) => ({ ...a, value: Math.round(a.value * scale) }))
-  const bonus = TIER_AFFIX[rarity]
-  if (bonus > 0) {
-    const stat = SECONDARY_STAT[base.category]
-    const existing = affixes.find((a) => a.stat === stat)
-    if (existing) existing.value += bonus
-    else affixes.push({ stat, value: bonus })
-  }
+  // Common pieces have no secondary points yet. Above common, an empty
+  // affix list means the piece specializes entirely in its slot vector.
+  const lean = base.affixes[0]?.stat ?? (base.rarity === 'common' ? SECONDARY_STAT[base.category] : undefined)
   // A piece's own ability travels with it; a stock tier ability is swapped for the higher tier's.
   const stock = base.uniquePower?.name === tierAbility(base.category, base.rarity)?.name
   const uniquePower = (stock ? null : base.uniquePower) ?? tierAbility(base.category, rarity)
-  return { primaryStat, affixes, uniquePower }
+  return { ...tierStats(base.category, rarity, lean), uniquePower }
 }
 
 /** Permanent id of a rarer version: a3 prefix, the base piece's permanent `n`, tier position. */

@@ -228,78 +228,33 @@ export class Kit {
     this.undo.push(() => node.scale.copy(before))
   }
 
-  /**
-   * A closed line round a bone's surface where it meets the plane `normal . p = at` (bone-local),
-   * lifted off the surface by `lift`. For limbs and claws, whose cross-sections are convex.
-   */
-  slice(bone: string, normal: Vector3, at: number, lift: number): Vector3[] {
-    const mesh = this.rig.mesh(bone)
-    const index = mesh?.geometry.getIndex()
-    if (!mesh || !index) return []
-    const pos = mesh.geometry.getAttribute('position')
-    const nor = mesh.geometry.getAttribute('normal')
-    const hits: Vector3[] = []
-    const a = new Vector3()
-    const b = new Vector3()
-    const na = new Vector3()
-    const nb = new Vector3()
-    for (let t = 0; t < index.count; t += 3) {
-      for (let e = 0; e < 3; e++) {
-        const i = index.getX(t + e)
-        const j = index.getX(t + ((e + 1) % 3))
-        if (i > j) continue
-        a.fromBufferAttribute(pos, i)
-        b.fromBufferAttribute(pos, j)
-        const da = a.dot(normal) - at
-        const db = b.dot(normal) - at
-        if (da * db >= 0) continue
-        const k = da / (da - db)
-        na.fromBufferAttribute(nor, i)
-        nb.fromBufferAttribute(nor, j)
-        const n = na.lerp(nb, k).normalize()
-        hits.push(a.clone().lerp(b, k).addScaledVector(n, lift))
-      }
-    }
-    if (hits.length < 6) return []
-    // Order the hits round their centre, in the plane.
-    const centre = hits.reduce((c, p) => c.add(p), new Vector3()).divideScalar(hits.length)
-    const u = new Vector3(1, 0, 0).projectOnPlane(normal).normalize()
-    if (u.lengthSq() < 0.5) u.set(0, 0, 1).projectOnPlane(normal).normalize()
-    const w = normal.clone().cross(u)
-    const angle = (p: Vector3) => {
-      const d = p.clone().sub(centre)
-      return Math.atan2(d.dot(w), d.dot(u))
-    }
-    hits.sort((p, q) => angle(p) - angle(q))
-    // Thin out to an even spacing so the tube is smooth.
-    const out: Vector3[] = []
-    const steps = 40
-    for (let i = 0; i < steps; i++) out.push(hits[Math.floor((i / steps) * hits.length)])
-    out.push(out[0].clone())
-    return out
-  }
-
   finish(): GearItem {
     const v = this.visual
     const rarity = parseVariantKey(v.key).rarity
     // Rare and better pieces carry an engraving inlaid in their trim colour.
     const engrave = rarity === 'rare' || rarity === 'epic' || rarity === 'legendary' ? v.trim : undefined
-    const plateMetal = v.surface === 'metal' ? 0.6 : 0.05
+    // Keep the bloom on polished metal and coral, but leave hide and bone satin.
+    const finish = v.surface === 'metal' ? { metalness: 0.6, roughness: 0.35, clearcoat: 0.46 }
+      : v.surface === 'coral' ? { metalness: 0.04, roughness: 0.48, clearcoat: 0.34 }
+      : v.surface === 'bone' ? { metalness: 0, roughness: 0.56, clearcoat: 0.18 }
+      : { metalness: 0, roughness: 0.68, clearcoat: 0.11 }
     // Garment cloth: the piece's own weave when it names one, plain woven cloth otherwise.
     const weave: GearSurface = CLOTHS.includes(v.surface) ? v.surface : 'cloth'
     // Make only the finishes used by this piece. Constructing a worked surface also
     // requests its texture, so a pair of greaves need never load cloth or leather.
     const finishes: Record<Tone, () => Material> = {
-      plate: () => workedSurface(new MeshPhysicalMaterial({ color: new Color(v.material), metalness: plateMetal, roughness: v.surface === 'metal' ? 0.4 : 0.5, clearcoat: 0.45, clearcoatRoughness: 0.3 }), v.surface, { engrave }),
+      plate: () => workedSurface(new MeshPhysicalMaterial({ color: new Color(v.material), ...finish, clearcoatRoughness: 0.32 }), v.surface, { engrave }),
       trim: () => new MeshPhysicalMaterial({ color: new Color(v.trim), metalness: 0.9, roughness: 0.26 }),
       accent: () => new MeshPhysicalMaterial({ color: new Color(v.accent), emissive: new Color(v.accent), emissiveIntensity: 0.85, roughness: 0.3 }),
-      cloth: () => workedSurface(new MeshPhysicalMaterial({ color: new Color(v.material), roughness: 0.92, sheen: 1, sheenRoughness: 0.8, sheenColor: new Color(v.trim) }), weave),
+      cloth: () => v.surface === 'leather' && v.motif === 'mitten'
+        ? workedSurface(new MeshPhysicalMaterial({ color: new Color(v.material), roughness: 0.49, clearcoat: 0.22, clearcoatRoughness: 0.46 }), 'leather')
+        : workedSurface(new MeshPhysicalMaterial({ color: new Color(v.material), roughness: 0.92, sheen: 1, sheenRoughness: 0.8, sheenColor: new Color(v.trim) }), weave),
       // Garment fabric: soft and matte, with a faint lighter sheen of its own colour.
       fabric: () => workedSurface(new MeshPhysicalMaterial({ color: new Color(v.material), ...FABRIC_FINISH[weave] ?? FABRIC_FINISH.cloth, sheenColor: new Color(tone(v.material, 0.35)) }), weave),
       // Painted plastic or card in the main colour: props, soles, anything that is not metal or cloth.
       paint: () => new MeshPhysicalMaterial({ color: new Color(v.material), roughness: 0.42, clearcoat: 0.5, clearcoatRoughness: 0.35 }),
       // Athletic tape: smooth and matte, with a soft sheen across the weave.
-      tape: () => new MeshPhysicalMaterial({ color: new Color(v.material), roughness: 0.72, sheen: 0.5, sheenRoughness: 0.5, sheenColor: new Color('#ffffff') }),
+      tape: () => workedSurface(new MeshPhysicalMaterial({ color: new Color(v.material), roughness: 0.87, sheen: 0.42, sheenRoughness: 0.7, sheenColor: new Color('#ffffff') }), 'cloth'),
       // A matte line in the trim colour: the edges of wound strips.
       seam: () => new MeshPhysicalMaterial({ color: new Color(v.trim), roughness: 0.8 }),
       // Smooth uncoated paper. A woven normal map overwhelms small printed details.
@@ -372,6 +327,7 @@ export class Kit {
     }
     return {
       grip: this.grip,
+      meshes,
       dispose: () => {
         this.grip?.model.removeFromParent()
         for (const mesh of meshes) {
