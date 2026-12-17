@@ -66,7 +66,8 @@ function HudContent() {
   // Full-screen overlays and the phone Oracle cover the backdrop.
   const overlayCovered = useBackdropCovered()
   // The welcome flow covers everything from its first frame, before the check notices it.
-  const backdropCovered = overlayCovered || showWelcome
+  const isDesktopOracleOpen = oracle?.mode === 'fullscreen' && !isFullscreenRoute
+  const backdropCovered = overlayCovered || showWelcome || isDesktopOracleOpen
   // Register service worker + track install prompt for the whole hub (guest + member).
   usePwaInstall()
 
@@ -229,9 +230,9 @@ function HudContent() {
       <CommandPaletteHost />
 
       {/* Main Full-Height Layout with Sidebar extending to the top of screen.
-          Inert while the welcome flow is open, so the phone bottom bar and page can't be tapped or tabbed to. */}
+          Keep the workspace mounted and inert behind welcome and the desktop Oracle overlay. */}
       <div
-        inert={showWelcome || undefined}
+        inert={showWelcome || (isDesktopOracleOpen && !isMainOnly) || undefined}
         data-testid="hud-main-layout"
         className="flex-1 min-h-0 flex flex-col md:flex-row overflow-hidden relative pt-[env(safe-area-inset-top,0px)]"
       >

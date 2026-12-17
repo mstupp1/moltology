@@ -1,12 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import React from 'react'
 import { renderHook, act } from '@testing-library/react'
-import { OracleProvider, useOracle, useSafeOracle } from './OracleContext'
+import { OracleProvider, STORAGE_KEY_ORACLE_LAST_MODE, useOracle, useSafeOracle } from './OracleContext'
 
 // Mock TanStack router hooks
+let mockPathname = '/dashboard'
+const mockNavigate = vi.fn()
 vi.mock('@tanstack/react-router', () => ({
-  useLocation: () => ({ pathname: '/dashboard' }),
-  useNavigate: () => vi.fn(),
+  useLocation: () => ({ pathname: mockPathname }),
+  useNavigate: () => mockNavigate,
 }))
 
 let mockUser: any = null
@@ -30,6 +32,8 @@ describe('OracleContext & Mode Management', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockUser = null
+    mockPathname = '/dashboard'
+    localStorage.clear()
   })
 
   it('useSafeOracle returns undefined when used outside of OracleProvider', () => {
@@ -42,10 +46,24 @@ describe('OracleContext & Mode Management', () => {
     localStorage.setItem('moltology:oracle_last_mode', 'popout')
     const wrapper = ({ children }: { children: React.ReactNode }) => <OracleProvider>{children}</OracleProvider>
     const { result } = renderHook(() => useOracle(), { wrapper })
-    expect(result.current.lastActiveMode).toBe('page')
+    expect(result.current.lastActiveMode).toBe('fullscreen')
     expect(localStorage.getItem('moltology:oracle_last_mode')).toBeNull()
     act(() => result.current.toggleMode())
+    expect(result.current.mode).toBe('fullscreen')
+    expect(mockNavigate).not.toHaveBeenCalled()
+  })
+
+  it('keeps direct Oracle links and maps the saved page preference to the overlay', () => {
+    mockPathname = '/oracle'
+    localStorage.setItem(STORAGE_KEY_ORACLE_LAST_MODE, 'page')
+    const wrapper = ({ children }: { children: React.ReactNode }) => <OracleProvider>{children}</OracleProvider>
+    const { result, rerender } = renderHook(() => useOracle(), { wrapper })
     expect(result.current.mode).toBe('page')
+    expect(result.current.lastActiveMode).toBe('fullscreen')
+
+    mockPathname = '/dashboard'
+    rerender()
+    expect(result.current.mode).toBe('closed')
   })
 
   it('remembers a mode the member picks after the default', () => {
@@ -102,7 +120,7 @@ describe('OracleContext & Mode Management', () => {
     expect(result.current.mode).not.toBe('sidebar')
   })
 
-  it('turns sidebar into the overlay on phones and the page on tablets', () => {
+  it('turns sidebar into the overlay on phones and tablets', () => {
     const originalWidth = window.innerWidth
     window.innerWidth = 700
 
@@ -115,14 +133,14 @@ describe('OracleContext & Mode Management', () => {
     act(() => {
       result.current.setMode('sidebar')
     })
-    expect(result.current.mode).toBe('page')
+    expect(result.current.mode).toBe('fullscreen')
 
     act(() => result.current.setMode('closed'))
     window.innerWidth = 390
     act(() => result.current.setMode('sidebar'))
     expect(result.current.mode).toBe('popout')
     // A phone's overlay is not saved as the desktop preference.
-    expect(result.current.lastActiveMode).toBe('page')
+    expect(result.current.lastActiveMode).toBe('fullscreen')
 
     window.innerWidth = originalWidth
   })
@@ -132,7 +150,7 @@ describe('OracleContext & Mode Management', () => {
     window.innerWidth = 390
     const wrapper = ({ children }: { children: React.ReactNode }) => <OracleProvider>{children}</OracleProvider>
     const { result } = renderHook(() => useOracle(), { wrapper })
-    act(() => result.current.toggleMode('page'))
+    act(() => result.current.toggleMode('fullscreen'))
     expect(result.current.mode).toBe('popout')
     act(() => result.current.toggleMode('popout'))
     expect(result.current.mode).toBe('closed')
@@ -149,7 +167,8 @@ describe('OracleContext & Mode Management', () => {
       window.innerWidth = 390
       window.dispatchEvent(new Event('resize'))
     })
-    expect(result.current.mode).toBe('page')
+    expect(result.current.mode).toBe('popout')
+    expect(result.current.lastActiveMode).toBe('sidebar')
     window.innerWidth = originalWidth
   })
 

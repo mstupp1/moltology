@@ -109,7 +109,7 @@ describe('SynapticOracleWidget', () => {
     expect(btn.querySelector('[data-testid="oracle-core-glyph"]')).not.toBeNull()
   })
 
-  it('opens fullscreen by default on desktop when no popout mode was picked', () => {
+  it('opens fullscreen over the current page by default on desktop', async () => {
     render(
       <OracleProvider>
         <SynapticOracleWidget />
@@ -117,7 +117,12 @@ describe('SynapticOracleWidget', () => {
     )
 
     fireEvent.click(screen.getByRole('button', { name: /Open Oracle AI Popout/i }))
-    expect(mockNavigate).toHaveBeenCalledWith({ to: '/oracle' })
+    const overlay = await screen.findByRole('dialog', { name: 'Synaptic Oracle' })
+    expect(overlay).toHaveAttribute('data-testid', 'desktop-oracle-overlay')
+    expect(mockNavigate).not.toHaveBeenCalled()
+    fireEvent.click(await screen.findByRole('button', { name: 'Close' }))
+    expect(overlay).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Open Oracle AI Popout/i })).toHaveFocus()
     expect(document.querySelector('.fixed.rounded-card')).toBeNull()
   })
 

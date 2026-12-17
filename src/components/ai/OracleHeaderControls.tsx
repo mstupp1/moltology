@@ -12,9 +12,7 @@ import {
   HudDropdownMenuContent,
   HudDropdownMenuItem,
 } from '@/components/ui/HudDropdownMenu'
-import type { OracleMode } from '../hud/OracleContext'
-
-export type OracleDisplayMode = Exclude<OracleMode, 'closed'>
+import type { OracleDisplayMode } from '../hud/OracleContext'
 
 export const LEGACY_STORAGE_KEY_ORACLE_VIEW_MODE = 'moltology:oracle_view_mode'
 
@@ -29,7 +27,7 @@ interface DisplayModeOption {
 export const ORACLE_DISPLAY_MODES: DisplayModeOption[] = [
   { mode: 'sidebar', label: 'Sidebar', icon: PanelRight, desktopOnly: true },
   { mode: 'popout', label: 'Floating', icon: PictureInPicture2 },
-  { mode: 'page', label: 'Fullscreen', icon: Fullscreen },
+  { mode: 'fullscreen', label: 'Fullscreen', icon: Fullscreen },
 ]
 
 /** Shared look for the square icon buttons in the chat header. */
