@@ -99,6 +99,17 @@ describe('ThreadList', () => {
     expect(onSelectThread).toHaveBeenCalledWith('t2')
   })
 
+  it('toggles pins from the row without selecting the chat', () => {
+    const { onPin, onSelectThread } = renderList()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Pin chat' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Unpin chat' }))
+
+    expect(onPin).toHaveBeenNthCalledWith(1, 't1', true)
+    expect(onPin).toHaveBeenNthCalledWith(2, 't2', false)
+    expect(onSelectThread).not.toHaveBeenCalled()
+  })
+
   it('shows the collapsed archived section and expands on toggle', () => {
     renderList()
     const toggle = screen.getByRole('button', { name: /archived/i })
@@ -232,6 +243,8 @@ describe('ThreadList', () => {
   it('hides pin and rename actions for archived threads in the dropdown', async () => {
     renderList()
     fireEvent.click(screen.getByRole('button', { name: /archived/i }))
+    const archivedRow = kebabFor('Archived Chat').closest<HTMLElement>('[data-density]')!
+    expect(within(archivedRow).queryByRole('button', { name: /^(un)?pin chat$/i })).not.toBeInTheDocument()
     fireEvent.contextMenu(kebabFor('Archived Chat'))
 
     await waitFor(() => {
