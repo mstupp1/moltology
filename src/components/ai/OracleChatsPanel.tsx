@@ -4,6 +4,7 @@ import { ThreadList, ThreadListSkeleton } from './ThreadList'
 import type { ManagedThread } from './useThreadActions'
 import { BenthicCTAButton } from '../hud/BenthicCTAButton'
 import { HudGhostSkeleton } from '@/components/ui/HudGhostLoader'
+import { BrandIcon } from '@/components/ui/BrandMark'
 import { CHAT_LIMIT } from '@/lib/ai/chat-retention'
 import { OracleUsage } from './OracleUsage'
 import { OracleSettingsDialog } from './OracleChatSettings'
@@ -91,7 +92,10 @@ export const OracleChatsPanel: React.FC<OracleChatsPanelProps> = ({
         : isOpen ? 'w-full flex-1' : 'absolute inset-0 z-20 w-full'} ${isOpen ? 'opacity-100 translate-x-0' : 'pointer-events-none opacity-0 -translate-x-2'}`}
     >
       <div className="flex shrink-0 items-center gap-1 px-3 pt-3 pb-2">
-        <h2 className="min-w-0 flex-1 text-base font-semibold text-ink select-none">Synaptic Oracle</h2>
+        <h2 className="flex min-w-0 flex-1 items-center gap-2 text-base font-semibold text-ink select-none">
+          <BrandIcon tone="inherit" className="size-5 shrink-0" aria-hidden="true" />
+          Synaptic Oracle
+        </h2>
         <button
           ref={collapseButtonRef}
           type="button"
