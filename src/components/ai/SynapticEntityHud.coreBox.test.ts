@@ -16,6 +16,7 @@ describe('computeCoreBox', () => {
     expect(computeCoreBox(366, 480, 'chat').size).toBeLessThan(welcome.size)
     expect(computeCoreBox(366, 480, 'ideas').size).toBeLessThan(welcome.size)
     expect(computeCoreBox(72, 72, 'chat').size).toBeGreaterThan(computeCoreBox(48, 48, 'chat').size)
+    expect(computeCoreBox(72, 72, 'chat').size).toBeGreaterThan(computeCoreBox(52, 52, 'chat').size)
   })
 
   it('fills the slim header with the core while keeping its orbits inside the slot', () => {

@@ -32,6 +32,7 @@ import {
 } from '@/lib/oracle-starter-prompts'
 import { OracleChatsPanel } from './OracleChatsPanel'
 import {
+  ChatListIcon,
   LEGACY_STORAGE_KEY_ORACLE_VIEW_MODE,
   OracleModeMenu,
   headerIconButtonClasses,
@@ -603,7 +604,7 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({
     if (!isSending && reply && (reply.id !== previous?.id || !previous.content)) {
       const answer = el.querySelector<HTMLElement>('[data-role="assistant"]:last-child')
       if (answer && answer.offsetHeight > el.clientHeight) {
-        el.scrollTop = answer.offsetTop - 16
+        el.scrollTop = answer.offsetTop - 26
         handleConversationScroll()
         return
       }
@@ -971,7 +972,7 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({
             id={chatsPanelId}
             touch={isPhone}
             onCollapse={() => closeChats()}
-            onNewChat={showConversation ? undefined : handleNewChat}
+            onNewChat={handleNewChat}
             newChatDisabled={isAtChatLimit}
             newChatTitle={isAtChatLimit ? getChatLimitError().message : 'New chat (Ctrl+Shift+O)'}
             userId={userId}
@@ -1011,7 +1012,11 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({
                     aria-expanded={false}
                     aria-controls={chatsPanelId}
                   >
-                    <PanelLeftOpen className="w-4 h-4" aria-hidden="true" />
+                    {isPhone ? (
+                      <ChatListIcon className="w-4 h-4" />
+                    ) : (
+                      <PanelLeftOpen className="w-4 h-4" aria-hidden="true" />
+                    )}
                   </button>
                 )}
                 <div className="min-w-0 pointer-events-auto" onPointerDown={(e) => e.stopPropagation()}>
@@ -1033,12 +1038,20 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({
                 <button
                   type="button"
                   onClick={handleNewChat}
-                  disabled={isAtChatLimit}
-                  className={headerButton}
+                  disabled={isAtChatLimit || chatsOpen}
+                  aria-hidden={chatsOpen}
+                  tabIndex={chatsOpen ? -1 : undefined}
+                  className={cn(
+                    headerButton,
+                    'overflow-hidden transition-[width,min-width,opacity,transform,margin,color,background-color] duration-200 ease-out motion-reduce:transition-none',
+                    chatsOpen
+                      ? 'w-0 min-w-0 px-0 !opacity-0 scale-75 pointer-events-none -mr-0.5'
+                      : 'opacity-100 scale-100',
+                  )}
                   title={isAtChatLimit ? getChatLimitError().message : 'New chat (Ctrl+Shift+O)'}
                   aria-label="New chat"
                 >
-                  <SquarePen className="w-4 h-4" aria-hidden="true" />
+                  <SquarePen className="w-4 h-4 shrink-0" aria-hidden="true" />
                 </button>
                 {windowControls}
               </div>
@@ -1080,7 +1093,7 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({
                 <Conversation
                   ref={conversationRef}
                   onScroll={handleConversationScroll}
-                  className="oracle-thread relative min-h-0 overscroll-contain"
+                  className="oracle-thread pt-6 sm:pt-7 relative min-h-0 overscroll-contain"
                   aria-label="Conversation"
                   role="log"
                   aria-live="polite"

@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from 'react'
-import { ChartNoAxesColumn, Lock, PanelLeftClose, Search, Settings, SquarePen, UserPlus } from 'lucide-react'
+import { ChartNoAxesColumn, Lock, PanelLeftClose, Search, Settings, SquarePen, UserPlus, X } from 'lucide-react'
 import { ThreadList, ThreadListSkeleton } from './ThreadList'
 import type { ManagedThread } from './useThreadActions'
 import { BenthicCTAButton } from '../hud/BenthicCTAButton'
@@ -102,7 +102,11 @@ export const OracleChatsPanel: React.FC<OracleChatsPanelProps> = ({
           onClick={onCollapse}
           className={headerButton}
         >
-          <PanelLeftClose className="w-4 h-4" aria-hidden="true" />
+          {touch ? (
+            <X className="w-4 h-4" aria-hidden="true" />
+          ) : (
+            <PanelLeftClose className="w-4 h-4" aria-hidden="true" />
+          )}
         </button>
       </div>
       {/* Search row: bare magnifier + label at rest, soft fill on hover, cyan field border on focus. */}
