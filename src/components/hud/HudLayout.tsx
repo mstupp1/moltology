@@ -174,7 +174,7 @@ function HudContent() {
         {/* The water: painting, bubbles, and moving surface light. */}
         <div className="absolute inset-0 isolate">
           <div
-            className="absolute inset-0 bg-cover bg-center bg-no-repeat opacity-95 scene-breathe"
+            className="absolute inset-0 bg-cover bg-center bg-no-repeat opacity-95"
             style={{ backgroundImage: `url('${getAssetUrl(UNDERWATER_BACKGROUND)}')` }}
           />
 
@@ -255,16 +255,11 @@ function HudContent() {
               className={`flex-1 min-h-0 ${
                 isFullscreenRoute
                   ? 'p-0 overflow-hidden'
-                  : // app-scroll-lane keeps the scrollbar's lane on mouse devices so short and long pages share
-                  // one panel width; touch devices use overlay bars and get no lane (see index.css).
-                  'px-2 py-2.5 sm:p-4 md:p-0 overflow-y-auto overscroll-y-contain app-scroll-lane'
+                  : 'px-2 py-2.5 sm:p-4 md:p-0 overflow-y-auto overscroll-y-contain app-scroll-lane'
               } ${
                 // Desktop standard pages keep the scene bright around one see-through page panel.
                 // Phones get the full-width panel tint from the backdrop layer above, so main stays clear there.
                 isFullscreenRoute ? 'md:bg-surface-1/[0.62]' : 'md:bg-surface-1/[0.45]'
-              } ${
-                // The top bar draws the divider above the page.
-                isMainOnly ? 'border-0 shadow-none' : 'md:border-l border-line-subtle shadow-2xl'
               } flex flex-col`}
             >
               {isFullscreenRoute ? (
@@ -276,7 +271,7 @@ function HudContent() {
                 <div
                   data-hud-page-panel
                   // Let the last row scroll clear of the floating phone launcher.
-                  className={`mx-auto flex w-full min-w-0 flex-1 shrink-0 flex-col md:px-6 md:pb-6 md:pt-[var(--hud-band-top)] md:bg-surface-1/[0.68] ${isMainOnly ? '' : 'mb-16 md:mb-0'}`}
+                  className={`mx-auto flex w-full min-w-0 flex-1 shrink-0 flex-col md:px-[var(--hud-band-x)] md:pb-6 md:pt-[var(--hud-band-top)] md:bg-surface-1/[0.68] ${isMainOnly ? '' : 'mb-16 md:mb-0'}`}
                 >
                   <Outlet />
                 </div>

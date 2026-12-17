@@ -560,7 +560,7 @@ export const HUDSidebar: React.FC<HUDSidebarProps> = ({
       {/* Main Desktop Sidebar Container / Mobile Trigger Bar */}
       <aside
         suppressHydrationWarning
-        className="w-full md:w-[68px] h-auto md:h-full md:min-h-0 md:max-h-full md:bg-surface-1 border-b-0 md:border-r border-line-subtle flex flex-col select-none relative z-40 md:z-50 shrink-0 md:shadow-2xl group/sidebar overflow-visible"
+        className="w-full md:w-[68px] h-auto md:h-full md:min-h-0 md:max-h-full md:bg-surface-1 border-b-0 md:border-r border-line-subtle flex flex-col select-none relative z-40 md:z-50 shrink-0 group/sidebar overflow-visible"
       >
         {/* Phone top bar: emblem and account controls, with page navigation in the bottom bar. */}
         <div
