@@ -3629,6 +3629,70 @@
         "graduationStrategy": "SS_PERFORMANCE"
       },
       "createdAt": "2026-12-16T21:27:35.560Z"
+    },
+    {
+      "id": "reel-1797534777963",
+      "topic": "3D Field Notes Ep. 1: Off-screen wildlife narrator observes Nell and Bo documenting the December surface-human ritual of the blue butter cookie tin filled with sewing supplies",
+      "hookHeadline": "That tin holds zero cookies.",
+      "holidayOrEvent": "Christmas (strong)",
+      "relatedBlogSlug": null,
+      "characterArc": "nell, bo (animated 3D cast)",
+      "narrationScript": "That tin holds zero cookies. Every December, surface humans place a blue tin on display. The shiny lid promises butter, sugar, and warm holiday peace. Inside waits a silent ambush of thread, needles, and spare buttons. Yet the human opens it four more times before January. Checking if cookies wandered in overnight. Zero survival instincts.",
+      "series": "3D Field Notes",
+      "episode": 1,
+      "format": "animated-sketch",
+      "cast": [
+        "nell",
+        "bo"
+      ],
+      "stopper": "Royal-blue cookie-tin sticker reading 'That tin holds zero cookies.' above deadpan Nell and hopeful elf-costumed Bo beneath a glowing Christmas kitchen tin overflowing with sewing supplies.",
+      "callback": "Launches 3D Field Notes Ep. 1 in the Friday 3D Format Lab rotation after Abyssal Court Ep. 1 (Dec 4) and Shell Check 3D Ep. 1 (Dec 11).",
+      "loudness": 4,
+      "seasonalTreatment": "strong",
+      "wardrobe": [
+        "brass-reading-glasses",
+        "clinic-clipboard",
+        "elf-hat",
+        "elf-tunic",
+        "fleece-boots",
+        "holly-scarf",
+        "peppermint-cocoa",
+        "santa-belt",
+        "snow-boots",
+        "snow-pom-beanie",
+        "snowflake-sweater",
+        "wire-reading-glasses"
+      ],
+      "archivePath": "Social Archive/2026/12/reel-ffb5598060cf29cf95b92d76",
+      "zernioMediaUrls": [
+        "https://media.zernio.com/temp/1797534779292_404111459a1c7892_f6fdd6fc6436e137fdbf173ebf17eca772af95ded3a7117bb41769f3e68001b8.mp4"
+      ],
+      "thumbnailUrl": "https://media.zernio.com/temp/1797534781412_e447259f27ed4166_e68bf5a1008d4d3e8784bdde4ac7b07cd36351d76bdae47e6bc4797be4fc5066.jpeg",
+      "s3ThumbKey": null,
+      "durationSeconds": 25.166667,
+      "status": "queued",
+      "scheduledFor": "2026-12-18T23:30:00.000Z",
+      "queueId": "6b10f0a6904f9044c99cc13c",
+      "zernioInstagramPostId": "6b24343e49f47758a2d9efd2",
+      "zernioYouTubePostId": "6b24343e49f47758a2d9efd2",
+      "zernioPostId": "6b24343e49f47758a2d9efd2",
+      "zernioCommentId": null,
+      "isAiGenerated": false,
+      "containsSyntheticMedia": true,
+      "firstComment": null,
+      "caption": "Have you ever actually found cookies in the blue tin, or only sewing gear?\n\nNell and Bo logged another December surface ritual from the observation gallery. More field notes at moltology.org.\n\n#FieldNotes #ChristmasHumor #Moltology",
+      "hashtags": [
+        "#FieldNotes",
+        "#ChristmasHumor",
+        "#Moltology"
+      ],
+      "ctaGoal": "homepage",
+      "commentTriggerKeyword": "INITIATE",
+      "commentTriggerUrl": "https://moltology.org",
+      "trialParams": {
+        "graduationStrategy": "SS_PERFORMANCE"
+      },
+      "createdAt": "2026-12-17T19:13:05.982Z"
     }
   ]
 }
