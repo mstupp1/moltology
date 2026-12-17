@@ -134,7 +134,7 @@ describe('PromptInput', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Start dictation' }))
     act(() => recognition.onresult({ results: [[{ transcript: 'draft addition' }]] }))
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel dictation' }))
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Stop dictation' }), { key: 'Escape' })
     act(() => recognition.onresult({ results: [[{ transcript: 'late result' }]] }))
     expect(box).toHaveValue('Oracle, how deep?')
   })

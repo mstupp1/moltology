@@ -432,13 +432,7 @@ export const PromptInput: React.FC<PromptInputProps> = ({
   }
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (dictation.isListening && e.key === 'Escape') {
-      e.preventDefault()
-      e.stopPropagation()
-      dictation.cancel()
-      return
-    }
-    if (!dictation.isListening && handleSkillListKey(e)) return
+    if (handleSkillListKey(e)) return
     // Backspace in an empty box turns the skill off.
     if (e.key === 'Backspace' && !dictation.isListening && !text && activeSkill && onClearSkill) {
       onClearSkill()
@@ -466,15 +460,27 @@ export const PromptInput: React.FC<PromptInputProps> = ({
         <button
           type="button"
           onClick={() => {
-            closeSkillMenu()
-            dictation.start()
+            if (dictation.isListening) {
+              dictation.stop()
+            } else {
+              closeSkillMenu()
+              dictation.start()
+            }
           }}
-          disabled={disabled || isStreaming}
-          className={`w-8 h-8 inline-flex items-center justify-center rounded-control text-ink-muted hover:text-ink hover:bg-surface-3 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${FOCUS_RING}`}
-          title="Dictate"
-          aria-label="Start dictation"
+          disabled={disabled || isStreaming || dictation.isFinishing}
+          className={`w-8 h-8 inline-flex items-center justify-center rounded-control transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${FOCUS_RING} ${
+            dictation.isListening
+              ? 'text-crimson-text bg-crimson-soft'
+              : 'text-ink-muted hover:text-ink hover:bg-surface-3'
+          }`}
+          title={dictation.isListening ? 'Stop dictation' : 'Dictate'}
+          aria-label={dictation.isListening ? 'Stop dictation' : 'Start dictation'}
         >
-          <Mic className="w-4 h-4" aria-hidden="true" />
+          {dictation.isListening ? (
+            <Square className="h-3 w-3 fill-current" aria-hidden="true" />
+          ) : (
+            <Mic className="w-4 h-4" aria-hidden="true" />
+          )}
         </button>
       )}
 
@@ -491,7 +497,10 @@ export const PromptInput: React.FC<PromptInputProps> = ({
       ) : (
         <button
           type="submit"
-          disabled={disabled || sendDisabled || Boolean(lengthError) || isStreaming || !text.trim()}
+          disabled={
+            disabled || sendDisabled || isStreaming || dictation.isFinishing
+            || (!dictation.isListening && (Boolean(lengthError) || !text.trim()))
+          }
           className={`w-8 h-8 rounded-full bg-cyan-glow hover:bg-cyan-hover active:bg-cyan-dim disabled:opacity-40 disabled:hover:bg-cyan-glow text-abyss flex items-center justify-center transition-colors cursor-pointer disabled:cursor-not-allowed ${FOCUS_RING}`}
           title="Send"
           aria-label="Send message"
@@ -506,48 +515,9 @@ export const PromptInput: React.FC<PromptInputProps> = ({
     </div>
   )
 
-  const dictationControlClass = `flex h-10 w-10 shrink-0 items-center justify-center rounded-control disabled:opacity-50 ${FOCUS_RING}`
-  const recordingRow = (
-    <div className="flex min-w-0 items-center gap-2 rounded-card border border-line-subtle bg-surface-1 p-1">
-      <button
-        type="button"
-        onClick={dictation.cancel}
-        aria-label="Cancel dictation"
-        className={`${dictationControlClass} text-ink-muted hover:bg-surface-3 hover:text-ink`}
-      >
-        <X className="h-4 w-4" aria-hidden="true" />
-      </button>
-      <div
-        role="status"
-        className={`flex min-w-0 flex-1 items-center gap-2 motion-reduce:justify-center ${
-          !dictation.canShowWaveform || dictation.isFinishing ? 'justify-center' : ''
-        }`}
-      >
-        <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-crimson-text" />
-        <span className="shrink-0 text-xs text-ink-muted">
-          {dictation.isFinishing ? 'Finishing…' : 'Listening'}
-        </span>
-        {dictation.canShowWaveform && !dictation.isFinishing && <DictationWaveform />}
-      </div>
-      <button
-        type="button"
-        onClick={() => dictation.stop()}
-        disabled={dictation.isFinishing}
-        aria-label="Stop dictation"
-        className={`${dictationControlClass} bg-surface-2 text-ink hover:bg-surface-3`}
-      >
-        <Square className="h-3 w-3 fill-current" aria-hidden="true" />
-      </button>
-      <button
-        type="submit"
-        disabled={disabled || sendDisabled || isStreaming || dictation.isFinishing}
-        aria-label="Send message"
-        className={`${dictationControlClass} bg-cyan-glow text-abyss hover:bg-cyan-hover`}
-      >
-        <ArrowUp className="h-4 w-4" strokeWidth={2.5} aria-hidden="true" />
-      </button>
-    </div>
-  )
+  const waveform = dictation.isListening && dictation.canShowWaveform && !dictation.isFinishing
+    ? <DictationWaveform />
+    : null
 
   const modelPicker = selectedModel && onSelectModel ? (
     <OracleModelPicker
@@ -678,9 +648,22 @@ export const PromptInput: React.FC<PromptInputProps> = ({
         oneRow ? 'p-1.5' : 'p-2 sm:p-2.5'
       } ${dictation.isListening ? 'border-line' : 'border-line-subtle'}`}
     >
-      {!dictation.isListening && skillList}
+      {skillList}
       {skillChip}
-      <form onSubmit={handleSubmit} className={inlineActions && !dictation.isListening ? 'flex items-end gap-1.5' : 'flex flex-col'}>
+      <form
+        onSubmit={handleSubmit}
+        onKeyDown={(e) => {
+          if (dictation.isListening && e.key === 'Escape' && !e.defaultPrevented) {
+            e.preventDefault()
+            e.stopPropagation()
+            dictation.cancel()
+          }
+        }}
+        className={inlineActions ? 'flex items-end gap-1.5' : 'flex flex-col'}
+      >
+        <span role="status" className="sr-only">
+          {dictation.isFinishing ? 'Finishing dictation' : dictation.isListening ? 'Dictation active' : ''}
+        </span>
         <textarea
           ref={textareaRef}
           value={text}
@@ -689,31 +672,32 @@ export const PromptInput: React.FC<PromptInputProps> = ({
             if (!autoFocusingRef.current) onUserFocus?.()
           }}
           onKeyDown={handleKeyDown}
-          placeholder={placeholder}
+          placeholder={dictation.isListening ? '' : placeholder}
           readOnly={dictation.isListening}
-          hidden={dictation.isListening && !text}
           disabled={disabled}
           rows={1}
           aria-label="Message"
           aria-invalid={Boolean(lengthError)}
           aria-describedby={lengthError ? lengthFeedbackId : undefined}
-          aria-controls={showSkillList && !dictation.isListening ? skillListId : undefined}
+          aria-controls={showSkillList ? skillListId : undefined}
           aria-activedescendant={
-            showSkillList && !dictation.isListening && skillMatches[skillCursor] ? `${skillListId}-${skillMatches[skillCursor].id}` : undefined
+            showSkillList && skillMatches[skillCursor] ? `${skillListId}-${skillMatches[skillCursor].id}` : undefined
           }
-          className={`${inlineActions && !dictation.isListening ? 'flex-1 min-w-0' : 'w-full'} bg-transparent text-ink placeholder-ink-muted text-base sm:text-sm focus:outline-hidden resize-none select-text min-h-[40px] max-h-[200px] leading-relaxed font-sans px-1.5 py-[0.4rem]`}
+          className={`${inlineActions ? 'flex-1 min-w-0' : 'w-full'} bg-transparent text-ink placeholder-ink-muted text-base sm:text-sm focus:outline-hidden resize-none select-text min-h-[40px] max-h-[200px] leading-relaxed font-sans px-1.5 py-[0.4rem]`}
         />
 
-        {dictation.isListening ? (
-          recordingRow
-        ) : inlineActions ? (
-          actionButtons
+        {inlineActions ? (
+          <>
+            {waveform}
+            {actionButtons}
+          </>
         ) : (
           <div className="flex items-center justify-between gap-2 pt-1.5 select-none">
             <div className="flex items-center gap-1.5 min-w-0">
               {modelPicker}
               {skillMenu}
             </div>
+            {waveform}
             {actionButtons}
           </div>
         )}
