@@ -1,6 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
-import { Search, X, ArrowRight } from 'lucide-react'
+import { Search, ArrowRight } from 'lucide-react'
+import {
+  CommandSearchField,
+  CommandSearchResult,
+  commandSearchPanelClass,
+  commandSearchOverlayClass,
+} from './CommandSearchSurface'
 import { useAuthSession } from '@/hooks/useAuthSession'
 import { useHiddenPageAccess } from '@/hooks/useHiddenPageAccess'
 import { useMemberSearch } from '@/hooks/useMemberSearch'
@@ -200,7 +206,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ initialOpen = fa
       {isOpen && (
         <div
           data-testid="command-palette-overlay"
-          className="fixed inset-0 z-[99995] bg-abyss/85 backdrop-blur-sm flex items-stretch sm:items-start justify-center sm:pt-[12vh] sm:px-6 animate-in fade-in duration-150"
+          className={commandSearchOverlayClass}
           onClick={() => setIsOpen(false)}
         >
           <div
@@ -208,35 +214,18 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ initialOpen = fa
             role="dialog"
             aria-modal="true"
             aria-label="Search"
-            className="w-full sm:max-w-[720px] h-[100dvh] sm:h-auto sm:max-h-[76vh] flex flex-col overflow-hidden font-sans text-sm bg-surface-1 sm:rounded-card sm:border sm:border-line sm:shadow-menu pt-[env(safe-area-inset-top,0px)] sm:pt-0"
+            className={commandSearchPanelClass}
             onClick={(e) => e.stopPropagation()}
             onKeyDown={handleKeyDownMenu}
           >
-            <div className="shrink-0 flex items-center gap-2 sm:gap-3 pl-4 pr-2 sm:pl-5 sm:pr-3 h-14 sm:h-16 border-b border-line-subtle">
-              <Search className="w-5 h-5 text-ink-muted shrink-0" aria-hidden="true" />
-              <input
-                type="search"
-                autoFocus
-                enterKeyHint="go"
-                autoComplete="off"
-                autoCorrect="off"
-                spellCheck={false}
-                placeholder="Search pages and members"
-                aria-label="Search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                className="flex-1 min-w-0 bg-transparent text-ink placeholder:text-ink-muted focus:outline-hidden text-base sm:text-lg font-sans [&::-webkit-search-cancel-button]:hidden"
-              />
-              <button
-                type="button"
-                aria-label="Close search"
-                onClick={() => setIsOpen(false)}
-                className="shrink-0 rounded-control min-h-[40px] min-w-[40px] px-2 flex items-center justify-center text-ink-body hover:text-ink hover:bg-surface-2 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow"
-              >
-                <span className="sm:hidden text-sm font-semibold">Cancel</span>
-                <X className="hidden sm:block w-4 h-4" aria-hidden="true" />
-              </button>
-            </div>
+            <CommandSearchField
+              autoFocus
+              label="Search"
+              placeholder="Search pages and members"
+              query={query}
+              onQueryChange={setQuery}
+              onClose={close}
+            />
 
             <div ref={listRef} className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-scroll px-2 sm:px-3 pt-2 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] sm:pb-3">
               {showRecents && (
@@ -273,7 +262,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ initialOpen = fa
                   {people.map((member) => {
                     const idx = rowCursor++
                     return (
-                      <ResultRow
+                      <CommandSearchResult
                         key={member.id}
                         testId={`command-palette-person-${member.id}`}
                         selected={idx === selectedIndex}
@@ -302,7 +291,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ initialOpen = fa
                   {filteredCommands.map((cmd) => {
                     const idx = rowCursor++
                     return (
-                      <ResultRow
+                      <CommandSearchResult
                         key={cmd.id}
                         selected={idx === selectedIndex}
                         onSelect={() => setSelectedIndex(idx)}
@@ -384,43 +373,6 @@ function SectionLabel({ children }: { children: React.ReactNode }) {
     <span className="eyebrow">
       {children}
     </span>
-  )
-}
-
-function ResultRow({
-  testId,
-  selected,
-  onSelect,
-  onOpen,
-  leading,
-  title,
-  detail,
-}: {
-  testId?: string
-  selected: boolean
-  onSelect: () => void
-  onOpen: () => void
-  leading: React.ReactNode
-  title: string
-  detail?: string
-}) {
-  return (
-    <button
-      type="button"
-      data-testid={testId}
-      data-selected={selected || undefined}
-      onClick={onOpen}
-      onMouseEnter={onSelect}
-      className={`w-full text-left rounded-control px-2 sm:px-3 min-h-[52px] py-1.5 flex items-center gap-3 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cyan-glow ${
-        selected ? 'bg-surface-2 text-ink' : 'text-ink-body hover:bg-surface-2'
-      }`}
-    >
-      {leading}
-      <span className="min-w-0 flex-1">
-        <span className="block text-md sm:text-sm font-semibold text-ink truncate">{title}</span>
-        {detail && <span className="block text-xs text-ink-muted truncate">{detail}</span>}
-      </span>
-    </button>
   )
 }
 

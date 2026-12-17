@@ -3,8 +3,10 @@ import { ChartNoAxesColumn, Lock, PanelLeftClose, Search, Settings, SquarePen, U
 import { ThreadList, ThreadListSkeleton } from './ThreadList'
 import type { ManagedThread } from './useThreadActions'
 import { BenthicCTAButton } from '../hud/BenthicCTAButton'
+import { HudButton } from '@/components/ui/HudButton'
 import { HudGhostSkeleton } from '@/components/ui/HudGhostLoader'
 import { CHAT_LIMIT } from '@/lib/ai/chat-retention'
+import { OracleChatSearch } from './OracleChatSearch'
 import { OracleUsage } from './OracleUsage'
 import { OracleSettingsDialog } from './OracleChatSettings'
 import { headerIconButtonClasses } from './OracleHeaderControls'
@@ -60,26 +62,19 @@ export const OracleChatsPanel: React.FC<OracleChatsPanelProps> = ({
   const [showUsage, setShowUsage] = useState(false)
   const [showSettings, setShowSettings] = useState(false)
   const usageId = useId()
-  const [query, setQuery] = useState('')
+  const [searchOpen, setSearchOpen] = useState(false)
   const collapseButtonRef = useRef<HTMLButtonElement>(null)
   const headerButton = headerIconButtonClasses(touch)
+  const hasAccount = Boolean(userId && !isAuthPending)
 
   useEffect(() => {
     if (isOpen) collapseButtonRef.current?.focus()
+    else setSearchOpen(false)
   }, [isOpen])
 
   return (
     <section
       id={id}
-      onKeyDown={(event) => {
-        if (event.defaultPrevented || event.key !== 'Escape' || !query) return
-        // Let menus and dialogs consume Escape before the sidebar search does.
-        if ((event.target as HTMLElement).closest('[role="menu"], [role="dialog"], [role="alertdialog"]')) return
-        // First Escape clears the filter; with nothing typed it falls through and collapses the panel.
-        event.preventDefault()
-        event.stopPropagation()
-        setQuery('')
-      }}
       role="region"
       aria-label="Chats"
       data-testid="oracle-chats-panel"
@@ -90,56 +85,57 @@ export const OracleChatsPanel: React.FC<OracleChatsPanelProps> = ({
         ? 'absolute inset-y-0 left-0 z-20 w-72 shrink-0 border-r border-line-subtle'
         : isOpen ? 'w-full flex-1' : 'absolute inset-0 z-20 w-full'} ${isOpen ? 'opacity-100 translate-x-0' : 'pointer-events-none opacity-0 -translate-x-2'}`}
     >
-      <div className={touch ? 'min-h-16 shrink-0' : 'min-h-13 shrink-0'}>
-        <div className="oracle-header-row flex items-center gap-1 px-3">
-          <h2 className="min-w-0 flex-1 text-base font-semibold text-ink select-none">Synaptic Oracle</h2>
-          <button
-            ref={collapseButtonRef}
-            type="button"
-            title="Collapse chats"
-            aria-label="Collapse chats"
-            aria-expanded={true}
-            aria-controls={id}
-            onClick={onCollapse}
-            className={headerButton}
-          >
-            {touch ? (
-              <X className="w-4 h-4" aria-hidden="true" />
-            ) : (
-              <PanelLeftClose className="w-4 h-4" aria-hidden="true" />
-            )}
-          </button>
-        </div>
+      <div className="oracle-header-row flex shrink-0 items-center gap-1 px-3">
+        <h2 className="min-w-0 flex-1 text-base font-semibold text-ink select-none">Synaptic Oracle</h2>
+        {hasAccount && (
+          <OracleChatSearch
+            open={isOpen && searchOpen}
+            onOpenChange={setSearchOpen}
+            touch={touch}
+            threads={threads}
+            loading={isLoadingThreads}
+            onSelectThread={onSelectThread}
+            trigger={
+              <button type="button" title="Search chats" aria-label="Search chats" className={headerButton}>
+                <Search className="size-4" aria-hidden="true" />
+              </button>
+            }
+          />
+        )}
+        <button
+          ref={collapseButtonRef}
+          type="button"
+          title="Collapse chats"
+          aria-label="Collapse chats"
+          aria-expanded={true}
+          aria-controls={id}
+          onClick={onCollapse}
+          className={headerButton}
+        >
+          {touch ? (
+            <X className="w-4 h-4" aria-hidden="true" />
+          ) : (
+            <PanelLeftClose className="w-4 h-4" aria-hidden="true" />
+          )}
+        </button>
       </div>
-      {/* Search row: bare magnifier + label at rest, soft fill on hover, cyan field border on focus. */}
-      <div className="flex shrink-0 items-center gap-1 px-2 pb-2" data-testid="oracle-chats-search-row">
-        <div className="group relative min-w-0 flex-1">
-          <Search
-            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted transition-colors group-hover:text-ink-body group-focus-within:text-ink-body"
-            aria-hidden="true"
-          />
-          <input
-            type="search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            aria-label="Search chats"
-            placeholder="Search"
-            className={`${touch ? 'h-10' : 'h-8'} w-full rounded-control border border-transparent bg-transparent pl-9 pr-2 text-base sm:text-sm text-ink placeholder:text-ink-muted transition-[background-color,border-color,box-shadow] hover:bg-surface-2 focus:bg-surface-2 focus:border-cyan-glow focus:shadow-field-focus focus:outline-hidden [&::-webkit-search-cancel-button]:hidden`}
-          />
-        </div>
-        {onNewChat && (
-          <button
+      {!touch && onNewChat && (
+        <div className="shrink-0 px-2 pb-2">
+          <HudButton
             type="button"
+            variant="secondary"
+            size="sm"
+            fullWidth
+            className="justify-start"
+            title={newChatTitle}
             onClick={onNewChat}
             disabled={newChatDisabled}
-            title={newChatTitle}
-            aria-label="New Chat"
-            className={headerButton}
+            icon={<SquarePen className="size-4" aria-hidden="true" />}
           >
-            <SquarePen className="w-4 h-4" aria-hidden="true" />
-          </button>
-        )}
-      </div>
+            New chat
+          </HudButton>
+        </div>
+      )}
 
       <div className="flex-1 overflow-y-auto px-2 pb-2 min-h-0">
         {userId && !isAuthPending && !isLoadingThreads && threads.length >= CHAT_LIMIT && (
@@ -166,7 +162,7 @@ export const OracleChatsPanel: React.FC<OracleChatsPanelProps> = ({
               activeThreadId={activeThreadId}
               isLoadingThreads={false}
               density="comfortable"
-              searchQuery={query}
+              searchQuery=""
               onSelectThread={onSelectThread}
               onPin={onPin}
               onArchive={onArchive}
@@ -197,7 +193,7 @@ export const OracleChatsPanel: React.FC<OracleChatsPanelProps> = ({
           </div>
         )}
       </div>
-      {userId && !isAuthPending && (
+      {(hasAccount || (touch && onNewChat)) && (
         <div className="shrink-0 border-t border-line-subtle p-2">
           <div
             id={usageId}
@@ -213,27 +209,45 @@ export const OracleChatsPanel: React.FC<OracleChatsPanelProps> = ({
             </div>
           </div>
           <div className="flex items-center gap-1">
-            <button
-              type="button"
-              title="Oracle settings"
-              aria-label="Oracle settings"
-              aria-haspopup="dialog"
-              onClick={() => setShowSettings(true)}
-              className={headerButton}
-            >
-              <Settings className="w-4 h-4" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              title="Usage"
-              aria-label="Usage"
-              aria-expanded={showUsage}
-              aria-controls={usageId}
-              onClick={() => setShowUsage(open => !open)}
-              className={`${headerButton} ${showUsage ? 'bg-surface-2 text-ink' : ''}`}
-            >
-              <ChartNoAxesColumn className="w-4 h-4" aria-hidden="true" />
-            </button>
+            {hasAccount && (
+              <>
+                <button
+                  type="button"
+                  title="Oracle settings"
+                  aria-label="Oracle settings"
+                  aria-haspopup="dialog"
+                  onClick={() => setShowSettings(true)}
+                  className={headerButton}
+                >
+                  <Settings className="w-4 h-4" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  title="Usage"
+                  aria-label="Usage"
+                  aria-expanded={showUsage}
+                  aria-controls={usageId}
+                  onClick={() => setShowUsage(open => !open)}
+                  className={`${headerButton} ${showUsage ? 'bg-surface-2 text-ink' : ''}`}
+                >
+                  <ChartNoAxesColumn className="w-4 h-4" aria-hidden="true" />
+                </button>
+              </>
+            )}
+            {touch && onNewChat && (
+              <HudButton
+                type="button"
+                variant="secondary"
+                className="ml-auto min-h-11"
+                title={newChatTitle}
+                aria-label="New chat"
+                onClick={onNewChat}
+                disabled={newChatDisabled}
+                icon={<SquarePen className="size-4" aria-hidden="true" />}
+              >
+                Chat
+              </HudButton>
+            )}
           </div>
         </div>
       )}

@@ -345,6 +345,9 @@ describe('AIChatPanel Chats List Panel', () => {
       const mobileCollapseBtn = screen.getByRole('button', { name: 'Collapse chats' })
       expect(mobileCollapseBtn.querySelector('.lucide-x')).toBeInTheDocument()
       expect(mobileCollapseBtn.querySelector('.lucide-panel-left-close')).toBeNull()
+      expect(screen.getByRole('button', { name: 'New chat' })).toHaveTextContent('Chat')
+      fireEvent.click(screen.getByRole('button', { name: 'Search chats' }))
+      expect(screen.getByRole('searchbox', { name: 'Search chats' })).toHaveFocus()
       unmount()
 
       phoneSpy.mockReturnValue(false)
@@ -373,13 +376,12 @@ describe('AIChatPanel Chats List Panel', () => {
     expect(newChatBtn).toHaveTextContent('')
     expect(newChatBtn).toHaveAttribute('title', 'New chat (Ctrl+Shift+O)')
     fireEvent.click(chatsBtn)
-    expect(screen.queryByRole('button', { name: 'New chat' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'New Chat' })).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Chats' })).getByRole('button', { name: 'New chat' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Collapse chats' }))
     expect(screen.getByRole('button', { name: 'New chat' })).toBeInTheDocument()
   })
 
-  it('shows an always-on search row that filters chats and handles Escape before collapsing', async () => {
+  it('opens chat-only search, handles Escape, and restores focus before collapsing the sidebar', async () => {
     const { getAIThreadsFn } = await import('@/lib/server/api')
     vi.mocked(getAIThreadsFn).mockResolvedValue([
       { id: 'alpha', title: 'Alpha briefing' },
@@ -391,25 +393,23 @@ describe('AIChatPanel Chats List Panel', () => {
     const collapse = screen.getByRole('button', { name: 'Collapse chats' })
     expect(collapse).toHaveFocus()
     expect(collapse).toHaveAttribute('aria-controls', screen.getByTestId('oracle-chats-panel').id)
-    expect(screen.queryByRole('button', { name: 'Close' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Search chats' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument()
 
-    const row = screen.getByTestId('oracle-chats-search-row')
-    const search = within(row).getByRole('searchbox', { name: 'Search chats' })
-    expect(search).toHaveAttribute('placeholder', 'Search')
-    expect(within(row).getByRole('button', { name: 'New Chat' })).toBeInTheDocument()
-    search.focus()
     await screen.findByText('Bravo notes')
+    const trigger = screen.getByRole('button', { name: 'Search chats' })
+    fireEvent.click(trigger)
+    const dialog = screen.getByRole('dialog', { name: 'Search chats' })
+    const search = within(dialog).getByRole('searchbox', { name: 'Search chats' })
+    await waitFor(() => expect(search).toHaveFocus())
     fireEvent.change(search, { target: { value: 'Alpha' } })
-    expect(screen.getByText('Alpha briefing')).toBeInTheDocument()
-    expect(screen.queryByText('Bravo notes')).not.toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: 'Alpha briefing' })).toBeInTheDocument()
+    expect(within(dialog).queryByText('Bravo notes')).not.toBeInTheDocument()
 
     fireEvent.keyDown(search, { key: 'Escape' })
-    expect(search).toHaveValue('')
-    expect(search).toHaveFocus()
+    await waitFor(() => expect(trigger).toHaveFocus())
+    expect(screen.queryByRole('dialog', { name: 'Search chats' })).not.toBeInTheDocument()
     expect(screen.getByText('Bravo notes')).toBeInTheDocument()
-    expect(screen.getByTestId('oracle-chats-panel')).not.toHaveAttribute('aria-hidden', 'true')
-    fireEvent.keyDown(search, { key: 'Escape' })
+    fireEvent.keyDown(trigger, { key: 'Escape' })
     const exitingPanel = screen.getByTestId('oracle-chats-panel')
     expect(exitingPanel).toHaveAttribute('aria-hidden', 'true')
     expect(exitingPanel).toHaveAttribute('inert')
@@ -419,19 +419,26 @@ describe('AIChatPanel Chats List Panel', () => {
     expect(onClose).not.toHaveBeenCalled()
   })
 
-  it('shows a no-match note and restores focus after collapse', async () => {
+  it('shows a no-match note and opens a chat from the search results by keyboard', async () => {
     const { getAIThreadsFn } = await import('@/lib/server/api')
-    vi.mocked(getAIThreadsFn).mockResolvedValue([{ id: 'alpha', title: 'Alpha briefing' }] as any)
-    render(<AIChatPanel userId="member" />)
+    vi.mocked(getAIThreadsFn).mockResolvedValue([
+      { id: 'alpha', title: 'Alpha briefing' },
+      { id: 'bravo', title: 'Bravo notes', archivedAt: new Date() },
+    ] as any)
+    const onThreadChange = vi.fn()
+    render(<AIChatPanel userId="member" onThreadChange={onThreadChange} />)
     fireEvent.click(screen.getByRole('button', { name: 'Open chats' }))
     await screen.findByText('Alpha briefing')
-    const search = screen.getByRole('searchbox', { name: 'Search chats' })
+    fireEvent.click(screen.getByRole('button', { name: 'Search chats' }))
+    const dialog = screen.getByRole('dialog', { name: 'Search chats' })
+    const search = within(dialog).getByRole('searchbox', { name: 'Search chats' })
     fireEvent.change(search, { target: { value: 'missing' } })
-    expect(screen.getByText('No chats match "missing".')).toBeInTheDocument()
+    expect(within(dialog).getByText('No chats match your search.')).toBeInTheDocument()
     fireEvent.change(search, { target: { value: '' } })
-    expect(screen.getByText('Alpha briefing')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Collapse chats' }))
-    expect(screen.getByRole('button', { name: 'Open chats' })).toHaveFocus()
+    fireEvent.keyDown(search, { key: 'ArrowDown' })
+    fireEvent.keyDown(search, { key: 'Enter' })
+    expect(onThreadChange).toHaveBeenCalledWith('bravo')
+    expect(screen.queryByRole('dialog', { name: 'Search chats' })).not.toBeInTheDocument()
   })
 
   it('opens a full-width list panel on a narrow viewport, not a small anchored menu', async () => {
@@ -735,11 +742,10 @@ describe('AIChatPanel Chats List Panel', () => {
     expect(screen.getByTestId('oracle-chats-panel')).toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: 'Message' })).toBeInTheDocument()
     // Desktop sidebar keeps its New Chat button while the top-right header New chat hides gracefully.
-    expect(screen.queryByRole('button', { name: 'New chat' })).not.toBeInTheDocument()
     const headerNewChat = container.querySelector('.oracle-chat-header button[aria-label="New chat"]')
     expect(headerNewChat).toHaveAttribute('aria-hidden', 'true')
     expect(headerNewChat).toHaveClass('w-0', 'pointer-events-none')
-    fireEvent.click(screen.getByRole('button', { name: 'New Chat' }))
+    fireEvent.click(screen.getByRole('button', { name: 'New chat' }))
     expect(screen.getByTestId('oracle-chats-panel')).toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: 'Message' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Collapse chats' }))
