@@ -14,7 +14,7 @@ export interface OracleChatsPanelProps {
   id: string
   touch: boolean
   onCollapse: () => void
-  onNewChat: () => void
+  onNewChat?: () => void
   newChatDisabled: boolean
   newChatTitle: string
   userId: string | null
@@ -121,16 +121,18 @@ export const OracleChatsPanel: React.FC<OracleChatsPanelProps> = ({
             className={`${touch ? 'h-10' : 'h-8'} w-full rounded-control border border-transparent bg-transparent pl-9 pr-2 text-base sm:text-sm text-ink placeholder:text-ink-muted transition-[background-color,border-color,box-shadow] hover:bg-surface-2 focus:bg-surface-2 focus:border-cyan-glow focus:shadow-field-focus focus:outline-hidden [&::-webkit-search-cancel-button]:hidden`}
           />
         </div>
-        <button
-          type="button"
-          onClick={onNewChat}
-          disabled={newChatDisabled}
-          title={newChatTitle}
-          aria-label="New Chat"
-          className={headerButton}
-        >
-          <SquarePen className="w-4 h-4" aria-hidden="true" />
-        </button>
+        {onNewChat && (
+          <button
+            type="button"
+            onClick={onNewChat}
+            disabled={newChatDisabled}
+            title={newChatTitle}
+            aria-label="New Chat"
+            className={headerButton}
+          >
+            <SquarePen className="w-4 h-4" aria-hidden="true" />
+          </button>
+        )}
       </div>
 
       <div className="flex-1 overflow-y-auto px-2 pb-2 min-h-0">
