@@ -64,7 +64,7 @@ describe('useSpeechDictation', () => {
     )
     expect(result.current.isSupported).toBe(true)
 
-    act(() => result.current.toggle())
+    act(() => result.current.start())
     expect(result.current.isListening).toBe(true)
     expect(instances[0].start).toHaveBeenCalled()
 
@@ -73,7 +73,7 @@ describe('useSpeechDictation', () => {
     })
     expect(onText).toHaveBeenLastCalledWith('Oracle, what is depth')
 
-    act(() => result.current.toggle())
+    act(() => result.current.stop())
     expect(instances[0].stop).toHaveBeenCalled()
     expect(result.current.isListening).toBe(false)
   })

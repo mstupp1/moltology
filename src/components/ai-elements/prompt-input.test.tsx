@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import React from 'react'
-import { render, screen, fireEvent, within, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, within, waitFor, act } from '@testing-library/react'
 import { PromptInput, OracleModelPicker, filterSkillOptions, readSlashQuery } from './prompt-input'
 import { getOracleModel, ORACLE_MODELS } from '@/lib/ai/oracle-models'
 
@@ -85,6 +85,58 @@ describe('PromptInput', () => {
     }
     render(<PromptInput onSubmit={vi.fn()} />)
     expect(screen.getByRole('button', { name: 'Start dictation' })).toBeInTheDocument()
+  })
+
+  it('waits for the final dictation result before sending', () => {
+    let recognition: any
+    ;(window as any).webkitSpeechRecognition = class {
+      start() { recognition = this }
+      stop() {}
+      abort() {}
+    }
+
+    const onSubmit = vi.fn()
+    render(<PromptInput onSubmit={onSubmit} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Start dictation' }))
+    const send = screen.getByRole('button', { name: 'Send message' })
+    expect(send).toBeEnabled()
+    fireEvent.click(send)
+    expect(send).toBeDisabled()
+    expect(onSubmit).not.toHaveBeenCalled()
+
+    act(() => {
+      recognition.onresult({ results: [[{ transcript: 'How deep is the deep?' }]] })
+      recognition.onend()
+    })
+    expect(onSubmit).toHaveBeenCalledExactlyOnceWith({ text: 'How deep is the deep?' })
+    expect(screen.getByRole('textbox', { name: 'Message' })).toHaveValue('')
+  })
+
+  it('keeps the final transcript after Stop and restores the original draft on Cancel', () => {
+    let recognition: any
+    ;(window as any).webkitSpeechRecognition = class {
+      start() { recognition = this }
+      stop() {}
+      abort() {}
+    }
+    const onSubmit = vi.fn()
+    render(<PromptInput onSubmit={onSubmit} />)
+    const box = screen.getByRole('textbox', { name: 'Message' })
+    fireEvent.change(box, { target: { value: 'Oracle,' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Start dictation' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Stop dictation' }))
+    act(() => {
+      recognition.onresult({ results: [[{ transcript: 'how deep?' }]] })
+      recognition.onend()
+    })
+    expect(box).toHaveValue('Oracle, how deep?')
+    expect(onSubmit).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Start dictation' }))
+    act(() => recognition.onresult({ results: [[{ transcript: 'draft addition' }]] }))
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel dictation' }))
+    act(() => recognition.onresult({ results: [[{ transcript: 'late result' }]] }))
+    expect(box).toHaveValue('Oracle, how deep?')
   })
 
   it('shows model names without pricing, latency, the directory header or preview', () => {
