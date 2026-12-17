@@ -1,9 +1,9 @@
 {
-  "version": "592c42f128c6",
+  "version": "2f6bb663a35e",
   "layout": {
     "favicon": {
-      "scale": 0.92,
-      "radius": 0.2
+      "scale": 0.79,
+      "radius": 0.5
     },
     "tile": {
       "scale": 0.835,

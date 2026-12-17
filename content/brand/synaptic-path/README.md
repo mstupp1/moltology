@@ -14,7 +14,7 @@ lettering is outlined with no font or raster dependencies.
 | parts/secondary-foundation.svg | Moltology.org Foundation subtitle |
 | parts/variants/ | True black, white and currentColor for every part; alternate red emblems |
 | lockups/ | 54 SVGs: horizontal/stacked × foundation/benthic/no subtitle × nine palettes |
-| app-icon.svg | Rounded abyss tile used for desktop install icons |
+| app-icon.svg | Rounded Surface 3 tile used for desktop install icons |
 | legacy/ | Eight byte-for-byte originals, with a SHA-256 manifest |
 
 The two selected original Recraft SVGs remain in source/. The provenance JSON
@@ -105,18 +105,18 @@ The standard UI emblem occupies approximately 96% of its canvas height, leaving
 layout, rather than being baked into the icon. The previous 84%-height framing
 is retained as parts/variants/icon-roomy.svg for optional reuse.
 
-Favicons and app icons sit on the abyss token (#030708). The emblem box fills a
+Favicons and app icons sit on the Surface 3 token (#172325). The emblem box fills a
 set share of each canvas, defined by ICON_LAYOUT in scripts/build-brand-assets.mjs:
 
 | Format | Tile | Emblem height |
 | --- | --- | --- |
-| favicon.svg, favicon.ico (16/32/48), favicon.png (64) | Rounded, 20% radius, transparent corners | ~88% |
+| favicon.svg, favicon.ico (16/32/48), favicon.png (64) | Circle, transparent corners | ~76% |
 | icon-192.png, icon-512.png (desktop "any") | Rounded, 22% radius, transparent corners | ~80% |
 | apple-touch-icon.png (180) | Full square; iOS supplies the corners | ~82% |
 | icon-maskable-512.png | Full square; extra clearance inside Android's 80% safe circle | ~72% |
 | icon-monochrome-512.png | Transparent; single-color silhouette for clients that support it | ~72% |
 
-The favicon is framed tighter because browsers draw it at 16px. UI emblems and
+The favicon uses spacing close to the social avatar and keeps the emblem legible at 16px. UI emblems and
 notification badges stay transparent. ICON_LAYOUT and the tile color participate
 in the asset revision, so framing changes refresh installed/cached image URLs.
 
