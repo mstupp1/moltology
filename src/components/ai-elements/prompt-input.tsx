@@ -7,6 +7,7 @@ import { OracleModelLogo } from '@/components/ai/OracleModelLogo'
 import { useSpeechDictation, type DictationError } from '@/hooks/useSpeechDictation'
 import { useOptionalToast } from '@/components/ui/ToastProvider'
 import { OracleSkillIcon } from '@/components/ai/OracleSkillIcon'
+import { DictationWaveform } from './dictation-waveform'
 import {
   HudDropdownMenu,
   HudDropdownMenuTrigger,
@@ -459,12 +460,9 @@ export const PromptInput: React.FC<PromptInputProps> = ({
           aria-pressed={dictation.isListening}
         >
           {dictation.isListening ? (
-            <span className="relative flex w-3.5 h-3.5 items-center justify-center" aria-hidden="true">
-              <span className="absolute inset-0 rounded-full bg-crimson-text/40 animate-ping motion-reduce:animate-none" />
-              <Mic className="relative w-3.5 h-3.5" />
-            </span>
+            <Square className="h-3 w-3 fill-current" aria-hidden="true" />
           ) : (
-            <Mic className="w-4 h-4" />
+            <Mic className="w-4 h-4" aria-hidden="true" />
           )}
         </button>
       )}
@@ -628,6 +626,7 @@ export const PromptInput: React.FC<PromptInputProps> = ({
     >
       {skillList}
       {skillChip}
+      {dictation.isListening && <DictationWaveform />}
       <form onSubmit={handleSubmit} className={inlineActions ? 'flex items-end gap-1.5' : 'flex flex-col'}>
         <textarea
           ref={textareaRef}
@@ -637,7 +636,7 @@ export const PromptInput: React.FC<PromptInputProps> = ({
             if (!autoFocusingRef.current) onUserFocus?.()
           }}
           onKeyDown={handleKeyDown}
-          placeholder={dictation.isListening ? 'Listening...' : placeholder}
+          placeholder={dictation.isListening ? '' : placeholder}
           disabled={disabled}
           rows={1}
           aria-label="Message"
