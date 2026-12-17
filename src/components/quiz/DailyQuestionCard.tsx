@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react'
-import { ChevronDown, ChevronUp, CircleHelp } from 'lucide-react'
+import { ChevronRight, X, ChevronDown, ChevronUp, CircleHelp } from 'lucide-react'
+import * as Dialog from '@radix-ui/react-dialog'
 import { AuthModal } from '@/components/AuthModal'
 import { QuizRunner } from '@/components/quiz/QuizRunner'
 import { useDailyQuestion } from '@/hooks/useDailyQuestion'
@@ -52,7 +53,8 @@ export function DailyQuestionCard({ surface }: { surface: 'dashboard' | 'academy
   if (isLoading || !question) return null
 
   const attempt = question.attempt
-  const isCollapsed = Boolean(attempt) && !answeredThisSession && !reviewExpanded
+  const dashboard = surface === 'dashboard'
+  const isCollapsed = !dashboard && Boolean(attempt) && !answeredThisSession && !reviewExpanded
 
   if (isCollapsed && attempt) {
     const rewardText = formatRewardSummary(attempt.xpAwarded, attempt.gemsAwarded)
@@ -95,13 +97,14 @@ export function DailyQuestionCard({ surface }: { surface: 'dashboard' | 'academy
 
   const handleSubmit = async () => {
     if (isGuest) {
+      setReviewExpanded(false)
       setAuthOpen(true)
       return
     }
     const selectedIndex = answers[question.id]
     if (!Number.isInteger(selectedIndex)) return
     const result = await submitAnswer(selectedIndex)
-    if (result) {
+    if (result && !dashboard) {
       setAnsweredThisSession(true)
       setReviewExpanded(true)
     }
@@ -154,34 +157,93 @@ export function DailyQuestionCard({ surface }: { surface: 'dashboard' | 'academy
     </div>
   ) : null
 
+  const reward = attempt
+    ? `${attempt.correct ? 'Correct' : 'Answered'} · ${formatRewardSummary(attempt.xpAwarded, attempt.gemsAwarded)}`
+    : DAILY_QUESTION_COPY.rewardHint
+  const summary = `${question.categoryLabel} · ${reward}`
+  const quiz = (
+    <QuizRunner
+      questions={quizQuestions}
+      answers={answers}
+      onSelect={(questionId, choiceIndex) => setAnswers((current) => ({ ...current, [questionId]: choiceIndex }))}
+      reviews={reviews}
+      mode="single"
+      busy={isSubmitting}
+      submitLabel={isGuest ? DAILY_QUESTION_COPY.guestSubmitLabel : DAILY_QUESTION_COPY.submitLabel}
+      submittingLabel={DAILY_QUESTION_COPY.submittingLabel}
+      onSubmit={handleSubmit}
+      submitTestId="daily-question-submit"
+      header={dashboard ? null : header}
+      footer={footer}
+      className="space-y-3"
+    />
+  )
+
   return (
     <>
-      <section
-        aria-label={DAILY_QUESTION_COPY.title}
-        data-testid="daily-question-card"
-        data-surface={surface}
-        data-state={attempt ? 'reviewed' : 'open'}
-        className={cn(CARD_SHELL, 'p-3 sm:p-4')}
-      >
-        <QuizRunner
-          questions={quizQuestions}
-          answers={answers}
-          onSelect={(questionId, choiceIndex) =>
-            setAnswers((current) => ({ ...current, [questionId]: choiceIndex }))
-          }
-          reviews={reviews}
-          mode="single"
-          busy={isSubmitting}
-          submitLabel={isGuest ? DAILY_QUESTION_COPY.guestSubmitLabel : DAILY_QUESTION_COPY.submitLabel}
-          submittingLabel={DAILY_QUESTION_COPY.submittingLabel}
-          onSubmit={handleSubmit}
-          submitTestId="daily-question-submit"
-          header={header}
-          footer={footer}
-          className="space-y-3"
-        />
-      </section>
-
+      {dashboard ? (
+        <Dialog.Root open={reviewExpanded} onOpenChange={setReviewExpanded}>
+          <Dialog.Trigger asChild>
+            <button
+              type="button"
+              data-testid="daily-question-card"
+              data-surface={surface}
+              data-state={attempt ? 'collapsed' : 'available'}
+              className={cn(
+                CARD_SHELL,
+                FOCUS_RING,
+                'flex w-full items-center gap-3 p-3 text-left transition-colors hover:border-cyan-glow/40 sm:px-4',
+              )}
+            >
+              <CircleHelp className="size-5 shrink-0 text-cyan-glow" aria-hidden />
+              <span className="flex flex-1 flex-col sm:flex-row sm:items-center gap-1 sm:gap-3">
+                <span className="font-grotesk text-sm font-semibold text-ink">{DAILY_QUESTION_COPY.title}</span>
+                <span className="text-xs text-ink-muted">{summary}</span>
+              </span>
+              <span className="flex items-center gap-1 text-xs font-medium text-cyan-glow">
+                {attempt ? DAILY_QUESTION_COPY.reviewAnswer : 'Answer'}
+                <ChevronRight className="size-4" aria-hidden />
+              </span>
+            </button>
+          </Dialog.Trigger>
+          <Dialog.Portal>
+            <Dialog.Overlay className="fixed inset-0 z-[200] bg-black/70" />
+            <Dialog.Content
+              aria-describedby={undefined}
+              className="fixed inset-0 z-[201] h-dvh overflow-y-auto overscroll-contain bg-surface-1 p-4 text-ink sm:inset-auto sm:left-1/2 sm:top-1/2 sm:h-auto sm:max-h-[90dvh] sm:w-full sm:max-w-lg sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-card sm:border sm:border-line-subtle sm:p-5"
+            >
+              <div className="mb-4 flex items-center justify-between gap-2">
+                <div>
+                  <Dialog.Title className="font-grotesk text-base font-semibold">
+                    {DAILY_QUESTION_COPY.title}
+                  </Dialog.Title>
+                  <p className="text-xs text-ink-muted">{summary}</p>
+                </div>
+                <Dialog.Close
+                  aria-label="Close"
+                  className={cn(
+                    FOCUS_RING,
+                    'grid size-10 shrink-0 place-items-center rounded-control hover:bg-surface-2',
+                  )}
+                >
+                  <X className="size-5" />
+                </Dialog.Close>
+              </div>
+              {quiz}
+            </Dialog.Content>
+          </Dialog.Portal>
+        </Dialog.Root>
+      ) : (
+        <section
+          aria-label={DAILY_QUESTION_COPY.title}
+          data-testid="daily-question-card"
+          data-surface={surface}
+          data-state={attempt ? 'reviewed' : 'open'}
+          className={cn(CARD_SHELL, 'p-3 sm:p-4')}
+        >
+          {quiz}
+        </section>
+      )}
       {isGuest ? <AuthModal isOpen={authOpen} onClose={() => setAuthOpen(false)} initialMode="signup" /> : null}
     </>
   )
