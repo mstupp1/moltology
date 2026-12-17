@@ -47,6 +47,20 @@ export interface UseSpeechDictationOptions {
   onError?: (error: DictationError) => void
 }
 
+// iOS browsers use the native recognizer's own mic capture. Opening a second
+// stream for the waveform can interfere with that capture.
+const isAppleMobile = () => /iPhone|iPad|iPod/.test(navigator.userAgent)
+  || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+
+interface DictationSession {
+  recognition: SpeechRecognitionLike
+  base: string
+  transcript: string
+  finish: (error?: DictationError) => void
+  timer?: ReturnType<typeof setTimeout>
+  onComplete?: (text: string) => void
+}
+
 /**
  * Browser speech-to-text for the Oracle prompt box. `isSupported` stays false during SSR
  * and in browsers without the Web Speech API (Firefox), so the mic button is hidden there.
@@ -54,63 +68,100 @@ export interface UseSpeechDictationOptions {
 export function useSpeechDictation({ getBaseText, onText, onError }: UseSpeechDictationOptions) {
   const [isSupported, setIsSupported] = useState(false)
   const [isListening, setIsListening] = useState(false)
-  const recognitionRef = useRef<SpeechRecognitionLike | null>(null)
+  const [isFinishing, setIsFinishing] = useState(false)
+  const [canShowWaveform, setCanShowWaveform] = useState(false)
+  const sessionRef = useRef<DictationSession | null>(null)
   const callbacksRef = useRef({ getBaseText, onText, onError })
   callbacksRef.current = { getBaseText, onText, onError }
 
   useEffect(() => {
     setIsSupported(Boolean(getSpeechRecognitionCtor()))
+    setCanShowWaveform(!isAppleMobile())
     return () => {
-      recognitionRef.current?.abort()
-      recognitionRef.current = null
+      const session = sessionRef.current
+      sessionRef.current = null
+      clearTimeout(session?.timer)
+      session?.recognition.abort()
     }
   }, [])
 
-  const stop = useCallback(() => {
-    recognitionRef.current?.stop()
+  const stop = useCallback((onComplete?: (text: string) => void) => {
+    const session = sessionRef.current
+    if (!session || session.timer !== undefined) return
+
+    session.onComplete = onComplete
+    setIsFinishing(true)
+    session.timer = setTimeout(() => {
+      session.finish(session.transcript ? 'other' : 'no-speech')
+      session.recognition.abort()
+    }, 4000)
+    try {
+      session.recognition.stop()
+    } catch {
+      session.finish('other')
+    }
+  }, [])
+
+  const cancel = useCallback(() => {
+    const session = sessionRef.current
+    if (!session) return
+    sessionRef.current = null
+    clearTimeout(session.timer)
+    setIsListening(false)
+    setIsFinishing(false)
+    callbacksRef.current.onText(session.base)
+    session.recognition.abort()
   }, [])
 
   const start = useCallback(() => {
     const Ctor = getSpeechRecognitionCtor()
-    if (!Ctor || recognitionRef.current) return
+    if (!Ctor || sessionRef.current) return
 
     const recognition = new Ctor()
-    recognition.lang = typeof navigator !== 'undefined' ? navigator.language || 'en-US' : 'en-US'
-    recognition.continuous = true
+    recognition.lang = navigator.language || 'en-US'
+    recognition.continuous = !isAppleMobile()
     recognition.interimResults = true
 
     const base = callbacksRef.current.getBaseText()
+    const session: DictationSession = {
+      recognition,
+      base,
+      transcript: '',
+      finish(error) {
+        if (sessionRef.current !== session) return
+        sessionRef.current = null
+        clearTimeout(session.timer)
+        setIsListening(false)
+        setIsFinishing(false)
+        if (error || !session.transcript) {
+          callbacksRef.current.onError?.(error ?? 'no-speech')
+        } else {
+          session.onComplete?.(appendTranscript(base, session.transcript))
+        }
+      },
+    }
+
     recognition.onresult = (event: any) => {
+      if (sessionRef.current !== session) return
       let transcript = ''
       for (let i = 0; i < event.results.length; i += 1) {
         transcript += event.results[i][0]?.transcript ?? ''
       }
+      if (!transcript.trim()) return
+      session.transcript = transcript
       callbacksRef.current.onText(appendTranscript(base, transcript))
     }
-    recognition.onerror = (event: any) => {
-      if (event?.error === 'aborted') return
-      callbacksRef.current.onError?.(classifyDictationError(event?.error))
-    }
-    recognition.onend = () => {
-      recognitionRef.current = null
-      setIsListening(false)
-    }
+    recognition.onerror = (event: any) => session.finish(classifyDictationError(event?.error))
+    recognition.onend = () => session.finish()
 
-    recognitionRef.current = recognition
+    sessionRef.current = session
+    setIsListening(true)
     try {
       recognition.start()
-      setIsListening(true)
     } catch {
-      recognitionRef.current = null
-      setIsListening(false)
-      callbacksRef.current.onError?.('other')
+      session.finish('other')
     }
   }, [])
 
-  const toggle = useCallback(() => {
-    if (recognitionRef.current) stop()
-    else start()
-  }, [start, stop])
-
-  return { isSupported, isListening, start, stop, toggle }
+  return { isSupported, isListening, isFinishing, canShowWaveform, start, stop, cancel }
 }

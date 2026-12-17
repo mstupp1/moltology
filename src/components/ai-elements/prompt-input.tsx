@@ -1,6 +1,6 @@
 import { getOraclePromptLengthError } from '@/lib/ai/prompt-limits'
 import React, { useState, useRef, useEffect, useLayoutEffect, useId } from 'react'
-import { ArrowUp, Mic, Loader2, ChevronDown, Check, Square, ScrollText, X } from 'lucide-react'
+import { ArrowUp, Mic, Loader2, ChevronDown, Check, Plus, Square, ScrollText, X } from 'lucide-react'
 import { OracleModel, ORACLE_MODELS, DEFAULT_ORACLE_PLACEHOLDER, canUseOracleChatModel } from '@/lib/ai/oracle-models'
 import { OracleTierIcon } from '@/components/ai/OracleTierIcon'
 import { OracleModelLogo } from '@/components/ai/OracleModelLogo'
@@ -28,8 +28,6 @@ export interface OracleModelPickerProps {
   selectedModel: OracleModel
   onSelectModel: (modelId: string) => void
   accessTier?: 'guest' | 'free' | 'premium'
-  /** Show the short label on the trigger (docked composer). */
-  compactLabel?: boolean
   showModelNames?: boolean
 }
 
@@ -39,28 +37,30 @@ export const OracleModelPicker: React.FC<OracleModelPickerProps> = ({
   onSelectModel,
   showModelNames = false,
   accessTier = 'free',
-  compactLabel = false,
 }) => {
   const [open, setOpen] = useState(false)
+  const [name, ...tier] = selectedModel.label.split(' ')
 
   return (
     <HudDropdownMenu modal={false} open={open} onOpenChange={setOpen}>
       <HudDropdownMenuTrigger asChild>
         <button
           type="button"
-          className={`flex min-h-8 items-center gap-1 text-2xs sm:text-xs text-ink-body hover:text-ink bg-surface-1 border border-line hover:bg-surface-3 hover:border-line-strong px-2 py-1 rounded-control transition-colors cursor-pointer ${FOCUS_RING}`}
+          className={`group flex min-h-8 min-w-0 items-center gap-1.5 rounded-control px-1.5 text-base font-medium text-ink cursor-pointer ${FOCUS_RING}`}
           title="Select model"
           aria-label="Select model"
         >
-          <OracleTierIcon tier={selectedModel.access === 'premium' ? 'max' : 'lite'} />
-          <span className="truncate max-w-[140px] sm:max-w-none font-medium">
-            {compactLabel ? selectedModel.shortLabel || selectedModel.label : selectedModel.label}
+          <span className="truncate">
+            {name}{' '}
+            <span className="text-ink-muted transition-colors group-hover:text-ink-body">
+              {tier.join(' ')}
+            </span>
           </span>
-          <ChevronDown className="w-3 h-3 text-ink-muted shrink-0" />
+          <ChevronDown className="h-3.5 w-3.5 shrink-0 text-ink-muted" aria-hidden="true" />
         </button>
       </HudDropdownMenuTrigger>
       <HudDropdownMenuContent
-        side="top"
+        side="bottom"
         align="start"
         sideOffset={8}
         collisionPadding={12}
@@ -128,61 +128,6 @@ export function readSlashQuery(text: string): string | null {
   return match ? match[1] : null
 }
 
-/**
- * Skills button beside the model picker. It opens the same floating skills sheet as typing "/"
- * (drawn by PromptInput). With a skill on, the button becomes that skill's pill (with an X to
- * turn it off), so the box never gains a row.
- */
-export const OracleSkillMenu: React.FC<{
-  skills: PromptSkillOption[]
-  activeSkill?: { id: string; name: string } | null
-  open: boolean
-  listId: string
-  onToggle: () => void
-  onKeyDown?: (e: React.KeyboardEvent<HTMLButtonElement>) => void
-  onClear?: () => void
-  compactLabel?: boolean
-}> = ({ skills, activeSkill = null, open, listId, onToggle, onKeyDown, onClear, compactLabel = false }) => {
-  const activeIcon = skills.find((s) => s.id === activeSkill?.id)?.icon
-  const shared = {
-    type: 'button' as const,
-    onClick: onToggle,
-    onKeyDown,
-    'aria-haspopup': 'listbox' as const,
-    'aria-expanded': open,
-    'aria-controls': open ? listId : undefined,
-  }
-  if (!activeSkill) {
-    return (
-      <button
-        {...shared}
-        className={`flex min-h-8 items-center gap-1 text-2xs sm:text-xs text-ink-body hover:text-ink border px-2 py-1 rounded-control transition-colors cursor-pointer ${FOCUS_RING} ${
-          open ? 'bg-surface-3 border-line-strong text-ink' : 'bg-surface-1 border-line hover:bg-surface-3 hover:border-line-strong'
-        }`}
-        title="Skills (or type /)"
-        aria-label="Skills"
-      >
-        <ScrollText className="w-3.5 h-3.5 text-cyan-glow" aria-hidden="true" />
-        {compactLabel ? null : <span className="font-medium">Skills</span>}
-      </button>
-    )
-  }
-  return (
-    <span className="inline-flex min-w-0 max-w-[12rem] sm:max-w-[16rem] items-center rounded-control border border-line bg-surface-3 hover:border-line-strong transition-colors">
-      <button
-        {...shared}
-        className={`flex min-h-[30px] min-w-0 items-center gap-1 pl-2 ${onClear ? 'pr-1' : 'pr-2'} py-1 text-2xs sm:text-xs font-semibold text-ink cursor-pointer ${FOCUS_RING} rounded-control`}
-        title="Change skill (or type /)"
-        aria-label={`Skill: ${activeSkill.name}. Change skill`}
-      >
-        <OracleSkillIcon icon={activeIcon} className="w-3.5 h-3.5 shrink-0 text-cyan-glow" />
-        <span className="truncate">{activeSkill.name}</span>
-      </button>
-      {onClear && <SkillClearButton name={activeSkill.name} onClear={onClear} />}
-    </span>
-  )
-}
-
 function SkillClearButton({ name, onClear }: { name: string; onClear: () => void }) {
   return (
     <button
@@ -231,9 +176,6 @@ export interface PromptInputProps {
   /** Block sending while keeping the draft editable. */
   sendDisabled?: boolean
   className?: string
-  selectedModel?: OracleModel
-  onSelectModel?: (modelId: string) => void
-  showModelNames?: boolean
   accessTier?: 'guest' | 'free' | 'premium'
   /** Controlled draft, so the owner can keep it across views or restore it after a failed send. */
   value?: string
@@ -242,7 +184,7 @@ export interface PromptInputProps {
   variant?: 'docked' | 'inline' | 'floating'
   /** Focus the box on mount (skipped on touch screens so the keyboard doesn't jump up). */
   autoFocus?: boolean
-  /** One row: the text grows on the left with mic and send on the right (phones). */
+  /** Use tighter padding for the phone composer. */
   compact?: boolean
   /** Small muted line under the box. */
   footnote?: string
@@ -264,9 +206,6 @@ export const PromptInput: React.FC<PromptInputProps> = ({
   disabled = false,
   sendDisabled = false,
   className = '',
-  selectedModel,
-  onSelectModel,
-  showModelNames = false,
   accessTier = 'free',
   value,
   onValueChange,
@@ -294,6 +233,10 @@ export const PromptInput: React.FC<PromptInputProps> = ({
   }
 
   const textareaRef = useRef<HTMLTextAreaElement>(null)
+  const formRef = useRef<HTMLFormElement>(null)
+  const skillSlotRef = useRef<HTMLDivElement>(null)
+  const actionSlotRef = useRef<HTMLDivElement>(null)
+  const [isExpanded, setIsExpanded] = useState(false)
   const autoFocusingRef = useRef(false)
   const skillListId = useId()
   const canPickSkills = Boolean(skills?.length && onPickSkill)
@@ -354,7 +297,8 @@ export const PromptInput: React.FC<PromptInputProps> = ({
   }, [skillMenuOpen])
   const pickSkill = (id: string) => {
     setSkillMenuOpen(false)
-    onPickSkill?.(id)
+    if (id === activeSkill?.id && onClearSkill) onClearSkill()
+    else onPickSkill?.(id)
     if (slashQuery !== null) setText('')
     textareaRef.current?.focus()
   }
@@ -379,20 +323,61 @@ export const PromptInput: React.FC<PromptInputProps> = ({
     }
   }, [autoFocus])
 
-  // Grow with the text up to a cap, then scroll inside the box.
+  const hasWaveform = dictation.isListening && dictation.canShowWaveform && !dictation.isFinishing
+
   useLayoutEffect(() => {
-    const el = textareaRef.current
-    if (!el) return
-    el.style.height = 'auto'
-    el.style.height = `${Math.max(40, Math.min(el.scrollHeight, 200))}px`
-  }, [text])
+    const textarea = textareaRef.current
+    const form = formRef.current
+    const skillsSlot = skillSlotRef.current
+    const actionsSlot = actionSlotRef.current
+    if (!textarea || !form || !skillsSlot || !actionsSlot) return
+
+    const singleLineHeight = 40
+    let previousWidth: number | undefined
+    const measure = () => {
+      const gap = parseFloat(getComputedStyle(form).columnGap) || 0
+      const inlineWidth = form.clientWidth - skillsSlot.offsetWidth - actionsSlot.offsetWidth - 2 * gap
+      if (inlineWidth === previousWidth) return
+      previousWidth = inlineWidth
+
+      // Measure wrapping at the pill's width even after the draft has expanded.
+      textarea.style.height = 'auto'
+      textarea.style.flex = 'none'
+      textarea.style.width = `${Math.max(1, hasWaveform ? inlineWidth / 2 : inlineWidth)}px`
+      const wraps = Boolean(text) && textarea.scrollHeight > singleLineHeight
+      textarea.style.flex = ''
+      textarea.style.width = ''
+      setIsExpanded(wraps)
+
+      textarea.style.height = `${Math.max(singleLineHeight, Math.min(textarea.scrollHeight, 200))}px`
+    }
+
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(measure)
+    observer.observe(form)
+    observer.observe(skillsSlot)
+    observer.observe(actionsSlot)
+    return () => observer.disconnect()
+  }, [text, isExpanded, hasWaveform])
+
+  const submitText = (draft: string) => {
+    if (!draft.trim() || disabled || sendDisabled || isStreaming) return
+    if (getOraclePromptLengthError(draft, accessTier === 'premium')) return
+    onSubmit({ text: draft.trim() })
+    setText('')
+  }
+  const submitTextRef = useRef(submitText)
+  submitTextRef.current = submitText
 
   const handleSubmit = (e?: React.FormEvent) => {
-    if (e) e.preventDefault()
-    if (!text.trim() || disabled || sendDisabled || Boolean(lengthError) || isStreaming) return
-    if (dictation.isListening) dictation.stop()
-    onSubmit({ text: text.trim() })
-    setText('')
+    e?.preventDefault()
+    if (disabled || sendDisabled || isStreaming || dictation.isFinishing) return
+    if (dictation.isListening) {
+      dictation.stop((draft) => submitTextRef.current(draft))
+      return
+    }
+    submitText(text)
   }
 
   /** Arrow keys, Enter/Tab and Escape while the skills list is open. True when the key was used. */
@@ -423,11 +408,11 @@ export const PromptInput: React.FC<PromptInputProps> = ({
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (handleSkillListKey(e)) return
     // Backspace in an empty box turns the skill off.
-    if (e.key === 'Backspace' && !text && activeSkill && onClearSkill) {
+    if (e.key === 'Backspace' && !dictation.isListening && !text && activeSkill && onClearSkill) {
       onClearSkill()
       return
     }
-    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+    if (e.key === 'Enter' && !compact && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault()
       handleSubmit()
       return
@@ -441,15 +426,21 @@ export const PromptInput: React.FC<PromptInputProps> = ({
   }
 
   const showStop = isStreaming && Boolean(onStop)
-  const oneRow = compact
 
   const actionButtons = (
     <div className="flex items-center gap-1.5 shrink-0">
       {dictation.isSupported && (
         <button
           type="button"
-          onClick={dictation.toggle}
-          disabled={disabled || isStreaming}
+          onClick={() => {
+            if (dictation.isListening) {
+              dictation.stop()
+            } else {
+              closeSkillMenu()
+              dictation.start()
+            }
+          }}
+          disabled={disabled || isStreaming || dictation.isFinishing}
           className={`w-8 h-8 inline-flex items-center justify-center rounded-control transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${FOCUS_RING} ${
             dictation.isListening
               ? 'text-crimson-text bg-crimson-soft'
@@ -457,7 +448,6 @@ export const PromptInput: React.FC<PromptInputProps> = ({
           }`}
           title={dictation.isListening ? 'Stop dictation' : 'Dictate'}
           aria-label={dictation.isListening ? 'Stop dictation' : 'Start dictation'}
-          aria-pressed={dictation.isListening}
         >
           {dictation.isListening ? (
             <Square className="h-3 w-3 fill-current" aria-hidden="true" />
@@ -480,7 +470,10 @@ export const PromptInput: React.FC<PromptInputProps> = ({
       ) : (
         <button
           type="submit"
-          disabled={disabled || sendDisabled || Boolean(lengthError) || isStreaming || !text.trim()}
+          disabled={
+            disabled || sendDisabled || isStreaming || dictation.isFinishing
+            || (!dictation.isListening && (Boolean(lengthError) || !text.trim()))
+          }
           className={`w-8 h-8 rounded-full bg-cyan-glow hover:bg-cyan-hover active:bg-cyan-dim disabled:opacity-40 disabled:hover:bg-cyan-glow text-abyss flex items-center justify-center transition-colors cursor-pointer disabled:cursor-not-allowed ${FOCUS_RING}`}
           title="Send"
           aria-label="Send message"
@@ -495,23 +488,10 @@ export const PromptInput: React.FC<PromptInputProps> = ({
     </div>
   )
 
-  const modelPicker = selectedModel && onSelectModel ? (
-    <OracleModelPicker
-      selectedModel={selectedModel}
-      onSelectModel={onSelectModel}
-      accessTier={accessTier}
-      showModelNames={showModelNames}
-      compactLabel={oneRow || variant !== 'inline'}
-    />
-  ) : null
-
   const skillMenu = canPickSkills ? (
-    <OracleSkillMenu
-      skills={skills ?? []}
-      activeSkill={activeSkill}
-      open={showSkillList}
-      listId={skillListId}
-      onToggle={toggleSkillMenu}
+    <button
+      type="button"
+      onClick={toggleSkillMenu}
       onKeyDown={(e) => {
         if (!showSkillList && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
           e.preventDefault()
@@ -520,19 +500,20 @@ export const PromptInput: React.FC<PromptInputProps> = ({
         }
         handleSkillListKey(e)
       }}
-      onClear={
-        onClearSkill
-          ? () => {
-              onClearSkill()
-              textareaRef.current?.focus()
-            }
-          : undefined
-      }
-      compactLabel={oneRow}
-    />
+      className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-control hover:bg-surface-3 hover:text-ink ${FOCUS_RING} ${
+        activeSkill ? 'bg-surface-3 text-cyan-glow' : 'text-ink-muted'
+      }`}
+      title={activeSkill ? `Skills · ${activeSkill.name} active` : 'Skills (or type /)'}
+      aria-label={activeSkill ? `Skills, ${activeSkill.name} active` : 'Skills'}
+      aria-haspopup="listbox"
+      aria-expanded={showSkillList}
+      aria-controls={showSkillList ? skillListId : undefined}
+      aria-activedescendant={highlightedSkillId ? `${skillListId}-${highlightedSkillId}` : undefined}
+    >
+      <Plus className="h-4 w-4" aria-hidden="true" />
+    </button>
   ) : null
 
-  const inlineActions = oneRow && !modelPicker && !skillMenu
   // Phones: a full-width rounded sheet with roomy rows. Desktop: a compact popover on the box's
   // left edge. Either way the highlighted row is a soft inset pill and the list scrolls inside.
   const skillList = showSkillList ? (
@@ -559,6 +540,7 @@ export const PromptInput: React.FC<PromptInputProps> = ({
         ) : (
           skillMatches.map((skill, index) => {
             const on = index === skillCursor
+            const isActive = skill.id === activeSkill?.id
             return (
               <button
                 key={skill.id}
@@ -567,6 +549,7 @@ export const PromptInput: React.FC<PromptInputProps> = ({
                 role="option"
                 aria-selected={on}
                 title={skill.summary}
+                aria-label={isActive && onClearSkill ? `Turn off ${skill.name}` : undefined}
                 tabIndex={-1}
                 onMouseDown={(e) => e.preventDefault()}
                 onMouseMove={() => {
@@ -582,8 +565,10 @@ export const PromptInput: React.FC<PromptInputProps> = ({
                   className={`h-5 w-5 shrink-0 md:h-4 md:w-4 ${on ? 'text-cyan-glow' : 'text-ink-body'}`}
                 />
                 <span className="min-w-0 flex-1 truncate">{skill.name}</span>
-                {skill.id === activeSkill?.id && (
-                  <Check aria-label="On" className="h-4 w-4 shrink-0 text-cyan-glow" />
+                {isActive && (
+                  onClearSkill
+                    ? <span className="shrink-0 text-xs text-ink-muted">Turn off</span>
+                    : <Check aria-label="On" className="h-4 w-4 shrink-0 text-cyan-glow" />
                 )}
               </button>
             )
@@ -601,8 +586,7 @@ export const PromptInput: React.FC<PromptInputProps> = ({
       </div>
     </div>
   ) : null
-  // The active skill normally lives in the toolbar as the Skills pill; this row is only for a
-  // skill that is on while the member can't pick skills here.
+  // Keep an active skill visible if the skills menu is unavailable.
   const skillChip =
     activeSkill && !skillMenu ? (
       <div className="flex px-1 pb-1">
@@ -620,46 +604,60 @@ export const PromptInput: React.FC<PromptInputProps> = ({
   const card = (
     <div
       ref={cardRef}
-      className={`relative pointer-events-auto bg-surface-2 border ${variant !== 'inline' ? 'rounded-panel shadow-sm' : 'rounded-card'} transition-colors focus-within:border-line ${
-        oneRow ? 'p-1.5' : 'p-2 sm:p-2.5'
-      } ${dictation.isListening ? 'border-line' : 'border-line-subtle'}`}
+      className={`relative pointer-events-auto bg-surface-2 border ${variant !== 'inline' ? 'shadow-sm' : ''} transition-colors focus-within:border-line ${
+        compact ? 'p-1.5' : 'p-2 sm:p-2.5'
+      } ${isExpanded || skillChip || lengthError ? 'rounded-panel' : 'rounded-full'} ${dictation.isListening ? 'border-line' : 'border-line-subtle'}`}
     >
       {skillList}
       {skillChip}
-      {dictation.isListening && <DictationWaveform />}
-      <form onSubmit={handleSubmit} className={inlineActions ? 'flex items-end gap-1.5' : 'flex flex-col'}>
-        <textarea
-          ref={textareaRef}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          onFocus={() => {
-            if (!autoFocusingRef.current) onUserFocus?.()
-          }}
-          onKeyDown={handleKeyDown}
-          placeholder={dictation.isListening ? '' : placeholder}
-          disabled={disabled}
-          rows={1}
-          aria-label="Message"
-          aria-invalid={Boolean(lengthError)}
-          aria-describedby={lengthError ? lengthFeedbackId : undefined}
-          aria-controls={showSkillList ? skillListId : undefined}
-          aria-activedescendant={
-            showSkillList && skillMatches[skillCursor] ? `${skillListId}-${skillMatches[skillCursor].id}` : undefined
+      <form
+        ref={formRef}
+        onSubmit={handleSubmit}
+        onKeyDown={(e) => {
+          if (dictation.isListening && e.key === 'Escape' && !e.defaultPrevented) {
+            e.preventDefault()
+            e.stopPropagation()
+            dictation.cancel()
           }
-          className={`${inlineActions ? 'flex-1 min-w-0' : 'w-full'} bg-transparent text-ink placeholder-ink-muted text-base sm:text-sm focus:outline-hidden resize-none select-text min-h-[40px] max-h-[200px] leading-relaxed font-sans px-1.5 py-[0.4rem]`}
-        />
-
-        {inlineActions ? (
-          actionButtons
-        ) : (
-          <div className="flex items-center justify-between gap-2 pt-1.5 select-none">
-            <div className="flex items-center gap-1.5 min-w-0">
-              {modelPicker}
-              {skillMenu}
+        }}
+        className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-end gap-x-1.5"
+      >
+        <span role="status" className="sr-only">
+          {dictation.isFinishing ? 'Finishing dictation' : dictation.isListening ? 'Dictation active' : ''}
+        </span>
+        <div ref={skillSlotRef} className={`col-start-1 mb-1 ${isExpanded ? 'row-start-2' : 'row-start-1'}`}>
+          {skillMenu}
+        </div>
+        <div className={`row-start-1 flex min-w-0 items-end ${isExpanded ? 'col-span-3 col-start-1 flex-col' : 'col-start-2'}`}>
+          <textarea
+            ref={textareaRef}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onFocus={() => {
+              if (!autoFocusingRef.current) onUserFocus?.()
+            }}
+            onKeyDown={handleKeyDown}
+            placeholder={dictation.isListening ? '' : placeholder}
+            readOnly={dictation.isListening}
+            hidden={hasWaveform && !text}
+            disabled={disabled}
+            rows={1}
+            aria-label="Message"
+            aria-invalid={Boolean(lengthError)}
+            aria-describedby={lengthError ? lengthFeedbackId : undefined}
+            aria-controls={showSkillList ? skillListId : undefined}
+            aria-activedescendant={highlightedSkillId ? `${skillListId}-${highlightedSkillId}` : undefined}
+            className={`w-full min-w-0 ${isExpanded ? 'flex-none' : 'flex-1'} bg-transparent text-ink placeholder-ink-muted text-base sm:text-sm focus:outline-hidden resize-none select-text min-h-[40px] max-h-[200px] leading-relaxed font-sans px-1.5 py-[0.4rem]`}
+          />
+          {hasWaveform && (
+            <div className={`flex h-10 min-w-0 items-center ${isExpanded ? 'w-full' : 'flex-1'}`}>
+              <DictationWaveform />
             </div>
-            {actionButtons}
-          </div>
-        )}
+          )}
+        </div>
+        <div ref={actionSlotRef} className={`col-start-3 mb-1 ${isExpanded ? 'row-start-2' : 'row-start-1'}`}>
+          {actionButtons}
+        </div>
       </form>
       {lengthError && (
         <p id={lengthFeedbackId} aria-live="polite" className="mt-1 px-1.5 text-2xs text-crimson-text">

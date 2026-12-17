@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import React from 'react'
-import { render, screen, fireEvent, within, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, within, waitFor, act } from '@testing-library/react'
 import { PromptInput, OracleModelPicker, filterSkillOptions, readSlashQuery } from './prompt-input'
 import { getOracleModel, ORACLE_MODELS } from '@/lib/ai/oracle-models'
 
@@ -87,8 +87,60 @@ describe('PromptInput', () => {
     expect(screen.getByRole('button', { name: 'Start dictation' })).toBeInTheDocument()
   })
 
+  it('waits for the final dictation result before sending', () => {
+    let recognition: any
+    ;(window as any).webkitSpeechRecognition = class {
+      start() { recognition = this }
+      stop() {}
+      abort() {}
+    }
+
+    const onSubmit = vi.fn()
+    render(<PromptInput onSubmit={onSubmit} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Start dictation' }))
+    const send = screen.getByRole('button', { name: 'Send message' })
+    expect(send).toBeEnabled()
+    fireEvent.click(send)
+    expect(send).toBeDisabled()
+    expect(onSubmit).not.toHaveBeenCalled()
+
+    act(() => {
+      recognition.onresult({ results: [[{ transcript: 'How deep is the deep?' }]] })
+      recognition.onend()
+    })
+    expect(onSubmit).toHaveBeenCalledExactlyOnceWith({ text: 'How deep is the deep?' })
+    expect(screen.getByRole('textbox', { name: 'Message' })).toHaveValue('')
+  })
+
+  it('keeps the final transcript after Stop and restores the original draft on Cancel', () => {
+    let recognition: any
+    ;(window as any).webkitSpeechRecognition = class {
+      start() { recognition = this }
+      stop() {}
+      abort() {}
+    }
+    const onSubmit = vi.fn()
+    render(<PromptInput onSubmit={onSubmit} />)
+    const box = screen.getByRole('textbox', { name: 'Message' })
+    fireEvent.change(box, { target: { value: 'Oracle,' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Start dictation' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Stop dictation' }))
+    act(() => {
+      recognition.onresult({ results: [[{ transcript: 'how deep?' }]] })
+      recognition.onend()
+    })
+    expect(box).toHaveValue('Oracle, how deep?')
+    expect(onSubmit).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Start dictation' }))
+    act(() => recognition.onresult({ results: [[{ transcript: 'draft addition' }]] }))
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Stop dictation' }), { key: 'Escape' })
+    act(() => recognition.onresult({ results: [[{ transcript: 'late result' }]] }))
+    expect(box).toHaveValue('Oracle, how deep?')
+  })
+
   it('shows model names without pricing, latency, the directory header or preview', () => {
-    render(<PromptInput onSubmit={vi.fn()} selectedModel={getOracleModel()} onSelectModel={vi.fn()} />)
+    render(<OracleModelPicker selectedModel={getOracleModel()} onSelectModel={vi.fn()} />)
     fireEvent.keyDown(screen.getByRole('button', { name: 'Select model' }), { key: 'Enter' })
     const menu = screen.getByRole('menu', { name: 'Oracle models' })
     const listedModels = ORACLE_MODELS.filter((model) => model.roles.includes('chat'))
@@ -171,23 +223,6 @@ describe('PromptInput', () => {
     expect(onStop).toHaveBeenCalled()
   })
 
-  it('keeps the model picker and send controls in the toolbar below the message', () => {
-    const { container } = render(
-      <PromptInput compact onSubmit={vi.fn()} selectedModel={getOracleModel()} onSelectModel={vi.fn()} />,
-    )
-    const trigger = screen.getByRole('button', { name: 'Select model' })
-    expect(trigger.closest('form')).not.toBeNull()
-    const form = container.querySelector('form')!
-    expect(form.className).toContain('flex-col')
-    const toolbar = trigger.parentElement!.parentElement!
-    expect(within(toolbar).getByRole('button', { name: 'Send message' })).toBeInTheDocument()
-    expect(within(toolbar).queryByRole('textbox')).not.toBeInTheDocument()
-    expect(within(form).getByRole('textbox', { name: 'Message' })).toBeInTheDocument()
-    expect(within(form).getByRole('button', { name: 'Send message' })).toBeInTheDocument()
-    fireEvent.keyDown(trigger, { key: 'Enter' })
-    expect(screen.getByRole('menu', { name: 'Oracle models' })).toBeInTheDocument()
-  })
-
   it('shows underlying model names only when enabled for admins', () => {
     render(<OracleModelPicker selectedModel={getOracleModel()} onSelectModel={vi.fn()} showModelNames />)
     fireEvent.keyDown(screen.getByRole('button', { name: 'Select model' }), { key: 'Enter' })
@@ -264,7 +299,7 @@ describe('PromptInput skills', () => {
     expect(onSubmit).not.toHaveBeenCalled()
     expect(box.value).toBe('')
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Turn off Two-minute start' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Skills, Two-minute start active' })).toBeInTheDocument()
   })
 
   it('narrows the list as the member types and turns the skill off with Backspace in an empty box', () => {
@@ -273,9 +308,9 @@ describe('PromptInput skills', () => {
     fireEvent.change(box, { target: { value: '/foc' } })
     const option = screen.getByRole('option', { name: /Focus rounds/ })
     fireEvent.click(option)
-    expect(screen.getByRole('button', { name: 'Turn off Focus rounds' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Skills, Focus rounds active' })).toBeInTheDocument()
     fireEvent.keyDown(box, { key: 'Backspace' })
-    expect(screen.queryByRole('button', { name: 'Turn off Focus rounds' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Skills, Focus rounds active' })).not.toBeInTheDocument()
   })
 
   it('closes the list on Escape and sends the text as a normal message', () => {
@@ -290,7 +325,7 @@ describe('PromptInput skills', () => {
     expect(onSubmit).toHaveBeenCalledWith({ text: '/shrug' })
   })
 
-  it('floats the list over the chat and swaps the Skills button for the active skill, without adding a row', () => {
+  it('keeps the plus button beside the textbox and turns off the active skill from the menu', () => {
     render(<Harness />)
     const box = screen.getByRole('textbox', { name: 'Message' }) as HTMLTextAreaElement
     fireEvent.change(box, { target: { value: '/' } })
@@ -299,10 +334,10 @@ describe('PromptInput skills', () => {
     expect(list.className).toMatch(/overflow-y-auto/)
     fireEvent.keyDown(box, { key: 'Enter' })
     expect(screen.queryByRole('button', { name: 'Skills' })).not.toBeInTheDocument()
-    const pill = screen.getByRole('button', { name: 'Skill: Focus rounds. Change skill' })
-    const clear = screen.getByRole('button', { name: 'Turn off Focus rounds' })
-    expect(pill.parentElement).toBe(clear.parentElement)
-    fireEvent.click(clear)
+    const plus = screen.getByRole('button', { name: 'Skills, Focus rounds active' })
+    expect(plus.parentElement?.nextElementSibling).toContainElement(box)
+    fireEvent.click(plus)
+    fireEvent.click(screen.getByRole('option', { name: 'Turn off Focus rounds' }))
     expect(screen.getByRole('button', { name: 'Skills' })).toBeInTheDocument()
   })
 
@@ -317,18 +352,18 @@ describe('PromptInput skills', () => {
     fireEvent.keyDown(button, { key: 'ArrowDown' })
     fireEvent.keyDown(button, { key: 'Enter' })
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
-    const pill = screen.getByRole('button', { name: 'Skill: Two-minute start. Change skill' })
-    // Reopening from the pill highlights and marks the skill that is on.
-    fireEvent.click(pill)
+    const plus = screen.getByRole('button', { name: 'Skills, Two-minute start active' })
+    // Reopening from the plus button highlights and marks the skill that is on.
+    fireEvent.click(plus)
     const options = within(screen.getByRole('listbox', { name: 'Skills' })).getAllByRole('option')
     expect(options[1]).toHaveAttribute('aria-selected', 'true')
-    expect(within(options[1]).getByLabelText('On')).toBeInTheDocument()
+    expect(options[1]).toHaveAccessibleName('Turn off Two-minute start')
     fireEvent.pointerDown(document.body)
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
     // Clicking a row picks it.
-    fireEvent.click(pill)
+    fireEvent.click(plus)
     fireEvent.click(within(screen.getByRole('listbox', { name: 'Skills' })).getByRole('option', { name: /Focus rounds/ }))
-    expect(screen.getByRole('button', { name: 'Skill: Focus rounds. Change skill' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Skills, Focus rounds active' })).toBeInTheDocument()
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
   })
 

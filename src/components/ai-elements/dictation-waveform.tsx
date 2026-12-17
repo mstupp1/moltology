@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 
-const BAR_SPACING = 5
-const BAR_WIDTH = 2
+const BAR_SPACING = 6
+const BAR_WIDTH = 3
 const SAMPLE_INTERVAL_MS = 32
 const HISTORY_LENGTH = 256
 
@@ -95,16 +95,10 @@ export function DictationWaveform() {
   }, [])
 
   return (
-    <div role="status" className="flex h-9 items-center gap-4 px-1.5">
-      <span className="flex shrink-0 items-center gap-2 text-xs text-ink-muted">
-        <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-crimson-text" />
-        Listening
-      </span>
-      <canvas
-        ref={canvasRef}
-        aria-hidden="true"
-        className="h-7 w-0 min-w-0 flex-1 text-cyan-glow motion-reduce:hidden"
-      />
-    </div>
+    <canvas
+      ref={canvasRef}
+      aria-hidden="true"
+      className="h-7 w-0 min-w-0 flex-1 text-cyan-glow motion-reduce:hidden"
+    />
   )
 }

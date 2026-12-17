@@ -331,13 +331,16 @@ describe('AIChatPanel Chats List Panel', () => {
     vi.restoreAllMocks()
   })
 
-  it('shows an icon-only New chat beside Open chats and hides it while chats are expanded', () => {
+  it('puts the model beside Open chats and New chat before Close on phones', () => {
     render(<AIChatPanel userId="usr_valid_user" />)
     const chatsBtn = screen.getByRole('button', { name: /(Open|Collapse) chats/i })
     expect(chatsBtn).toBeInTheDocument()
     expect(chatsBtn).toHaveAttribute('title', 'Open chats')
     const newChatBtn = screen.getByRole('button', { name: 'New chat' })
-    expect(chatsBtn.nextElementSibling).toBe(newChatBtn)
+    const model = screen.getByRole('button', { name: 'Select model' })
+    expect(chatsBtn.nextElementSibling).toContainElement(model)
+    expect(model.closest('form')).toBeNull()
+    expect(newChatBtn.nextElementSibling).toBe(screen.getByRole('button', { name: 'Close' }))
     expect(newChatBtn).toHaveTextContent('')
     expect(newChatBtn).toHaveAttribute('title', 'New chat (Ctrl+Shift+O)')
     fireEvent.click(chatsBtn)
@@ -702,7 +705,7 @@ describe('AIChatPanel Chats List Panel', () => {
     fireEvent.click(screen.getByRole('button', { name: /First Carcinization Consultation/i }))
     expect(screen.getByTestId('oracle-chats-panel')).toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: 'Message' })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'New Chat' }))
+    fireEvent.click(screen.getByRole('button', { name: 'New chat' }))
     expect(screen.getByTestId('oracle-chats-panel')).toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: 'Message' })).toBeInTheDocument()
   })

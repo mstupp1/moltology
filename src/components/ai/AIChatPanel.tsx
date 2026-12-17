@@ -19,7 +19,7 @@ import {
   withStreamingCursor,
 } from '../ai-elements/message'
 import { useIsPhone, useKeyboardInset } from '../../hooks/useChatViewport'
-import { PromptInput } from '../ai-elements/prompt-input'
+import { OracleModelPicker, PromptInput } from '../ai-elements/prompt-input'
 import { ORACLE_DRAFT_EVENT, reportAlignmentAction, takeOracleDraft } from '@/lib/alignment-actions'
 import { pickLatestChat, type PromptIdeaGroup, type PromptShortcut } from './oracle-starters'
 import {
@@ -930,11 +930,6 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({
       placeholder={placeholder}
       autoFocus
       accessTier={accessTier}
-      showModelNames={Boolean(userId) && isAdmin(user, memberProfile?.role ?? null)}
-      selectedModel={selectedModel}
-      onSelectModel={(id) => {
-        if (canUseOracleChatModel(getOracleModel(id), accessTier)) setModelChoice({ userId, id })
-      }}
       skills={skillOptions}
       activeSkill={activeSkill}
       onPickSkill={setActiveSkillId}
@@ -976,7 +971,7 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({
             id={chatsPanelId}
             touch={isPhone}
             onCollapse={() => closeChats()}
-            onNewChat={handleNewChat}
+            onNewChat={showConversation ? undefined : handleNewChat}
             newChatDisabled={isAtChatLimit}
             newChatTitle={isAtChatLimit ? getChatLimitError().message : 'New chat (Ctrl+Shift+O)'}
             userId={userId}
@@ -1006,37 +1001,45 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({
             <div className={`oracle-chat-header flex shrink-0 items-center justify-between px-2 select-none ${headerClassName}`}>
               <div className="flex items-center gap-0.5 min-w-0 flex-1">
                 {!chatsOpen && (
-                  <>
-                    <button
-                      ref={chatsButtonRef}
-                      type="button"
-                      onClick={handleToggleChats}
-                      className={headerButton}
-                      title="Open chats"
-                      aria-label="Open chats"
-                      aria-expanded={false}
-                      aria-controls={chatsPanelId}
-                    >
-                      <PanelLeftOpen className="w-4 h-4" aria-hidden="true" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleNewChat}
-                      disabled={isAtChatLimit}
-                      className={headerButton}
-                      title={isAtChatLimit ? getChatLimitError().message : 'New chat (Ctrl+Shift+O)'}
-                      aria-label="New chat"
-                    >
-                      <SquarePen className="w-4 h-4" aria-hidden="true" />
-                    </button>
-                  </>
+                  <button
+                    ref={chatsButtonRef}
+                    type="button"
+                    onClick={handleToggleChats}
+                    className={headerButton}
+                    title="Open chats"
+                    aria-label="Open chats"
+                    aria-expanded={false}
+                    aria-controls={chatsPanelId}
+                  >
+                    <PanelLeftOpen className="w-4 h-4" aria-hidden="true" />
+                  </button>
                 )}
+                <div className="min-w-0 pointer-events-auto" onPointerDown={(e) => e.stopPropagation()}>
+                  <OracleModelPicker
+                    selectedModel={selectedModel}
+                    accessTier={accessTier}
+                    showModelNames={Boolean(userId) && isAdmin(user, memberProfile?.role ?? null)}
+                    onSelectModel={(id) => {
+                      if (canUseOracleChatModel(getOracleModel(id), accessTier)) setModelChoice({ userId, id })
+                    }}
+                  />
+                </div>
               </div>
 
               <div
                 className="flex items-center justify-end gap-0.5 shrink-0 pointer-events-auto"
                 onPointerDown={(e) => e.stopPropagation()}
               >
+                <button
+                  type="button"
+                  onClick={handleNewChat}
+                  disabled={isAtChatLimit}
+                  className={headerButton}
+                  title={isAtChatLimit ? getChatLimitError().message : 'New chat (Ctrl+Shift+O)'}
+                  aria-label="New chat"
+                >
+                  <SquarePen className="w-4 h-4" aria-hidden="true" />
+                </button>
                 {windowControls}
               </div>
             </div>
