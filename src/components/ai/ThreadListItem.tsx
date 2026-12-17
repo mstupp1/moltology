@@ -89,7 +89,7 @@ export const ThreadListItem: React.FC<ThreadListItemProps> = ({
     <HudDropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
       <div
         data-density={density}
-        className={`group relative w-full flex items-center text-xs transition-all rounded-control overflow-hidden select-none ${
+        className={`group relative grid w-full grid-cols-[minmax(0,1fr)_auto] items-center text-xs transition-all rounded-control overflow-hidden select-none ${
           isActive
             ? 'bg-surface-3 shadow-nav-current text-ink'
             : 'hover:bg-surface-2 text-ink-body hover:text-ink'
@@ -113,7 +113,7 @@ export const ThreadListItem: React.FC<ThreadListItemProps> = ({
             }}
             onBlur={commitRename}
             aria-label="Rename chat"
-            className="flex-1 min-w-0 mx-2 my-1 px-2 py-1 rounded-control bg-surface-2 border border-line focus:border-cyan-glow focus:shadow-field-focus text-ink text-xs outline-hidden"
+            className="col-span-full min-w-0 mx-2 my-1 px-2 py-1 rounded-control bg-surface-2 border border-line focus:border-cyan-glow focus:shadow-field-focus text-ink text-xs outline-hidden"
           />
         ) : (
           <>
@@ -160,7 +160,9 @@ export const ThreadListItem: React.FC<ThreadListItemProps> = ({
               }}
               title={thread.title}
               aria-current={isActive ? 'true' : undefined}
-              className={`flex-1 min-w-0 text-left bg-transparent border-none outline-hidden cursor-pointer select-none focus:outline-hidden focus:ring-0 active:outline-hidden focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cyan-glow ${
+              className={`col-start-1 row-start-1 min-w-0 text-left bg-transparent border-none outline-hidden cursor-pointer select-none focus:outline-hidden focus:ring-0 active:outline-hidden focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cyan-glow ${
+                menuOpen ? 'col-end-2' : 'col-end-3 group-hover:col-end-2 group-has-[:focus-visible]:col-end-2'
+              } ${
                 isComfortable ? 'min-h-8 px-3 py-1.5 text-sm' : 'px-2 py-1.5'
               }`}
               style={{ WebkitTapHighlightColor: 'transparent' }}
@@ -173,8 +175,8 @@ export const ThreadListItem: React.FC<ThreadListItemProps> = ({
               </span>
             </button>
 
-            <div className={`flex items-center shrink-0 pr-1 motion-safe:transition-opacity duration-150 ${
-              menuOpen ? '' : 'pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100'
+            <div className={`col-start-2 row-start-1 flex items-center pr-1 motion-safe:transition-opacity duration-150 ${
+              menuOpen ? '' : 'pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 group-has-[:focus-visible]:pointer-events-auto group-has-[:focus-visible]:opacity-100'
             }`}>
               {!archived && (
                 <button
