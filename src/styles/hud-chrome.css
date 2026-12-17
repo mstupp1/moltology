@@ -573,6 +573,11 @@ input[type="range"].dial-range:focus-visible {
   z-index: 10;
   pointer-events: none;
 }
+/* Keep the mobile Oracle header and docked 3D core undimmed above the More backdrop, fading softly below the orb. */
+.oracle-more-backdrop {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, black 14px);
+  mask-image: linear-gradient(to bottom, transparent 0, black 14px);
+}
 @media (prefers-reduced-motion: no-preference) {
   .oracle-enter {
     animation: oracle-enter 180ms ease-out backwards;

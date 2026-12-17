@@ -2,6 +2,7 @@ import React from 'react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, within, waitFor, act } from '@testing-library/react'
 import { HUDSidebar, computeNavItemHidden } from './HUDSidebar'
+import { OracleProvider, useSafeOracle } from './OracleContext'
 import { authClient } from '@/lib/auth-client'
 
 const mockNavigate = vi.fn()
@@ -230,6 +231,61 @@ describe('HUDSidebar Component Navigation & Animations', () => {
     await waitFor(() => {
       expect(screen.queryByRole('dialog', { name: 'More pages' })).not.toBeInTheDocument()
     })
+  })
+
+  it('keeps the Oracle header and docked orb undimmed above the mobile More backdrop', () => {
+    const prevWidth = window.innerWidth
+    window.innerWidth = 390
+    try {
+      render(
+        <OracleProvider>
+          <HUDSidebar />
+        </OracleProvider>,
+      )
+
+      fireEvent.click(screen.getByTestId('mobile-oracle-core'))
+      fireEvent.click(screen.getByRole('button', { name: 'More' }))
+
+      const backdrop = screen.getByTestId('more-backdrop')
+      expect(backdrop).toHaveClass('oracle-more-backdrop')
+      expect(backdrop.className).toContain('top-[calc(env(safe-area-inset-top,0px)+4.25rem)]')
+    } finally {
+      window.innerWidth = prevWidth
+    }
+  })
+
+  it('closes desktop fullscreen Oracle when clicking a rail navigation item', () => {
+    const prevWidth = window.innerWidth
+    window.innerWidth = 1280
+    let currentMode: string | undefined
+    function ModeProbe() {
+      const oracle = useSafeOracle()
+      currentMode = oracle?.mode
+      return (
+        <button type="button" onClick={() => oracle?.setMode('fullscreen')}>
+          Open fullscreen
+        </button>
+      )
+    }
+
+    try {
+      render(
+        <OracleProvider>
+          <HUDSidebar />
+          <ModeProbe />
+        </OracleProvider>,
+      )
+
+      fireEvent.click(screen.getByRole('button', { name: 'Open fullscreen' }))
+      expect(currentMode).toBe('fullscreen')
+
+      const sidebar = within(screen.getByRole('complementary'))
+      fireEvent.click(sidebar.getByRole('button', { name: 'Dashboard' }))
+      expect(currentMode).toBe('closed')
+      expect(mockNavigate).toHaveBeenCalledWith({ to: '/dashboard' })
+    } finally {
+      window.innerWidth = prevWidth
+    }
   })
 
   it('renders sign up button for guest users and opens auth modal on click', async () => {

@@ -119,6 +119,7 @@ describe('SynapticOracleWidget', () => {
     fireEvent.click(screen.getByRole('button', { name: /Open Oracle AI Popout/i }))
     const overlay = await screen.findByRole('dialog', { name: 'Synaptic Oracle' })
     expect(overlay).toHaveAttribute('data-testid', 'desktop-oracle-overlay')
+    expect(overlay).toHaveClass('md:left-[68px]', 'md:z-[48]')
     expect(mockNavigate).not.toHaveBeenCalled()
     fireEvent.click(await screen.findByRole('button', { name: 'Close' }))
     expect(overlay).not.toBeInTheDocument()
