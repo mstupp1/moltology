@@ -10,9 +10,11 @@ const openMenu = () => {
 }
 
 describe('OracleModeMenu', () => {
-  it('names the current mode on the trigger', () => {
+  it('names the current mode on the trigger without an up-down chevron', () => {
     render(<OracleModeMenu mode="sidebar" onSelect={vi.fn()} />)
-    expect(screen.getByRole('button', { name: 'Display mode: Sidebar' })).toBeInTheDocument()
+    const trigger = screen.getByRole('button', { name: 'Display mode: Sidebar' })
+    expect(trigger).toBeInTheDocument()
+    expect(trigger.querySelectorAll('svg')).toHaveLength(1)
   })
 
   it('lists sidebar, floating and fullscreen with the current one checked', async () => {

@@ -331,6 +331,35 @@ describe('AIChatPanel Chats List Panel', () => {
     vi.restoreAllMocks()
   })
 
+  it('uses the two-line chat list icon and X for mobile chats toggle, leaving desktop sidebar icons unchanged', () => {
+    const phoneSpy = vi.spyOn(viewport, 'useIsPhone').mockReturnValue(true)
+    try {
+      const { unmount } = render(<AIChatPanel userId="usr_valid_user" />)
+      const mobileOpenBtn = screen.getByRole('button', { name: 'Open chats' })
+      expect(mobileOpenBtn.querySelector('.lucide-panel-left-open')).toBeNull()
+      expect(Array.from(mobileOpenBtn.querySelectorAll('path')).map((p) => p.getAttribute('d'))).toEqual([
+        'M4 9h16',
+        'M4 15h10',
+      ])
+      fireEvent.click(mobileOpenBtn)
+      const mobileCollapseBtn = screen.getByRole('button', { name: 'Collapse chats' })
+      expect(mobileCollapseBtn.querySelector('.lucide-x')).toBeInTheDocument()
+      expect(mobileCollapseBtn.querySelector('.lucide-panel-left-close')).toBeNull()
+      unmount()
+
+      phoneSpy.mockReturnValue(false)
+      render(<AIChatPanel userId="usr_valid_user" />)
+      const desktopOpenBtn = screen.getByRole('button', { name: 'Open chats' })
+      expect(desktopOpenBtn.querySelector('.lucide-panel-left-open')).toBeInTheDocument()
+      fireEvent.click(desktopOpenBtn)
+      const desktopCollapseBtn = screen.getByRole('button', { name: 'Collapse chats' })
+      expect(desktopCollapseBtn.querySelector('.lucide-panel-left-close')).toBeInTheDocument()
+      expect(desktopCollapseBtn.querySelector('.lucide-x')).toBeNull()
+    } finally {
+      phoneSpy.mockRestore()
+    }
+  })
+
   it('puts the model beside Open chats and New chat before Close on phones', () => {
     render(<AIChatPanel userId="usr_valid_user" />)
     const chatsBtn = screen.getByRole('button', { name: /(Open|Collapse) chats/i })
@@ -691,7 +720,7 @@ describe('AIChatPanel Chats List Panel', () => {
     }
     vi.stubGlobal('ResizeObserver', MockResizeObserver)
 
-    render(<AIChatPanel userId="usr_valid_user" />)
+    const { container } = render(<AIChatPanel userId="usr_valid_user" />)
     fireEvent.click(screen.getByRole('button', { name: /(Open|Collapse) chats/i }))
 
     const panel = await screen.findByTestId('oracle-chats-panel')
@@ -705,9 +734,16 @@ describe('AIChatPanel Chats List Panel', () => {
     fireEvent.click(screen.getByRole('button', { name: /First Carcinization Consultation/i }))
     expect(screen.getByTestId('oracle-chats-panel')).toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: 'Message' })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'New chat' }))
+    // Desktop sidebar keeps its New Chat button while the top-right header New chat hides gracefully.
+    expect(screen.queryByRole('button', { name: 'New chat' })).not.toBeInTheDocument()
+    const headerNewChat = container.querySelector('.oracle-chat-header button[aria-label="New chat"]')
+    expect(headerNewChat).toHaveAttribute('aria-hidden', 'true')
+    expect(headerNewChat).toHaveClass('w-0', 'pointer-events-none')
+    fireEvent.click(screen.getByRole('button', { name: 'New Chat' }))
     expect(screen.getByTestId('oracle-chats-panel')).toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: 'Message' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse chats' }))
+    expect(screen.getByRole('button', { name: 'New chat' })).toBeInTheDocument()
   })
 
   it('displays guest mode notice with Sign Up CTA when unauthenticated', async () => {

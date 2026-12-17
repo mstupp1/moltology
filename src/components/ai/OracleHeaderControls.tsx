@@ -1,7 +1,6 @@
 import React from 'react'
 import {
   Check,
-  ChevronsUpDown,
   Fullscreen,
   PanelRight,
   PictureInPicture2,
@@ -74,12 +73,11 @@ export const OracleModeMenu: React.FC<OracleModeMenuProps> = ({ mode, onSelect, 
       <HudDropdownMenuTrigger asChild>
         <button
           type="button"
-          className={`${headerIconButtonClasses(touch)} gap-0.5 !w-auto px-1.5 data-[state=open]:bg-surface-2 data-[state=open]:text-ink`}
+          className={`${headerIconButtonClasses(touch)} data-[state=open]:bg-surface-2 data-[state=open]:text-ink`}
           aria-label={`Display mode: ${current.label}`}
           title="Display mode"
         >
-          <CurrentIcon className="w-4 h-4" />
-          <ChevronsUpDown className="w-3 h-3 opacity-70" />
+          <CurrentIcon className="w-4 h-4" aria-hidden="true" />
         </button>
       </HudDropdownMenuTrigger>
       <HudDropdownMenuContent align="end" sideOffset={6} className="min-w-[164px]">

@@ -38,8 +38,8 @@ type CorePose = 'welcome' | 'chat' | 'ideas'
 /** Fit both the body and its orbits in the space left by the text and composer. */
 export function computeCoreBox(width: number, height: number, pose: CorePose) {
   if (pose === 'chat') {
-    // Keep the dock shallow. Give the sphere most of it and leave a narrow rim for its orbits.
-    const side = Math.floor(Math.min(width, height, 52))
+    // Allow the docked core to sit top-aligned in the header and hang slightly below it.
+    const side = Math.floor(Math.min(width, height, 72))
     return { size: Math.floor(side * 0.8), side }
   }
   const compact = pose === 'ideas'
@@ -254,7 +254,7 @@ export const SynapticEntityHud: React.FC<SynapticEntityHudProps> = ({
           ref={coreSpaceRef}
           data-core-space
           data-testid="synaptic-core-space"
-          className={`oracle-space grid place-items-center ${isNewChat ? 'relative flex-1' : 'oracle-dock'}`}
+          className={`oracle-space grid ${isNewChat ? 'place-items-center relative flex-1' : 'items-start justify-items-center oracle-dock'}`}
         >
           {coreBox && (
             <div
