@@ -2066,7 +2066,7 @@ export const createForumPostHandler = async ({ data, context }: ServerFnArgs<Cre
     title: topicExists.title,
     body: data.content,
   })
-  const qualityScore = gate.source === 'jev' ? gate.qualityScore : null
+  const qualityScore = gate.source === 'model' ? gate.qualityScore : null
 
   const [inserted] = await dbClient
     .insert(forumPosts)
@@ -2383,7 +2383,7 @@ export const updateForumPostHandler = async ({
       content: data.content.trim(),
       updatedAt: now,
       // A fresh live score, or null so the 12-hour review rescreens the edit.
-      qualityScore: gate.source === 'jev' ? gate.qualityScore : null,
+      qualityScore: gate.source === 'model' ? gate.qualityScore : null,
     })
     .where(eq(forumPosts.id, existing.id))
     .returning()

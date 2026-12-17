@@ -121,7 +121,7 @@ function scanForumSafety(text: string): GuardrailValidationResult | null {
 
 // Reserve 150 title characters within the 1,500-character screening budget.
 export const FORUM_TITLE_MAX_CHARS = 150
-export const FORUM_BODY_MAX_CHARS = 1_350
+export const FORUM_BODY_MAX_CHARS = 4_000
 
 /**
  * Validates forum topic or reply content against community guardrails.
@@ -159,7 +159,7 @@ export function validateForumContent(
   if (trimmedContent.length > FORUM_BODY_MAX_CHARS) {
     return {
       valid: false,
-      error: 'Content cannot exceed 1,350 characters, including formatting and links.',
+      error: 'Content cannot exceed 4,000 characters, including formatting and links.',
     }
   }
 

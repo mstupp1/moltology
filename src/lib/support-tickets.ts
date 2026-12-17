@@ -4,8 +4,8 @@ export const SUPPORT_INBOX = 'support@moltology.org'
 
 export const SUPPORT_TICKET_SUBJECT_MAX = 160
 export const SUPPORT_TICKET_BODY_MIN = 10
-/** Keeps every message inside Laya's ~1,500 character limit. */
-export const SUPPORT_TICKET_BODY_MAX = 1200
+/** Caps support messages so descriptions and inbox emails stay focused. */
+export const SUPPORT_TICKET_BODY_MAX = 3000
 
 export const SUPPORT_TICKET_MEMBER_LIMIT = 3
 export const SUPPORT_TICKET_IP_LIMIT = 8
@@ -112,7 +112,7 @@ export function formatSupportTicketReference(ticketId: string): string {
   return ticketId.trim()
 }
 
-/** Subject used when the summary model is unavailable: the first few words. */
+/** Builds the ticket subject from the first words of the message. */
 export function supportTicketFallbackSubject(body: string): string {
   const firstLine = sanitizeSupportTicketText(body).split('\n')[0].replace(/\s+/g, ' ').trim()
   if (firstLine.length <= 60) return firstLine || 'Support message'

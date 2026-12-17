@@ -126,7 +126,7 @@ rules:
   - id: oracle.custom-instructions
     title: Custom instructions are screened
     kind: gate
-    statement: Members can pick an Oracle personality and save up to 1,000 characters of custom instructions. Instructions pass the local input checks, then Laya, which blocks them above 0.8 confidence within 2.5 seconds. If Laya is unavailable, the save goes through. The prompt fences the text as the member's own preferences, below the safety rules.
+    statement: Members can pick an Oracle personality and save up to 1,000 characters of custom instructions. Instructions pass the local input checks, then the shared decision model (Google Gemini Decision 2), which blocks them above 0.8 confidence within 2.5 seconds. If the decision model is unavailable, the save goes through. The prompt fences the text as the member's own preferences, below the safety rules.
     dependsOn: [oracle.input-guardrails]
     anchors:
       - file: src/lib/server/oracle-chat-settings.ts
@@ -235,4 +235,4 @@ rules:
     tests: [src/lib/ai/oracle-starter-cache.test.ts, src/lib/ai/handle-oracle-chat-request.test.ts]
 ---
 
-The Oracle is the most expensive surface, because every message is a billed model call. The pipeline refuses abuse cheaply first, caps each member's allowance, then selects a chat model allowed by the verified membership tier. There is no remote moderation call in chat; Laya and Jev remain in forum and signup screening.
+The Oracle is the most expensive surface, because every message is a billed model call. The pipeline refuses abuse cheaply first, caps each member's allowance, then selects a chat model allowed by the verified membership tier. There is no remote moderation call in chat; Gemini Decision 2 remains in forum, signup, and custom-instructions screening.

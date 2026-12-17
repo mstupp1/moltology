@@ -153,7 +153,7 @@ describe('reviewMemberPosts', () => {
     expect(votes).toEqual([])
   })
 
-  it('defers posts Jev could not score and writes nothing for them', async () => {
+  it('defers posts the decision model could not score and writes nothing for them', async () => {
     const { db, updates } = fakeDb([
       [],
       [{ id: 'p1', userId: 'carol', content: 'Unscored reply.', qualityScore: null, topicTitle: 'Hi' }],

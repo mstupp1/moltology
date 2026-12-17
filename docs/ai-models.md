@@ -8,10 +8,9 @@ This is the single reference for which AI models actually run in Moltology today
 
 | Role | Current Model | Where Configured | Callers & Notes |
 | :--- | :--- | :--- | :--- |
-| **Oracle Lite** (free chat, titles, shared low-cost text) | `deepseek/deepseek-v4.1-flash-1214` | [`src/lib/ai/oracle-models.ts`](../src/lib/ai/oracle-models.ts) (`DEFAULT_ORACLE_MODEL_ID`) | Free-tier Oracle chat & thread titles; pinned to `deepinfra` with `disallowPromptTraining: true` and `reasoning: 'none'`. Also reused by support subject summaries ([`support-triage.ts`](../src/lib/server/support-triage.ts)), [`oracle-short.ts`](../scripts/oracle-short.ts), and Mode 2 simulation backup. |
+| **Oracle Lite** (free chat, titles, shared low-cost text) | `deepseek/deepseek-v4.1-flash-1214` | [`src/lib/ai/oracle-models.ts`](../src/lib/ai/oracle-models.ts) (`DEFAULT_ORACLE_MODEL_ID`) | Free-tier Oracle chat & thread titles; pinned to `deepinfra` with `disallowPromptTraining: true` and `reasoning: 'none'`. Also reused by [`oracle-short.ts`](../scripts/oracle-short.ts) and Mode 2 simulation backup. |
 | **Oracle MAX** (paid chat & titles) | `anthropic/claude-haiku-5.5` | [`src/lib/ai/oracle-models.ts`](../src/lib/ai/oracle-models.ts) (`PREMIUM_ORACLE_MODEL_ID`) | Paid Oracle MAX chat & thread titles; pinned to `anthropic` with `disallowPromptTraining: true`, `caching: 'auto'`, and `reasoning: 'none'`. |
-| **Site verification — short inputs** (`<= 1,500` chars) | `convaiinnovations/laya` | [`src/lib/quality/jev.ts`](../src/lib/quality/jev.ts) (`LAYA_GATEWAY_MODEL_ID`, `MODERATION_MODEL_ID` override) | Signup screening ([`signup-screen.ts`](../src/lib/quality/signup-screen.ts)), short forum posts ([`forum-gate.ts`](../src/lib/quality/forum-gate.ts)), support ticket topic/priority ([`support-triage.ts`](../src/lib/server/support-triage.ts)), and custom Oracle instructions ([`oracle-chat-settings.ts`](../src/lib/server/oracle-chat-settings.ts)). `~$0.0105/M` input tokens on gateway endpoint `boundless` (`has_no_training: false`, so callers do not set `disallowPromptTraining`). |
-| **Site verification — long inputs** (`> 1,500` chars) | `typesafe-ai/jev-1.14.0` | [`src/lib/quality/jev.ts`](../src/lib/quality/jev.ts) (`JEV_GATEWAY_MODEL_ID`) | Long forum submissions ([`forum-gate.ts`](../src/lib/quality/forum-gate.ts)) up to `12,000` clamped chars; `~$0.042/M` input tokens, `has_no_training: true`, ZDR enabled. |
+| **Site verification & moderation** | `google/gemini-decision-2` | [`src/lib/quality/decision.ts`](../src/lib/quality/decision.ts) (`DEFAULT_DECISION_MODEL_ID`, `MODERATION_MODEL_ID` override) | Signup screening ([`signup-screen.ts`](../src/lib/quality/signup-screen.ts)), forum posts/replies & blog comments ([`forum-gate.ts`](../src/lib/quality/forum-gate.ts)), and custom Oracle instructions ([`oracle-chat-settings.ts`](../src/lib/server/oracle-chat-settings.ts)). Support tickets do not call AI. `$0.10/M` input tokens (`$0` output), 262K context, `has_no_training: true` (`disallowPromptTraining: true` enforced by default). |
 
 ## Active in Code — Weekly 3D Video Workflows
 
@@ -41,9 +40,9 @@ These workflows rely on the coding/agent harness itself rather than hardcoded AP
 
 Run the [ai-model-auditor](../.agents/skills/ai-model-auditor/SKILL.md) skill (scheduled monthly in T3 Code), or follow these checks manually:
 
-1. **Gateway models** (`Oracle Lite`, `Oracle MAX`, `Laya`, `Jev`): inspect live models, release dates, `no_training` / `zdr` flags, and pricing via:
+1. **Gateway models** (`Oracle Lite`, `Oracle MAX`, `Gemini Decision 2`): inspect live models, release dates, `no_training` / `zdr` flags, and pricing via:
    - `curl -sS https://ai-gateway.vercel.sh/v1/models`
    - `curl -sS https://ai-gateway.vercel.sh/v1/models/<provider>/<model>/endpoints`
 2. **Media & TTS models** (`Fish Audio`, `Lyria`, `Gemini Omni`): check Fish Audio API docs (`s3-pro-free` / `s3-pro` / `drama-3`) and Google Gemini API release notes for `lyria` and `gemini-omni`.
 3. **Environment overrides:** check local `.env`, Vercel environment variables, and GitHub Actions variables/secrets for `FISH_TTS_MODEL`, `MODERATION_MODEL_ID`, `SIMULATION_MODEL_ID`, `SIMULATION_FALLBACK_MODEL_IDS`, and `REEL_DIRECTOR_MODEL` so pinned overrides do not mask updated defaults.
-4. **Logic Atlas sync:** whenever Oracle chat or title models change, update [`docs/logic/domains/oracle.md`](logic/domains/oracle.md) and run `npm run logic:sync -- --accept oracle.model-routing,oracle.model-fallback`.
+4. **Logic Atlas sync:** whenever Oracle or moderation models change, update [`docs/logic/domains/oracle.md`](logic/domains/oracle.md), [`docs/logic/domains/forum.md`](logic/domains/forum.md), or [`docs/logic/domains/signup.md`](logic/domains/signup.md) and run `npm run logic:sync -- --accept <touched-rule-ids>` (e.g. `oracle.model-routing,oracle.model-fallback,oracle.custom-instructions,forum.jev-shared,signup.jev-budget`).

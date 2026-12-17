@@ -80,12 +80,12 @@ describe('SupportTicketForm', () => {
     expect(screen.getAllByRole('textbox').filter((el) => el.id !== 'support-ticket-bait')).toHaveLength(1)
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
     expect(screen.getByLabelText(SUPPORT_TICKET_COPY.bodyLabel)).toHaveAttribute('maxLength', String(SUPPORT_TICKET_BODY_MAX))
-    expect(screen.getByTestId('support-ticket-counter')).toHaveTextContent('0 / 1,200')
+    expect(screen.getByTestId('support-ticket-counter')).toHaveTextContent('0 / 3,000')
 
     fireEvent.change(screen.getByLabelText(SUPPORT_TICKET_COPY.bodyLabel), {
       target: { value: 'The vault would not open after a greaves swap.' },
     })
-    expect(screen.getByTestId('support-ticket-counter')).toHaveTextContent('46 / 1,200')
+    expect(screen.getByTestId('support-ticket-counter')).toHaveTextContent('46 / 3,000')
     fireEvent.submit(screen.getByTestId('support-ticket-form'))
 
     await waitFor(() => {

@@ -27,7 +27,7 @@ Keep [`docs/ai-models.md`](../../../docs/ai-models.md) and Moltology's hardcoded
 
 Read [`docs/ai-models.md`](../../../docs/ai-models.md), [`content/README.md`](../../../content/README.md), [`docs/assets-and-media.md`](../../../docs/assets-and-media.md), [`AGENTS.md`](../../../AGENTS.md), and [`.env.example`](../../../.env.example).
 
-Search `src/`, `scripts/`, `.github/`, and `.agents/skills/` for model constants and AI API/SDK callers (`generateText`, `streamText`, `experimental_evaluate`, `experimental_decide`, `generativelanguage.googleapis.com`, `api.fish.audio`, `DEFAULT_ORACLE_MODEL_ID`, `PREMIUM_ORACLE_MODEL_ID`, `LAYA_GATEWAY_MODEL_ID`, `JEV_GATEWAY_MODEL_ID`, `DEFAULT_FISH_TTS_MODEL`, `DEFAULT_VIDEO_MODEL`, `DEFAULT_IMAGE_MODEL`, `DIRECTOR_MODELS`, `lyria-`).
+Search `src/`, `scripts/`, `.github/`, and `.agents/skills/` for model constants and AI API/SDK callers (`generateText`, `streamText`, `experimental_evaluate`, `experimental_decide`, `generativelanguage.googleapis.com`, `api.fish.audio`, `DEFAULT_ORACLE_MODEL_ID`, `PREMIUM_ORACLE_MODEL_ID`, `DEFAULT_DECISION_MODEL_ID`, `DEFAULT_FISH_TTS_MODEL`, `DEFAULT_VIDEO_MODEL`, `DEFAULT_IMAGE_MODEL`, `DIRECTOR_MODELS`, `lyria-`).
 
 Verify whether any model was added, removed, switched between **Active in Code**, **Harness-Managed**, and **Legacy / Paused / Backup-Only**, or had its callers change since `Last audited`.
 
@@ -35,7 +35,7 @@ Verify whether any model was added, removed, switched between **Active in Code**
 
 ## 3. Step 2 — Check Live Catalogs & Provider Docs
 
-1. **Vercel AI Gateway models** (`Oracle Lite`, `Oracle MAX`, `Laya`, `Jev`):
+1. **Vercel AI Gateway models** (`Oracle Lite`, `Oracle MAX`, `Gemini Decision 2`):
    - Query live metadata:
      ```bash
      curl -sS https://ai-gateway.vercel.sh/v1/models
@@ -55,7 +55,7 @@ Verify whether any model was added, removed, switched between **Active in Code**
 
 ### Safe Drop-In (Apply & Auto-Merge)
 An update is a safe drop-in only when **all** of these hold:
-- Same vendor and same model tier/family (e.g., newer DeepSeek V4.1 Flash checkpoint, newer Claude Haiku, newer TypeSafe Jev, newer Fish S-Pro, newer Lyria, newer Gemini Omni Flash, newer Nano Banana, newer Gemini Flash fallback).
+- Same vendor and same model tier/family (e.g., newer DeepSeek V4.1 Flash checkpoint, newer Claude Haiku, newer Google Gemini Decision version, newer Fish S-Pro, newer Lyria, newer Gemini Omni Flash, newer Nano Banana, newer Gemini Flash fallback).
 - Verified live endpoint and compatible request/response schema (including required headers/parameters).
 - Preserved privacy guarantees (`has_no_training: true` on any route using `disallowPromptTraining: true`).
 - Same or lower cost (no meaningful price increase).
@@ -63,9 +63,9 @@ An update is a safe drop-in only when **all** of these hold:
 
 ### Needs Human Decision (Do NOT Auto-Merge)
 Stop and hold for Myles's decision if any of these apply:
-- Switching vendors or model tiers (e.g., swapping Laya to another decision vendor, switching Oracle MAX off Haiku, switching Fish `s3-pro` to `drama-3` or `s3-pro-free`).
+- Switching vendors or model tiers (e.g., swapping Google Gemini Decision to another vendor, switching Oracle MAX off Haiku, switching Fish `s3-pro` to `drama-3` or `s3-pro-free`).
 - Meaningful price increase or billing-model change.
-- Privacy/training regression (`has_no_training: false` on a `disallowPromptTraining: true` route, or Laya gaining `has_no_training: true` where `disallowPromptTraining: true` could be restored).
+- Privacy/training regression (`has_no_training: false` on a `disallowPromptTraining: true` route).
 - Breaking API, schema, or parameter change (endpoint migration, dropped `temperature`, changed response shape, or voice ID incompatibility).
 - Deprecation/shutdown without a drop-in same-family successor.
 - Changing harness-managed provider priority (`docs/assets-and-media.md`).
@@ -77,9 +77,9 @@ Stop and hold for Myles's decision if any of these apply:
 - **If nothing changed** (inventory is accurate, all models are current, and there are no decision items): do **not** open a no-op PR just to bump `Last audited`. Report the clean audit and stop.
 - **If safe drop-in updates or real inventory fixes exist:**
   1. Update the affected model constants, comments, `.env.example` (when a default changes), unit tests, and [`docs/ai-models.md`](../../../docs/ai-models.md) (updating `Last audited: YYYY-MM-DD`).
-  2. Whenever Oracle chat/title models change (`src/lib/ai/oracle-models.ts`), update [`docs/logic/domains/oracle.md`](../../../docs/logic/domains/oracle.md) and run:
+  2. Whenever Oracle or moderation models change (`src/lib/ai/oracle-models.ts`, `src/lib/quality/decision.ts`), update [`docs/logic/domains/oracle.md`](../../../docs/logic/domains/oracle.md), [`docs/logic/domains/forum.md`](../../../docs/logic/domains/forum.md), or [`docs/logic/domains/signup.md`](../../../docs/logic/domains/signup.md) and run:
      ```bash
-     npm run logic:sync -- --accept oracle.model-routing,oracle.model-fallback
+     npm run logic:sync -- --accept <touched-rule-ids>
      ```
      Never blindly `--accept` unrelated pre-existing drifted anchors.
   3. Run verification:
@@ -87,7 +87,6 @@ Stop and hold for Myles's decision if any of these apply:
      npm run typecheck
      npm run test:file -- \
        src/lib/ai/ src/lib/quality/ \
-       src/lib/server/support-triage.test.ts \
        src/lib/server/oracle-chat-settings.test.ts \
        src/lib/server/simulation-engine.test.ts \
        src/components/ai/AIChatPanel.test.tsx \
