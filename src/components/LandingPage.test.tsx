@@ -22,7 +22,6 @@ vi.mock('@/lib/auth-client', () => ({
 describe('LandingPage Component', () => {
   beforeEach(() => {
     mockNavigate.mockClear()
-    sessionStorage.clear()
     vi.mocked(authClient.useSession).mockReturnValue({ data: null, isPending: false } as any)
   })
 
@@ -30,8 +29,8 @@ describe('LandingPage Component', () => {
     render(<LandingPage />)
 
     expect(screen.getByRole('heading', { level: 1, name: /Shed the noise\.\s*Grow a shell\./ })).toBeInTheDocument()
-    expect(screen.getByText(/Pick one thing to finish today/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Take the free quiz/ })).toHaveAttribute('href', '/moltmax')
+    expect(screen.getByText(/Moltology is a free practice and community/)).toBeInTheDocument()
+    expect(screen.getByText(/Build daily routines, protect your focus, and finish what you start, one small shed at a time/)).toBeVisible()
 
     // Guest CTA buttons present
     expect(await screen.findAllByText('Join free', { selector: 'span' }, { timeout: 5000 })).toHaveLength(2)
@@ -114,30 +113,58 @@ describe('LandingPage Component', () => {
     expect(screen.queryByText('Try the demo', { selector: 'span' })).not.toBeInTheDocument()
   })
 
-  it('puts the free quiz and first day before the four stages, story and forum', () => {
+  it('walks through the four steps with real screenshots and a way in after each', () => {
     render(<LandingPage />)
-    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
-      'How well does your focus hold up?', 'Start with one small shed.', 'Watch your shell grow.',
-      'Nature keeps turning things into crabs.', 'What did you shed today?', 'Before you dive in.',
-      'Ready for your first molt?',
-    ])
-    expect(screen.getByText(/About 4 minutes/)).toHaveTextContent('No account needed')
-    expect(screen.getByRole('heading', { name: 'Pick your one thing' })).toBeVisible()
-    expect(screen.getByRole('heading', { name: 'Let one thing go' })).toBeVisible()
-    expect(screen.getByRole('link', { name: 'Ask the Oracle' })).toHaveAttribute('href', '/oracle')
-    expect(screen.getByRole('link', { name: 'Explore the stages' })).toHaveAttribute('href', '/character/progress')
-    expect(screen.getByRole('link', { name: 'Read the whole story' })).toHaveAttribute('href', '/what-is-moltology')
-    expect(screen.getByRole('link', { name: 'Browse the forum' })).toHaveAttribute('href', '/forum')
-    expect(screen.queryByRole('blockquote')).not.toBeInTheDocument()
+
+    expect(screen.getByRole('heading', { level: 2, name: 'Small enough to start today.' })).toBeInTheDocument()
+    for (const title of ['Find your starting point', 'Shed one small thing a day', 'Ask when you are stuck', 'Keep going together']) {
+      expect(screen.getByRole('heading', { level: 3, name: title })).toBeInTheDocument()
+    }
+
+    fireEvent.click(screen.getByRole('button', { name: /Take the diagnostic/ }))
+    expect(mockNavigate).toHaveBeenCalledWith({ to: '/moltmax' })
+    fireEvent.click(screen.getByRole('button', { name: /Ask the Oracle/ }))
+    expect(mockNavigate).toHaveBeenCalledWith({ to: '/oracle' })
+    fireEvent.click(screen.getByRole('button', { name: /Visit the community/ }))
+    expect(mockNavigate).toHaveBeenCalledWith({ to: '/forum' })
+
+    expect(screen.getByAltText('A Moltmax diagnostic question with four answers to choose from')).toBeInTheDocument()
+    expect(screen.getByAltText('The dashboard with a featured lesson and community news')).toBeInTheDocument()
+    expect(screen.getByAltText('A new conversation with the Oracle')).toBeInTheDocument()
+    expect(screen.getByAltText('The community boards and latest posts')).toBeInTheDocument()
   })
 
-  it('keeps the inline manual dismissed across visits for the session', () => {
-    const view = render(<LandingPage />)
-    fireEvent.click(screen.getByRole('button', { name: 'Hide field manual offer' }))
-    view.unmount()
+  it('opens step screenshots in a gallery lightbox', () => {
     render(<LandingPage />)
-    expect(screen.queryByRole('button', { name: 'Hide field manual offer' })).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Get the free Field Manual/ })).toHaveAttribute('href', '/guide')
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Expand screenshot: Find your starting point' }))
+
+    const dialog = screen.getByRole('dialog', { name: 'Find your starting point' })
+    expect(within(dialog).getByText('1 / 4')).toBeInTheDocument()
+
+    fireEvent.click(within(dialog).getByRole('button', { name: /Next image/i }))
+    expect(within(dialog).getByText('2 / 4')).toBeInTheDocument()
+
+    fireEvent.click(within(dialog).getByRole('button', { name: /Close image preview/i }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('introduces the idea briefly and links out to the About pages for the long version', () => {
+    render(<LandingPage />)
+
+    expect(screen.getByRole('heading', { level: 2, name: 'You are not lazy. You are unarmored.' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Nature keeps turning things into crabs.' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 3, name: 'Boundaries that hold' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 3, name: 'A grip that finishes' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 3, name: 'Focus that goes deep' })).toBeInTheDocument()
+
+    expect(screen.getByRole('link', { name: /Read the whole story/ })).toHaveAttribute('href', '/what-is-moltology')
+    expect(screen.getByRole('link', { name: /What Moltologists believe/ })).toHaveAttribute('href', '/what-is-moltology/beliefs')
+    expect(screen.getByRole('link', { name: /Hear more from members/ })).toHaveAttribute(
+      'href',
+      '/what-is-moltology#voices',
+    )
   })
 
   it('answers the questions people ask before joining', () => {
@@ -146,7 +173,7 @@ describe('LandingPage Component', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Before you dive in.' })).toBeInTheDocument()
     expect(screen.getByText('Is it really free?')).toBeInTheDocument()
     expect(screen.getByText(/Progress and rank cannot be bought/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Get the free Field Manual/ })).toHaveAttribute('href', '/guide')
+    expect(screen.getByRole('link', { name: /Get the free field manual/ })).toHaveAttribute('href', '/guide')
   })
 
   it('keeps the hero headline as text with a decorative particle canvas instead of backdrop art', () => {
@@ -161,11 +188,11 @@ describe('LandingPage Component', () => {
     expect(heroPreview.getAttribute('loading')).toBe('lazy')
     expect(heroPreview.getAttribute('fetchpriority')).toBe('low')
 
-    expect(heroPreview.getAttribute('src')).toContain('dashboard_desktop_preview_sm.webp')
-    expect(screen.queryByAltText('A new conversation with the Oracle')).not.toBeInTheDocument()
+    const stepShot = screen.getByAltText('A new conversation with the Oracle')
+    expect(stepShot.getAttribute('loading')).toBe('lazy')
   })
 
-  it('loads stage artwork and the animated footer only when their sections approach', () => {
+  it('loads walkthrough screenshots and the animated footer only when their sections approach', () => {
     const observers = new Map<Element, IntersectionObserverCallback>()
     vi.stubGlobal('IntersectionObserver', class {
       constructor(private callback: IntersectionObserverCallback) {}
@@ -174,16 +201,16 @@ describe('LandingPage Component', () => {
     })
     try {
       const { container } = render(<LandingPage />)
-      const stages = screen.getByRole('region', { name: 'Watch your shell grow.' })
+      const frame = screen.getByRole('button', { name: 'Expand screenshot: Find your starting point' })
       const footer = screen.getByLabelText('Main Navigation Footer')
-      expect(stages.querySelectorAll('img')).toHaveLength(0)
+      expect(frame.querySelectorAll('img')).toHaveLength(0)
       expect(footer.querySelector('img')).toHaveAttribute('src', expect.stringContaining('spin-still.webp'))
       const approach = (node: Element) => {
         const callback = observers.get(node)!
         act(() => callback([{ isIntersecting: true, target: node } as IntersectionObserverEntry], {} as IntersectionObserver))
       }
-      approach(stages)
-      expect(stages.querySelectorAll('img')).toHaveLength(4)
+      approach(frame)
+      expect(frame.querySelectorAll('img')).toHaveLength(1)
       expect(container.querySelector('img[src*="spin.webp"]')).toBeNull()
       approach(footer)
       expect(footer.querySelector('img')).toHaveAttribute('src', expect.stringContaining('spin.webp'))

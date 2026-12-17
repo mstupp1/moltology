@@ -2,7 +2,8 @@ import React, { useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { PublicHeader } from '@/components/PublicHeader'
 import { HomeHero } from '@/components/HomeHero'
-import { HomeFaq, HomeFinalCta, HomeQuiz, HomeRoutine, HomeStages, HomeIdea, HomeCommunity } from '@/components/home/HomeSections'
+import { HomeFaq, HomeFinalCta, HomeHowItWorks, HomeIdea, HomeMelt, HomeVoices } from '@/components/home/HomeSections'
+import { MoltmaxGuideFloatingPill } from '@/components/guide/MoltmaxGuideFloatingPill'
 import { MainFooter } from '@/components/MainFooter'
 import { ShellCompanion } from '@/components/home/hero-particles/ShellCompanion'
 import { useDeferredStylesheet } from '@/hooks/useDeferredStylesheet'
@@ -15,6 +16,11 @@ function loadLandingCrtStyles() {
   return import('@/styles/crt.css')
 }
 
+/**
+ * The homepage is a short, guided pitch: what Moltology is, the feeling it fixes, the strange idea
+ * behind it, how a first week works, and a way in after every section. The long story lives on
+ * the About pages; sections here introduce a topic and link out.
+ */
 export const LandingPage: React.FC = () => {
   const navigate = useNavigate()
   const onNavigate = (path: string) => navigate({ to: path })
@@ -50,11 +56,10 @@ export const LandingPage: React.FC = () => {
       <main className="flex-1 w-full relative isolate">
         {/* The hero's moonlight carried down the page, fading with depth (one light, see .lit-surface). */}
         <div aria-hidden="true" className="public-moonlight pointer-events-none absolute inset-0 -z-20" />
-        <HomeQuiz />
-        <HomeRoutine onOpenGuide={() => setIsGuideModalOpen(true)} />
-        <HomeStages />
+        <HomeMelt />
         <HomeIdea />
-        <HomeCommunity />
+        <HomeHowItWorks onNavigate={onNavigate} />
+        <HomeVoices />
         <HomeFaq />
         <HomeFinalCta {...sectionProps} />
       </main>
@@ -63,12 +68,14 @@ export const LandingPage: React.FC = () => {
 
       <ShellCompanion />
 
+      <MoltmaxGuideFloatingPill onOpenGuideModal={() => setIsGuideModalOpen(true)} showAfterViewports={0.8} />
+
       {isGuideModalOpen && (
         <React.Suspense fallback={null}>
           <MoltmaxGuideModal
             isOpen={isGuideModalOpen}
             onClose={() => setIsGuideModalOpen(false)}
-            source="homepage_routine"
+            source="homepage_floating_pill"
             onOpenAuthSignup={() => openAuth('signup')}
           />
         </React.Suspense>

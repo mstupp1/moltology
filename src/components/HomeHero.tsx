@@ -51,7 +51,9 @@ export const HomeHero: React.FC<Omit<LandingAuthCtasProps, 'variant'>> = (props)
             </h1>
 
             <p className="home-hero-rise mt-5 mx-auto lg:mx-0 max-w-lg text-base sm:text-lg text-ink-body leading-relaxed [text-wrap:pretty]">
-              Pick one thing to finish today. Stay on track with a daily routine, guidance from the Oracle and a community to cheer you on.
+              Moltology is a free practice and community for people who are tired of melting into their
+              notifications. Build daily routines, protect your focus, and finish what you start, one small
+              shed at a time.
             </p>
             <div className="mt-7 flex items-center justify-center lg:justify-start gap-3 sm:gap-4 min-h-[50px] sm:min-h-[54px]">
               <LandingAuthCtas variant="hero" {...props} />

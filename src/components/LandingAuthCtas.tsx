@@ -21,7 +21,10 @@ export interface LandingAuthCtasProps {
  * join free, or look around the demo first.
  */
 export function LandingAuthCtas({ variant, onNavigate, onOpenAuth }: LandingAuthCtasProps) {
-  const buttonClass = 'w-full sm:w-auto min-h-[50px] sm:min-h-[54px] text-ui sm:text-sm px-3 sm:px-8'
+  const buttonClass = variant === 'hero'
+    ? 'w-full sm:w-auto min-h-[50px] sm:min-h-[54px] text-ui sm:text-sm px-3 sm:px-8'
+    : 'w-full sm:w-auto min-h-[50px] sm:min-h-[54px] text-xs sm:text-sm px-6 sm:px-8'
+  const iconClass = variant === 'hero' ? 'hidden sm:block size-4 shrink-0' : 'size-4 sm:size-4.5 shrink-0'
   const session = useAuthSession()
   const user = session.user
 
@@ -35,9 +38,9 @@ export function LandingAuthCtas({ variant, onNavigate, onOpenAuth }: LandingAuth
         onClick={() => onNavigate('/dashboard')}
       >
         <span className="flex items-center justify-center gap-2.5 leading-none">
-          <Cpu className="hidden sm:block size-4 shrink-0" />
+          <Cpu className={iconClass} />
           <span>Enter dashboard</span>
-          <ArrowRight className="hidden sm:block size-4 shrink-0" />
+          <ArrowRight className={iconClass} />
         </span>
       </BenthicCTAButton>
     )
@@ -56,7 +59,7 @@ export function LandingAuthCtas({ variant, onNavigate, onOpenAuth }: LandingAuth
       >
         <span className="flex items-center justify-center gap-2.5 leading-none">
           <span>Join free</span>
-          <ArrowRight className="hidden sm:block size-4 shrink-0" />
+          <ArrowRight className={iconClass} />
         </span>
       </BenthicCTAButton>
       <BenthicCTAButton
@@ -67,7 +70,7 @@ export function LandingAuthCtas({ variant, onNavigate, onOpenAuth }: LandingAuth
         onClick={() => onNavigate('/dashboard')}
       >
         <span className="flex items-center justify-center gap-2.5 leading-none">
-          <Cpu className="hidden sm:block size-4 shrink-0" />
+          <Cpu className={iconClass} />
           <span>Try the demo</span>
         </span>
       </BenthicCTAButton>
