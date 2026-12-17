@@ -522,6 +522,13 @@ input[type="range"].dial-range:focus-visible {
   }
 }
 
+/* The sidebar and chat pane share the same available height. */
+.oracle-chat-layout {
+  container-type: size;
+}
+.oracle-header-row {
+  height: clamp(44px, 6cqh, 48px);
+}
 /* Fit the core to the conversation pane, including a resized popout or keyboard. */
 .oracle-hud {
   container: oracle / size;
@@ -545,8 +552,6 @@ input[type="range"].dial-range:focus-visible {
 /* The header and the live canvas share one slot. The transcript takes all
    remaining space, regardless of the number or length of the messages. */
 .oracle-chat-header {
-  --dock: clamp(44px, 6cqh, 48px);
-  height: var(--dock);
   gap: clamp(48px, 7cqh, 60px);
 }
 .oracle-thread {

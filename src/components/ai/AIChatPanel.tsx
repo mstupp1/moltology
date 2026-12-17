@@ -964,7 +964,7 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({
       style={keyboardInset ? { paddingBottom: keyboardInset } : undefined}
       className={`flex flex-col bg-surface-1/60 backdrop-blur-md border border-line-subtle shadow-menu font-sans overflow-hidden h-full w-full relative ${className}`}
     >
-      <div className="flex flex-1 min-h-0 overflow-hidden relative z-10">
+      <div className="oracle-chat-layout flex flex-1 min-h-0 overflow-hidden relative z-10">
         {/* Reserve the final width once; only the history surface animates. */}
         {chatsOpen && chatsLayout === 'column' && <div aria-hidden="true" className="w-72 shrink-0" />}
         {isChatsMounted && (
@@ -999,7 +999,7 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({
         {showConversation && (
           <div className="oracle-pane flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden relative bg-abyss">
             {/* Header: conversation controls on the left, window controls on the right */}
-            <div className={`oracle-chat-header flex shrink-0 items-center justify-between px-2 select-none ${headerClassName}`}>
+            <div className={`oracle-header-row oracle-chat-header flex shrink-0 items-center justify-between px-2 select-none ${headerClassName}`}>
               <div className="flex items-center gap-0.5 min-w-0 flex-1">
                 {!chatsOpen && (
                   <button
