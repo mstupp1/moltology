@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { Pin, PinOff, Pencil, Archive, ArchiveRestore, Trash2, MoreVertical } from 'lucide-react'
+import { Pin, PinOff, Pencil, Archive, ArchiveRestore, Trash2, Ellipsis } from 'lucide-react'
 import {
   HudDropdownMenu,
   HudDropdownMenuTrigger,
@@ -79,9 +79,11 @@ export const ThreadListItem: React.FC<ThreadListItemProps> = ({
   }
 
   const isComfortable = density === 'comfortable'
-  const kebabClasses = `items-center justify-center shrink-0 transition-all cursor-pointer text-current rounded-control hover:text-ink hover:bg-surface-3 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cyan-glow ${
+  const actionClasses = `[@media(hover:none)]:sr-only [@media(hover:none)]:focus-visible:not-sr-only inline-flex items-center justify-center shrink-0 cursor-pointer text-current rounded-control hover:text-ink hover:bg-surface-3 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cyan-glow ${
     isComfortable ? 'h-8 w-8 p-2' : 'p-1'
   }`
+  const pinLabel = isPinned ? 'Unpin chat' : 'Pin chat'
+  const PinIcon = isPinned ? PinOff : Pin
 
   return (
     <HudDropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
@@ -171,21 +173,30 @@ export const ThreadListItem: React.FC<ThreadListItemProps> = ({
               </span>
             </button>
 
-            <div className="flex items-center shrink-0 pr-1">
+            <div className={`flex items-center shrink-0 pr-1 motion-safe:transition-opacity duration-150 ${
+              menuOpen ? '' : 'pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100'
+            }`}>
+              {!archived && (
+                <button
+                  type="button"
+                  aria-label={pinLabel}
+                  title={pinLabel}
+                  onClick={onPin}
+                  className={actionClasses}
+                >
+                  <PinIcon className="w-3.5 h-3.5" />
+                </button>
+              )}
               <HudDropdownMenuTrigger asChild>
                 <button
                   type="button"
                   aria-label="Chat options"
                   title="Chat options"
                   data-testid="thread-kebab-desktop"
-                  className={`${kebabClasses} sr-only md:not-sr-only md:inline-flex ${
-                    isComfortable
-                      ? 'opacity-100'
-                      : 'md:opacity-100 lg:opacity-0 lg:group-hover:opacity-100 lg:focus-visible:opacity-100 focus-visible:opacity-100 focus:opacity-100'
-                  }`}
+                  className={actionClasses}
                   style={{ WebkitTapHighlightColor: 'transparent' }}
                 >
-                  <MoreVertical className="w-3.5 h-3.5" />
+                  <Ellipsis className="w-3.5 h-3.5" />
                 </button>
               </HudDropdownMenuTrigger>
               <HudDropdownMenuContent align="end" sideOffset={2}
@@ -196,11 +207,7 @@ export const ThreadListItem: React.FC<ThreadListItemProps> = ({
               >
                 {!archived && (
                   <HudDropdownMenuItem onSelect={onPin}>
-                    {isPinned ? (
-                      <PinOff className="w-3.5 h-3.5 shrink-0" />
-                    ) : (
-                      <Pin className="w-3.5 h-3.5 shrink-0" />
-                    )}
+                    <PinIcon className="w-3.5 h-3.5 shrink-0" />
                     {isPinned ? 'Unpin' : 'Pin'}
                   </HudDropdownMenuItem>
                 )}
