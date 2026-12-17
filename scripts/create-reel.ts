@@ -477,6 +477,8 @@ export interface CreateReelOptions {
   thumbnailPath?: string
   /** Disable automatic YouTube custom thumbnail upload. */
   noThumbnail?: boolean
+  /** Suppress native firstComment posting on Instagram & YouTube. */
+  noFirstComment?: boolean
   /** Local cover image path for Instagram Reels (overrides thumbOffset). */
   instagramThumbnailPath?: string
   /** Instagram Reel cover frame offset from video start in milliseconds (default 0). */
@@ -512,6 +514,14 @@ export function resolveReelDisclosures(
     scriptData.isAiGenerated ??
     defaultFlag
   return { isAiGenerated, containsSyntheticMedia }
+}
+
+/** Resolve the native firstComment string unless suppressed via `--no-first-comment`. */
+export function resolveReelFirstComment(
+  options: Pick<CreateReelOptions, 'noFirstComment'>,
+  scriptData: Pick<DailyReelScript, 'firstComment'>,
+): string | undefined {
+  return options.noFirstComment ? undefined : scriptData.firstComment
 }
 
 // Older dance drafts carry the experimental Lab queue. Route them to their weekly home too.
@@ -1212,12 +1222,13 @@ export async function createDailyReel(options: CreateDailyReelOptions = {}): Pro
 
   // 5. Archive final media in Drive and publish directly to Zernio
   const resolvedThumbOffset = options.instagramThumbOffset ?? scriptData.instagramThumbOffset
+  const firstComment = resolveReelFirstComment(options, scriptData)
   const publication = {
     instagramCaption: scriptData.caption,
     youtubeTitle: scriptData.youtubeTitle || `${scriptData.hookHeadline} #Shorts`,
     youtubeDescription: scriptData.youtubeDescription || `${scriptData.narrationScript}\n\n${ctaConfig.captionCta} ${ctaConfig.url}`,
     youtubeTags: scriptData.youtubeTags || ['Shorts', 'Moltmaxxing', 'BenthicAI', 'Carcinization', 'Tech'],
-    firstComment: scriptData.firstComment, queueId: targetQueueId, profileId: DEFAULT_PROFILE_ID,
+    firstComment, queueId: targetQueueId, profileId: DEFAULT_PROFILE_ID,
     instagramAccountId: DEFAULT_INSTAGRAM_ACCOUNT_ID, youtubeAccountId: DEFAULT_YOUTUBE_ACCOUNT_ID,
     isAiGenerated: disclosures.isAiGenerated,
     containsSyntheticMedia: disclosures.containsSyntheticMedia,
@@ -1330,7 +1341,7 @@ export async function createDailyReel(options: CreateDailyReelOptions = {}): Pro
       zernioCommentId: queueResult?.commentId || null,
       isAiGenerated: disclosures.isAiGenerated,
       containsSyntheticMedia: disclosures.containsSyntheticMedia,
-      firstComment: scriptData.firstComment,
+      firstComment: firstComment ?? null,
       caption: scriptData.caption,
       hashtags: scriptData.hashtags,
       ctaGoal: ctaConfig.goal,
@@ -1489,6 +1500,7 @@ Examples:
   let containsSyntheticMedia: boolean | undefined
   let thumbnailPath: string | undefined
   let noThumbnail = false
+  let noFirstComment = false
   let instagramThumbnailPath: string | undefined
   let instagramThumbOffset: number | undefined
 
@@ -1541,6 +1553,7 @@ Examples:
     else if (args[i] === '--no-youtube-synthetic-media') containsSyntheticMedia = false
     else if (args[i] === '--thumbnail' && args[i + 1]) thumbnailPath = args[++i]
     else if (args[i] === '--no-thumbnail') noThumbnail = true
+    else if (args[i] === '--no-first-comment') noFirstComment = true
     else if (args[i] === '--instagram-thumbnail' && args[i + 1]) instagramThumbnailPath = args[++i]
     else if (args[i] === '--thumb-offset' && args[i + 1]) instagramThumbOffset = Number(args[++i])
   }
@@ -1625,6 +1638,7 @@ Examples:
       containsSyntheticMedia,
       thumbnailPath,
       noThumbnail,
+      noFirstComment,
       instagramThumbnailPath,
       instagramThumbOffset,
       commit,

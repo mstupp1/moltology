@@ -97,18 +97,18 @@ export type GearMotif =
   | 'none'
 
 /** Hats with their own 3D build (src/lib/avatar3d/gear.ts). */
-export const HATS = ['hard_hat', 'crown', 'halo', 'bow', 'beanie', 'sweatband', 'sun_hat', 'bucket_hat', 'diving_helmet', 'cap', 'flower_crown', 'pilgrim_hat', 'turkey_hat', 'santa_hat', 'elf_hat', 'top_hat', 'menorah_hat'] as const
+export const HATS = ['hard_hat', 'crown', 'halo', 'bow', 'beanie', 'sweatband', 'sun_hat', 'bucket_hat', 'diving_helmet', 'cap', 'flower_crown', 'pilgrim_hat', 'turkey_hat', 'santa_hat', 'elf_hat', 'top_hat', 'menorah_hat', 'party_hat'] as const
 export type Hat = (typeof HATS)[number]
 
 /** Eyewear, visors and headsets worn in the `face` slot, alongside any hat. */
-export const FACE_GEAR = ['visor', 'headset', 'reading_glasses', 'sunglasses', 'headset_mic', 'tortoise_glasses'] as const
+export const FACE_GEAR = ['visor', 'headset', 'reading_glasses', 'sunglasses', 'headset_mic', 'tortoise_glasses', 'star_glasses', 'heart_glasses'] as const
 export type FaceGear = (typeof FACE_GEAR)[number]
 
 /** Anything built by `HEAD_GEAR` (either on `head` or on `face`/`ears`). */
 export type HeadWear = Hat | FaceGear
 
 /** Things a claw can hold (src/lib/avatar3d/gear-props.ts). */
-export const PROPS = ['clipboard', 'can', 'controller', 'tea_cup', 'watering_can', 'book', 'phone', 'marshmallow_stick', 'lantern', 'staff', 'sceptre', 'mug', 'ice_lolly', 'gift', 'pie', 'dreidel', 'kinara'] as const
+export const PROPS = ['clipboard', 'can', 'controller', 'tea_cup', 'watering_can', 'book', 'phone', 'marshmallow_stick', 'lantern', 'staff', 'sceptre', 'mug', 'ice_lolly', 'gift', 'pie', 'dreidel', 'kinara', 'confetti_popper', 'rose'] as const
 export type Prop = (typeof PROPS)[number]
 
 /**

@@ -179,6 +179,25 @@ describe('animated lessons', () => {
     expect(String(draft.narrationScript).startsWith(example.hookHeadline)).toBe(true)
   })
 
+  it('supports decoupled title-card hooks and validates hookDuration and captionY bounds', () => {
+    const titleLesson: Lesson = {
+      ...example,
+      hookMode: 'title-card',
+      hookDuration: 1.4,
+      captionY: 1400,
+      hookHeadline: 'Stop scrolling.',
+      scenes: example.scenes.map((s, i) => (i === 0 ? { ...s, line: 'Wait, look what happened next.' } : s)),
+    }
+    expect(lessonProblems(titleLesson)).toEqual([])
+    expect(lessonProblems({ ...titleLesson, hookDuration: 0.2 }).some((p) => p.includes('hookDuration'))).toBe(true)
+    expect(lessonProblems({ ...titleLesson, captionY: 1700 }).some((p) => p.includes('captionY'))).toBe(true)
+    const words = estimateWords(narrationOf(titleLesson))
+    const { hookEnd, windows } = buildTimeline(titleLesson, { [titleLesson.host]: castLook(titleLesson.host) }, words, [[]], { width: 540, height: 960, fps: 30 })
+    expect(hookEnd).toBeLessThanOrEqual(windows[0].end + 1e-6)
+    expect(hookEnd).toBeGreaterThanOrEqual(0.8)
+    expect(reelDraftFrom(titleLesson)).toMatchObject({ hookMode: 'title-card', hookHeadline: 'Stop scrolling.' })
+  })
+
   it('reads a speech level from audio samples', () => {
     const rate = 16000
     const fps = 30

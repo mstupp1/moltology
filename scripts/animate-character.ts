@@ -359,11 +359,18 @@ async function main() {
   // Scenes: backdrop, character, and the hook headline over the opening.
   console.log('🎞️  Building scene clips...')
   const defaultSet = await setBackdrop()
-  const hookCount = lesson.hookHeadline ? tokenizeScriptText(lesson.hookHeadline).length : 0
+  const isTitleCard = lesson.hookMode === 'title-card'
+  const hookCount = !isTitleCard && lesson.hookHeadline ? tokenizeScriptText(lesson.hookHeadline).length : 0
   const hookOverlays = sticker
     ? [{ png: sticker, from: 0, to: hookEnd }]
     : lesson.hookHeadline
-      ? headlineOverlays(renderHeadlineCards(lesson.hookHeadline, path.join(outDir, 'headline')), words.slice(0, hookCount), hookEnd)
+      ? isTitleCard
+        ? (() => {
+            const cards = renderHeadlineCards(lesson.hookHeadline, path.join(outDir, 'headline'))
+            const fullCard = cards[cards.length - 1]
+            return fullCard ? [{ png: fullCard, from: 0, to: hookEnd }] : []
+          })()
+        : headlineOverlays(renderHeadlineCards(lesson.hookHeadline, path.join(outDir, 'headline')), words.slice(0, hookCount), hookEnd)
       : []
   const clips: string[] = []
   const durations: number[] = []
@@ -539,7 +546,15 @@ async function main() {
   }
 
   const final = path.join(outDir, 'final.mp4')
-  const { compositeReel } = await import('./lib/reel-compositor')
+  const { compositeReel, DEFAULT_CAPTION_Y, MONITOR_CAPTION_Y } = await import('./lib/reel-compositor')
+  const captionYForTime = (tSec: number): number => {
+    if (lesson.captionY !== undefined) return lesson.captionY
+    const idx = windows.findIndex((w) => tSec >= w.start - 0.05 && tSec < w.end + 0.05)
+    const s = idx >= 0 ? lesson.scenes[idx] : undefined
+    return s && (s.sourceClip || s.monitorImage || s.forumCard || s.monitorVideo)
+      ? MONITOR_CAPTION_Y
+      : DEFAULT_CAPTION_Y
+  }
   const seconds = durations.reduce((sum, d) => sum + d, ctaDurationSeconds)
   const score = args.silent || args.maxSeconds || args.scale !== 1 ? undefined : await lessonScore(lesson, windows, seconds, outDir, mixedAudio)
   const result = await compositeReel({
@@ -547,8 +562,9 @@ async function main() {
     animationScenes: !wide,
     clipDurations: durations,
     voiceoverPath: mixedAudio,
-    // The hook uses the big headline until the first body word.
+    // In spoken hook mode the big headline owns the opening words; in title-card mode Scene 1 dialogue gets body subtitles cleanly.
     words: words.slice(hookCount),
+    captionY: captionYForTime,
     outputPath: final,
     colorGrading: 'none',
     ctaDurationSeconds,

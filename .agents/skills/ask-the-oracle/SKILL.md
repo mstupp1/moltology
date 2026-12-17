@@ -5,7 +5,7 @@ description: Produce a weekly Ask the Oracle Instagram Reel and YouTube Short. R
 
 # Ask the Oracle
 
-T3 prepares one episode Tuesday at 14:00 for Wednesday at 12:30 in America/New_York. Use only the Ask the Oracle queue `6b1f837521343cd0481af232`. Keep the separate Wednesday evening show intact.
+T3 prepares one episode Tuesday at 14:00 for Wednesday at 18:30 in America/New_York. Use only the Ask the Oracle queue `6b1f837521343cd0481af232`.
 
 Read [content prerequisites](../../../content/README.md), [creative direction](../../../content/creative-direction.md), [reel strategy](../../../content/social/reels-strategy.md) and [reel production](../reels-and-shorts-creator/references/production.md). Follow [worktree hygiene](../../../docs/content-worktree-hygiene.md) throughout. Run `npm run social:continuity` and check the queue, ledger and Drive Pending Review for an existing episode for this slot before spending. Reuse a matching reviewed export. Continue the series number across formats. The November 30 shopping post was 01.
 

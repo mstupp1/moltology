@@ -689,6 +689,20 @@ const COLLECTION_PIECES: GearPiece[] = [
     { key: 'kente-stole', n: 144, name: 'Kente stole', flavorText: 'Woven blocks of gold, green, red and black, worn over the shoulders to celebrate.', slot: 'belt', rarity: 'rare', shape: 'belt-plate', motif: 'stole', colours: 'holiday-kente', construction: 2, surface: 'cloth' },
     { key: 'kinara', n: 145, name: 'Kinara', flavorText: 'Seven candles, three red, one black and three green, one lit for each day of Kwanzaa.', slot: 'claws', rarity: 'rare', shape: 'held-prop', motif: 'none', prop: 'kinara', colours: 'holiday-kinara', construction: 2 },
   ]),
+  ...collection('midnight-reef', 'neuralLatency', [
+    { key: 'party-hat', n: 146, name: 'Party cone hat', flavorText: 'Midnight navy and gold, crowned with a soft puff for the last ten seconds of the year.', slot: 'head', rarity: 'common', shape: 'hat', motif: 'none', hat: 'party_hat', colours: 'nye-party-hat', construction: 0 },
+    { key: 'midnight-blazer', n: 147, name: 'Midnight blazer', flavorText: 'Dark wool flecked with gold dots and sharp lapels, cut for standing through midnight.', slot: 'carapace', rarity: 'epic', shape: 'garment', motif: 'blazer', print: 'dots', colours: 'nye-midnight-blazer', construction: 3, surface: 'cloth', uniquePower: { name: 'Countdown Cue', description: 'Even the sternest judge softens ten seconds before midnight.' } },
+    { key: 'star-glasses', n: 148, name: 'Star glasses', flavorText: 'Gold five-point frames tinted for bright lanterns at midnight.', slot: 'face', rarity: 'rare', shape: 'face-accessory', motif: 'none', faceGear: 'star_glasses', colours: 'nye-star-gold', construction: 2 },
+    { key: 'confetti-popper', n: 149, name: 'Confetti popper', flavorText: 'A striped cone ready to fling foil ribbons over whoever is closest.', slot: 'claws', rarity: 'uncommon', shape: 'held-prop', motif: 'none', prop: 'confetti_popper', colours: 'nye-popper', construction: 1 },
+    { key: 'sparkling-scarf', n: 150, name: 'Sparkling scarf', flavorText: 'Midnight velvet striped with gold thread for late walks along the shelf.', slot: 'belt', rarity: 'rare', shape: 'belt-plate', motif: 'scarf', print: 'stripes', colours: 'nye-sparkle-scarf', construction: 2, surface: 'velvet' },
+  ]),
+  ...collection('reef-romance', 'ecdysisDiscipline', [
+    { key: 'heart-glasses', n: 151, name: 'Heart glasses', flavorText: 'Glossy rose frames cut into twin hearts, pitched high enough to leave a smile clear.', slot: 'face', rarity: 'rare', shape: 'face-accessory', motif: 'none', faceGear: 'heart_glasses', colours: 'val-heart-rose', construction: 2 },
+    { key: 'velvet-date-blazer', n: 152, name: 'Ruby velvet blazer', flavorText: 'Deep wine velvet with satin lapels, saved for nights with candlelight.', slot: 'carapace', rarity: 'legendary', shape: 'garment', motif: 'blazer', colours: 'val-velvet-ruby', construction: 3, surface: 'velvet', uniquePower: { name: 'Candlelight Table', description: 'Every reply lands half a beat warmer under velvet lapels.' } },
+    { key: 'long-stemmed-rose', n: 153, name: 'Long-stemmed rose', flavorText: 'Layered crimson petals on a green stem, held out carefully between two claws.', slot: 'claws', rarity: 'uncommon', shape: 'held-prop', motif: 'none', prop: 'rose', colours: 'val-rose', construction: 1 },
+    { key: 'satin-love-scarf', n: 154, name: 'Blush satin scarf', flavorText: 'Blush velvet wound soft around the collar with wine trim.', slot: 'belt', rarity: 'uncommon', shape: 'belt-plate', motif: 'scarf', colours: 'val-satin-blush', construction: 1, surface: 'velvet' },
+    { key: 'crimson-bow', n: 155, name: 'Crimson bow', flavorText: 'Tied neatly in ruby velvet so it stays upright through a slow dinner.', slot: 'head', rarity: 'common', shape: 'hat', motif: 'none', hat: 'bow', colours: 'val-crimson-bow', construction: 0, surface: 'velvet' },
+  ]),
 ]
 
 export const GEAR_PIECES: GearPiece[] = [

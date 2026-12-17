@@ -5,11 +5,11 @@ description: Produce the weekly Claw Club instrumental EDM videos with the 3D ca
 
 # Claw Club
 
-Follow [shared prerequisites](../../../content/README.md), [casting](../../../content/character-casting.md) and [content worktree hygiene](../../../docs/content-worktree-hygiene.md). The dedicated T3 task runs Friday at 10:00 for Saturday at 12:30 America/New_York. This series has its own Zernio queue, `Moltology Claw Club` (`6b220a2e375622287eccc272`).
+Follow [shared prerequisites](../../../content/README.md), [casting](../../../content/character-casting.md) and [content worktree hygiene](../../../docs/content-worktree-hygiene.md). Claw Club runs bi-weekly on **Sunday at 18:30 America/New_York** (alternating weekly inside the unified Sat 09:00 T3 rotation task with `3D Molt Pod & Codex Shorts`: **Sun Dec 20 = Claw Club**, **Sun Dec 27 = Molt Pod & Codex**, etc.). This series has its own Zernio queue, `Moltology Claw Club` (`6b220a2e375622287eccc272`).
 
 ## Check the slot
 
-Run `npm run social:continuity` and check the upcoming Saturday against the history ledger and live queue before generating music. Skip if already covered. If the next slot is missing, unexpected or more than seven days away, stop and report it.
+Run `npm run social:continuity` and check the upcoming Sunday across both Sunday 18:30 queues (`6b220a2e375622287eccc272` and `6a84b7702421e968ac81f5bd`) and the history ledger before generating music. Skip if this Sunday is a Molt Pod / Codex week or is already covered on either queue. If the next slot is missing, unexpected or more than seven days away, stop and report it.
 
 ```sh
 npx tsx -e "import { getNextQueueSlot, QUEUE_IDS } from './scripts/lib/zernio-client'; getNextQueueSlot(QUEUE_IDS.CLAW_CLUB).then(console.log)"
@@ -19,7 +19,7 @@ npx tsx -e "import { getNextQueueSlot, QUEUE_IDS } from './scripts/lib/zernio-cl
 
 Pitch three visual jokes. Rotate the lead, two backup dancers, wardrobe, lighting hue and EDM style. The movement should tell the joke with the sound off. A reluctant chaperone takes over a bass house drop. A laggy video call turns a liquid drum and bass lesson into a delayed canon. Try a synchronized warmup gone wrong over UK garage next.
 
-**Choose a timely opening.** Before pitching, check the calendar for the actual Saturday slot, then run `npm run anim:trends -- "dance challenge #shorts"`. The separate short-video search uses YOUTUBE_API_KEY or an eligible GEMINI_API_KEY and saves a dated report in `tmp/claw-club/`. It samples US search results from the past seven days, up to 60 seconds long. Views per day help surface leads. A single high-view title cannot establish a trend. Check multiple independent creators before calling something viral.
+**Choose a timely opening.** Before pitching, check the calendar for the actual Sunday slot, then run `npm run anim:trends -- "dance challenge #shorts"`. The separate short-video search uses YOUTUBE_API_KEY or an eligible GEMINI_API_KEY and saves a dated report in `tmp/claw-club/`. It samples US search results from the past seven days, up to 60 seconds long. Views per day help surface leads. A single high-view title cannot establish a trend. Check multiple independent creators before calling something viral.
 
 Pitch a calendar joke, a challenge inspired by recent clips and a current-event or evergreen alternative. For TikTok or news, check original public posts or reliable reporting and verify dates. Record sources, check date and expiry in the working brief. Recheck before scheduling. Use a seasonal or evergreen idea when research is unavailable or the joke will expire. Keep the score, choreography and wording original. No celebrity likenesses or recycled audio.
 

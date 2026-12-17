@@ -90,5 +90,17 @@
       "key": "animation/sets/codex-study/variants/christmas/plate.jpg",
       "sha": "a7619a85b399"
     }
+  },
+  "podcast-studio@newyear": {
+    "plate": {
+      "key": "animation/sets/podcast-studio/variants/newyear/plate.jpg",
+      "sha": "f55ea44dc019"
+    }
+  },
+  "reef-breakroom@newyear": {
+    "plate": {
+      "key": "animation/sets/reef-breakroom/variants/newyear/plate.jpg",
+      "sha": "de1d955f5954"
+    }
   }
 }

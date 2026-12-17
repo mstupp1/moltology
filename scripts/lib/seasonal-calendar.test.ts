@@ -55,13 +55,25 @@ describe('seasonal calendar', () => {
     expect(ctx.plateStatuses.find((p) => p.set === 'abyssal-court')?.cached).toBe(false)
   })
 
-  it('resets Christmas immediately on Dec 27 and transitions toward New Year', () => {
+  it('resets Christmas immediately on Dec 27 and unlocks Midnight Reef for NYE (Dec 31–Jan 1)', () => {
     const ctx = resolveSeasonalContext({ forDate: '2026-12-27', manifest: {} })
     expect(ctx.intensity).toBe('reset')
     expect(ctx.anchorId).toBe('new-years')
     expect(ctx.setVariant).toBe('newyear')
     expect(ctx.recommendedCollections.map((c) => c.collectionId)).not.toContain('santas-workshop')
     expect(ctx.recommendedCollections.map((c) => c.collectionId)).toContain('polar-shelf')
+
+    const nye = resolveSeasonalContext({ forDate: '2026-12-31', manifest: {} })
+    expect(nye.intensity).toBe('strong')
+    expect(nye.recommendedCollections.map((c) => c.collectionId)).toContain('midnight-reef')
+    expect(nye.recommendedCollections.find((c) => c.collectionId === 'midnight-reef')?.released).toBe(true)
+  })
+
+  it('unlocks Reef Romance for the Valentine window (Feb 10–14)', () => {
+    const ctx = resolveSeasonalContext({ forDate: '2027-02-12', manifest: {} })
+    expect(ctx.anchorId).toBe('valentines')
+    expect(ctx.recommendedCollections.map((c) => c.collectionId)).toContain('reef-romance')
+    expect(ctx.recommendedCollections.find((c) => c.collectionId === 'reef-romance')?.released).toBe(true)
   })
 
   it('resolves Oct 28 as Halloween strong and flags the missing Halloween 3D gear collection in lookahead', () => {

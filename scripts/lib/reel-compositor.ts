@@ -63,6 +63,10 @@ export interface CompositeReelOptions {
   customOutroImagePath?: string
   /** Animated outro clip (e.g. Veo image-to-video of the composite card). Takes precedence over the still card. */
   customOutroVideoPath?: string
+  /** Vertical center Y (1080x1920) for kinetic body subtitles, or a callback per phrase start time (s). */
+  captionY?: number | ((timeSec: number) => number)
+  /** Maximum subtitle line width in px (defaults to DEFAULT_CAPTION_MAX_WIDTH = 760). */
+  captionMaxWidth?: number
   mascot?:
     | 'lobster_pointing'
     | 'lobster_thumbs_up'
@@ -155,6 +159,13 @@ export async function renderHudWatermarkCard(
   return outputPath
 }
 
+// Standard body subtitle center Y (below cast mouths/upper chests and above IG/YT/TT bottom chrome)
+export const DEFAULT_CAPTION_Y = 1420
+// Lane between Molt Pod studio monitor bottom (y=920) and seated host heads on monitor/clip scenes
+export const MONITOR_CAPTION_Y = 1060
+// Horizontal width cap (x=160..920 on 1080px frame) keeping clear of right-side engagement buttons
+export const DEFAULT_CAPTION_MAX_WIDTH = 760
+
 // Suppress subtitles only at timestamp zero; keep the caption stream and audio in place.
 export const CAPTION_ENABLE_EXPRESSION = 'gt(t,0)'
 
@@ -162,12 +173,13 @@ export const CAPTION_ENABLE_EXPRESSION = 'gt(t,0)'
 export async function renderKineticCaptionCard(
   wordsInPhrase: WordBoundaryEvent[],
   activeWordIndex: number,
-  outputPath: string
+  outputPath: string,
+  options: { centerY?: number; maxLineWidth?: number } = {}
 ): Promise<string> {
   const canvas = createCanvas(1080, 1920)
   const ctx = canvas.getContext('2d')
-  const centerY = 1180
-  const maxLineWidth = 820
+  const centerY = options.centerY ?? DEFAULT_CAPTION_Y
+  const maxLineWidth = options.maxLineWidth ?? DEFAULT_CAPTION_MAX_WIDTH
   const fontFamily = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
   const hasSpaceAfter = (index: number) => !/[-—–/]$/.test(wordsInPhrase[index].word)
   let fontSize = 64
@@ -948,7 +960,11 @@ export async function compositeReel(options: CompositeReelOptions): Promise<Comp
       endSec = Math.min(endSec, maxCaptionSec)
 
       const cardPath = path.join(tempDir, `caption-${cardIndex++}.png`)
-      await renderKineticCaptionCard(phrase, i, cardPath)
+      const centerY = typeof options.captionY === 'function' ? options.captionY(startSec) : options.captionY
+      await renderKineticCaptionCard(phrase, i, cardPath, {
+        centerY,
+        maxLineWidth: options.captionMaxWidth,
+      })
       overlayEvents.push({
         pngPath: cardPath,
         startSec,

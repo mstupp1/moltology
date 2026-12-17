@@ -37,6 +37,19 @@ describe('portrait hook copy', () => {
     expect(lessonProblems(opener(['I faked', 'a molt.'])).join(' ')).toContain('plain language')
     expect(lessonProblems(opener(['Both gifts', 'are homework.']))).toEqual([])
   })
+
+  it('allows independent 2–6 word title cards when hookMode is title-card', () => {
+    const decoupled: Lesson = {
+      ...example,
+      hookMode: 'title-card',
+      hookDuration: 1.5,
+      hookHeadline: 'Gift cards.',
+      hookSticker: { ...sticker, lines: ['Gift cards.'] },
+      scenes: [{ ...example.scenes[0], line: 'Never give one to a crab.' }, ...example.scenes.slice(1)],
+    }
+    expect(lessonProblems(decoupled, { requireHookSticker: true })).toEqual([])
+    expect(lessonProblems({ ...decoupled, hookHeadline: 'Juno lied.', hookSticker: { ...sticker, lines: ['Juno lied.'] } }).join(' ')).toContain('cast member')
+  })
 })
 
 describe('hook artwork', () => {

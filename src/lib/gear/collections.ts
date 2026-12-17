@@ -46,6 +46,8 @@ export const GEAR_COLLECTIONS: GearCollection[] = [
   { id: 'kwanzaa', name: 'Kwanzaa', blurb: 'A woven kente stole and a kinara with its seven candles.', discountPercent: 20, releasesOn: '2026-12-01' },
   { id: 'harvest-table', name: 'Harvest Table', blurb: 'A pilgrim hat and doublet, a buckle belt, a full turkey suit and a pumpkin pie to share.', discountPercent: 20 },
   { id: 'royal-reef', name: 'Royal Reef', blurb: 'A coral cape, a pearl crown and a sceptre for holding court.', discountPercent: 20 },
+  { id: 'midnight-reef', name: 'Midnight Reef', blurb: 'A striped party cone, midnight blazer, star glasses, sparkling scarf and a confetti popper for the countdown.', discountPercent: 20, releasesOn: '2026-12-26' },
+  { id: 'reef-romance', name: 'Reef Romance', blurb: 'Heart-shaped glasses, a ruby velvet blazer, satin scarf, crimson bow and a long-stemmed rose.', discountPercent: 20, releasesOn: '2027-01-25' },
 ]
 
 /** Whether a collection is on sale yet (see `releasesOn`). Unknown ids count as released. */
