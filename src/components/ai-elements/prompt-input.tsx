@@ -39,21 +39,24 @@ export const OracleModelPicker: React.FC<OracleModelPickerProps> = ({
   accessTier = 'free',
 }) => {
   const [open, setOpen] = useState(false)
+  const [name, ...tier] = selectedModel.label.split(' ')
 
   return (
     <HudDropdownMenu modal={false} open={open} onOpenChange={setOpen}>
       <HudDropdownMenuTrigger asChild>
         <button
           type="button"
-          className={`flex min-h-8 min-w-0 items-center gap-1 text-2xs sm:text-xs text-ink-body hover:text-ink bg-surface-1 border border-line hover:bg-surface-3 hover:border-line-strong px-2 py-1 rounded-control transition-colors cursor-pointer ${FOCUS_RING}`}
+          className={`group flex min-h-8 min-w-0 items-center gap-1.5 rounded-control px-1.5 text-base font-medium text-ink cursor-pointer ${FOCUS_RING}`}
           title="Select model"
           aria-label="Select model"
         >
-          <OracleTierIcon tier={selectedModel.access === 'premium' ? 'max' : 'lite'} />
-          <span className="truncate max-w-[140px] sm:max-w-none font-medium">
-            {selectedModel.label}
+          <span className="truncate">
+            {name}{' '}
+            <span className="text-ink-muted transition-colors group-hover:text-ink-body">
+              {tier.join(' ')}
+            </span>
           </span>
-          <ChevronDown className="w-3 h-3 text-ink-muted shrink-0" />
+          <ChevronDown className="h-3.5 w-3.5 shrink-0 text-ink-muted" aria-hidden="true" />
         </button>
       </HudDropdownMenuTrigger>
       <HudDropdownMenuContent
