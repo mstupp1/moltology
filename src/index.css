@@ -424,11 +424,6 @@
       scrollbar-color: rgba(150, 170, 170, 0.28) transparent;
     }
   }
-  /* The app's main scroller keeps its lane even when a page is short, so the panel never shifts width
-     between pages. Only here, where the bar takes width; overlay bars on touch devices need no lane. */
-  .app-scroll-lane {
-    scrollbar-gutter: stable;
-  }
 }
 
 /* Realistic terminal/input caret blink (sharp 50% on, 50% off cycle) */

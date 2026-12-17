@@ -1,13 +1,8 @@
 /*
- * In-app underwater scene: moving light at the surface and a slow "breath" on the painting.
+ * In-app underwater scene: moving light at the surface over a still painting.
  * Everything here animates only transform and opacity on its own layer, so the browser
  * moves it on the graphics card without repainting. Used by HudLayout.
  */
-
-@keyframes scene-breathe {
-  0%, 100% { transform: scale(1.02); }
-  50% { transform: scale(1.06) translateY(-0.6%); }
-}
 
 @keyframes scene-caustics-a {
   from { transform: translate3d(0, 0, 0) scale(1.5); }
@@ -27,12 +22,6 @@
 @keyframes scene-rays-b {
   0%, 100% { transform: rotate(1.8deg); opacity: 0.9; }
   50% { transform: rotate(-1.8deg); opacity: 0.5; }
-}
-
-.scene-breathe {
-  animation: scene-breathe 40s ease-in-out infinite;
-  transform-origin: 50% 40%;
-  will-change: transform;
 }
 
 .scene-rays {
@@ -126,7 +115,6 @@
 }
 
 /* Nothing behind a full-screen overlay needs to move: stop it so the overlay stays smooth. */
-.hud-layout[data-covered='true'] .scene-breathe,
 .hud-layout[data-covered='true'] .scene-rays,
 .hud-layout[data-covered='true'] .scene-caustics > i {
   animation-play-state: paused;
@@ -137,7 +125,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .scene-breathe,
   .scene-rays,
   .scene-caustics > i {
     animation: none;
