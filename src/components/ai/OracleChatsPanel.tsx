@@ -123,10 +123,10 @@ export const OracleChatsPanel: React.FC<OracleChatsPanelProps> = ({
         <div className="shrink-0 px-2 pb-2">
           <HudButton
             type="button"
-            variant="secondary"
+            variant="ghost"
             size="sm"
             fullWidth
-            className="justify-start"
+            className="justify-start text-ink"
             title={newChatTitle}
             onClick={onNewChat}
             disabled={newChatDisabled}
