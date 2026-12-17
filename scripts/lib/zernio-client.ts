@@ -657,6 +657,31 @@ export async function queueInstagramCarousel(
   }
 }
 
+export type ShortVideoPlatform = 'instagram' | 'youtube' | 'tiktok'
+
+export async function getConnectedTikTokAccountId(profileId = DEFAULT_PROFILE_ID): Promise<string> {
+  const query = new URLSearchParams({ profileId, platform: 'tiktok', status: 'connected' })
+  const { data, pagination } = await fetchZernio<{
+    data: Array<{ id: string; platform: string; profileId: string; status: string }>
+    pagination: { hasMore: boolean }
+  }>(`/accounts?${query}`)
+  const [account] = data
+  if (data.length !== 1 || pagination.hasMore || !account.id || account.platform !== 'tiktok' ||
+      account.profileId !== profileId || account.status !== 'connected') {
+    throw new Error('Expected one connected TikTok account on the selected Zernio profile. Check the profile’s social accounts.')
+  }
+  return account.id
+}
+
+interface TikTokPublishingLimits {
+  platform: string
+  privacyLevels: Array<{ value: string }>
+  postingLimits: {
+    maxVideoDurationSec: number
+    interactionSettings: { allow_comment?: { enabled: boolean } }
+  }
+}
+
 export interface QueueDualReelAndShortOptions {
   videoUrl?: string
   videoPath?: string
@@ -674,6 +699,11 @@ export interface QueueDualReelAndShortOptions {
   profileId?: string
   instagramAccountId?: string
   youtubeAccountId?: string
+  tiktokAccountId?: string
+  tiktokCaption?: string
+  /** The account owner previewed this video and explicitly consented to public TikTok posting. */
+  tiktokConfirmed?: boolean
+  videoDurationSeconds?: number
   isAiGenerated?: boolean
   /** YouTube synthetic-media disclosure; falls back to isAiGenerated (default true when both omitted). */
   containsSyntheticMedia?: boolean
@@ -684,7 +714,7 @@ export interface QueueDualReelAndShortOptions {
    * Zernio uploads expire after seven days, so queue it within a week of this time.
    */
   scheduledFor?: string
-  platform?: 'all' | 'instagram' | 'youtube'
+  platform?: 'all' | ShortVideoPlatform
   /** Check the next slot against Zernio's seven-day temporary upload lifetime. */
   validateMediaWindow?: boolean
 }
@@ -693,6 +723,7 @@ export interface QueueDualReelAndShortResult {
   postId: string
   instagramPostId?: string
   youtubePostId?: string
+  tiktokPostId?: string
   scheduledFor?: string
   queueId: string
   commentId: string | null
@@ -704,7 +735,7 @@ export interface QueueDualReelAndShortResult {
 }
 
 /**
- * Deterministically queues a broadcast (Instagram Reel, YouTube Short, or both) into the Reels & Shorts queue as a unified post.
+ * Queues a single short-video broadcast with one shared upload.
  */
 export async function queueDualReelAndShort(
   options: QueueDualReelAndShortOptions
@@ -722,10 +753,18 @@ export async function queueDualReelAndShort(
   const igAccountId = options.instagramAccountId || DEFAULT_INSTAGRAM_ACCOUNT_ID
   const ytAccountId = options.youtubeAccountId || DEFAULT_YOUTUBE_ACCOUNT_ID
   const platformTarget = options.platform || 'all'
+  const includeTikTok = platformTarget === 'tiktok' || (platformTarget === 'all' && !!options.tiktokConfirmed)
+  const tiktokCaption = options.tiktokCaption?.trim() || options.instagramCaption.trim()
   const instagramAiLabel = options.isAiGenerated ?? true
   const youtubeSyntheticMedia = options.containsSyntheticMedia ?? options.isAiGenerated ?? true
   const includeInstagram = platformTarget === 'all' || platformTarget === 'instagram'
   const includeYouTube = platformTarget === 'all' || platformTarget === 'youtube'
+  if (includeTikTok && Array.from(tiktokCaption).length > 2200) {
+    throw new Error('TikTok video captions must be at most 2,200 characters. Shorten the caption or set tiktokCaption.')
+  }
+  if (includeTikTok && !options.dryRun && !options.tiktokConfirmed) {
+    throw new Error('Preview the final video and confirm consent before queueing it to TikTok (--tiktok-confirm).')
+  }
 
   console.log(`\n📡 [Zernio API] Staging Unified Reel/Short (${platformTarget}) to Queue (${queueId})...`)
 
@@ -733,7 +772,7 @@ export async function queueDualReelAndShort(
     console.log(`   🛡️ [Dry Run] Simulating Zernio Unified Reel & Short payload:`)
     console.log(`      • Queue ID: ${queueId}`)
     console.log(`      • Platform Target: ${platformTarget}`)
-    console.log(`      • Video URL: ${options.videoUrl}`)
+    console.log(`      • Video: ${options.videoPath || videoUrl}`)
     if (includeInstagram) {
       console.log(`      • Instagram Account: ${igAccountId}`)
       console.log(`      • Instagram AI label: ${instagramAiLabel}`)
@@ -751,13 +790,17 @@ export async function queueDualReelAndShort(
         console.log(`      • YouTube Thumbnail: ${options.thumbnailPath || options.thumbnailUrl}`)
       }
     }
-    console.log(`      • First comment: ${options.firstComment ? 'Yes' : 'No'}`)
+    if (includeTikTok) {
+      console.log(`      • TikTok: public video, AI disclosure: ${instagramAiLabel}, consent: ${!!options.tiktokConfirmed}`)
+    }
+    console.log(`      • Instagram / YouTube first comment: ${platformTarget !== 'tiktok' && options.firstComment ? 'Yes' : 'No'}`)
     const dryRunId = `dry-run-reel-short-${Date.now()}`
     return {
       postId: dryRunId,
       instagramPostId: includeInstagram ? dryRunId : undefined,
       youtubePostId: includeYouTube ? dryRunId : undefined,
-      scheduledFor: '2026-09-05T22:30:00.000Z',
+      ...(includeTikTok ? { tiktokPostId: dryRunId } : {}),
+      scheduledFor: options.scheduledFor,
       queueId,
       commentId: null,
       status: options.publishNow ? 'published' : 'queued',
@@ -827,6 +870,37 @@ export async function queueDualReelAndShort(
     })
   }
 
+  if (includeTikTok) {
+    const accountId = options.tiktokAccountId || await getConnectedTikTokAccountId(profileId)
+    const limits = await fetchZernio<TikTokPublishingLimits>(
+      `/accounts/${encodeURIComponent(accountId)}/publishing-limits?mediaType=video`,
+    )
+    const privacyLevel = 'PUBLIC_TO_EVERYONE'
+    if (limits.platform !== 'tiktok' || !limits.privacyLevels.some(({ value }) => value === privacyLevel)) {
+      throw new Error('The connected TikTok account does not allow public video posts.')
+    }
+    const maxDuration = Math.min(limits.postingLimits.maxVideoDurationSec, 600)
+    if (options.videoDurationSeconds !== undefined &&
+        (options.videoDurationSeconds < 3 || options.videoDurationSeconds > maxDuration)) {
+      throw new Error(`TikTok videos for this account must be between 3 and ${maxDuration} seconds.`)
+    }
+    platforms.push({
+      platform: 'tiktok',
+      accountId,
+      customContent: tiktokCaption,
+      platformOptions: {
+        privacyLevel,
+        allowComment: limits.postingLimits.interactionSettings.allow_comment?.enabled === true,
+        allowDuet: false,
+        allowStitch: false,
+        commercialContentType: 'brand_organic',
+        contentPreviewConfirmed: true,
+        expressConsentGiven: true,
+        videoMadeWithAi: instagramAiLabel,
+      },
+    })
+  }
+
   if (platforms.length === 0) {
     throw new Error(`No platforms selected for queueDualReelAndShort (platformTarget: ${platformTarget})`)
   }
@@ -838,7 +912,7 @@ export async function queueDualReelAndShort(
       : options.scheduledFor
         ? { scheduledFor: new Date(options.scheduledFor).toISOString() }
         : { queuedFromProfile: profileId, queueId }),
-    content: options.instagramCaption,
+    content: platformTarget === 'tiktok' ? tiktokCaption : options.instagramCaption,
     mediaItems: [{ type: 'video', url: videoUrl, ...(ytThumbUrl ? { thumbnail: ytThumbUrl } : {}) }],
     platforms,
     publishNow: options.publishNow || false,
@@ -855,6 +929,7 @@ export async function queueDualReelAndShort(
     postId: post.id,
     instagramPostId: includeInstagram ? post.id : undefined,
     youtubePostId: includeYouTube ? post.id : undefined,
+    ...(includeTikTok ? { tiktokPostId: post.id } : {}),
     scheduledFor: post.scheduledFor ?? undefined,
     queueId,
     commentId: null,

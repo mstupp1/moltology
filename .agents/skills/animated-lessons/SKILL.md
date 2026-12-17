@@ -2,7 +2,7 @@
 name: animated-lessons
 description: >-
   Write and produce animated lesson shorts starring the site's own 3D characters (Codex
-  passages, what Moltology is, moltmaxxing) for Instagram Reels and YouTube Shorts: script
+  passages, what Moltology is, moltmaxxing) for Instagram Reels, YouTube Shorts, and TikTok: script
   directed scenes for a solo host or a small cast on a 3D set, voice each speaker with their own
   Fish voice, render the real three.js characters with cartoon lip sync, acting, camera moves,
   poses and reactions, check nothing clips, then archive and queue through the reel CLI.
@@ -153,6 +153,8 @@ npm run reel:create -- --content-json tmp/anim-<id>/draft.json \
   --custom-video tmp/anim-<id>/final.mp4 --mascot none --cta-goal codex \
   --queue-id 6a84b7702421e968ac81f5bd --commit
 ```
+
+Add `--tiktok-confirm` after the account owner reviews the final video and consents to public TikTok posting. Follow the [TikTok queueing procedure](../../../docs/social-publishing-storage.md#queue-a-short-video-to-tiktok) for caption and schedule checks.
 
 Use the next queue slot; never `--publish-now` without an explicit request. Unscored deterministic `anim:create` drafts default to Instagram `isAiGenerated: false` and YouTube `containsSyntheticMedia: false` (stylized 3D animation; set those fields in the lesson JSON or pass `--ai-label` / `--youtube-synthetic-media` only if an episode includes photorealistic AI visuals). Report the pitches, the final script and word count, the checks, the schedule and the voice cost.
 

@@ -126,4 +126,5 @@ Check **privacy, voice, and clarity**:
      --custom-video tmp/anim-<id>/final.mp4 --mascot none --cta-goal forum \
      --queue-id 6b10f0a6904f9044c99cc13c --commit
    ```
+   Add `--tiktok-confirm` after the account owner reviews the final video and consents to public TikTok posting. Follow the [TikTok queueing procedure](../../../docs/social-publishing-storage.md#queue-a-short-video-to-tiktok) for caption and schedule checks.
    Verify `GET /posts/<postId>?include=platformOptions` read-back (`status: "scheduled"`, Instagram `isAiGenerated: false` and YouTube `containsSyntheticMedia: false` unless explicitly opted in for photorealistic synthetic visuals, and native `firstComment` thread URL), then sync `content/**` updates per `docs/content-worktree-hygiene.md`.

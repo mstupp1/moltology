@@ -2,7 +2,7 @@
 name: benthic-format-lab
 description: >-
   Write and produce weekly rotating experimental 3D character video formats (Abyssal Court,
-  Shell Check 3D, 3D Field Notes, Costumed Ad Parody) for Instagram Reels and YouTube Shorts
+  Shell Check 3D, 3D Field Notes, Costumed Ad Parody) for Instagram Reels, YouTube Shorts, and TikTok
   using Three.js + Fish Audio (npm run anim:create) paired with native image gen (monitorImage
   exhibits, custom 9:16 backdrops, or scene.overlay props), then archive and queue strictly to
   the dedicated Moltology 3D Format Lab Zernio queue (6b10f0a6904f9044c99cc13c, Fri 18:30 EST).
@@ -102,6 +102,7 @@ Always check `npm run social:continuity` and pick the **next format in rotation*
      --queue-id 6b10f0a6904f9044c99cc13c --commit
    ```
 4. **Verify Zernio & sync Git:**
+   - Add `--tiktok-confirm` after the account owner reviews the final video and consents to public TikTok posting. Follow the [TikTok queueing procedure](../../../docs/social-publishing-storage.md#queue-a-short-video-to-tiktok) for caption and schedule checks.
    - Confirm via `GET /posts/<postId>` that `status` is `scheduled`, `queueId` is `6b10f0a6904f9044c99cc13c`, Instagram `isAiGenerated: false`, YouTube `containsSyntheticMedia: true` for generated music or `false` for unscored animation (default for deterministic 3D renders; opt in via lesson JSON or `--ai-label` / `--youtube-synthetic-media` if a `Costumed Ad Parody` plate or exhibit uses photorealistic AI visuals), and native `firstComment` entries match.
    - Sync committed `content/**` updates back to `main` via PR per `docs/content-worktree-hygiene.md`.
 

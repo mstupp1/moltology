@@ -24,8 +24,10 @@ import { publishArchivedSocial } from './lib/social-archive'
 import { continuityFields } from './lib/social-continuity'
 import { getRandomCharacterKey, CharacterKey } from './lib/character-overlay'
 import {
+  getConnectedTikTokAccountId,
   queueDualReelAndShort,
   QueueDualReelAndShortResult,
+  type ShortVideoPlatform,
   QUEUE_IDS,
   DEFAULT_PROFILE_ID as CANONICAL_PROFILE_ID,
   DEFAULT_INSTAGRAM_ACCOUNT_ID as CANONICAL_INSTAGRAM_ACCOUNT_ID,
@@ -392,6 +394,7 @@ export interface DailyReelScript {
   narrationScript: string
   scenePrompts: string[]
   caption: string
+  tiktokCaption?: string
   hashtags: string[]
   firstComment?: string
   youtubeTitle?: string
@@ -427,8 +430,9 @@ export interface CreateReelOptions {
   ctaGoal?: CtaGoal
   queueId?: string
   holidayOrEvent?: string
-  platforms?: ('instagram' | 'youtube')[]
-  platform?: 'all' | 'instagram' | 'youtube'
+  platforms?: ShortVideoPlatform[]
+  platform?: 'all' | ShortVideoPlatform
+  tiktokConfirmed?: boolean
   customVideo?: string
   publishNow?: boolean
   /** Publish at this fixed time (ISO 8601) instead of the next queue slot. */
@@ -546,8 +550,12 @@ export function loadReviewedReelScript(filePath: string): DailyReelScript {
   ) {
     throw new Error('Reel draft instagramThumbOffset must be a non-negative integer.')
   }
+  if (draft.tiktokCaption !== undefined && (typeof draft.tiktokCaption !== 'string' || !draft.tiktokCaption.trim())) {
+    throw new Error('Reel draft tiktokCaption must be nonempty text.')
+  }
   // Keep old draft links usable without editing the source draft or publishing history.
-  for (const key of ['caption', 'firstComment', 'youtubeDescription'] as const) {
+  for (const key of ['caption', 'firstComment', 'youtubeDescription', 'tiktokCaption'] as const) {
+    if (draft[key] === undefined) continue
     draft[key] = draft[key].replace(
       /(?<![\w./@-])(?:https?:\/\/)?moltology\.org\/quiz\/?(?=$|[\s?#)\]}>.,!'"`:;])/gi,
       MOLTMAX_QUIZ_URL,
@@ -573,7 +581,7 @@ export function resolveReelThumbnailPath(
   options: Pick<CreateReelOptions, 'thumbnailPath' | 'noThumbnail' | 'contentJsonPath' | 'customVideo' | 'platform'>,
   scriptData: Pick<DailyReelScript, 'format' | 'thumbnail'>,
 ): string | undefined {
-  if (options.noThumbnail) return undefined
+  if (options.noThumbnail || options.platform === 'tiktok') return undefined
   if (options.thumbnailPath) {
     const resolved = path.resolve(options.thumbnailPath)
     if (!fs.existsSync(resolved)) throw new Error(`Thumbnail file not found: ${resolved}`)
@@ -893,6 +901,11 @@ export function autoCommitReelPublish(
  */
 export const createReel = createDailyReel
 export async function createDailyReel(options: CreateDailyReelOptions = {}): Promise<any> {
+  const platformTarget = options.platforms?.length === 1 ? options.platforms[0] : options.platform || 'all'
+  const includeTikTok = platformTarget === 'tiktok' || (platformTarget === 'all' && !!options.tiktokConfirmed)
+  if (includeTikTok && !options.dryRun && !options.renderOnly && (!options.tiktokConfirmed || !options.customVideo)) {
+    throw new Error('Preview the final video and confirm consent before queueing it to TikTok. Pass --custom-video and --tiktok-confirm.')
+  }
   const timestamp = Date.now()
   const tempDir = path.resolve(process.cwd(), 'tmp', `reel-daily-${timestamp}`)
   fs.mkdirSync(tempDir, { recursive: true })
@@ -901,7 +914,7 @@ export async function createDailyReel(options: CreateDailyReelOptions = {}): Pro
   console.log(`🦀 MOLTOLOGY REELS & SHORTS GENERATOR (6-Scene Narrative)`)
   console.log(`======================================================`)
   console.log(`📅 Timestamp: ${new Date().toISOString()}`)
-  console.log(`🎯 Account: Silas Trench (${DEFAULT_INSTAGRAM_ACCOUNT_ID})`)
+  console.log(`🎯 Platform target: ${includeTikTok && platformTarget === 'all' ? 'instagram, youtube, tiktok' : platformTarget}`)
 
   // 1. Reviewed script (written with the reels-and-shorts-creator skill)
   console.log(`\n1️⃣ Loading reviewed script...`)
@@ -936,6 +949,7 @@ export async function createDailyReel(options: CreateDailyReelOptions = {}): Pro
   let archivePath: string | undefined
   let queueResult: QueueDualReelAndShortResult | null = null
   let durationSeconds = 13.3
+  let measuredVideoDuration: number | undefined
   let compositeResult: any = null
   let resolvedOutroPath = options.customOutroImagePath
   const sceneFrames = options.sceneFramesDir ? resolveReelSceneFrames(options.sceneFramesDir) : []
@@ -951,12 +965,15 @@ export async function createDailyReel(options: CreateDailyReelOptions = {}): Pro
         throw new Error(`Custom video file not found: ${masterReelPath}`)
       }
       try {
-        const probeOut = execSync(
-          `ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 "${masterReelPath}"`,
+        const probeOut = execFileSync(
+          'ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'default=noprint_wrappers=1:nokey=1', masterReelPath],
           { encoding: 'utf8' }
         )
         const parsed = parseFloat(probeOut.trim())
-        if (!isNaN(parsed) && parsed > 0) durationSeconds = parsed
+        if (Number.isFinite(parsed) && parsed > 0) {
+          durationSeconds = parsed
+          measuredVideoDuration = parsed
+        }
       } catch {
         // use fallback duration
       }
@@ -1194,21 +1211,36 @@ export async function createDailyReel(options: CreateDailyReelOptions = {}): Pro
   }
 
   // 5. Archive final media in Drive and publish directly to Zernio
-  let platformTarget: 'all' | 'instagram' | 'youtube' = options.platform || 'all'
-  if (options.platforms && options.platforms.length === 1) {
-    platformTarget = options.platforms[0]
+  const resolvedThumbOffset = options.instagramThumbOffset ?? scriptData.instagramThumbOffset
+  const publication = {
+    instagramCaption: scriptData.caption,
+    youtubeTitle: scriptData.youtubeTitle || `${scriptData.hookHeadline} #Shorts`,
+    youtubeDescription: scriptData.youtubeDescription || `${scriptData.narrationScript}\n\n${ctaConfig.captionCta} ${ctaConfig.url}`,
+    youtubeTags: scriptData.youtubeTags || ['Shorts', 'Moltmaxxing', 'BenthicAI', 'Carcinization', 'Tech'],
+    firstComment: scriptData.firstComment, queueId: targetQueueId, profileId: DEFAULT_PROFILE_ID,
+    instagramAccountId: DEFAULT_INSTAGRAM_ACCOUNT_ID, youtubeAccountId: DEFAULT_YOUTUBE_ACCOUNT_ID,
+    isAiGenerated: disclosures.isAiGenerated,
+    containsSyntheticMedia: disclosures.containsSyntheticMedia,
+    ...(resolvedThumbOffset !== undefined ? { instagramThumbOffset: resolvedThumbOffset } : {}),
+    validateMediaWindow: true, publishNow: !!options.publishNow, platform: platformTarget,
+    ...(options.scheduledFor ? { scheduledFor: options.scheduledFor } : {}),
+    ...(includeTikTok ? {
+      tiktokCaption: scriptData.tiktokCaption,
+      tiktokConfirmed: options.tiktokConfirmed,
+      videoDurationSeconds: measuredVideoDuration,
+      tiktokAccountId: options.dryRun ? undefined : await getConnectedTikTokAccountId(),
+    } : {}),
   }
 
-  const resolvedThumbOffset = options.instagramThumbOffset ?? scriptData.instagramThumbOffset
   if (resolvedThumbOffset !== undefined && (!Number.isInteger(resolvedThumbOffset) || resolvedThumbOffset < 0)) {
     throw new Error('Instagram thumbOffset must be a non-negative integer (milliseconds).')
   }
   let resolvedInstagramThumbnailPath: string | undefined
-  if (options.instagramThumbnailPath) {
+  if (platformTarget !== 'tiktok' && options.instagramThumbnailPath) {
     const resolved = path.resolve(options.instagramThumbnailPath)
     if (!fs.existsSync(resolved)) throw new Error(`Instagram thumbnail file not found: ${resolved}`)
     resolvedInstagramThumbnailPath = resolved
-  } else if (scriptData.instagramThumbnail) {
+  } else if (platformTarget !== 'tiktok' && scriptData.instagramThumbnail) {
     const baseDir = options.contentJsonPath ? path.dirname(path.resolve(options.contentJsonPath)) : process.cwd()
     const resolved = path.resolve(baseDir, scriptData.instagramThumbnail)
     if (!fs.existsSync(resolved)) throw new Error(`Instagram thumbnail file not found: ${resolved}`)
@@ -1236,7 +1268,7 @@ export async function createDailyReel(options: CreateDailyReelOptions = {}): Pro
     if (
       !options.noThumbnail &&
       !resolvedThumbnailPath &&
-      platformTarget !== 'instagram' &&
+      (platformTarget === 'all' || platformTarget === 'youtube') &&
       scriptData.format &&
       DETERMINISTIC_3D_REEL_FORMATS.has(scriptData.format) &&
       fs.existsSync(masterReelPath)
@@ -1261,19 +1293,6 @@ export async function createDailyReel(options: CreateDailyReelOptions = {}): Pro
       }
     }
 
-    const publication = {
-      instagramCaption: scriptData.caption,
-      youtubeTitle: scriptData.youtubeTitle || `${scriptData.hookHeadline} #Shorts`,
-      youtubeDescription: scriptData.youtubeDescription || `${scriptData.narrationScript}\n\n${ctaConfig.captionCta} ${ctaConfig.url}`,
-      youtubeTags: scriptData.youtubeTags || ['Shorts', 'Moltmaxxing', 'BenthicAI', 'Carcinization', 'Tech'],
-      firstComment: scriptData.firstComment, queueId: targetQueueId, profileId: DEFAULT_PROFILE_ID,
-      instagramAccountId: DEFAULT_INSTAGRAM_ACCOUNT_ID, youtubeAccountId: DEFAULT_YOUTUBE_ACCOUNT_ID,
-      isAiGenerated: disclosures.isAiGenerated,
-      containsSyntheticMedia: disclosures.containsSyntheticMedia,
-      ...(resolvedThumbOffset !== undefined ? { instagramThumbOffset: resolvedThumbOffset } : {}),
-      validateMediaWindow: true, publishNow: !!options.publishNow, platform: platformTarget,
-      ...(options.scheduledFor ? { scheduledFor: options.scheduledFor } : {}),
-    }
     const archived = await publishArchivedSocial({
       kind: 'reel', files: archiveFiles, metadata: { script: scriptData, durationSeconds, publication },
     }, (archivedPaths) => queueDualReelAndShort({
@@ -1301,11 +1320,12 @@ export async function createDailyReel(options: CreateDailyReelOptions = {}): Pro
       thumbnailUrl: queueResult.thumbnailUrl || null,
       s3ThumbKey: null,
       durationSeconds,
-      status: options.publishNow ? 'published' : 'queued',
+      status: queueResult.status === 'scheduled' ? 'queued' : queueResult.status,
       scheduledFor: queueResult?.scheduledFor || null,
       queueId: targetQueueId,
       zernioInstagramPostId: queueResult?.instagramPostId || null,
       zernioYouTubePostId: queueResult?.youtubePostId || null,
+      ...(queueResult.tiktokPostId ? { zernioTikTokPostId: queueResult.tiktokPostId } : {}),
       zernioPostId: queueResult?.postId || null,
       zernioCommentId: queueResult?.commentId || null,
       isAiGenerated: disclosures.isAiGenerated,
@@ -1345,24 +1365,11 @@ export async function createDailyReel(options: CreateDailyReelOptions = {}): Pro
     )
     console.log(`\n5️⃣ [Dry Run] Skipped Drive archive and uploads. Master video saved at: ${masterReelPath}`)
     queueResult = await queueDualReelAndShort({
+      ...publication,
       videoUrl: publicUrl || `https://placeholder.storage.neon.tech/moltology-public-assets/videos/social/reels/${path.basename(masterReelPath)}`,
       ...(resolvedThumbnailPath ? { thumbnailPath: resolvedThumbnailPath } : {}),
       ...(resolvedInstagramThumbnailPath ? { instagramThumbnailPath: resolvedInstagramThumbnailPath } : {}),
-      ...(resolvedThumbOffset !== undefined ? { instagramThumbOffset: resolvedThumbOffset } : {}),
-      instagramCaption: scriptData.caption,
-      youtubeTitle: scriptData.youtubeTitle || `${scriptData.hookHeadline} #Shorts`,
-      youtubeDescription: scriptData.youtubeDescription || `${scriptData.narrationScript}\n\n${ctaConfig.captionCta} ${ctaConfig.url}`,
-      youtubeTags: scriptData.youtubeTags || ['Shorts', 'Moltmaxxing', 'BenthicAI', 'Carcinization', 'Tech'],
-      firstComment: scriptData.firstComment,
-      queueId: targetQueueId,
-      profileId: DEFAULT_PROFILE_ID,
-      instagramAccountId: DEFAULT_INSTAGRAM_ACCOUNT_ID,
-      youtubeAccountId: DEFAULT_YOUTUBE_ACCOUNT_ID,
-      isAiGenerated: disclosures.isAiGenerated,
-      containsSyntheticMedia: disclosures.containsSyntheticMedia,
       dryRun: true,
-      publishNow: options.publishNow,
-      platform: platformTarget,
     })
   }
 
@@ -1372,8 +1379,11 @@ export async function createDailyReel(options: CreateDailyReelOptions = {}): Pro
   console.log(`📹 Master Video: ${masterReelPath}`)
   if (publicUrl) console.log(`🔗 Public Stream URL: ${publicUrl}`)
   if (queueResult?.postId) console.log(`🚀 Unified Zernio Post ID: ${queueResult.postId}`)
-  if (queueResult?.scheduledFor) console.log(`⏰ Scheduled Slot: ${queueResult.scheduledFor}`)
-  console.log(`💬 Recommended Caption:\n${scriptData.caption}`)
+  if (queueResult?.scheduledFor) {
+    console.log(`⏰ ${queueResult.dryRun ? 'Requested time' : 'Scheduled slot'}: ${queueResult.scheduledFor}`)
+  }
+  if (platformTarget !== 'tiktok') console.log(`💬 Recommended Caption:\n${scriptData.caption}`)
+  if (includeTikTok) console.log(`💬 TikTok caption:\n${scriptData.tiktokCaption ?? scriptData.caption}`)
 
   return {
     masterReelPath,
@@ -1420,10 +1430,12 @@ Options:
   --ai-outro                Generate bespoke 3D outro card via Gemini API (needs an image generator)
   --no-director             Skip the Gemini shot list and use the curated scene prompts (still continuity-styled)
   --image-model <name>      Image model for AI outro: nano-banana-3 | nano-banana-2.1 | nano-banana-pro | nano-banana-2 (default: nano-banana-3)
-  --platform <name>         Platform target: all | instagram | youtube (default: all)
+  --platform <name>         all | instagram | youtube | tiktok (default: all)
+  --tiktok-confirm          Add TikTok to all, or confirm TikTok-only posting. Use after reviewing the
+                            final --custom-video and obtaining the account owner's consent to post publicly.
   --queue-id <id>           Override target Zernio queue ID (default: script.queueId or Moltology Reels & Shorts)
   --custom-video <path/url> Path or URL to pre-rendered master video to skip generation
-  --ai-label                Set Instagram AI label (and YouTube default unless overridden)
+  --ai-label                Set Instagram and TikTok AI labels (and YouTube default unless overridden)
   --no-ai-label             Disable Instagram AI label (and YouTube default unless overridden)
   --youtube-synthetic-media / --no-youtube-synthetic-media
                             Override YouTube containsSyntheticMedia independently
@@ -1465,7 +1477,8 @@ Examples:
   let veoModel: string | undefined
   let customOutroImagePath: string | undefined
   let customVideo: string | undefined
-  let platform: 'all' | 'instagram' | 'youtube' | undefined
+  let platform: string | undefined
+  let tiktokConfirmed = false
   let aiOutro = false
   let renderBaseOutro = false
   let commit = false
@@ -1515,7 +1528,8 @@ Examples:
     else if (args[i] === '--veo-model' && args[i + 1]) veoModel = args[++i]
     else if (args[i] === '--custom-outro' && args[i + 1]) customOutroImagePath = args[++i]
     else if (args[i] === '--custom-video' && args[i + 1]) customVideo = args[++i]
-    else if (args[i] === '--platform' && args[i + 1]) platform = args[++i] as any
+    else if (args[i] === '--platform') platform = args[++i] ?? ''
+    else if (args[i] === '--tiktok-confirm') tiktokConfirmed = true
     else if (args[i] === '--ai-outro') aiOutro = true
     else if (args[i] === '--render-base-outro') renderBaseOutro = true
     else if (args[i] === '--commit') commit = true
@@ -1570,6 +1584,9 @@ Examples:
   }
 
   try {
+    if (platform !== undefined && platform !== 'all' && platform !== 'instagram' && platform !== 'youtube' && platform !== 'tiktok') {
+      throw new Error('--platform must be all, instagram, youtube, or tiktok.')
+    }
     await createDailyReel({
       contentJsonPath,
       sceneFramesDir,
@@ -1600,6 +1617,7 @@ Examples:
       customOutroImagePath,
       customVideo,
       platform,
+      tiktokConfirmed,
       aiOutro,
       director,
       imageModel,
