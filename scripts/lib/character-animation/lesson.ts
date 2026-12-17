@@ -305,7 +305,13 @@ export interface Lesson {
   acting?: Acting
   /** The Codex passage taught, when there is one. */
   codex?: { id: string; title: string; url: string }
-  /** The exact first sentence of the first scene's line. Shown big during the spoken hook. */
+  /** How opening hook copy is presented: spoken word-matched (`spoken`, default) or independent title card (`title-card`). */
+  hookMode?: 'spoken' | 'title-card'
+  /** Duration in seconds for an independent opening title card when `hookMode` is `'title-card'` (default 1.6s). */
+  hookDuration?: number
+  /** Optional vertical center Y (1080x1920) override for kinetic body subtitles (800..1520). */
+  captionY?: number
+  /** The exact first sentence of the first scene's line, or standalone opening title card copy when `hookMode === 'title-card'`. */
   hookHeadline: string
   /** Reviewed portrait opener. Measure the smallest lowercase body in the source PNG, excluding outlines. */
   hookSticker?: { path: string; lines: string[]; minLetterHeightPx: number }
@@ -551,7 +557,8 @@ function hookStickerProblems(lesson: Lesson, required: boolean): string[] {
   const problems: string[] = []
   const headline = typeof lesson.hookHeadline === 'string' ? lesson.hookHeadline.trim() : ''
   const count = headline.split(/\s+/).filter(Boolean).length
-  if (count < 3 || count > 6) problems.push('hookHeadline needs 3–6 everyday words. Move the setup into scene 2.')
+  const minWords = lesson.hookMode === 'title-card' ? 2 : 3
+  if (count < minWords || count > 6) problems.push(`hookHeadline needs ${minWords}–6 everyday words. Move the setup into scene 2.`)
   const names = new Set(Object.values(loadCast()).map(member => member.name?.split(' ')[0].toLowerCase()))
   const named = headline.toLowerCase().split(/[^\p{L}\p{N}]+/u).find(word => names.has(word))
   if (named) problems.push(`hookHeadline mentions cast member "${named}". Open on the situation instead.`)
@@ -577,6 +584,15 @@ function hookStickerProblems(lesson: Lesson, required: boolean): string[] {
 /** Problems that would make a bad render or a bad short. */
 export function lessonProblems(lesson: Lesson, { requireHookSticker = false } = {}): string[] {
   const problems = hookStickerProblems(lesson, requireHookSticker)
+  if (lesson.hookMode !== undefined && lesson.hookMode !== 'spoken' && lesson.hookMode !== 'title-card') {
+    problems.push('hookMode must be "spoken" or "title-card"')
+  }
+  if (lesson.hookDuration !== undefined && (typeof lesson.hookDuration !== 'number' || !Number.isFinite(lesson.hookDuration) || lesson.hookDuration < 0.8 || lesson.hookDuration > 3.0)) {
+    problems.push('hookDuration must be between 0.8 and 3.0 seconds')
+  }
+  if (lesson.captionY !== undefined && (typeof lesson.captionY !== 'number' || !Number.isInteger(lesson.captionY) || lesson.captionY < 800 || lesson.captionY > 1520)) {
+    problems.push('captionY must be an integer between 800 and 1520')
+  }
   if (Array.isArray(lesson.scenes) && lesson.scenes.some(s => s.musicRest !== undefined && typeof s.musicRest !== 'boolean')) problems.push('musicRest must be boolean')
   if (lesson.score !== undefined && lesson.score !== false && (typeof lesson.score !== 'string' || !lesson.score.trim())) problems.push('score needs musical direction or false')
   if (lesson.format === 'clip') return [...problems, ...clipProblems(lesson)]
@@ -853,8 +869,9 @@ export function lessonProblems(lesson: Lesson, { requireHookSticker = false } = 
   const first = scenes[0]?.line?.trim() ?? ''
   // Scene 1 is the hook alone: its framing leaves room for the headline, and body subtitles would
   // land on the cast in that framing.
+  const isTitleCard = lesson.hookMode === 'title-card'
   if (typeof lesson.hookHeadline === 'string' && lesson.hookHeadline) {
-    if (first !== lesson.hookHeadline.trim()) problems.push('scene 1 must be exactly the hookHeadline (put the rest of the line in scene 2)')
+    if (!isTitleCard && first !== lesson.hookHeadline.trim()) problems.push('scene 1 must be exactly the hookHeadline (put the rest of the line in scene 2)')
     if (!requireHookSticker && !lesson.hookSticker && wordsOf(lesson.hookHeadline).length >= 14) problems.push('hookHeadline must be under 14 words')
   }
   const words = wordsOf(narrationOf({ scenes })).length
@@ -1039,8 +1056,13 @@ export function buildTimeline(
   const duration = Math.max(Math.max(lastWord, lastClipEnd) + (options.tail ?? 0.8), longest / fps)
   const frames = Math.ceil(duration * fps)
   const windows = sceneWindows(lesson, words, duration, options.clipWindows)
-  const hookWords = lesson.hookHeadline ? wordsOf(lesson.hookHeadline).length : 0
-  const hookEnd = hookWords && words[hookWords - 1] ? words[hookWords - 1].endMs / 1000 : 0
+  const isTitleCard = lesson.hookMode === 'title-card'
+  const hookWords = !isTitleCard && lesson.hookHeadline ? wordsOf(lesson.hookHeadline).length : 0
+  const hookEnd = isTitleCard
+    ? Math.min(windows[0]?.end ?? duration, Math.max(0.8, lesson.hookDuration ?? 1.6))
+    : hookWords && words[hookWords - 1]
+      ? words[hookWords - 1].endMs / 1000
+      : 0
   const cues: TimelineCue[] = []
   const solo = cast.length === 1
   const others = (id: string) => cast.filter((c) => c.id !== id)
@@ -1611,6 +1633,7 @@ export function reelDraftFrom(lesson: Lesson): Record<string, unknown> {
     ...(wardrobe.length ? { wardrobe } : {}),
     ...(sourceClips.length ? { sourceClips } : {}),
     ...(lesson.forumThread ? { forumThread: lesson.forumThread } : {}),
+    ...(lesson.hookMode ? { hookMode: lesson.hookMode } : {}),
     hookHeadline: lesson.hookHeadline,
     narrationScript: narrationOf(lesson),
     // reel:create stores exactly six scene prompts; longer dialogues fold neighbouring scenes together.

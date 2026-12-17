@@ -16,6 +16,7 @@ import {
   loadReviewedReelScript,
   reelQueue,
   resolveReelDisclosures,
+  resolveReelFirstComment,
 } from './create-reel'
 import { getImageMimeType } from './generate-video'
 
@@ -97,6 +98,10 @@ describe('Reviewed reel production inputs', () => {
         { isAiGenerated: true, containsSyntheticMedia: true },
       ),
     ).toEqual({ isAiGenerated: true, containsSyntheticMedia: false })
+    expect(resolveReelFirstComment({}, { firstComment: 'More crustacean logic: https://moltology.org' })).toBe(
+      'More crustacean logic: https://moltology.org',
+    )
+    expect(resolveReelFirstComment({ noFirstComment: true }, { firstComment: 'More crustacean logic: https://moltology.org' })).toBeUndefined()
   })
 
   it('auto-discovers checks/frame-zero.jpg and respects explicit overrides and --no-thumbnail', () => {

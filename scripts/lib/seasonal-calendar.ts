@@ -93,7 +93,7 @@ const COLLECTION_FOR_ANCHOR: Record<string, { subtle: string[]; costume: string[
   },
   'new-years': {
     subtle: ['polar-shelf'],
-    costume: ['winter-molt', 'kwanzaa'],
+    costume: ['winter-molt', 'kwanzaa', 'midnight-reef'],
   },
   winter: {
     subtle: ['polar-shelf'],
@@ -109,7 +109,7 @@ const COLLECTION_FOR_ANCHOR: Record<string, { subtle: string[]; costume: string[
   },
   valentines: {
     subtle: [],
-    costume: [],
+    costume: ['reef-romance'],
   },
   'earth-day': {
     subtle: [],

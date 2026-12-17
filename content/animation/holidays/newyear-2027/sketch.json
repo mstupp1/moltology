@@ -1,0 +1,131 @@
+{
+  "id": "holiday-newyear-2027",
+  "title": "New Year's resolution lasted three seconds",
+  "topic": "New Year's 2027 greeting: Otto resolves to walk straight forward like a surface mammal, tries one step, panics, and Cora pops confetti on the failure in the Midnight Reef collection.",
+  "series": "Holiday greetings",
+  "episode": 3,
+  "format": "sketch",
+  "loudness": 4,
+  "set": "reef-breakroom",
+  "setVariant": "newyear",
+  "outro": "none",
+  "turnGap": 0.14,
+  "tail": 0.5,
+  "bgVolume": 0,
+  "queueId": "6b10f0a6904f9044c99cc13c",
+  "holidayOrEvent": "New Year's Day",
+  "seasonalTreatment": "strong",
+  "isAiGenerated": false,
+  "containsSyntheticMedia": false,
+  "host": "otto",
+  "cast": [
+    {
+      "id": "otto",
+      "at": "left",
+      "equipment": {
+        "head": { "visualKey": "party-hat", "rarity": "common" },
+        "face": { "visualKey": "star-glasses", "rarity": "rare" },
+        "carapace": { "visualKey": "midnight-blazer", "rarity": "epic" }
+      }
+    },
+    {
+      "id": "cora",
+      "at": "center",
+      "equipment": {
+        "head": { "visualKey": "party-hat", "rarity": "common" },
+        "carapace": { "visualKey": "midnight-blazer", "rarity": "epic" },
+        "belt": { "visualKey": "sparkling-scarf", "rarity": "rare" },
+        "claws-1": { "visualKey": "confetti-popper", "rarity": "uncommon" }
+      }
+    },
+    {
+      "id": "sol",
+      "at": "right",
+      "equipment": {
+        "head": { "visualKey": "party-hat", "rarity": "common" },
+        "face": { "visualKey": "star-glasses", "rarity": "rare" },
+        "belt": { "visualKey": "sparkling-scarf", "rarity": "rare" }
+      }
+    }
+  ],
+  "hookHeadline": "My resolution lasted three seconds.",
+  "scenes": [
+    {
+      "speaker": "otto",
+      "line": "My resolution lasted three seconds.",
+      "shot": "wide",
+      "pose": "flex",
+      "look": "camera",
+      "face": "smug",
+      "act": {
+        "cora": { "pose": "ready", "look": "otto", "face": "skeptical" },
+        "sol": { "pose": "rest", "look": "otto", "face": "deadpan" }
+      },
+      "description": "Wide shot inside the tidied morning reef breakroom: Otto wears a striped party cone hat, star glasses, and midnight blazer, flexing proudly while Cora holds a confetti popper and Sol watches deadpan."
+    },
+    {
+      "speaker": "cora",
+      "line": "What was it this year?",
+      "shot": "close",
+      "move": "cut",
+      "pose": "ready",
+      "look": "otto",
+      "face": "skeptical",
+      "description": "Close on Cora in party cone hat and sparkling scarf, skeptical."
+    },
+    {
+      "speaker": "otto",
+      "line": "I swore I would walk straight forward.",
+      "shot": "medium",
+      "move": "cut",
+      "pose": "point",
+      "look": "cora",
+      "face": "focused",
+      "description": "Medium on Otto gesturing solemnly as if walking straight ahead is noble."
+    },
+    {
+      "speaker": "sol",
+      "line": "Did you even try one step?",
+      "shot": "close",
+      "move": "cut",
+      "pose": "rest",
+      "look": "otto",
+      "face": "deadpan",
+      "react": [{ "kind": "stare", "word": 4 }],
+      "description": "Close on Sol through gold star glasses, deadpan stare."
+    },
+    {
+      "speaker": "otto",
+      "line": "Yes. Straight forward feels completely illegal.",
+      "shot": "extreme",
+      "move": "cut",
+      "pose": "rest",
+      "look": "camera",
+      "face": "shocked",
+      "react": [{ "kind": "recoil", "word": 1 }],
+      "description": "Extreme close-up on Otto recoiling in horror at the memory of walking straight forward."
+    },
+    {
+      "speaker": "cora",
+      "line": "Happy New Year. Keep walking sideways.",
+      "shot": "wide",
+      "move": "cut",
+      "pose": "wave",
+      "look": "camera",
+      "face": "delighted",
+      "react": [{ "kind": "celebrate", "word": 0 }],
+      "act": {
+        "otto": { "pose": "wave", "look": "camera", "face": "delighted" },
+        "sol": { "pose": "wave", "look": "camera", "face": "deadpan" }
+      },
+      "description": "All three wave in their Midnight Reef gear across the breakroom, Cora holding the confetti popper aloft."
+    }
+  ],
+  "caption": "How long do your New Year's resolutions actually survive?\n\nHappy New Year from the reef — keep walking sideways.\n\n#NewYears2027 #CrabLogic #Moltology",
+  "hashtags": ["#NewYears2027", "#CrabLogic", "#Moltology"],
+  "firstComment": "The Midnight Reef collection is live in the shop: https://moltology.org",
+  "youtubeTitle": "Why crustaceans can't keep New Year's resolutions #shorts",
+  "youtubeDescription": "Otto vowed to walk straight forward in 2027. It lasted three seconds. Featuring the Midnight Reef collection.\n\nhttps://moltology.org",
+  "youtubeTags": ["new years 2027", "crab logic", "3d animation", "moltology"],
+  "ctaGoal": "homepage"
+}

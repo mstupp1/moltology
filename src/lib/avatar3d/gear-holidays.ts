@@ -1,5 +1,5 @@
 /** Seasonal headwear, in units of the crown socket. */
-import { CatmullRomCurve3, Color, CylinderGeometry, MeshPhysicalMaterial, SphereGeometry, TorusGeometry, TubeGeometry, Vector3, type BufferGeometry } from 'three'
+import { CatmullRomCurve3, Color, CylinderGeometry, MeshPhysicalMaterial, SphereGeometry, TorusGeometry, TubeGeometry, Vector2, Vector3, type BufferGeometry } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { roundedFrame, tailFeather, turned } from './gear-detail'
 import { brimFit, darker, felt, gloss, item, metal, type GearColours } from './gear-socket'
@@ -228,5 +228,28 @@ export function turkeyHat(rig?: Rig, c?: GearColours) {
       add(new SphereGeometry(0.064, 12, 8).translate(sign * 0.209, 1.552, 1.467), pupil)
       add(new SphereGeometry(0.021, 8, 6).translate(sign * 0.209 - 0.018, 1.577, 1.519), white)
     }
+  })
+}
+
+/** New Year's celebratory cone hat ringed with tufted trim poms and spiral ribbons. */
+export function partyHat(rig?: Rig, c?: GearColours) {
+  return item('head', (add) => {
+    const fit = brimFit(rig)
+    const navy = felt(c?.material ?? '#141b38')
+    const gold = metal(c?.trim ?? '#f2cc59', 0.26)
+    const fluff = workedSurface(new MeshPhysicalMaterial({
+      color: c?.trim ?? '#f2cc59', roughness: 0.94, sheen: 0.85, sheenColor: 0xffffff,
+    }), 'knit')
+    const cyan = gloss(c?.accent ?? '#36c9c6')
+    const cone = new CylinderGeometry(0.06, 0.92, 1.56, 48, 20).translate(0, 0.8, 0)
+    add(fit(cone), navy)
+    for (const [y, r, mat] of [[0.46, 0.67, gold], [0.94, 0.42, cyan], [1.3, 0.23, gold]] as const) {
+      add(fit(new TorusGeometry(r, 0.032, 8, 48).rotateX(Math.PI / 2).translate(0, y, 0)), mat)
+    }
+    for (let k = 0; k < 12; k++) {
+      const puff = pom(0.145).translate(0, 0.07, 0.94).rotateY(k * TAU / 12)
+      add(fit(puff), fluff)
+    }
+    add(fit(pom(0.26).translate(0, 1.66, 0)), fluff)
   })
 }

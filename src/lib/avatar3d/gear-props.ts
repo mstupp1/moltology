@@ -573,6 +573,46 @@ const BUILDS: Record<Tool, (add: Add, kit: Kit) => void> = {
     add('seam', new SphereGeometry(0.054, 16, 12).scale(1, 0.65, 1), 0, 0.09)
     add('seam', taperedTube(swirl, 0.033, 0.009, 56))
   },
+  confetti_popper: (add) => {
+    add('paint', lathe([[0.032, -0.072], [0.095, 0.205], [0.085, 0.205], [0.025, -0.068], [0, -0.068]], 24))
+    add('trim', lathe([[0, -0.092], [0.042, -0.086], [0.042, -0.068], [0.032, -0.065]], 20))
+    add('trim', band(0.095, 0.011), 0, 0.203)
+    add('accent', band(0.064, 0.009), 0, 0.068)
+    const tones: ('trim' | 'accent' | '#36c9c6' | '#ffd15c' | '#ff5e78')[] = ['trim', 'accent', '#36c9c6', '#ffd15c', '#ff5e78']
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2 + 0.3
+      const sx = Math.cos(a)
+      const sz = Math.sin(a)
+      const arc = [
+        v(sx * 0.02, 0.19, sz * 0.02),
+        v(sx * 0.055, 0.275, sz * 0.055),
+        v(sx * 0.092, 0.33, sz * 0.08 + 0.02 * (i % 2 === 0 ? 1 : -1)),
+        v(sx * 0.118, 0.37, sz * 0.105),
+      ]
+      add(tones[i], tube(arc, 0.007, 16))
+      add(tones[(i + 2) % tones.length], panel(0.028, 0.005, 0.024, 0.002).rotateZ(i * 0.6).rotateX(i * 0.4), sx * 0.08, 0.335 + (i % 2) * 0.045, sz * 0.075)
+    }
+  },
+  rose: (add) => {
+    // Enlarged stem + cupped sepals + twin leaves in green (`trim`), layered velvet bloom in crimson (`paint` / `accent`).
+    add('trim', tube([v(0, -0.18, 0), v(0.015, 0.02, 0.01), v(-0.014, 0.24, -0.008), v(0.006, 0.46, 0.012)], 0.019, 18))
+    for (const [y, sign] of [[0.16, 1], [0.29, -1]] as const) {
+      add('trim', new SphereGeometry(0.068, 10, 8).scale(1.25, 0.32, 0.65).rotateZ(sign * 0.55).rotateY(sign * 0.35), sign * 0.062, y, 0.01)
+    }
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2
+      add('trim', new SphereGeometry(0.048, 10, 8).scale(0.85, 0.3, 1.35).rotateX(0.45).translate(0, 0.45, 0.045).rotateY(a), 0.006, 0, 0.012)
+    }
+    add('paint', new SphereGeometry(0.058, 14, 10).scale(0.88, 1.25, 0.88), 0.006, 0.53, 0.014)
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2
+      add('accent', new SphereGeometry(0.068, 12, 8).scale(1.05, 1.25, 0.32).rotateX(-0.26).translate(0, 0.52, 0.056).rotateY(a), 0.006, 0, 0.014)
+    }
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * Math.PI * 2 + 0.25
+      add('paint', new SphereGeometry(0.088, 12, 8).scale(1.15, 1.22, 0.30).rotateX(-0.46).translate(0, 0.51, 0.09).rotateY(a), 0.006, 0, 0.014)
+    }
+  },
 }
 
 /** Width between the fingertips and depth in front of the palm, in claw units. */
@@ -583,7 +623,7 @@ const GRIPS: Record<Tool, [number, number]> = {
   controller: [0.22, 0.067], lantern: [0.06, 0.06], watering_can: [0.24, 0.084],
   gift: [0.22, 0.094], pie: [0.18, 0.093], kinara: [0.18, 0.093],
   dreidel: [0.127, 0.07], ice_lolly: [0.05, 0.03], marshmallow_stick: [0.04, 0.022],
-  staff: [0.056, 0.023], sceptre: [0.046, 0.024],
+  staff: [0.056, 0.023], sceptre: [0.046, 0.024], confetti_popper: [0.088, 0.052], rose: [0.052, 0.055],
 }
 
 /** Bend the elbow forward when a hanging tool would hit the floor. Work
@@ -624,7 +664,7 @@ export function heldProp(kit: Kit, wear: Wearable, tag: 'L' | 'R'): void {
   if (!prop || !socket) return
   const { clawSize: S, claw } = wear.arm
   const [width, depth] = GRIPS[prop]
-  const long = prop === 'hammer' || prop === 'staff' || prop === 'marshmallow_stick'
+  const long = prop === 'hammer' || prop === 'staff' || prop === 'marshmallow_stick' || prop === 'rose'
   const sign = tag === 'L' ? 1 : -1
   const thumb = kit.rig.bone(`thumb${tag}`)
   const opening = Math.max(0, (width - 0.04) / (0.46 * claw.reach))

@@ -39,17 +39,17 @@ Why other social posts fail: they smell like a product announcement wearing a lo
 
 ## 2. Rotating Comedy Buckets & Cast
 
-Weight episodes toward **Bucket 1 (Surface Confusion)** and **Bucket 2 (Literal Crab Logic)** for **3 out of every 4 episodes** (broadest shareability with viewers who know nothing about Moltology), keeping **Bucket 3 (Reef Breakroom Drama)** to roughly 1 in 4. Rotate across these buckets so no two episodes feel identical:
+Weight episodes to **50% Bucket 2 (Literal Crab Logic)**, **25% Bucket 3 (Reef Breakroom Drama)**, and **25% Bucket 1 (Surface Confusion)** based on observed retention (first-person crustacean absurdity hooks retain far better than generic observational openers). Rotate across buckets so no two episodes feel identical:
 
 | Bucket | Premise | Example |
 | --- | --- | --- |
-| **1. Surface Confusion** | Crustaceans earnestly analyzing bizarre everyday human habits as if studying alien behavior | Six morning alarms; opening the cold box twice to see if food appeared; reading 400 reviews for a $9 cable; saying "you too" to the waiter |
-| **2. Literal Crab Logic** | Applying real crustacean instincts, anatomy, or ocean rules deadpan to ordinary life | Refusing to walk straight forward; bragging about throwing away your whole skeleton when life gets awkward; hiding under a rock as a valid calendar status |
-| **3. Reef Breakroom Drama** | Pure character clash inside the 3D cast with zero surface humans mentioned | Otto rating excuses with one word; Sol over-optimizing something completely pointless while Vera watches; Bo misunderstanding what a "shell" is |
+| **2. Literal Crab Logic** *(50% target)* | Applying real crustacean instincts, anatomy, or ocean rules deadpan to ordinary life | Refusing to walk straight forward; bragging about throwing away your whole skeleton when life gets awkward; faking a molt to skip a party; hiding under a rock as a valid calendar status |
+| **3. Reef Breakroom Drama** *(25% target)* | Pure character clash inside the 3D cast with zero surface humans mentioned | Otto rating excuses with one word; Sol over-optimizing something completely pointless while Cora watches; Bo misunderstanding what a "shell" is |
+| **1. Surface Confusion** *(25% target)* | Crustaceans analyzing weird everyday human habits — **open on a bizarre first-person crustacean reaction or confession**, never a generic `"Humans [verb]..."` phrasing | `"I stayed awake watching their cold box twice."`; `"Wait—they pay rent for a dead indoor tree?"`; `"We need guard crabs by the chimney."` |
 
 ### Cast jobs (`content/characters/cast.json`)
 
-Pick **2 or 3 characters** whose comic friction fits the beat (never repeat the same lead two episodes in a row; check `npm run social:continuity`):
+Pick **2 or 3 characters** whose comic friction fits the beat (never repeat the same lead two episodes in a row; check `npm run social:continuity`). Actively rotate **`sol`**, **`otto`**, **`cora`**, and **`maris`** in comedy sketches, and keep **`vera` and `juno` out of Crab Logic** whenever `social:continuity` flags them as overused:
 
 - `bo` (`crab_bo_pebble`): Cheerful beanie crab; asks the naive question or tries the human habit earnestly.
 - `nell` (`lobster_nell_quill`): Deadpan headset researcher; explains absurd human behavior with dry clinical certainty.
@@ -62,9 +62,9 @@ Pick **2 or 3 characters** whose comic friction fits the beat (never repeat the 
 
 Keep eye direction intentional on every scene so nobody stares off into empty space: use `"camera"`, `"other"`, or explicit `<cast id>` targets (e.g., `"look": "sol"`, `"look": "otto"`) rather than `"wander"`. Remember `"left"` and `"right"` are viewer-relative (`"left"` looks toward the viewer's left), and when placing **3 characters** on stage (`left`, `center`, `right`), specify explicit `"look"` targets (`<cast id>` or `"camera"`) on every scene so listeners and speakers look at the intended character instead of defaulting ambiguously.
 
-## 3. Custom Sets, Backdrops & Visual Gags (Native Image Gen by Default)
+## 3. Custom Sets, Backdrops & Visual Gags (Seasonal Permanent Plates & Path A)
 
-Use **episode-specific 9:16 painted backdrops (Path A via the [native image provider order](../../../docs/assets-and-media.md#native-image-provider))** or one of the expanded permanent comedy sets (`reef-breakroom`, `surface-window`, `abyssal-court`, `reef-office`, `open-water`) as your **default**. Reserve plain `open-water` or `reef-office` only when an unadorned stage actually serves the bit—specific settings (a 2 a.m. glowing refrigerator, a submarine breakroom vending machine, an underwater courtroom bench, a kitchen window above the waterline) consistently stop thumbs and earn shares.
+During active seasonal windows, **prefer a cached permanent seasonal 3D set** (`reef-breakroom@<variant>`, `surface-window@<variant>`, `abyssal-court@<variant>`) as the fast, high-retention default, and use **episode-specific 9:16 painted backdrops (Path A via the [native image provider order](../../../docs/assets-and-media.md#native-image-provider))** when a specific visual gag (like a 2 a.m. glowing refrigerator or midnight window) truly requires a custom scene. Reserve plain `open-water` or `reef-office` only when an unadorned stage serves the bit.
 
 Three supported visual layers (all composable with the 3D cast):
 
@@ -77,7 +77,7 @@ Three supported visual layers (all composable with the 3D cast):
 
 ### Path A-Overlay: Painted gag props & reaction stamps (`scene.overlay`)
 
-When a punchline hits harder with a painted prop card, fake receipt, scorecard, or deadpan verdict stamp (`"WEAK."`, `"RESPECT."`), generate a transparent 1080×1920 PNG (or chroma-key via [chroma-key-studio](../../chroma-key-studio/SKILL.md)) and wire `"overlay": "./prop-overlay.png"` on that scene. Keep artwork inside the upper half (`y < 920`) or side margins so it never covers character faces or subtitles (`y=1180`).
+When a punchline hits harder with a painted prop card, fake receipt, scorecard, or deadpan verdict stamp (`"WEAK."`, `"RESPECT."`), generate a transparent 1080×1920 PNG (or chroma-key via [chroma-key-studio](../../chroma-key-studio/SKILL.md)) and wire `"overlay": "./prop-overlay.png"` on that scene. Keep artwork inside the upper half (`y < 920`) or side margins so it never covers character faces or body subtitles (`y=1420` standard / `y=1060` monitor scenes, `760px` max width).
 
 ### Path A+: A costume backdrop
 
@@ -103,11 +103,11 @@ Now and then (at most one episode in five) the joke is the cast stuck inside an 
 2. Write three different premises (across different buckets or casts) to `tmp/anim-next/pitches.md` and score each 1–5 on **Stop**, **Laugh**, **Replay**, **Share**, and **Fresh**. Rewrite any pitch under 3 on Stop or Laugh. Build the highest score.
 3. Author `tmp/anim-next/sketch.json` (see `content/animation/examples/walking-forward.json` for a complete working episode):
    - `"format": "sketch"`, `"loudness": 4` (or `5`), `"outro": "none"`, `"turnGap": 0.14`, `"tail": 0.3`, `"bgVolume": 0`, `"queueId": "6b00c2052c18af30956c81c9"`.
-   - Record `"holidayOrEvent"`, `"seasonalTreatment"` (`"evergreen" | "season-only" | "restrained" | "strong"`), and optional `"setVariant"` whenever seasonal context applies (alongside seasonal `cast[].equipment` keys from the continuity brief).
+   - Record `"holidayOrEvent"`, canonical `"seasonalTreatment"` (`"evergreen" | "season-only" | "restrained" | "strong" | "reset"`), and optional `"setVariant"` whenever seasonal context applies (alongside seasonal `cast[].equipment` keys from the continuity brief).
    - **4 to 8 scenes**, **25 to 55 words total** (~12–18 seconds). Every line earns a cut or reaction.
-   - **Scene 1 = exact `hookHeadline`**, sentence case, 3–6 everyday words, funny or weird immediately.
+   - **Scene 1 = exact `hookHeadline`** (or set `"hookMode": "title-card"` with `"hookDuration": 1.4..1.8` to display a crisp 2–6 word thumbnail title card independently while `scenes[0].line` starts spoken banter immediately), sentence case, everyday words, funny or weird immediately (first-person crustacean action/confession beats generic `"Humans [verb]..."` phrasing).
    - **Pacing & direction:** Use `"move": "cut"` on snappy banter, `"push-in"` on an awkward pause, `"extreme"` close-up for the deadpan punchline, and reactions timed to the punchline word (`0`-based index): `doubletake` or `jawdrop` on the listener when the absurd line lands, `stare` (deadpan look to camera) or `sigh` as the button before the hard cut, `facepalm`/`recoil`/`laugh` on listeners. Give every listener a `face` (`deadpan`, `skeptical`, `shocked`), and swap the speaker's face on the word that turns the line ([Faces](../../animated-lessons/references/lesson-format.md#faces)). **Start every character already in frame on their mark** by default (use a sharp `pose`, `face`, or frame-1 `react` for opening energy—never have someone walk or run in while already talking). Reserve `from` / `walk` entrances only for beats where an arrival itself has a comedic or story reason, and always have the arriving character enter silently before speaking. Use one `crash` move or `punch` zoom on the turn of the joke, and let a character walk off (`off-right`) with a `wave` for a button when earned; walks are forward by default, `"style": "sideways"` for a crab scuttle ([Walking](../../animated-lessons/references/lesson-format.md#walking)).
-   - **Clean copy:** Sentence case captions, max 3 hashtags, no keyword-comment or DM asks, `ctaGoal: "homepage"`, `firstComment: "More crustacean logic: https://moltology.org"`.
+   - **Clean copy & debate hook:** Sentence case captions, lead caption line 1 with a quick opinion or side-taking question (*"Valid excuse or firing offense?"*) without any keyword-comment or DM asks, max 3 hashtags, `ctaGoal: "homepage"`, `firstComment: "More crustacean logic: https://moltology.org"`.
 
 ## 5. Rehearse, Render, Inspect, and Queue
 
@@ -130,7 +130,7 @@ Now and then (at most one episode in five) the joke is the cast stuck inside an 
      2. Crisp dark contact shadow sits directly under *each* foot (not just one faint central smudge).
      3. No mismatched 3D floor disc or rug fogging across a custom `backdrop`.
      4. Cast brightness, exposure, and rim light match the room's color and mood.
-   - Verify cast start **already in frame on `frame-zero`** (unless a silent arrival is explicitly the joke), eye direction makes sense in every `checks/scene-*.jpg` still (every character looks cleanly at the speaker, target `<cast id>`, or camera—never sideways into empty space), the hook headline clears all faces/antennae, subtitles sit cleanly below faces (`y=1180`), no claws clip, expressions fit the beat, and there is no promo outro.
+   - Verify cast start **already in frame on `frame-zero`** (unless a silent arrival is explicitly the joke), eye direction makes sense in every `checks/scene-*.jpg` still (every character looks cleanly at the speaker, target `<cast id>`, or camera—never sideways into empty space), the hook headline clears all faces/antennae, subtitles sit cleanly below faces in the safe lane (`y=1420` standard / `y=1060` monitor scenes, `760px` max width), no claws clip, expressions fit the beat, and there is no promo outro.
    - Check audio levels (`ffmpeg -i final.mp4 -af volumedetect -f null -`) and duration (`ffprobe`, target ~12–20s).
    - Run the boredom check: *Would a stranger who knows nothing about Moltology laugh and send this to a friend?* If no, punch up the timing or punchline before queueing.
 
@@ -149,6 +149,6 @@ Now and then (at most one episode in five) the joke is the cast stuck inside an 
 
 5. **Verify & sync Git:**
    - Add `--tiktok-confirm` after the account owner reviews the final video and consents to public TikTok posting. Follow the [TikTok queueing procedure](../../../docs/social-publishing-storage.md#queue-a-short-video-to-tiktok) for caption and schedule checks.
-   - Confirm via Zernio `GET /posts/<postId>` that `status` is `scheduled`, `queueId` is `6b00c2052c18af30956c81c9`, Instagram `isAiGenerated: false`, YouTube `containsSyntheticMedia: false` (default for deterministic 3D renders; opt in via lesson JSON or `--ai-label` / `--youtube-synthetic-media` only if an episode uses photorealistic AI visuals), and both native `firstComment` entries match.
+   - Confirm via Zernio `GET /posts/<postId>` that `status` is `scheduled`, `queueId` is `6b00c2052c18af30956c81c9`, Instagram `isAiGenerated: false`, YouTube `containsSyntheticMedia: false` (default for deterministic 3D renders; opt in via lesson JSON or `--ai-label` / `--youtube-synthetic-media` only if an episode uses photorealistic AI visuals), and both native `firstComment` entries match (or are intentionally omitted when passing `--no-first-comment`, such as the Dec 17–30, 2026 A/B test).
    - Record the episode in `content/social/reels-strategy.md` if testing a comedic/production variable.
    - Sync committed `content/**` updates back to `main` via `gh pr create` + `gh pr merge --auto --squash --delete-branch` per `docs/content-worktree-hygiene.md` (leave open for review if code/sets changed).

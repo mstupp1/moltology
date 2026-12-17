@@ -12,7 +12,7 @@ import { visorEdgeMaterial, visorGlassMaterial, workedSurface } from './material
 import { brimFit, darker, felt, gloss, item, metal, type GearColours, type GearItem, type SocketGear } from './gear-socket'
 import { headset } from './gear-headset'
 import { turned } from './gear-detail'
-import { menorahHat, pom, tallHat, turkeyHat, winterHat } from './gear-holidays'
+import { menorahHat, partyHat, pom, tallHat, turkeyHat, winterHat } from './gear-holidays'
 import { divingHelmet, flowerCrown, sweatband } from './gear-headwear'
 export type { GearColours, GearItem } from './gear-socket'
 
@@ -803,6 +803,9 @@ const HEAD_GEAR: Record<HeadWear, (socket?: SocketInfo, c?: GearColours, rig?: R
   reading_glasses: (_s, c, rig) => glasses(rig, c, 'wire'),
   sunglasses: (_s, c, rig) => glasses(rig, c, 'dark'),
   tortoise_glasses: (_s, c, rig) => glasses(rig, c, 'acetate'),
+  star_glasses: (_s, c, rig) => glasses(rig, c, 'star'),
+  heart_glasses: (_s, c, rig) => glasses(rig, c, 'heart'),
+  party_hat: (_s, c, rig) => partyHat(rig, c),
   sun_hat: (_s, c, rig) => brimHat(rig, c, false),
   bucket_hat: (_s, c, rig) => brimHat(rig, c, true),
   headset_mic: (socket, c, rig) => headset(socket, c, rig, true),
@@ -903,20 +906,76 @@ function haloFit(rig: Rig | undefined): { y: number; z: number; radius: number; 
 
 /** Curved lenses and rims share the same outline. Leave room at the bridge by growing
  * outwards, so closely spaced eyes don't shrink the shades to a pair of tiny goggles. */
-function glasses(rig: Rig | undefined, c: GearColours | undefined, style: 'wire' | 'dark' | 'acetate'): SocketGear {
+function normalizedContour(pts: [number, number][]): [number, number][] {
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity
+  for (const [x, y] of pts) {
+    if (x < minX) minX = x
+    if (x > maxX) maxX = x
+    if (y < minY) minY = y
+    if (y > maxY) maxY = y
+  }
+  const cx = (minX + maxX) / 2
+  const cy = (minY + maxY) / 2
+  const hx = Math.max(1e-6, (maxX - minX) / 2)
+  const hy = Math.max(1e-6, (maxY - minY) / 2)
+  return pts.map(([x, y]) => [(x - cx) / hx, (y - cy) / hy])
+}
+
+const STAR_POLY = normalizedContour(
+  Array.from({ length: 10 }, (_, k) => {
+    const a = Math.PI / 2 + k * Math.PI / 5
+    const r = k % 2 === 0 ? 1 : 0.44
+    return [r * Math.cos(a), r * Math.sin(a)] as [number, number]
+  }),
+)
+
+const HEART_POLY = normalizedContour(
+  Array.from({ length: 120 }, (_, k) => {
+    const t = (k / 120) * Math.PI * 2
+    const x = 16 * Math.sin(t) ** 3
+    const y = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)
+    return [x, y] as [number, number]
+  }),
+)
+
+/** Intersect a ray from (0, 0) at `angle` with a closed star-shaped polygon containing the origin. */
+function rayPolygon(poly: [number, number][], angle: number): [number, number] {
+  const dx = Math.cos(angle)
+  const dy = Math.sin(angle)
+  let bestT = Infinity
+  for (let i = 0; i < poly.length; i++) {
+    const [ax, ay] = poly[i]
+    const [bx, by] = poly[(i + 1) % poly.length]
+    const ex = bx - ax
+    const ey = by - ay
+    const det = dy * ex - dx * ey
+    if (Math.abs(det) < 1e-9) continue
+    const t = (ay * ex - ax * ey) / det
+    const s = (dx * ay - dy * ax) / det
+    if (t > 0 && s >= -1e-4 && s <= 1 + 1e-4 && t < bestT) bestT = t
+  }
+  const r = Number.isFinite(bestT) ? bestT : 1
+  return [r * dx, r * dy]
+}
+
+/** Eyewear built to clear each species' eyes and stay above the grin line. */
+function glasses(rig: Rig | undefined, c: GearColours | undefined, style: 'wire' | 'dark' | 'acetate' | 'star' | 'heart'): SocketGear {
   const dark = style === 'dark'
   const wire = style === 'wire'
+  const novelty = style === 'star' || style === 'heart'
   return item('face', (add) => {
     const face = rig?.sockets.get('face')
     const head = rig?.wear?.head
-    const frame = wire ? metal(c?.material ?? '#a3acb5', 0.3) : gloss(c?.material ?? (dark ? '#17171a' : '#6a3d1e'))
+    const frame = wire || style === 'star'
+      ? metal(c?.material ?? '#a3acb5', 0.28)
+      : gloss(c?.material ?? (dark ? '#17171a' : '#6a3d1e'))
     const trim = metal(c?.trim ?? '#a3acb5', 0.3)
     const glass = new MeshPhysicalMaterial({
       color: dark ? (c?.accent ?? '#24262c') : (c?.accent ?? '#dfe9ee'),
-      roughness: 0.1, metalness: dark ? 0.32 : 0, clearcoat: 1,
-      transparent: true, opacity: dark ? 0.96 : 0.14, side: 2, depthWrite: false,
+      roughness: 0.1, metalness: dark || style === 'star' ? 0.3 : 0, clearcoat: 1,
+      transparent: true, opacity: dark ? 0.96 : novelty ? 0.72 : 0.14, side: 2, depthWrite: false,
     })
-    const thick = wire ? 0.022 : dark ? 0.053 : 0.044
+    const thick = wire ? 0.022 : dark ? 0.053 : novelty ? 0.036 : 0.044
     // Include the creases at the corners of a grin, which can sit well above
     // the mouth line. Leave a little space for the lens projecting forward.
     const mouth = rig?.mesh('mouthLine', 'mouth')?.geometry.getAttribute('restPos')
@@ -944,22 +1003,31 @@ function glasses(rig: Rig | undefined, c: GearColours | undefined, style: 'wire'
       const halfW = wire ? Math.min(halfH * 1.08, (outer - inner) / 2) : (outer - inner) / 2
       at.x = side * Math.max(Math.abs(at.x), inner + halfW)
       at.z += radius * 1.14 * depth + 0.035
-      // Round wires, soft rectangular acetate, and a broad, tapered brow on the shades.
+      // Round wires, soft rectangular acetate, dark brow shades, or novelty star/heart frames.
       const power = wire ? 2 : dark ? 3.6 : 2.7
       const point = (angle: number, radial = 1) => {
-        const x = Math.cos(angle)
-        const y = Math.sin(angle)
-        const scale = radial / Math.pow(Math.abs(x) ** power + Math.abs(y) ** power, 1 / power)
-        const u = x * scale
-        const v = y * scale
+        let u: number
+        let v: number
+        if (novelty) {
+          const [px, py] = rayPolygon(style === 'star' ? STAR_POLY : HEART_POLY, angle)
+          u = px * radial
+          v = py * radial
+        } else {
+          const x = Math.cos(angle)
+          const y = Math.sin(angle)
+          const scale = radial / Math.pow(Math.abs(x) ** power + Math.abs(y) ** power, 1 / power)
+          u = x * scale
+          v = y * scale
+        }
         return new Vector3(
-          at.x + side * halfW * u * (1 + (wire ? 0 : 0.075 * v)),
+          at.x + side * halfW * u * (1 + (wire || novelty ? 0 : 0.075 * v)),
           at.y + halfH * v,
-          at.z + 0.035 * (1 - radial ** 2) - (wire ? 0.025 : 0.082) * Math.max(0, u) ** 2,
+          at.z + 0.035 * (1 - radial ** 2) - (wire ? 0.025 : novelty ? 0.04 : 0.082) * Math.max(0, u) ** 2,
         )
       }
-      const rim = Array.from({ length: 48 }, (_, i) => point(i * Math.PI / 24))
-      const edging = new TubeGeometry(new CatmullRomCurve3(rim, true), 64, thick, 8, true)
+      const segments = novelty ? 90 : 48
+      const rim = Array.from({ length: segments }, (_, i) => point(i * Math.PI * 2 / segments))
+      const edging = new TubeGeometry(new CatmullRomCurve3(rim, true), novelty ? 96 : 64, thick, 8, true)
       if (style === 'acetate') {
         // Amber and umber patches follow the curve through the frame's bevel.
         const p = edging.attributes.position
@@ -975,7 +1043,7 @@ function glasses(rig: Rig | undefined, c: GearColours | undefined, style: 'wire'
         edging.setAttribute('color', new BufferAttribute(tint, 3))
         patterned.push(edging)
       } else add(edging, frame)
-      const lens = new RingGeometry(0, 1, 48, 5)
+      const lens = new RingGeometry(0, 1, segments, 5)
       const pos = lens.attributes.position
       for (let i = 0; i < pos.count; i++) {
         const x = pos.getX(i)
@@ -985,12 +1053,12 @@ function glasses(rig: Rig | undefined, c: GearColours | undefined, style: 'wire'
       }
       lens.computeVertexNormals()
       add(lens, glass).castShadow = false
-      bridge.push(point(Math.PI - 0.22))
+      bridge.push(point(Math.PI - (novelty ? 0.14 : 0.22)))
       if (wire) {
         const pad = point(Math.PI + 0.29)
         add(new SphereGeometry(0.036, 10, 8).scale(0.89, 1.83, 0.83).rotateZ(side * -0.32)
           .translate(pad.x, pad.y, pad.z - 0.014), trim)
-      } else {
+      } else if (!novelty) {
         // A reinforced top corner and two flush pins sit on the front of the hinge.
         const corner = [0.048, 0.22, 0.44, 0.62, 0.8].map((a) => point(a))
         add(new TubeGeometry(new CatmullRomCurve3(corner), 10, thick * 1.1, 8), frame)

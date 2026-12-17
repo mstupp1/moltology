@@ -131,6 +131,16 @@ export const GEAR_PALETTES: Readonly<Record<string, GearColours>> = {
   'royal-pearl': { material: '#f1ead9', trim: '#e6c15c', accent: '#ff8f7a' },
   'royal-gold': { material: '#e0533f', trim: '#e6c15c', accent: '#ff8f7a' },
   'royal-plate': { material: '#e0533f', trim: '#e6c15c', accent: '#f6ecd9' },
+  'nye-party-hat': { material: '#141b38', trim: '#f2cc59', accent: '#36c9c6' },
+  'nye-midnight-blazer': { material: '#141b38', trim: '#f2cc59', accent: '#d9b54a' },
+  'nye-star-gold': { material: '#e6c15c', trim: '#fff1b8', accent: '#1b2547' },
+  'nye-popper': { material: '#1c264a', trim: '#f2cc59', accent: '#ff5c7c' },
+  'nye-sparkle-scarf': { material: '#161e3d', trim: '#f2cc59', accent: '#36c9c6' },
+  'val-heart-rose': { material: '#e04f7a', trim: '#ffd6e2', accent: '#ff7fa4' },
+  'val-velvet-ruby': { material: '#7c1835', trim: '#e65a7b', accent: '#ffd9e3' },
+  'val-rose': { material: '#c71f3b', trim: '#2d7a46', accent: '#f25774' },
+  'val-satin-blush': { material: '#e87690', trim: '#7c1835', accent: '#fff0f4' },
+  'val-crimson-bow': { material: '#b51d3d', trim: '#ffb8ca', accent: '#fff0f4' },
 }
 
 /** A piece's colours, whether inline or named. Throws on an unknown palette name. */

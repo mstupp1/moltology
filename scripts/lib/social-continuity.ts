@@ -21,6 +21,8 @@ export interface ContinuityFields {
   seasonalTreatment?: string
   setVariant?: string
   wardrobe?: string[]
+  /** Opening hook presentation mode ('spoken' | 'title-card'). */
+  hookMode?: string
 }
 
 type Draft = Record<string, unknown> | null | undefined
@@ -66,6 +68,7 @@ export function continuityFields(draft: Draft): ContinuityFields {
     seasonalTreatment: str(pick('seasonalTreatment')),
     setVariant: str(pick('setVariant')),
     wardrobe: wardrobe && wardrobe.length ? wardrobe : undefined,
+    hookMode: str(pick('hookMode')),
   }
   return Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined)) as ContinuityFields
 }

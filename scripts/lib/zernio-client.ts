@@ -19,13 +19,13 @@ export const DEFAULT_YOUTUBE_ACCOUNT_ID = '6a7fd9bd77555aae01ebea63' // moltolog
 // Canonical Queue Identifiers
 export const QUEUE_IDS = {
   CAROUSELS_AND_POSTS: '6a84b76d2421e968ac81f5bc', // Moltology Carousels (PAUSED / inactive — image posts stopped Dec 2026)
-  REELS_AND_SHORTS: '6a84b7702421e968ac81f5bd', // Moltology Reels & Shorts (Sun at 18:30 EST — 3D Molt Pod / Codex)
+  REELS_AND_SHORTS: '6a84b7702421e968ac81f5bd', // Moltology Reels & Shorts (Sun 18:30 EST alternating bi-weekly with Claw Club — 3D Molt Pod / Codex)
   LEAD_MAGNETS_DAILY: '6a8d93576f0e96efe2960c91', // Moltology Lead Magnets — Daily (PAUSED / inactive — image posts stopped Dec 2026)
   COMEDY_SHORTS: '6b00c2052c18af30956c81c9', // Moltology Comedy Shorts (Default; Tue & Sat 18:30 EST)
   MOLT_POD_REACTS: '6b0a417a494a7f556edd91b9', // Molt Pod Reacts (Mon & Thu 18:30 EST)
-  CLAW_CLUB: '6b220a2e375622287eccc272', // Saturday at 12:30 America/New_York
+  CLAW_CLUB: '6b220a2e375622287eccc272', // Sunday 18:30 EST (alternating bi-weekly with 3D Molt Pod / Codex on REELS_AND_SHORTS)
   FORMAT_LAB: '6b10f0a6904f9044c99cc13c', // Moltology 3D Format Lab (Fri at 18:30 EST)
-  ASK_THE_ORACLE: '6b1f837521343cd0481af232', // Wednesday at 12:30 America/New_York
+  ASK_THE_ORACLE: '6b1f837521343cd0481af232', // Wednesday at 18:30 America/New_York
 } as const
 
 export interface ZernioMediaItem {

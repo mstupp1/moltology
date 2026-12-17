@@ -6,7 +6,10 @@ vi.mock('./composite-renderer', () => ({
 
 import fs from 'node:fs'
 import path from 'node:path'
+import sharp from 'sharp'
 import {
+  DEFAULT_CAPTION_Y,
+  MONITOR_CAPTION_Y,
   renderHudWatermarkCard,
   renderKineticCaptionCard,
   renderReelThumbnail,
@@ -37,6 +40,37 @@ describe('Reel Compositor Rendering', () => {
     expect(fs.existsSync(result)).toBe(true)
     const stats = fs.statSync(result)
     expect(stats.size).toBeGreaterThan(1000)
+
+    const avgY = async (file: string) => {
+      const { data, info } = await sharp(file).ensureAlpha().raw().toBuffer({ resolveWithObject: true })
+      let sumY = 0
+      let minX = info.width
+      let maxX = 0
+      let count = 0
+      for (let y = 0; y < info.height; y++) {
+        for (let x = 0; x < info.width; x++) {
+          if (data[(y * info.width + x) * 4 + 3] > 32) {
+            sumY += y
+            if (x < minX) minX = x
+            if (x > maxX) maxX = x
+            count++
+          }
+        }
+      }
+      return { meanY: sumY / Math.max(1, count), spanX: maxX - minX }
+    }
+
+    const stdMetrics = await avgY(result)
+    expect(stdMetrics.meanY).toBeGreaterThan(DEFAULT_CAPTION_Y - 40)
+    expect(stdMetrics.meanY).toBeLessThan(DEFAULT_CAPTION_Y + 40)
+    expect(stdMetrics.spanX).toBeLessThanOrEqual(760)
+
+    const monPath = path.resolve(process.cwd(), 'tmp/test_caption_card_monitor.png')
+    await renderKineticCaptionCard(mockPhrase, 0, monPath, { centerY: MONITOR_CAPTION_Y })
+    const monMetrics = await avgY(monPath)
+    expect(monMetrics.meanY).toBeGreaterThan(MONITOR_CAPTION_Y - 40)
+    expect(monMetrics.meanY).toBeLessThan(MONITOR_CAPTION_Y + 40)
+    if (fs.existsSync(monPath)) fs.unlinkSync(monPath)
   })
 
   it('renders a valid 1:1 grid safe reel thumbnail', async () => {
