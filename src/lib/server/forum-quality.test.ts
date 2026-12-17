@@ -69,10 +69,9 @@ describe('forum Jev quality wiring', () => {
     vi.mocked(screenForumSubmission).mockResolvedValueOnce({
       status: 'quarantine',
       reason: FORUM_QUARANTINE_ERROR,
-      suggestedCategory: 'off-topic',
       qualityScore: 0,
       discoveryEligible: false,
-      source: 'jev',
+      source: 'model',
     })
 
     const insert = vi.fn()
@@ -139,13 +138,12 @@ describe('forum Jev quality wiring', () => {
     expect(screenForumSubmission).not.toHaveBeenCalled()
   })
 
-  it('stores the quality score when Jev allows a topic', async () => {
+  it('stores the quality score when the decision model allows a topic', async () => {
     vi.mocked(screenForumSubmission).mockResolvedValueOnce({
       status: 'allow',
-      suggestedCategory: 'sacred-doctrine-ai',
       qualityScore: 75,
       discoveryEligible: true,
-      source: 'jev',
+      source: 'model',
     })
 
     const values = vi.fn().mockImplementation(() => ({
@@ -203,7 +201,6 @@ describe('forum Jev quality wiring', () => {
       expect.objectContaining({
         qualityScore: 75,
         discoveryEligible: true,
-        suggestedCategory: 'sacred-doctrine-ai',
       }),
     )
   })

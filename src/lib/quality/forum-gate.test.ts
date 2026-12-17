@@ -20,44 +20,37 @@ describe('forum gate decisions', () => {
   it('quarantines a high-confidence prohibited post and keeps it out of hot', () => {
     const decision = decideForumGate({
       isProhibited: { probability: 0.81 },
-      category: { choice: 'off-topic' },
       qualityScore: { score: 0 },
     })
 
     expect(decision.status).toBe('quarantine')
     expect(decision.reason).toBe(FORUM_QUARANTINE_ERROR)
     expect(decision.discoveryEligible).toBe(false)
-    expect(decision.suggestedCategory).toBe('off-topic')
     expect(forumTopicQualityFields(decision)).toEqual({})
   })
 
-  it('allows a post at the 0.8 boundary and suggests a real board', () => {
+  it('allows a post at the 0.8 boundary', () => {
     const decision = decideForumGate({
       isProhibited: { probability: 0.8 },
-      category: { choice: 'sacred-doctrine-ai' },
       qualityScore: { score: 3 },
     })
 
     expect(decision.status).toBe('allow')
-    expect(decision.suggestedCategory).toBe('sacred-doctrine-ai')
     expect(decision.qualityScore).toBe(75)
     expect(decision.discoveryEligible).toBe(true)
     expect(forumTopicQualityFields(decision)).toEqual({
       qualityScore: 75,
       discoveryEligible: true,
-      suggestedCategory: 'sacred-doctrine-ai',
     })
   })
 
   it('hides ordinary-or-worse posts from hot without blocking them', () => {
     const decision = decideForumGate({
       isProhibited: { probability: 0.1 },
-      category: { choice: 'not-a-board' },
       qualityScore: { score: 1 },
     })
 
     expect(decision.status).toBe('allow')
-    expect(decision.suggestedCategory).toBeNull()
     expect(decision.qualityScore).toBe(25)
     expect(decision.discoveryEligible).toBe(false)
   })
@@ -68,13 +61,12 @@ describe('forum gate decisions', () => {
     expect(visibleInHotFeed({ isPinned: false })).toBe(true)
   })
 
-  it('uses an injected evaluation and falls open when Jev throws', async () => {
+  it('uses an injected evaluation and falls open when the decision model throws', async () => {
     const screened = await screenForumSubmission(
       { title: 'A real question about stages', body: 'How does stage 2 actually work in practice?' },
       {
         evaluate: async () => ({
           isProhibited: { probability: 0.05 },
-          category: { choice: 'sacred-doctrine-ai' },
           qualityScore: { score: 2 },
         }),
       },
@@ -83,7 +75,7 @@ describe('forum gate decisions', () => {
       status: 'allow',
       qualityScore: 50,
       discoveryEligible: true,
-      source: 'jev',
+      source: 'model',
     })
 
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})

@@ -15,10 +15,12 @@ import {
   SUPPORT_TICKET_TURNSTILE_ACTION,
   formatSupportTicketReference,
   isSupportTicketHoneypotTriggered,
+  supportTicketFallbackSubject,
   validateSupportTicketBody,
+  type SupportTicketCategoryId,
+  type SupportTicketUrgencyId,
 } from '../support-tickets'
 import { sendSupportTicketEmail } from './mail'
-import { triageSupportTicket, type SupportTriageDeps } from './support-triage'
 import { verifyTurnstileToken } from './turnstile'
 import { resolveWriteAuth } from './write-auth'
 
@@ -49,8 +51,6 @@ interface ServerFnArgs<TData = CreateSupportTicketInput> {
     db?: any
     clientIp?: string | null
   }
-  /** Test seam for the Laya and summary calls. */
-  triage?: SupportTriageDeps
 }
 
 export function hashClientIp(ip: string | null | undefined): string | null {
@@ -151,7 +151,9 @@ export async function createSupportTicketHandler(
       larvaId: userProfile?.larvaId,
     })
 
-  const { category, urgency, subject } = await triageSupportTicket(validated.body, args.triage)
+  const category: SupportTicketCategoryId = 'OTHER'
+  const urgency: SupportTicketUrgencyId = 'NORMAL'
+  const subject = supportTicketFallbackSubject(validated.body)
   const memberEmail = sessionEmail(payload)
 
   const [inserted] = await dbClient

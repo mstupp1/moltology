@@ -1,8 +1,8 @@
-import { evaluateWithJev, exceedsJevConfidence, LAYA_GATEWAY_MODEL_ID } from './jev'
+import { evaluateDecision, exceedsDecisionConfidence } from './decision'
 import { isFastSignup } from '../signup-telemetry'
 
 /** Signup budget. Forum keeps the shared 1200ms default. */
-export const SIGNUP_JEV_TIMEOUT_MS = 800
+export const SIGNUP_DECISION_TIMEOUT_MS = 800
 
 /** Email blocks above 0.8. 0.8 itself stays on the allow side. */
 export const SIGNUP_BLOCK_CONFIDENCE = 0.8
@@ -17,7 +17,7 @@ export const SIGNUP_RISK_LEVELS = ['clean', 'low_risk', 'suspicious', 'high_risk
 export type SignupRiskLevel = (typeof SIGNUP_RISK_LEVELS)[number]
 export type SignupProvider = 'email' | 'google'
 export type SignupAction = 'allow' | 'require_email_verification' | 'block'
-export type SignupReason = 'honeypot' | 'disposable_domain' | 'jev' | 'fail_open' | 'fast_path'
+export type SignupReason = 'honeypot' | 'disposable_domain' | 'model' | 'fail_open' | 'fast_path'
 
 const TRUSTED_EMAIL_DOMAINS = new Set([
   'gmail.com',
@@ -217,8 +217,8 @@ export function decideSignupScreen(answers: SignupAnswers | null, input: Decisio
   const scoreIndex = rounded == null ? null : Math.round(rounded)
   const riskLevel = riskLevelFromScore(scoreIndex)
   const choice = answers.action?.choice
-  const highConfidence = exceedsJevConfidence(probability ?? undefined, SIGNUP_BLOCK_CONFIDENCE)
-  const veryHigh = exceedsJevConfidence(probability ?? undefined, GOOGLE_BLOCK_CONFIDENCE)
+  const highConfidence = exceedsDecisionConfidence(probability ?? undefined, SIGNUP_BLOCK_CONFIDENCE)
+  const veryHigh = exceedsDecisionConfidence(probability ?? undefined, GOOGLE_BLOCK_CONFIDENCE)
 
   let action: SignupAction = 'allow'
   if (choice === 'require_email_verification' || choice === 'challenge') {
@@ -237,7 +237,7 @@ export function decideSignupScreen(answers: SignupAnswers | null, input: Decisio
     action = 'allow'
   }
 
-  return { ...base, action, riskLevel, botScore, reason: 'jev' }
+  return { ...base, action, riskLevel, botScore, reason: 'model' }
 }
 
 function buildSignupState(input: SignupScreenInput, local: string, domain: string | null, disposableDomain: boolean, fastSubmission: boolean): Record<string, string> {
@@ -257,11 +257,10 @@ function buildSignupState(input: SignupScreenInput, local: string, domain: strin
 }
 
 async function defaultSignupEvaluator(state: Record<string, string>): Promise<SignupAnswers | null> {
-  const result = await evaluateWithJev({
+  const result = await evaluateDecision({
     state,
-    model: LAYA_GATEWAY_MODEL_ID,
     questions: SIGNUP_QUESTIONS,
-    timeoutMs: SIGNUP_JEV_TIMEOUT_MS,
+    timeoutMs: SIGNUP_DECISION_TIMEOUT_MS,
   })
   if (!result) return null
   return result.answers as SignupAnswers

@@ -2,7 +2,7 @@ import { eq, sql } from 'drizzle-orm'
 import { getDb } from '../../db'
 import { profiles } from '../../db/schema'
 import { validateInputGuardrails } from '../ai/guardrails'
-import { evaluateWithJev, exceedsJevConfidence, LAYA_GATEWAY_MODEL_ID } from '../quality/jev'
+import { evaluateDecision, exceedsDecisionConfidence } from '../quality/decision'
 import { autoPickOn } from '../oracle-skills'
 import {
   cleanCustomInstructions,
@@ -17,7 +17,7 @@ import { resolveWriteAuth, type WriteAuthContext } from './write-auth'
 
 type Db = ReturnType<typeof getDb>
 
-/** Save budget for the Laya check. A miss falls back to the local filters. */
+/** Save budget for the decision-model check. A miss falls back to the local filters. */
 export const CUSTOM_INSTRUCTIONS_SCREEN_TIMEOUT_MS = 2_500
 
 export const CUSTOM_INSTRUCTIONS_BLOCKED =
@@ -37,25 +37,23 @@ const SCREEN_QUESTIONS = {
 
 export type InstructionsScreener = (text: string) => Promise<{ isUnsafe?: { probability?: number } } | null>
 
-async function screenWithLaya(text: string) {
-  // Laya's current gateway endpoint (`boundless`) has `has_no_training: false`,
-  // so setting `disallowPromptTraining: true` makes custom-instructions checks fail open.
-  const result = await evaluateWithJev({
+async function screenWithDecisionModel(text: string) {
+  const result = await evaluateDecision({
     state: text,
     questions: SCREEN_QUESTIONS,
-    model: LAYA_GATEWAY_MODEL_ID,
     timeoutMs: CUSTOM_INSTRUCTIONS_SCREEN_TIMEOUT_MS,
   })
   return (result?.answers as { isUnsafe?: { probability?: number } } | undefined) ?? null
 }
 
 /**
- * Local filters first, then Laya. Laya being down doesn't block a save: the local filters
- * still ran, and the prompt fences the text as the member's own words.
+ * Local filters first, then the shared decision model. If the gateway is unavailable,
+ * saves still go through: local filters still ran, and the prompt fences the text as
+ * the member's own words.
  */
 export async function screenCustomInstructions(
   text: string,
-  screen: InstructionsScreener = screenWithLaya,
+  screen: InstructionsScreener = screenWithDecisionModel,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   if (!text) return { ok: true }
   if (text.length > ORACLE_CUSTOM_INSTRUCTIONS_MAX) {
@@ -64,11 +62,11 @@ export async function screenCustomInstructions(
   if (!validateInputGuardrails(text).allowed) return { ok: false, error: CUSTOM_INSTRUCTIONS_BLOCKED }
   try {
     const answers = await screen(text)
-    if (answers && exceedsJevConfidence(answers.isUnsafe?.probability)) {
+    if (answers && exceedsDecisionConfidence(answers.isUnsafe?.probability)) {
       return { ok: false, error: CUSTOM_INSTRUCTIONS_BLOCKED }
     }
   } catch (err) {
-    console.warn('[oracle-settings] Laya check unavailable:', err instanceof Error ? err.message : err)
+    console.warn('[oracle-settings] Safety check unavailable:', err instanceof Error ? err.message : err)
   }
   return { ok: true }
 }

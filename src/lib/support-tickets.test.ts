@@ -30,8 +30,8 @@ describe('support ticket intake helpers', () => {
     expect(sanitizeSupportTicketText(null)).toBe('')
   })
 
-  it('caps the message at 1,200 characters so Laya can read all of it', () => {
-    expect(SUPPORT_TICKET_BODY_MAX).toBe(1200)
+  it('caps the message at 3,000 characters', () => {
+    expect(SUPPORT_TICKET_BODY_MAX).toBe(3000)
     expect(validateSupportTicketBody('short')).toEqual({ ok: false, error: SUPPORT_TICKET_COPY.bodyRequired })
     expect(validateSupportTicketBody('x'.repeat(SUPPORT_TICKET_BODY_MAX + 1))).toEqual({
       ok: false,
@@ -86,7 +86,7 @@ describe('support ticket intake helpers', () => {
     expect(SUPPORT_TICKET_COPY.formTitle).toBe('Contact support')
     expect(SUPPORT_TICKET_COPY.formHint).toBe("We'll read every message and reply by email.")
     expect(SUPPORT_TICKET_COPY.bodyLabel).toBe("What's going on?")
-    expect(SUPPORT_TICKET_COPY.counter(46, 1200)).toBe('46 / 1,200')
+    expect(SUPPORT_TICKET_COPY.counter(46, 3000)).toBe('46 / 3,000')
     expect(SUPPORT_TICKET_COPY.submit).toBe('Send')
     expect(SUPPORT_TICKET_COPY.submitting).toBe('Sending')
     expect(SUPPORT_TICKET_COPY.successBody('abc-123')).toBe(
@@ -112,7 +112,7 @@ describe('support ticket intake helpers', () => {
 
   it('keeps HUD copy free of slash-pairs', () => {
     const corpus = [...Object.values(SUPPORT_TICKET_COPY), ...Object.values(SUPPORT_PAGE_COPY)]
-      .map((value) => (typeof value === 'function' ? (value as (...args: unknown[]) => string)('abc-123', 1200) : value))
+      .map((value) => (typeof value === 'function' ? (value as (...args: unknown[]) => string)('abc-123', 3000) : value))
       .join(' ')
     expect(corpus).not.toMatch(/\s\/\/\s/)
     expect(corpus).not.toMatch(

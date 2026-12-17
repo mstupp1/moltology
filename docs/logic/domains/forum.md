@@ -111,7 +111,7 @@ rules:
   - id: forum.content-limits
     title: Length limits
     kind: limit
-    statement: Topic titles must be 5 to 150 characters. Topic and reply bodies need at least 10 visible characters and at most 1,350 characters of trimmed Markdown, including formatting and links. New topics fit the 1,500-character short-input screening budget. Existing posts are preserved; edits must meet the new limit.
+    statement: Topic titles must be 5 to 150 characters. Topic and reply bodies need at least 10 visible characters and at most 4,000 characters of trimmed Markdown, including formatting and links. Existing posts are preserved; edits must meet the limit.
     dependsOn: [forum.write-pipeline]
     anchors:
       - file: src/lib/community-rules.ts
@@ -133,24 +133,22 @@ rules:
         symbol: containsHarmfulContent
     tests: [src/lib/community-rules.test.ts]
   - id: forum.jev-shared
-    title: Shared moderation model settings
+    title: Shared decision model settings
     kind: threshold
-    statement: Short inputs (up to 1,500 characters) go to Laya, which is free. Longer ones go to Jev, because Laya rejects them. Both act only on a clear yes, above 0.8 confidence, with a 1,200 ms default budget and no retries. A timeout or outage returns nothing, and callers fall back to local checks.
+    statement: All moderation and screening calls go through Google Gemini Decision 2 on Vercel AI Gateway (overridable via MODERATION_MODEL_ID) with disallowPromptTraining enabled by default. Decisions act only on a clear yes, above 0.8 confidence, with a 1,200 ms default budget, a 12,000-character input cap, and no retries. A timeout or outage returns nothing, and callers fall back to local checks.
     flag:
       level: watch
-      note: The gateway refuses the zero data retention option on the Hobby plan. Turning it back on makes every evaluation fail open. In spot checks Laya also scored subtle jailbreaks lower than Jev.
+      note: The gateway refuses the zero data retention option on the Hobby plan. Turning it back on makes every evaluation fail open.
     anchors:
-      - file: src/lib/quality/jev.ts
-        symbol: JEV_HIGH_CONFIDENCE
-      - file: src/lib/quality/jev.ts
-        symbol: JEV_EVAL_TIMEOUT_MS
-      - file: src/lib/quality/jev.ts
-        symbol: LAYA_STATE_MAX_CHARS
-      - file: src/lib/quality/jev.ts
-        symbol: moderationModelFor
-      - file: src/lib/quality/jev.ts
-        symbol: evaluateWithJev
-    tests: [src/lib/quality/jev.test.ts]
+      - file: src/lib/quality/decision.ts
+        symbol: DEFAULT_DECISION_MODEL_ID
+      - file: src/lib/quality/decision.ts
+        symbol: DECISION_HIGH_CONFIDENCE
+      - file: src/lib/quality/decision.ts
+        symbol: DECISION_TIMEOUT_MS
+      - file: src/lib/quality/decision.ts
+        symbol: evaluateDecision
+    tests: [src/lib/quality/decision.test.ts]
   - id: forum.quarantine
     title: Prohibited posts never insert
     kind: gate

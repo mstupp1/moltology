@@ -135,7 +135,7 @@ export async function assertCanReply(
 export const REVIEW_LOOKBACK_DAYS = 7
 export const REVIEW_BATCH_LIMIT = 25
 /** The live gate has a 1.2s budget. The review can wait longer. */
-export const REVIEW_JEV_TIMEOUT_MS = 10_000
+export const REVIEW_DECISION_TIMEOUT_MS = 10_000
 
 export interface ReviewedItem {
   kind: 'topic' | 'reply'
@@ -282,10 +282,10 @@ export async function reviewMemberPosts(
     if (liveScore != null) return { qualityScore: liveScore, prohibited: false }
     const decision = await screenForumSubmission(
       { title, body },
-      { evaluate: options.evaluate, timeoutMs: REVIEW_JEV_TIMEOUT_MS },
+      { evaluate: options.evaluate, timeoutMs: REVIEW_DECISION_TIMEOUT_MS },
     )
     return {
-      qualityScore: decision.source === 'jev' ? decision.qualityScore : null,
+      qualityScore: decision.source === 'model' ? decision.qualityScore : null,
       prohibited: decision.status === 'quarantine',
     }
   }

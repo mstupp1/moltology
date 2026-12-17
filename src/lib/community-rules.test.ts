@@ -85,18 +85,18 @@ describe('Community Rules & Guardrails', () => {
 })
 
 
-describe('forum screening length budget', () => {
+describe('forum length budget', () => {
   it('accepts the maximum topic and reply and rejects one extra character', () => {
-    expect(validateForumContent('t'.repeat(150), 'b'.repeat(1350)).valid).toBe(true)
-    expect(validateForumContent('t'.repeat(151), 'b'.repeat(1350)).valid).toBe(false)
-    expect(validateForumContent('Valid title', 'b'.repeat(1351)).valid).toBe(false)
-    expect(validateForumContent(undefined, 'b'.repeat(1350)).valid).toBe(true)
-    expect(validateForumContent(undefined, 'b'.repeat(1351)).valid).toBe(false)
+    expect(validateForumContent('t'.repeat(150), 'b'.repeat(4000)).valid).toBe(true)
+    expect(validateForumContent('t'.repeat(151), 'b'.repeat(4000)).valid).toBe(false)
+    expect(validateForumContent('Valid title', 'b'.repeat(4001)).valid).toBe(false)
+    expect(validateForumContent(undefined, 'b'.repeat(4000)).valid).toBe(true)
+    expect(validateForumContent(undefined, 'b'.repeat(4001)).valid).toBe(false)
   })
 
   it('counts serialized formatting and links toward the maximum', () => {
-    const body = '**' + 'b'.repeat(1347) + '**'
+    const body = '**' + 'b'.repeat(3997) + '**'
     expect(validateForumContent(undefined, body).valid).toBe(false)
-    expect(validateForumContent(undefined, '  ' + 'b'.repeat(1350) + '  ').valid).toBe(true)
+    expect(validateForumContent(undefined, '  ' + 'b'.repeat(4000) + '  ').valid).toBe(true)
   })
 })

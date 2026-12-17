@@ -1,9 +1,9 @@
-import * as moderation from './jev'
+import * as decisionMod from './decision'
 import { describe, expect, it, vi } from 'vitest'
 import {
   GOOGLE_BLOCK_CONFIDENCE,
   SIGNUP_BLOCKED_MESSAGE,
-  SIGNUP_JEV_TIMEOUT_MS,
+  SIGNUP_DECISION_TIMEOUT_MS,
   SIGNUP_QUESTIONS,
   decideSignupScreen,
   describeEmailStructure,
@@ -22,7 +22,7 @@ const emailBase = {
 
 describe('signup screen decisions', () => {
   it('pins the screening question schema and the 800ms signup budget', () => {
-    expect(SIGNUP_JEV_TIMEOUT_MS).toBe(800)
+    expect(SIGNUP_DECISION_TIMEOUT_MS).toBe(800)
     expect(SIGNUP_QUESTIONS.is_bot_or_burner.type).toBe('boolean')
     expect(SIGNUP_QUESTIONS.risk_level.type).toBe('score')
     expect(SIGNUP_QUESTIONS.risk_level.criteria).toEqual(['clean', 'low_risk', 'suspicious', 'high_risk'])
@@ -53,7 +53,7 @@ describe('signup screen decisions', () => {
       emailBase,
     )
     expect(decision.action).toBe('allow')
-    expect(decision.reason).toBe('jev')
+    expect(decision.reason).toBe('model')
     expect(decision.botScore).toBe(80)
     expect(decision.riskLevel).toBe('high_risk')
   })
@@ -165,8 +165,8 @@ describe('signup screen decisions', () => {
     expect(decision.fastSubmission).toBe(true)
   })
 
-  it('pins signup to Laya and bounds even oversized fields within its state budget', async () => {
-    const evaluate = vi.spyOn(moderation, 'evaluateWithJev').mockResolvedValueOnce(null)
+  it('uses an 800ms timeout and bounds even oversized fields within the state budget', async () => {
+    const evaluate = vi.spyOn(decisionMod, 'evaluateDecision').mockResolvedValueOnce(null)
     try {
       await screenSignup({
         provider: 'email',
@@ -178,11 +178,10 @@ describe('signup screen decisions', () => {
         elapsedMs: 2000,
       })
       expect(evaluate).toHaveBeenCalledWith(expect.objectContaining({
-        model: moderation.LAYA_GATEWAY_MODEL_ID,
         timeoutMs: 800,
       }))
       const state = evaluate.mock.calls[0][0].state
-      expect(moderation.stateLength(state)).toBeLessThanOrEqual(moderation.LAYA_STATE_MAX_CHARS)
+      expect(decisionMod.stateLength(state)).toBeLessThanOrEqual(decisionMod.DECISION_STATE_MAX_CHARS)
       expect(state).toEqual(expect.objectContaining({ country: 'unknown', accept_language: 'l'.repeat(128) }))
     } finally {
       evaluate.mockRestore()

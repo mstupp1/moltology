@@ -52,13 +52,13 @@ async function getEditor(): Promise<Editor> {
 
 describe('ForumEditor', () => {
   it('counts serialized characters and flags oversized drafts without truncating them', async () => {
-    render(<Harness initial={'**' + 'b'.repeat(1347) + '**'} />)
+    render(<Harness initial={'**' + 'b'.repeat(3997) + '**'} />)
     await getEditor()
-    expect(screen.getByRole('alert')).toHaveTextContent('1351 / 1,350 characters')
-    expect(screen.getByTestId('markdown').textContent).toHaveLength(1351)
+    expect(screen.getByRole('alert')).toHaveTextContent('4001 / 4,000 characters')
+    expect(screen.getByTestId('markdown').textContent).toHaveLength(4001)
     fireEvent.click(screen.getByRole('button', { name: 'clear' }))
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-    expect(screen.getByText(/0 \/ 1,350 characters/)).toBeInTheDocument()
+    expect(screen.getByText(/0 \/ 4,000 characters/)).toBeInTheDocument()
   })
 
   it('shows stored markdown as formatted text, not syntax', async () => {

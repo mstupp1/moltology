@@ -38,7 +38,7 @@ export type OraclePersonalityId = (typeof ORACLE_PERSONALITIES)[number]['id']
 
 export const DEFAULT_ORACLE_PERSONALITY: OraclePersonalityId = 'balanced'
 
-/** Short enough for Laya to screen in one pass (it rejects state over ~1,500 characters). */
+/** Keeps custom instructions concise inside the Oracle system prompt. */
 export const ORACLE_CUSTOM_INSTRUCTIONS_MAX = 1_000
 
 /** Stored on profiles.oracleChatSettings. Missing keys mean the defaults. */

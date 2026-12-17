@@ -13,7 +13,7 @@ export const LOGIC_ATLAS: LogicAtlas = {
     "domains": 12,
     "rules": 142,
     "decisions": 67,
-    "anchors": 297,
+    "anchors": 296,
     "drifted": 44,
     "flagged": 8
   },
@@ -136,8 +136,8 @@ export const LOGIC_ATLAS: LogicAtlas = {
       "id": "signup",
       "title": "Signup screening",
       "color": "#ff7a45",
-      "summary": "New accounts pass a honeypot, a timing signal, a disposable-domain list, and a Laya bot check. Screening fails open when the model is down.",
-      "overviewHtml": "<p>Screening uses cheap local checks first, then asks Laya only when needed. Every path fails open, because a false block costs a real member.</p>",
+      "summary": "New accounts pass a honeypot, a timing signal, a disposable-domain list, and a Gemini Decision 2 bot check. Screening fails open when the model is down.",
+      "overviewHtml": "<p>Screening uses cheap local checks first, then asks Gemini Decision 2 only when needed. Every path fails open, because a false block costs a real member.</p>",
       "box": {
         "x": 0,
         "y": 1092,
@@ -216,7 +216,7 @@ export const LOGIC_ATLAS: LogicAtlas = {
       "title": "Oracle AI",
       "color": "#ff5fa2",
       "summary": "The Oracle checks rate, input, and each member's usage allowance, routes it to a model allowed by the membership tier, and names new conversations within the streamed request.",
-      "overviewHtml": "<p>The Oracle is the most expensive surface, because every message is a billed model call. The pipeline refuses abuse cheaply first, caps each member&#39;s allowance, then selects a chat model allowed by the verified membership tier. There is no remote moderation call in chat; Laya and Jev remain in forum and signup screening.</p>",
+      "overviewHtml": "<p>The Oracle is the most expensive surface, because every message is a billed model call. The pipeline refuses abuse cheaply first, caps each member&#39;s allowance, then selects a chat model allowed by the verified membership tier. There is no remote moderation call in chat; Gemini Decision 2 remains in forum, signup, and custom-instructions screening.</p>",
       "box": {
         "x": 0,
         "y": 1996,
@@ -3078,7 +3078,7 @@ export const LOGIC_ATLAS: LogicAtlas = {
           },
           {
             "id": "jev",
-            "label": "Laya bot check (800ms)",
+            "label": "Decision bot check (800ms)",
             "kind": "action",
             "tone": "neutral",
             "position": {
@@ -3300,7 +3300,7 @@ export const LOGIC_ATLAS: LogicAtlas = {
       "title": "Honeypot rejects bots",
       "kind": "gate",
       "status": "active",
-      "statement": "The email signup form sends a hidden confirm_website field. If it is filled, the request returns 400 before Better Auth or Laya run, and the attempt is logged with no user id.",
+      "statement": "The email signup form sends a hidden confirm_website field. If it is filled, the request returns 400 before Better Auth or the decision model run, and the attempt is logged with no user id.",
       "anchors": [
         {
           "file": "src/lib/signup-telemetry.ts",
@@ -3350,7 +3350,7 @@ export const LOGIC_ATLAS: LogicAtlas = {
       "title": "Fast form signal",
       "kind": "threshold",
       "status": "active",
-      "statement": "An email signup completed in under 1,500 ms is marked fast. It is a signal passed to Laya, not a block on its own.",
+      "statement": "An email signup completed in under 1,500 ms is marked fast. It is a signal passed to the decision model, not a block on its own.",
       "anchors": [
         {
           "file": "src/lib/signup-telemetry.ts",
@@ -3466,11 +3466,11 @@ export const LOGIC_ATLAS: LogicAtlas = {
       "title": "800 ms model budget",
       "kind": "limit",
       "status": "active",
-      "statement": "Signup screening is pinned to Laya with an 800 ms budget and no Jev fallback. Fields are bounded within the 1,500-character state budget. Forum evaluation retains its 1,200 ms default; Oracle chat has no remote screening.",
+      "statement": "Signup screening uses the shared decision model (Google Gemini Decision 2) with an 800 ms budget and no-training routing enabled. Fields are bounded cleanly; forum evaluation retains its 1,200 ms default and Oracle chat has no remote screening.",
       "anchors": [
         {
           "file": "src/lib/quality/signup-screen.ts",
-          "symbol": "SIGNUP_JEV_TIMEOUT_MS",
+          "symbol": "SIGNUP_DECISION_TIMEOUT_MS",
           "line": 5,
           "value": "800",
           "drift": "ok",
@@ -3522,15 +3522,15 @@ export const LOGIC_ATLAS: LogicAtlas = {
       "title": "Screening fails open",
       "kind": "invariant",
       "status": "active",
-      "statement": "If Laya times out, errors, or the gate throws, the signup is allowed. Screening must never lock real people out because a model is down.",
+      "statement": "If the decision model times out, errors, or the gate throws, the signup is allowed. Screening must never lock real people out because a model is down.",
       "anchors": [
         {
           "file": "src/lib/quality/signup-screen.ts",
           "symbol": "screenSignup",
-          "line": 270,
+          "line": 269,
           "value": "screenSignup(input, options)",
           "drift": "ok",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/quality/signup-screen.ts#L270"
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/quality/signup-screen.ts#L269"
         }
       ],
       "tests": [
@@ -3561,7 +3561,7 @@ export const LOGIC_ATLAS: LogicAtlas = {
       "title": "Block confidence bars",
       "kind": "threshold",
       "status": "active",
-      "statement": "Email signups are blocked above 0.8 bot confidence, or when Laya says block with a high-risk score. Google accounts are blocked only above 0.9 and only when the email rule would also block. Exactly 0.8 stays on the allow side.",
+      "statement": "Email signups are blocked above 0.8 bot confidence, or when the decision model says block with a high-risk score. Google accounts are blocked only above 0.9 and only when the email rule would also block. Exactly 0.8 stays on the allow side.",
       "anchors": [
         {
           "file": "src/lib/quality/signup-screen.ts",
@@ -4806,7 +4806,7 @@ export const LOGIC_ATLAS: LogicAtlas = {
       "title": "Length limits",
       "kind": "limit",
       "status": "active",
-      "statement": "Topic titles must be 5 to 150 characters. Topic and reply bodies need at least 10 visible characters and at most 1,350 characters of trimmed Markdown, including formatting and links. New topics fit the 1,500-character short-input screening budget. Existing posts are preserved; edits must meet the new limit.",
+      "statement": "Topic titles must be 5 to 150 characters. Topic and reply bodies need at least 10 visible characters and at most 4,000 characters of trimmed Markdown, including formatting and links. Existing posts are preserved; edits must meet the limit.",
       "anchors": [
         {
           "file": "src/lib/community-rules.ts",
@@ -4828,7 +4828,7 @@ export const LOGIC_ATLAS: LogicAtlas = {
           "file": "src/lib/community-rules.ts",
           "symbol": "FORUM_BODY_MAX_CHARS",
           "line": 124,
-          "value": "1_350",
+          "value": "4_000",
           "drift": "ok",
           "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/community-rules.ts#L124"
         }
@@ -4906,56 +4906,48 @@ export const LOGIC_ATLAS: LogicAtlas = {
     {
       "id": "forum.jev-shared",
       "domain": "forum",
-      "title": "Shared moderation model settings",
+      "title": "Shared decision model settings",
       "kind": "threshold",
       "status": "active",
-      "statement": "Short inputs (up to 1,500 characters) go to Laya, which is free. Longer ones go to Jev, because Laya rejects them. Both act only on a clear yes, above 0.8 confidence, with a 1,200 ms default budget and no retries. A timeout or outage returns nothing, and callers fall back to local checks.",
+      "statement": "All moderation and screening calls go through Google Gemini Decision 2 on Vercel AI Gateway (overridable via MODERATION_MODEL_ID) with disallowPromptTraining enabled by default. Decisions act only on a clear yes, above 0.8 confidence, with a 1,200 ms default budget, a 12,000-character input cap, and no retries. A timeout or outage returns nothing, and callers fall back to local checks.",
       "anchors": [
         {
-          "file": "src/lib/quality/jev.ts",
-          "symbol": "JEV_HIGH_CONFIDENCE",
-          "line": 42,
+          "file": "src/lib/quality/decision.ts",
+          "symbol": "DEFAULT_DECISION_MODEL_ID",
+          "line": 8,
+          "value": "'google/gemini-decision-2'",
+          "drift": "ok",
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/quality/decision.ts#L8"
+        },
+        {
+          "file": "src/lib/quality/decision.ts",
+          "symbol": "DECISION_HIGH_CONFIDENCE",
+          "line": 29,
           "value": "0.8",
           "drift": "ok",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/quality/jev.ts#L42"
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/quality/decision.ts#L29"
         },
         {
-          "file": "src/lib/quality/jev.ts",
-          "symbol": "JEV_EVAL_TIMEOUT_MS",
-          "line": 39,
+          "file": "src/lib/quality/decision.ts",
+          "symbol": "DECISION_TIMEOUT_MS",
+          "line": 26,
           "value": "1_200",
           "drift": "ok",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/quality/jev.ts#L39"
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/quality/decision.ts#L26"
         },
         {
-          "file": "src/lib/quality/jev.ts",
-          "symbol": "LAYA_STATE_MAX_CHARS",
-          "line": 18,
-          "value": "1_500",
+          "file": "src/lib/quality/decision.ts",
+          "symbol": "evaluateDecision",
+          "line": 49,
+          "value": "evaluateDecision(args)",
           "drift": "ok",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/quality/jev.ts#L18"
-        },
-        {
-          "file": "src/lib/quality/jev.ts",
-          "symbol": "moderationModelFor",
-          "line": 33,
-          "value": "moderationModelFor(state)",
-          "drift": "ok",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/quality/jev.ts#L33"
-        },
-        {
-          "file": "src/lib/quality/jev.ts",
-          "symbol": "evaluateWithJev",
-          "line": 61,
-          "value": "evaluateWithJev(args)",
-          "drift": "ok",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/quality/jev.ts#L61"
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/quality/decision.ts#L49"
         }
       ],
       "tests": [
         {
-          "file": "src/lib/quality/jev.test.ts",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/quality/jev.test.ts"
+          "file": "src/lib/quality/decision.test.ts",
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/quality/decision.test.ts"
         }
       ],
       "dependsOn": [],
@@ -4971,7 +4963,7 @@ export const LOGIC_ATLAS: LogicAtlas = {
       ],
       "flag": {
         "level": "watch",
-        "note": "The gateway refuses the zero data retention option on the Hobby plan. Turning it back on makes every evaluation fail open. In spot checks Laya also scored subtle jailbreaks lower than Jev."
+        "note": "The gateway refuses the zero data retention option on the Hobby plan. Turning it back on makes every evaluation fail open."
       },
       "flow": null,
       "position": {
@@ -4991,10 +4983,10 @@ export const LOGIC_ATLAS: LogicAtlas = {
         {
           "file": "src/lib/quality/forum-gate.ts",
           "symbol": "decideForumGate",
-          "line": 102,
+          "line": 75,
           "value": "decideForumGate(answers)",
           "drift": "ok",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/quality/forum-gate.ts#L102"
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/quality/forum-gate.ts#L75"
         }
       ],
       "tests": [
@@ -5033,18 +5025,18 @@ export const LOGIC_ATLAS: LogicAtlas = {
         {
           "file": "src/lib/quality/forum-gate.ts",
           "symbol": "FORUM_TRENDING_QUALITY_MIN",
-          "line": 27,
+          "line": 12,
           "value": "50",
           "drift": "ok",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/quality/forum-gate.ts#L27"
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/quality/forum-gate.ts#L12"
         },
         {
           "file": "src/lib/quality/forum-gate.ts",
           "symbol": "visibleInHotFeed",
-          "line": 131,
+          "line": 102,
           "value": "visibleInHotFeed(topic)",
           "drift": "ok",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/quality/forum-gate.ts#L131"
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/quality/forum-gate.ts#L102"
         }
       ],
       "tests": [
@@ -5081,18 +5073,18 @@ export const LOGIC_ATLAS: LogicAtlas = {
         {
           "file": "src/lib/quality/forum-gate.ts",
           "symbol": "screenForumSubmission",
-          "line": 169,
+          "line": 138,
           "value": "screenForumSubmission(input, options)",
           "drift": "ok",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/quality/forum-gate.ts#L169"
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/quality/forum-gate.ts#L138"
         },
         {
           "file": "src/lib/quality/forum-gate.ts",
           "symbol": "forumTopicQualityFields",
-          "line": 140,
+          "line": 111,
           "value": "forumTopicQualityFields(decision)",
           "drift": "ok",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/quality/forum-gate.ts#L140"
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/quality/forum-gate.ts#L111"
         }
       ],
       "tests": [
@@ -5872,15 +5864,15 @@ export const LOGIC_ATLAS: LogicAtlas = {
       "title": "Custom instructions are screened",
       "kind": "gate",
       "status": "active",
-      "statement": "Members can pick an Oracle personality and save up to 1,000 characters of custom instructions. Instructions pass the local input checks, then Laya, which blocks them above 0.8 confidence within 2.5 seconds. If Laya is unavailable, the save goes through. The prompt fences the text as the member's own preferences, below the safety rules.",
+      "statement": "Members can pick an Oracle personality and save up to 1,000 characters of custom instructions. Instructions pass the local input checks, then the shared decision model (Google Gemini Decision 2), which blocks them above 0.8 confidence within 2.5 seconds. If the decision model is unavailable, the save goes through. The prompt fences the text as the member's own preferences, below the safety rules.",
       "anchors": [
         {
           "file": "src/lib/server/oracle-chat-settings.ts",
           "symbol": "screenCustomInstructions",
-          "line": 56,
+          "line": 54,
           "value": "screenCustomInstructions(text, screen)",
           "drift": "ok",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/oracle-chat-settings.ts#L56"
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/oracle-chat-settings.ts#L54"
         },
         {
           "file": "src/lib/oracle-chat-settings.ts",
