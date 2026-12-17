@@ -20,6 +20,7 @@ Active automated social distribution is **3D character video** (`Ask the Oracle`
 
 | Task | Required skill / source | Status / Cadence |
 | --- | --- | --- |
+| Social media optimization loop | [social-media-manager](../.agents/skills/social-media-manager/SKILL.md) | Active · Bi-weekly review & optimization loop |
 | Codex scriptures | [codex-sync](../.agents/skills/codex-sync/SKILL.md); sources in [codex/](../codex/README.md) | On demand |
 | Academy courses and tracks | [academy-course-creator](../.agents/skills/academy-course-creator/SKILL.md); Markdown in [academy/](academy/README.md), ingested with `npm run academy:ingest` | On demand |
 | Question of the day batches | [daily-question-creator](../.agents/skills/daily-question-creator/SKILL.md); JSON batches in [daily-questions/](daily-questions/README.md), ingested with `npm run qotd:ingest` | Active · 1×/wk (Sun 19:00) |

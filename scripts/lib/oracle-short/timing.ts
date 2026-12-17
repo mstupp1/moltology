@@ -19,8 +19,12 @@ export const showSchema = z.object({
   title: text, topic: text, caption: text, youtubeTitle: text, youtubeDescription: text,
   hashtags: z.array(text).max(3), scenePrompts: z.array(text).length(6),
   loudness: z.number().int().min(1).max(5),
+  /** Optional 3D cast character IDs featured alongside the Synaptic Oracle Core (e.g. ["moss"]). */
+  cast: z.array(text).optional(),
   creativeBrief: z.object({ callback: text, stopper: text }).passthrough(),
-  holidayOrEvent: text.optional(), seasonalTreatment: text.optional(),
+  holidayOrEvent: text.optional(),
+  /** Canonical seasonal treatment enum ("evergreen" | "season-only" | "restrained" | "strong" | "reset") preferred. */
+  seasonalTreatment: text.optional(),
   isAiGenerated: z.boolean().optional(),
   containsSyntheticMedia: z.boolean().optional(),
   exhibits: z.array(z.object({
@@ -45,7 +49,7 @@ export function buildOracleDraft(show: Show, reply: Reply, hookHeadline: string,
     ...show,
     series: 'Ask the Oracle',
     format: 'oracle-mailbag',
-    cast: ['Synaptic Oracle'],
+    cast: [...new Set(['Synaptic Oracle', ...(show.cast ?? [])])],
     oracleModel: reply.model,
     hookHeadline,
     narrationScript: [letter, reply.answer, invitation].join(' '),

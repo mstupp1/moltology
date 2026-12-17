@@ -76,4 +76,18 @@ describe('Ask the Oracle', () => {
     expect(() => showSchema.parse({ ...sample, isAiGenerated: 'yes' })).toThrow()
     expect(() => showSchema.parse({ ...sample, containsSyntheticMedia: 1 })).toThrow()
   })
+
+  it('defaults cast to Synaptic Oracle and merges unique featured 3D cast IDs when provided', () => {
+    const reply = { question: 'Can I go yet?', answer: 'Leave on the good note.', model: 'test-oracle' }
+    expect(buildOracleDraft(sample, reply, 'Set the clock,', 'Set the clock, Can I go yet?', 'queue-oracle').cast).toEqual([
+      'Synaptic Oracle',
+    ])
+
+    const withCast = showSchema.parse({ ...sample, cast: ['moss', 'Synaptic Oracle', 'nell', 'moss'] })
+    expect(buildOracleDraft(withCast, reply, 'Set the clock,', 'Set the clock, Can I go yet?', 'queue-oracle').cast).toEqual([
+      'Synaptic Oracle',
+      'moss',
+      'nell',
+    ])
+  })
 })
