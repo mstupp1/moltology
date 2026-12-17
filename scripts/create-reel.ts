@@ -1211,7 +1211,6 @@ export async function createDailyReel(options: CreateDailyReelOptions = {}): Pro
   }
 
   // 5. Archive final media in Drive and publish directly to Zernio
-  const targetQueueId = options.queueId || scriptData.queueId || DEFAULT_REELS_QUEUE_ID
   const resolvedThumbOffset = options.instagramThumbOffset ?? scriptData.instagramThumbOffset
   const publication = {
     instagramCaption: scriptData.caption,
