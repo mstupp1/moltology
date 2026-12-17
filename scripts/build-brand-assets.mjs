@@ -11,13 +11,13 @@ import tailwind from '../tailwind.config.js'
 export const PART_NAMES = ['icon', 'primary', 'secondary-benthic', 'secondary-foundation']
 // Part framing is tight. Each icon format sets how much of its canvas the emblem box
 // fills (the emblem is ~96% of that box) and whether it carries its own rounded tile.
-// - favicon: rounded abyss tile, framed tight because browsers draw it at 16px.
-// - tile: desktop "any" install icons, the same tile with more breathing room.
+// - favicon: circular Surface 3 background with room around the emblem.
+// - tile: desktop "any" install icons, rounded tiles.
 // - apple: iOS rounds the corners itself, so a full square with a larger emblem.
 // - maskable and monochrome: leave breathing room inside the launcher safe circle.
 const launcherScale = 0.75
 export const ICON_LAYOUT = {
-  favicon: { scale: 0.92, radius: 0.2 },
+  favicon: { scale: 0.79, radius: 0.5 },
   tile: { scale: 0.835, radius: 0.22 },
   apple: { scale: 0.86 },
   maskable: { scale: launcherScale },
@@ -26,7 +26,7 @@ export const ICON_LAYOUT = {
 
 // Bumps whenever artwork, colors or icon framing change, so cached icon URLs refresh.
 export function brandRevision(parts, palettes, colors) {
-  return createHash('sha256').update(JSON.stringify({ parts, palettes, layout: ICON_LAYOUT, tile: colors.abyss })).digest('hex').slice(0, 12)
+  return createHash('sha256').update(JSON.stringify({ parts, palettes, layout: ICON_LAYOUT, tile: colors.surface[3] })).digest('hex').slice(0, 12)
 }
 
 export function makePalettes(colors) {
@@ -165,10 +165,11 @@ export async function buildBrandAssets() {
 
   const red = colors.crimson.aggro
   const svg = iconSvg(parts.icon, red)
-  const tileSvg = iconSvg(parts.icon, red, 512, { background: colors.abyss, ...ICON_LAYOUT.tile })
-  const faviconSvg = iconSvg(parts.icon, red, 512, { background: colors.abyss, ...ICON_LAYOUT.favicon })
-  const appleSvg = iconSvg(parts.icon, red, 512, { background: colors.abyss, scale: ICON_LAYOUT.apple.scale })
-  const maskableSvg = iconSvg(parts.icon, red, 512, { background: colors.abyss, scale: ICON_LAYOUT.maskable.scale })
+  const background = colors.surface[3]
+  const tileSvg = iconSvg(parts.icon, red, 512, { background, ...ICON_LAYOUT.tile })
+  const faviconSvg = iconSvg(parts.icon, red, 512, { background, ...ICON_LAYOUT.favicon })
+  const appleSvg = iconSvg(parts.icon, red, 512, { background, scale: ICON_LAYOUT.apple.scale })
+  const maskableSvg = iconSvg(parts.icon, red, 512, { background, scale: ICON_LAYOUT.maskable.scale })
   const monochromeSvg = iconSvg(parts.icon, palettes.white.icon, 512, ICON_LAYOUT.monochrome)
   await fs.writeFile(path.join(KIT, 'app-icon.svg'), tileSvg)
   await fs.writeFile(path.join(ROOT, 'public/images/order_emblem.svg'), svg)

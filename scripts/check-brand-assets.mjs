@@ -62,9 +62,9 @@ for (let i = 0; i < icon.length; i += 4) if (icon[i+3] > 128) paintedRows.add(Ma
 const uiHeight = Math.max(...paintedRows) - Math.min(...paintedRows) + 1
 assert(uiHeight >= 512*0.95 && uiHeight <= 512*0.97, 'UI emblem framing is too loose or clips the artwork')
 await pixels('public/images/order_emblem.webp', 512)
-// Favicons and desktop "any" icons sit on a rounded abyss tile; iOS and maskable tiles are full squares.
+// Tiles use Surface 3. iOS and maskable icons use full squares.
 const hex = (value) => value.match(/\w{2}/g).map((pair) => parseInt(pair, 16))
-const tileRgb = hex(colors.abyss)
+const tileRgb = hex(colors.surface[3])
 const redRgb = hex(colors.crimson.aggro)
 function checkEmblemFit(file, size, { minHeight, maxHeight, maxRadius }, isEmblemPixel) {
   let minY = size, maxY = -1
@@ -84,14 +84,19 @@ function checkTile(file, data, size, fit) {
   const near = (px, rgb, tolerance = 6) => px[3] === 255 && rgb.every((value, i) => Math.abs(px[i]-value) <= tolerance)
   if (fit.rounded) assert(at(0, 0)[3] < 64 && at(size-1, size-1)[3] < 64, `${file}: tile corners must be rounded and transparent`)
   else for (let i = 3; i < data.length; i += 4) assert.equal(data[i], 255, `${file}: tile must be opaque`)
-  for (const [x, y] of [[0, size>>1], [size>>1, 0], [size-1, size>>1], [size>>1, size-1]]) assert(near(at(x, y), tileRgb), `${file}: tile must reach the canvas edge in abyss`)
+  const edge = fit.circular ? 1 : 0 // Sample inside the circle's antialiased boundary.
+  const farEdge = size - 1 - edge
+  const mid = size >> 1
+  for (const [x, y] of [[edge, mid], [mid, edge], [farEdge, mid], [mid, farEdge]]) {
+    assert(near(at(x, y), tileRgb), `${file}: expected Surface 3 near the canvas edge`)
+  }
   checkEmblemFit(file, size, fit, (i) => data[i+3] >= 128 && data[i]-data[i+1] >= (redRgb[0]-redRgb[1])/2)
 }
 const tileFit = { rounded: true, minHeight: 0.76, maxHeight: 0.84 }
-const faviconFit = { rounded: true, minHeight: 0.84, maxHeight: 0.92 }
+const faviconFit = { rounded: true, circular: true, minHeight: 0.72, maxHeight: 0.8 }
 const launcherFit = { minHeight: 0.7, maxHeight: 0.73, maxRadius: 0.37 }
 checkTile('favicon.png', await pixels('public/favicon.png', 64), 64, faviconFit)
-assert.match(await read('public/favicon.svg'), new RegExp(`<rect [^>]*rx="[\\d.]+" fill="${colors.abyss}"/>`), 'favicon.svg must draw the rounded abyss tile')
+assert.match(await read('public/favicon.svg'), new RegExp(`<rect [^>]*rx="256" fill="${colors.surface[3]}"/>`), 'favicon.svg must draw a Surface 3 circle')
 for (const [file, size, fit] of [
   ['icon-192.png', 192, tileFit],
   ['icon-512.png', 512, tileFit],
@@ -119,7 +124,7 @@ for (const [i, size] of [16, 32, 48].entries()) {
   assert.equal(image.width, size)
   const canvas = createCanvas(size, size)
   canvas.getContext('2d').drawImage(image, 0, 0)
-  checkTile(`favicon.ico ${size}px`, canvas.getContext('2d').getImageData(0, 0, size, size).data, size, { ...faviconFit, minHeight: 0.8, maxHeight: 0.94 })
+  checkTile(`favicon.ico ${size}px`, canvas.getContext('2d').getImageData(0, 0, size, size).data, size, { ...faviconFit, minHeight: 11/16, maxHeight: 0.82 })
 }
 const manifest = JSON.parse(await read('public/manifest.webmanifest'))
 assert.deepEqual(manifest.icons.map(({ sizes, type, purpose }) => [sizes, type, purpose]), [
@@ -138,4 +143,4 @@ assert(new RegExp(`moltology-hub-v\\d+-brand-${version}`).test(sw), 'Service wor
 const precache = sw.match(/const PRECACHE_URLS = \[([\s\S]+?)\]/)?.[1]
 assert(precache)
 for (const [, url] of precache.matchAll(/'([^']+)'/g)) await fs.access(path.join(ROOT, 'public', url))
-console.log('Brand kit verified: 54 SVG lockups, token colors, 8 original backups, transparent emblem/badge, abyss favicon and app tiles, ICO, and offline references.')
+console.log('Brand kit verified: 54 SVG lockups, token colors, 8 original backups, transparent emblem/badge, Surface 3 favicon and app tiles, ICO, and offline references.')
