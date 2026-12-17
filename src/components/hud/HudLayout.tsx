@@ -230,9 +230,10 @@ function HudContent() {
       <CommandPaletteHost />
 
       {/* Main Full-Height Layout with Sidebar extending to the top of screen.
-          Keep the workspace mounted and inert behind welcome and the desktop Oracle overlay. */}
+          Keep the workspace mounted and inert behind welcome and the desktop Oracle overlay,
+          while leaving the desktop navigation rail visible and interactive during fullscreen Oracle. */}
       <div
-        inert={showWelcome || (isDesktopOracleOpen && !isMainOnly) || undefined}
+        inert={showWelcome || undefined}
         data-testid="hud-main-layout"
         className="flex-1 min-h-0 flex flex-col md:flex-row overflow-hidden relative pt-[env(safe-area-inset-top,0px)]"
       >
@@ -240,7 +241,11 @@ function HudContent() {
         {!isMainOnly && <HUDSidebar />}
 
         {/* Workspace Column & Optional Right AI Drawer */}
-        <div className="flex-1 min-w-0 flex h-full overflow-hidden">
+        <div
+          inert={(isDesktopOracleOpen && !isMainOnly) || undefined}
+          data-testid="hud-workspace-column"
+          className="flex-1 min-w-0 flex h-full overflow-hidden"
+        >
           {/* Main Workspace */}
           <div className="flex-1 min-w-0 flex flex-col h-full overflow-hidden relative">
             {!isMainOnly && !isFullscreenRoute && (

@@ -96,7 +96,7 @@ export function OracleOverlay({ desktop = false, isOpen, onClose, userId }: Orac
         transitionDuration: drag !== null ? '0ms' : `${SLIDE_MS}ms`,
       }}
       className={`fixed inset-x-0 top-0 z-[99980] flex flex-col bg-surface-1 pt-[env(safe-area-inset-top,0px)] font-sans text-ink shadow-menu ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
-        desktop ? 'bottom-0 transition-opacity' : 'sm:hidden bottom-[calc(var(--hud-tabbar-height)+env(safe-area-inset-bottom,0px))] transition-transform'
+        desktop ? 'bottom-0 md:left-[68px] md:z-[48] transition-opacity' : 'sm:hidden bottom-[calc(var(--hud-tabbar-height)+env(safe-area-inset-bottom,0px))] transition-transform'
       } ${isOpen ? '' : 'pointer-events-none'}`}
     >
       <React.Suspense fallback={<div className="flex-1 min-h-0 h-full w-full bg-surface-1 animate-pulse" />}>

@@ -313,6 +313,9 @@ export const HUDSidebar: React.FC<HUDSidebarProps> = ({
 
   const handleNavClick = (path: string) => {
     setPendingRoute(path.split('?')[0])
+    if (oracle?.mode === 'fullscreen') {
+      oracle.setMode('closed')
+    }
     navigate(path.includes('?') ? { href: path } : { to: path })
     if (isMobileOpen) {
       closeMobileMenu()
@@ -545,6 +548,8 @@ export const HUDSidebar: React.FC<HUDSidebarProps> = ({
       ? 'more'
       : null)
 
+  const isPhoneOracleOpen = isOracleFullscreen || isOracleOverlayOpen || oracle?.mode === 'fullscreen'
+
   return (
     <>
       {isAuthModalOpen && (
@@ -761,7 +766,11 @@ export const HUDSidebar: React.FC<HUDSidebarProps> = ({
             aria-hidden
             data-testid="more-backdrop"
             onClick={() => closeMobileMenu()}
-            className={`md:hidden fixed inset-x-0 ${isOracleFullscreen ? 'top-0' : 'top-[var(--top-bar-height)]'} bottom-[calc(var(--hud-tabbar-height)+env(safe-area-inset-bottom,0px))] z-[99989] bg-abyss/70 transition-opacity duration-200 ease-out motion-reduce:transition-none ${
+            className={`md:hidden fixed inset-x-0 ${
+              isPhoneOracleOpen
+                ? 'top-[calc(env(safe-area-inset-top,0px)+4.25rem)] oracle-more-backdrop'
+                : 'top-[var(--top-bar-height)]'
+            } bottom-[calc(var(--hud-tabbar-height)+env(safe-area-inset-bottom,0px))] z-[99989] bg-abyss/70 transition-opacity duration-200 ease-out motion-reduce:transition-none ${
               isMobileVisible && !isMobileClosing ? 'opacity-100' : 'opacity-0 pointer-events-none'
             }`}
           />
@@ -773,7 +782,11 @@ export const HUDSidebar: React.FC<HUDSidebarProps> = ({
             role="dialog"
             aria-modal="true"
             aria-label="More pages"
-            className={`md:hidden fixed inset-x-0 bottom-[calc(var(--hud-tabbar-height)+env(safe-area-inset-bottom,0px))] ${isOracleFullscreen ? 'max-h-[calc(100dvh-var(--hud-tabbar-height)-env(safe-area-inset-bottom,0px))]' : 'max-h-[calc(100dvh-var(--top-bar-height)-var(--hud-tabbar-height)-env(safe-area-inset-bottom,0px))]'} z-[99990] w-screen bg-surface-1 border-t border-line rounded-t-card shadow-menu flex flex-col font-sans text-ink select-none overflow-hidden transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-none ${
+            className={`md:hidden fixed inset-x-0 bottom-[calc(var(--hud-tabbar-height)+env(safe-area-inset-bottom,0px))] ${
+              isPhoneOracleOpen
+                ? 'max-h-[calc(100dvh-4.25rem-var(--hud-tabbar-height)-env(safe-area-inset-bottom,0px))]'
+                : 'max-h-[calc(100dvh-var(--top-bar-height)-var(--hud-tabbar-height)-env(safe-area-inset-bottom,0px))]'
+            } z-[99990] w-screen bg-surface-1 border-t border-line rounded-t-card shadow-menu flex flex-col font-sans text-ink select-none overflow-hidden transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-none ${
               isMobileVisible && !isMobileClosing
                 ? 'opacity-100 translate-y-0'
                 : 'opacity-0 translate-y-4 pointer-events-none'
