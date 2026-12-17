@@ -38,6 +38,7 @@ export type GearMotif =
   | 'plate'
   | 'tape'
   | 'rib'
+  | 'knee-sleeve'
   | 'vent'
   | 'crown'
   | 'hammer'
@@ -55,6 +56,8 @@ export type GearMotif =
   | 'blazer'
   /** Belt styles: a woven cord tied at the side, a slim dress belt with a frame buckle, a lanyard round the neck with a badge. */
   | 'cord'
+  | 'lifting'
+  | 'weights'
   | 'dress'
   | 'lanyard'
   /** Antenna fittings: small glass panels floating round each antenna. */

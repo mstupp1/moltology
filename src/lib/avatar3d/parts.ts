@@ -204,6 +204,7 @@ export interface ClawGeometry {
   palm: BufferGeometry
   /** Undecorated pincer surface in unit coordinates, for mounting gauntlet fittings. */
   palmSurface: Loft
+  fingerSurface: Loft
   /** Smooth geometry underneath a glove, without teeth or shell spines. */
   smooth: { palm: BufferGeometry; finger: BufferGeometry }
   /** Moving finger, in the hinge's local space. */
@@ -315,6 +316,7 @@ export function claw(style: ClawStyle, bothGloved = false): ClawGeometry {
   }
   const base = {
     palmSurface: palmLoft,
+    fingerSurface: fingerLoft,
     smooth: glove,
     hinge,
     grip: new Vector3(0.02, -0.42 - 0.3 * reach, 0),

@@ -5,8 +5,8 @@ import { FISH_VOICE_CATALOG } from '../../scripts/lib/tts-providers/fish-audio'
 import { getEquipmentVisual } from './avatar/equipment'
 
 describe('content cast', () => {
-  it('has eight valid 3D characters with their own voices', () => {
-    expect(CAST).toHaveLength(8)
+  it('has ten valid 3D characters with their own voices', () => {
+    expect(CAST).toHaveLength(10)
     expect(CAST.map((m) => m.key)).toContain(DEFAULT_CAST_KEY)
     for (const m of CAST) {
       expect(m.key).toMatch(/^(lobster|crab)_[a-z]+_[a-z]+$/)

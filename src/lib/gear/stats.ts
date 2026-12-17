@@ -1,7 +1,7 @@
 /**
- * Stats for new pieces from their rarity, so a set's numbers sit on the same scale as the rest
- * of the catalog. The primary stat raises the slot's own vector (SLOT_VECTOR); `lean` adds the
- * set's theme as one affix on another vector.
+ * Base pieces and their variants share one budget per rarity. The primary
+ * bonus raises the slot vector. The theme can put part of the budget into
+ * one other vector.
  */
 import type { EquipmentAffix, EquipmentCategory, EquipmentRarity } from '../../db/schema'
 import { SLOT_VECTOR } from '../vectors'
@@ -12,7 +12,7 @@ const LEAN: Record<EquipmentRarity, number> = { common: 0, uncommon: 2, rare: 2,
 export function tierStats(
   slot: EquipmentCategory,
   rarity: EquipmentRarity,
-  lean: EquipmentAffix['stat'],
+  lean: EquipmentAffix['stat'] = SLOT_VECTOR[slot],
 ): { primaryStat: number; affixes: EquipmentAffix[] } {
   const value = LEAN[rarity]
   // A lean on the slot's own vector would just repeat the primary stat, so it is folded in.

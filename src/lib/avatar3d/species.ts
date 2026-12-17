@@ -484,7 +484,7 @@ function addArms(rig: Rig, look: Avatar3DLook, a: ArmLayout): Wearable['arm'] {
     rig.addSocket(`claw${tag}`, `claw${tag}`, local(pair.grip).applyQuaternion(clawQ).add(wrist), size * 0.2, clawQ)
     rig.addSocket(`wrist${tag}`, `forearm${tag}`, wrist, r * 1.2, aimQuaternion(wrist.clone().sub(elbow)))
   }
-  return { radius: a.radius, upper: a.shoulder.distanceTo(a.elbow), fore: a.elbow.distanceTo(a.wrist), clawSize: size, claw: style, palm: pair.palmSurface }
+  return { radius: a.radius, upper: a.shoulder.distanceTo(a.elbow), fore: a.elbow.distanceTo(a.wrist), clawSize: size, claw: style, palm: pair.palmSurface, finger: pair.fingerSurface }
 }
 
 interface LegLayout {
@@ -682,6 +682,7 @@ export function buildLobster(rig: Rig, look: Avatar3DLook): SpeciesBuild {
   // The antennae root on the crown, wherever the head shape puts it.
   const lift = fit.lift(1.74)
   const antenna = addAntennae(rig, look.antennae, {
+    behindCrown: getEquipmentVisual(look.equipment?.head?.visualKey ?? '')?.hat === 'menorah_hat',
     fitted: getEquipmentVisual(look.equipment?.antennae?.visualKey ?? '')?.shape === 'antenna-fittings',
     parent: 'chest',
     base: v(0.055, 1.74 + lift, 0.07),
@@ -817,12 +818,12 @@ export function buildCrab(rig: Rig, look: Avatar3DLook): SpeciesBuild {
   ]
   const faceGear = getEquipmentVisual(look.equipment?.face?.visualKey ?? '')?.faceGear
   const hat = getEquipmentVisual(look.equipment?.head?.visualKey ?? '')?.hat
-  const broadBrim = hat === 'sun_hat' || hat === 'bucket_hat'
+  const broadBrim = hat === 'sun_hat' || hat === 'bucket_hat' || hat === 'pilgrim_hat' || hat === 'top_hat' || hat === 'sweatband'
   const earPads = faceGear === 'headset' || faceGear === 'headset_mic' || look.accessory === 'headset'
   for (const { s } of SIDES) {
     for (const [y, angle, h] of spikes) {
       // Fold the upper pair under broad brims and the lateral pairs under ear pads.
-      if (broadBrim && angle === 30) continue
+      if (hat === 'diving_helmet' || (broadBrim && angle === 30)) continue
       if (earPads && Math.abs(angle) < 20) continue
       const theta = s === 1 ? deg(angle) : Math.PI - deg(angle)
       const sp = shell.sAt(fit.y(y))

@@ -4,6 +4,7 @@
  * on crabs where the shell and belly move on two different bones.
  */
 import type { BufferGeometry, Vector3 } from 'three'
+import { roundedFrame } from './gear-detail'
 import { Kit, SIDES, piping, smooth, stud, tube, v, type Tone } from './gear-kit'
 import { keySampler } from './loft'
 import { surfacePatch } from './parts'
@@ -18,7 +19,7 @@ const DOWN = v(0, -1, 0)
 /** Smooth envelope of two overlapping sections without a crease where they meet. */
 const envelope = (a: number, b: number) => Math.max(a, b) + 0.018 * Math.max(0, 1 - Math.abs(a - b) / 0.072) ** 2
 
-function dressForm(wear: Wearable, neck: (phi: number) => number, hem: number) {
+export function dressForm(wear: Wearable, neck: (phi: number) => number, hem: number) {
   const { loft: body } = wear.torso
   const { loft: head } = wear.head
   const crab = wear.race === 'crab'
@@ -116,6 +117,46 @@ export function tailoredJacket(kit: Kit, wear: Wearable, neck: (phi: number) => 
       add(coat ? 'dark' : 'trim', stud(at(phi, t, 0.007), normal(phi, t), 0.015, 0.015, 0.009))
     }
   }
+  // Patch pockets on the denim and clinic coats. Tailored wool gets a
+  // slanted welt instead, with a small opening under the turned edge.
+  const denim = kit.visual.surface === 'denim'
+  const clinic = coat && construction === 2
+  for (const { s } of SIDES) {
+    const pocket = (u: number, t: number) => {
+      const a = s * ((denim ? 0.41 : 0.51) + u * 0.445)
+      const y = denim ? 0.405 + 0.255 * t + 0.046 * Math.abs(2 * u - 1) * (1 - t) : 0.09 + 0.207 * t + (clinic ? 0 : 0.07 * u)
+      return at(a, y, 0.008 + 0.009 * Math.sin(u * Math.PI))
+    }
+    if (denim || clinic) {
+      add('fabric', surfacePatch(pocket, FRONT, 10, 7))
+      for (const side of [0, 1]) add('seam', tube(path(7, t => pocket(side, t)), 0.003, 9))
+      add('seam', tube(path(8, u => pocket(u, 0)), 0.003, 10))
+    }
+    add('fabric', tube(path(10, u => pocket(u, 1)), 0.011, 14))
+    add('seam', tube(path(10, u => pocket(u, 0.94)), 0.004, 14))
+    if (denim) {
+      const flap = (u: number, t: number) => pocket(u, 1.04 - t * (0.42 - 0.15 * Math.abs(2 * u - 1))).add(v(0, 0, 0.011))
+      add('fabric', surfacePatch(flap, FRONT, 10, 4))
+      add('seam', tube(path(10, u => flap(u, 1)), 0.004, 12))
+      add('trim', stud(flap(0.5, 0.59), normal(s * 0.64, 0.58), 0.012))
+    }
+    if (coat && construction === 4) {
+      const tab = (u: number, t: number) => at(s * (0.97 + 0.72 * u), 0.817 + 0.118 * t, 0.012)
+      add('fabric', surfacePatch(tab, v(s, 0, 0), 12, 4))
+      add('seam', tube(path(12, u => tab(u, 0)), 0.005, 16))
+      add('dark', stud(tab(0.14, 0.5), normal(s * 1.08, 0.88), 0.013))
+    }
+  }
+  if (clinic) {
+    for (const [i, tone] of (['soft', 'dark'] as const).entries()) {
+      add(tone, tube(path(8, t => at(-0.81 + 0.081 * i, 0.49 + (0.22 - i * 0.042) * t, 0.011)), 0.009, 10))
+    }
+    add('fabric', surfacePatch((u, t) => at(-0.93 + 0.38 * u, 0.37 + 0.205 * t, 0.023), FRONT, 10, 6))
+    add('seam', tube(path(10, u => at(-0.93 + 0.38 * u, 0.57, 0.023)), 0.006, 14))
+  }
+  const yoke = (u: number) => at(1.46 + (TAU - 2.92) * u, 0.78 - 0.13 * Math.sin(Math.PI * u), 0.006)
+  add(denim || clinic ? 'seam' : 'fabric', tube(path(40, yoke), 0.006, 52))
+  add('fabric', tube(path(22, t => at(Math.PI, 0.65 * t, 0.003)), 0.005, 30))
   if (suit) {
     add('dark', surfacePatch((u, t) => at((2 * u - 1) * (0.099 - t * 0.052), 0.44 + 0.56 * t, -0.002), FRONT, 8, 16))
     add('dark', stud(at(0, 0.92, 0.003), normal(0, 0.92), 0.028, 0.026))
@@ -124,8 +165,11 @@ export function tailoredJacket(kit: Kit, wear: Wearable, neck: (phi: number) => 
   }
   if (coat && construction === 3) add('dark', piping(ring(0.951), 0.024))
   if (coat && construction >= 4) {
-    add('trim', piping(ring(0.26), 0.019))
-    add('dark', stud(at(0, 0.26, 0.025), normal(0, 0.26), 0.038, 0.03))
+    add('fabric', surfacePatch((u, t) => at(TAU * u, 0.192 + 0.127 * t, 0.025), BACK, 64, 4))
+    for (const t of [0.2, 0.313]) add('seam', piping(path(48, u => at(TAU * u, t, 0.026)).slice(1), 0.004))
+    const p = at(0, 0.255, 0.034)
+    add('trim', roundedFrame(0.094, 0.063, 0.009, 0.008).translate(p.x, p.y, p.z))
+    add('trim', tube([p, p.clone().add(v(0.046, 0, 0.003))], 0.005, 5))
   }
   return (phi: number) => at(phi, 0, -0.004)
 }

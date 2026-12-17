@@ -13,8 +13,8 @@ export const LOGIC_ATLAS: LogicAtlas = {
     "domains": 12,
     "rules": 142,
     "decisions": 67,
-    "anchors": 296,
-    "drifted": 44,
+    "anchors": 300,
+    "drifted": 41,
     "flagged": 8
   },
   "canvas": {
@@ -667,10 +667,10 @@ export const LOGIC_ATLAS: LogicAtlas = {
         {
           "file": "src/lib/gear-variants.ts",
           "symbol": "GEAR_PRICES",
-          "line": 26,
+          "line": 27,
           "value": "{ common: 60, uncommon: 150, rare: 400, epic: 900, legendary: 2000, }",
           "drift": "ok",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/gear-variants.ts#L26"
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/gear-variants.ts#L27"
         },
         {
           "file": "src/lib/market.ts",
@@ -1277,16 +1277,16 @@ export const LOGIC_ATLAS: LogicAtlas = {
           "symbol": "EQUIPMENT_VISUALS",
           "line": 32,
           "value": "Object.fromEntries( GEAR_PIECES.map((p) => [ p.key, { key: p.key, category: p.slot, shape: p.shape, ...resolveColours(p.colours), construction: p.construction,…",
-          "drift": "changed",
+          "drift": "ok",
           "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/avatar/equipment.ts#L32"
         },
         {
           "file": "src/lib/avatar3d/character.ts",
           "symbol": "buildCharacter",
-          "line": 327,
+          "line": 358,
           "value": "buildCharacter(look, castIndex)",
-          "drift": "changed",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/avatar3d/character.ts#L327"
+          "drift": "ok",
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/avatar3d/character.ts#L358"
         }
       ],
       "tests": [
@@ -1316,7 +1316,7 @@ export const LOGIC_ATLAS: LogicAtlas = {
         "x": 649,
         "y": 396
       },
-      "drift": "changed"
+      "drift": "ok"
     },
     {
       "id": "economy.daily-question-gems",
@@ -1862,7 +1862,7 @@ export const LOGIC_ATLAS: LogicAtlas = {
       "title": "Five vector stats",
       "kind": "invariant",
       "status": "active",
-      "statement": "Members have one stat set, the five Moltmax vectors. The base is the member's audit scores (0 to 100); before the audit it is a provisional roll from the member id, 35 to 65 each. Equipped gear adds its primary bonus to its slot's vector plus any secondary bonuses, and totals may pass 100. The Moltmax rating weighs the vectors with the audit index weights.",
+      "statement": "The five Moltmax vectors start at audit scores (0 to 100) or provisional scores from the member id (35 to 65). Gear adds 2, 6, 9, 14 or 19 points from common to legendary. The slot vector gets the primary bonus and any matching secondary bonus. Totals can exceed 100. The rating uses the audit index weights.",
       "anchors": [
         {
           "file": "src/lib/vectors.ts",
@@ -1885,14 +1885,50 @@ export const LOGIC_ATLAS: LogicAtlas = {
           "symbol": "SLOT_VECTOR",
           "line": 72,
           "value": "{ carapace: 'shellHardness', belt: 'shellHardness', claws: 'pincerTorque', head: 'neuralLatency', face: 'neuralLatency', legs: 'ecdysisDiscipline', antennae: '…",
-          "drift": "changed",
+          "drift": "ok",
           "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/vectors.ts#L72"
+        },
+        {
+          "file": "src/lib/gear/stats.ts",
+          "symbol": "PRIMARY",
+          "line": 9,
+          "value": "{ common: 2, uncommon: 4, rare: 7, epic: 11, legendary: 15 }",
+          "drift": "ok",
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/gear/stats.ts#L9"
+        },
+        {
+          "file": "src/lib/gear/stats.ts",
+          "symbol": "LEAN",
+          "line": 10,
+          "value": "{ common: 0, uncommon: 2, rare: 2, epic: 3, legendary: 4 }",
+          "drift": "ok",
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/gear/stats.ts#L10"
+        },
+        {
+          "file": "src/lib/gear/stats.ts",
+          "symbol": "tierStats",
+          "line": 12,
+          "value": "tierStats(slot, rarity, lean)",
+          "drift": "ok",
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/gear/stats.ts#L12"
+        },
+        {
+          "file": "src/lib/gear-variants.ts",
+          "symbol": "variantStats",
+          "line": 141,
+          "value": "variantStats(base, rarity)",
+          "drift": "ok",
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/gear-variants.ts#L141"
         }
       ],
       "tests": [
         {
           "file": "src/lib/vectors.test.ts",
           "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/vectors.test.ts"
+        },
+        {
+          "file": "src/lib/gear-variants.test.ts",
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/gear-variants.test.ts"
         }
       ],
       "dependsOn": [],
@@ -1907,7 +1943,7 @@ export const LOGIC_ATLAS: LogicAtlas = {
         "x": 28,
         "y": 76
       },
-      "drift": "changed"
+      "drift": "ok"
     },
     {
       "id": "progression.referral-rewards",

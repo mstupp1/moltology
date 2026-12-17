@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { getEquipmentVisual } from './avatar/equipment'
 import { BASE_EQUIPMENT_CATALOG, VARIANT_EQUIPMENT_CATALOG } from './equipment-seed-data'
 import { GEAR_PRICES, RARITY_ORDER, parseVariantKey, variantKey } from './gear-variants'
+import { SLOT_VECTOR } from './vectors'
 import { GEAR_PIECES } from './gear/pieces'
 
 describe('gear variants', () => {
@@ -32,6 +33,32 @@ describe('gear variants', () => {
       )!
       expect(v.primaryStat).toBeGreaterThan(base.primaryStat)
       if (v.rarity === 'epic' || v.rarity === 'legendary') expect(v.uniquePower).not.toBeNull()
+    }
+  })
+
+  it('gives every piece the same total at its price, without counting its primary vector twice', () => {
+    const totals = { common: 2, uncommon: 6, rare: 9, epic: 14, legendary: 19 }
+    for (const row of [...BASE_EQUIPMENT_CATALOG, ...VARIANT_EQUIPMENT_CATALOG]) {
+      expect(row.affixes.length, row.slug).toBeLessThanOrEqual(1)
+      expect(row.affixes[0]?.stat, row.slug).not.toBe(SLOT_VECTOR[row.category])
+      expect(row.primaryStat + (row.affixes[0]?.value ?? 0), row.slug).toBe(totals[row.rarity])
+    }
+  })
+
+  it('never loses a bonus on the next upgrade', () => {
+    const variants = new Map(VARIANT_EQUIPMENT_CATALOG.map((row) => [row.slug, row]))
+    for (const base of BASE_EQUIPMENT_CATALOG) {
+      let previous = base
+      for (const rarity of RARITY_ORDER.slice(RARITY_ORDER.indexOf(base.rarity) + 1)) {
+        const next = variants.get(variantKey(base.slug, rarity))
+        if (!next) continue
+        expect(next.primaryStat, next.slug).toBeGreaterThan(previous.primaryStat)
+        for (const affix of previous.affixes) {
+          expect(next.affixes[0]?.stat, next.slug).toBe(affix.stat)
+          expect(next.affixes[0]?.value, next.slug).toBeGreaterThanOrEqual(affix.value)
+        }
+        previous = next
+      }
     }
   })
 

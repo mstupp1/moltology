@@ -29,7 +29,7 @@ One entry in [`src/lib/gear/pieces.ts`](../../../src/lib/gear/pieces.ts) (type i
 | `colours` | A palette name from [`palettes.ts`](../../../src/lib/gear/palettes.ts), or inline `{ material, trim, accent }`. Sets use a palette. |
 | `construction` | 0 plain to 4 full detail. Usually tracks rarity: common 0, uncommon 1, rare 2, epic 3, legendary 4. |
 | `surface` | `metal` (default), `cloth`, `leather`, `coral` or `bone`. Picks the surface texture. |
-| `primaryStat`, `affixes` | Primary stat raises the slot's vector (`SLOT_VECTOR` in `src/lib/vectors.ts`). Use the tier floors in `gear-variants.ts` (common 2, uncommon 4, rare 7, epic 11, legendary 15). A set's theme goes in one affix on a second vector. |
+| `primaryStat`, `affixes` | Use `tierStats` in `src/lib/gear/stats.ts` for all gear. Total bonuses are 2, 6, 9, 14 and 19 from common to legendary. The slot vector gets the primary bonus. A matching theme folds into it, otherwise the theme gets one affix. |
 | `uniquePower` | Optional named ability. Epic and legendary pieces without one get their tier's stock ability. |
 | `ladder` | Default true: four recoloured rarer versions are made automatically. Set `false` for designed pieces whose colours are the point (collection pieces). |
 | `collection` | Shop collection id from [`collections.ts`](../../../src/lib/gear/collections.ts). |
