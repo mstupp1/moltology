@@ -486,7 +486,7 @@
   to { background-position: 200% 50%; }
 }
 @keyframes homeHeroSettle {
-  from { transform: rotateX(24deg) translate3d(0, 40px, 0) scale(0.94); }
+  from { transform: rotateX(10deg) translate3d(0, 12px, 0) scale(0.98); }
   to { transform: rotateX(0deg) translate3d(0, 0, 0) scale(1); }
 }
 .home-hero-rise {
@@ -503,7 +503,7 @@
 }
 .home-hero-device {
   transform-origin: 50% 100%;
-  transform: rotateX(14deg);
+  transform: none;
 }
 @supports (animation-timeline: view()) {
   .home-hero-device {

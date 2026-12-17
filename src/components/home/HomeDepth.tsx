@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef } from 'react'
+import { useNearViewport } from '@/hooks/useNearViewport'
 import { StoryImg } from '@/components/what-is-moltology/story/StoryPrimitives'
 import type { StoryImage } from '@/components/what-is-moltology/story/content'
 import { useInView, usePrefersReducedMotion } from '@/components/what-is-moltology/story/motion'
@@ -84,7 +85,12 @@ const FADES = {
 
 export type BackdropTone = 'surface' | 'seabed' | 'practice'
 
-
+/** Keep the art's box in place while its images wait for the section to approach. */
+export function DeferredBackdrop({ className, children }: { className: string; children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const ready = useNearViewport(ref)
+  return <div ref={ref} className={className} aria-hidden="true">{ready && children}</div>
+}
 
 /**
  * Artwork from the deep behind a section. The centre stays sharp and the edges go out of focus,
@@ -101,7 +107,7 @@ export const SectionBackdrop: React.FC<{
   tone?: BackdropTone
   className?: string
 }> = ({ image, fade = 'both', position = '50% 50%', drift = 10, tone = 'seabed', className = '' }) => (
-  <div className={`home-backdrop home-backdrop--${tone} absolute inset-0 -z-10 overflow-hidden pointer-events-none ${className}`} aria-hidden="true">
+  <DeferredBackdrop className={`home-backdrop home-backdrop--${tone} absolute inset-0 -z-10 overflow-hidden pointer-events-none ${className}`}>
     <div
       className={`absolute inset-x-0 ${drift ? '-inset-y-[12%] home-drift' : 'inset-y-0'}`}
       style={{ ['--drift' as string]: `${drift / 2}%` }}
@@ -113,7 +119,7 @@ export const SectionBackdrop: React.FC<{
     <div className="home-backdrop-light absolute inset-0" />
     <div className="home-backdrop-vignette absolute inset-0" />
     <div className="absolute inset-0" style={{ background: FADES[fade] }} />
-  </div>
+  </DeferredBackdrop>
 )
 
 /** The same seam fade on its own, laid over ambient layers that sit above a section's art. */

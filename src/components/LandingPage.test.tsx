@@ -1,6 +1,6 @@
 import React from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, within } from '@testing-library/react'
+import { act, render, screen, fireEvent, within } from '@testing-library/react'
 import { LandingPage } from './LandingPage'
 import { authClient } from '@/lib/auth-client'
 
@@ -30,7 +30,7 @@ describe('LandingPage Component', () => {
 
     expect(screen.getByRole('heading', { level: 1, name: /Shed the noise\.\s*Grow a shell\./ })).toBeInTheDocument()
     expect(screen.getByText(/Moltology is a free practice and community/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Take the free Moltmax diagnostic/ })).toHaveAttribute('href', '/moltmax')
+    expect(screen.getByText(/Build daily routines, protect your focus, and finish what you start, one small shed at a time/)).toBeVisible()
 
     // Guest CTA buttons present
     expect(await screen.findAllByText('Join free', { selector: 'span' }, { timeout: 5000 })).toHaveLength(2)
@@ -185,11 +185,38 @@ describe('LandingPage Component', () => {
     expect(hero.querySelectorAll('img[fetchpriority="high"]')).toHaveLength(0)
 
     const heroPreview = screen.getByAltText(/The Moltology dashboard/)
-    expect(heroPreview.getAttribute('loading')).toBe('eager')
+    expect(heroPreview.getAttribute('loading')).toBe('lazy')
     expect(heroPreview.getAttribute('fetchpriority')).toBe('low')
 
     const stepShot = screen.getByAltText('A new conversation with the Oracle')
     expect(stepShot.getAttribute('loading')).toBe('lazy')
+  })
+
+  it('loads walkthrough screenshots and the animated footer only when their sections approach', () => {
+    const observers = new Map<Element, IntersectionObserverCallback>()
+    vi.stubGlobal('IntersectionObserver', class {
+      constructor(private callback: IntersectionObserverCallback) {}
+      observe(element: Element) { observers.set(element, this.callback) }
+      disconnect() {}
+    })
+    try {
+      const { container } = render(<LandingPage />)
+      const frame = screen.getByRole('button', { name: 'Expand screenshot: Find your starting point' })
+      const footer = screen.getByLabelText('Main Navigation Footer')
+      expect(frame.querySelectorAll('img')).toHaveLength(0)
+      expect(footer.querySelector('img')).toHaveAttribute('src', expect.stringContaining('spin-still.webp'))
+      const approach = (node: Element) => {
+        const callback = observers.get(node)!
+        act(() => callback([{ isIntersecting: true, target: node } as IntersectionObserverEntry], {} as IntersectionObserver))
+      }
+      approach(frame)
+      expect(frame.querySelectorAll('img')).toHaveLength(1)
+      expect(container.querySelector('img[src*="spin.webp"]')).toBeNull()
+      approach(footer)
+      expect(footer.querySelector('img')).toHaveAttribute('src', expect.stringContaining('spin.webp'))
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 
   it('ships no video on the homepage', () => {

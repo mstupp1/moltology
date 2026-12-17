@@ -11,6 +11,7 @@ const mockNavigate = vi.fn()
 
 vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => mockNavigate,
+  useRouter: () => undefined,
   useLocation: () => ({ pathname: '/moltmaxxing' }),
   Link: ({ children, to, ...props }: any) => <a href={to} {...props}>{children}</a>,
 }))

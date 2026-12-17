@@ -6,7 +6,6 @@ import { HomeFaq, HomeFinalCta, HomeHowItWorks, HomeIdea, HomeMelt, HomeVoices }
 import { MoltmaxGuideFloatingPill } from '@/components/guide/MoltmaxGuideFloatingPill'
 import { MainFooter } from '@/components/MainFooter'
 import { ShellCompanion } from '@/components/home/hero-particles/ShellCompanion'
-import { useIdleReady } from '@/hooks/useIdleReady'
 import { useDeferredStylesheet } from '@/hooks/useDeferredStylesheet'
 import '@/styles/pbr-textures.css'
 
@@ -25,7 +24,6 @@ function loadLandingCrtStyles() {
 export const LandingPage: React.FC = () => {
   const navigate = useNavigate()
   const onNavigate = (path: string) => navigate({ to: path })
-  const authReady = useIdleReady()
   useDeferredStylesheet(loadLandingCrtStyles)
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false)
   const [authMode, setAuthMode] = useState<'login' | 'signup'>('login')
@@ -36,10 +34,10 @@ export const LandingPage: React.FC = () => {
     setIsAuthModalOpen(true)
   }
 
-  const sectionProps = { authReady, onNavigate, onOpenAuth: openAuth }
+  const sectionProps = { onNavigate, onOpenAuth: openAuth }
 
   return (
-    <div className="min-h-screen bg-abyss text-ink-body font-sans selection:bg-cyan-glow/30 selection:text-ink flex flex-col overflow-x-clip">
+    <div className="min-h-dvh bg-abyss text-ink-body font-sans selection:bg-cyan-glow/30 selection:text-ink flex flex-col overflow-x-clip">
       {isAuthModalOpen && (
         <React.Suspense fallback={null}>
           <AuthModal

@@ -1,11 +1,12 @@
 import { HorizontalScroll } from '@/components/ui/HorizontalScroll'
-import React, { Suspense, useRef, useState } from 'react'
+import React, { useRef, useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { ArrowRight, BookOpen, Maximize2, Pin, Plus } from 'lucide-react'
 import { ScrollReveal } from '@/components/ui/ScrollReveal'
 import { ForumAvatar } from '@/components/forum/ForumAvatar'
 import { ImageLightbox } from '@/components/ui/ImageLightbox'
-import { LandingAuthCtaSkeleton } from '@/components/LandingAuthCtaSkeleton'
+import { LandingAuthCtas } from '@/components/LandingAuthCtas'
+import { useNearViewport } from '@/hooks/useNearViewport'
 import { Eyebrow, StoryImg } from '@/components/what-is-moltology/story/StoryPrimitives'
 import {
   activeStepForProgress,
@@ -15,15 +16,10 @@ import {
   useScrollProgress,
 } from '@/components/what-is-moltology/story/motion'
 import { VOICE_STAGE_ACCENTS, VOICE_STAGE_LABELS } from '@/components/what-is-moltology/story/content'
-import { DepthLayer, SeamFade, SectionBackdrop, useTilt } from './HomeDepth'
+import { DeferredBackdrop, DepthLayer, SeamFade, SectionBackdrop, useTilt } from './HomeDepth'
 import { HOME_BACKDROPS, HOME_FAQ, HOME_FINAL_IMAGE, HOME_MELT_MOMENTS, HOME_READINGS, HOME_STEPS, HOME_VOICES, type HomeReading, type HomeStep } from './content'
 
-const LazyLandingAuthCtas = React.lazy(() =>
-  import('@/components/LandingAuthCtas').then((m) => ({ default: m.LandingAuthCtas }))
-)
-
 export interface HomeSectionProps {
-  authReady: boolean
   onNavigate: (path: string) => void
   onOpenAuth: (mode: 'login' | 'signup') => void
 }
@@ -111,6 +107,7 @@ export const HomeMelt: React.FC = () => {
 
 const ReadingCard: React.FC<{ reading: HomeReading }> = ({ reading }) => {
   const tilt = useTilt<HTMLElement>()
+  const ready = useNearViewport(tilt.ref)
   return (
     <article
       ref={tilt.ref}
@@ -119,10 +116,12 @@ const ReadingCard: React.FC<{ reading: HomeReading }> = ({ reading }) => {
       className="home-tilt group relative h-full overflow-hidden rounded-card border border-line-subtle bg-abyss lit-surface hover:border-line-hover"
     >
       <div className="relative aspect-[4/3] overflow-hidden">
-        <StoryImg
-          image={reading.image}
-          className="absolute inset-0 h-full w-full object-cover transition-transform duration-[1200ms] ease-out group-hover:scale-105"
-        />
+        {ready && (
+          <StoryImg
+            image={reading.image}
+            className="absolute inset-0 h-full w-full object-cover transition-transform duration-[1200ms] ease-out group-hover:scale-105"
+          />
+        )}
         <div className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-abyss to-transparent" />
       </div>
       <div className="p-6 sm:p-7 pt-2 sm:pt-3">
@@ -191,6 +190,7 @@ const ScreenFrame: React.FC<{ step: HomeStep; onExpand: () => void; children: Re
   children,
 }) => {
   const tilt = useTilt<HTMLButtonElement>(3)
+  const ready = useNearViewport(tilt.ref)
   return (
     <button
       ref={tilt.ref}
@@ -214,7 +214,7 @@ const ScreenFrame: React.FC<{ step: HomeStep; onExpand: () => void; children: Re
           <div className="w-[34px] sm:w-[42px]" />
         </div>
         <div className="relative aspect-[16/10] overflow-hidden">
-          {children}
+          {ready && children}
           <span className="absolute bottom-3 right-3 z-10 inline-flex items-center gap-1.5 rounded-control border border-line bg-surface-1/85 backdrop-blur-sm px-3 py-1.5 text-xs font-medium text-ink shadow-menu transition-colors group-hover:border-line-strong group-hover:text-cyan-glow">
             <Maximize2 className="w-3.5 h-3.5" aria-hidden="true" />
             Click to expand
@@ -247,7 +247,7 @@ const HowBackdrop: React.FC<{ className?: string }> = ({ className }) => (
 const HowItWorksIntro: React.FC = () => (
   <>
     <Eyebrow color="#00ffcc">How it works</Eyebrow>
-    <h2 id="home-how-title" className={`mt-5 ${sectionTitle}`}>
+    <h2 id="home-how-title" className={`mt-5 ${sectionTitle} lg:max-xl:text-5xl`}>
       Small enough to start today.
     </h2>
     <p className={`mt-5 max-w-md ${lede}`}>No overhaul and no 5 a.m. club. One small shed at a time.</p>
@@ -256,9 +256,9 @@ const HowItWorksIntro: React.FC = () => (
 
 export const HomeHowItWorks: React.FC<Pick<HomeSectionProps, 'onNavigate'>> = ({ onNavigate }) => {
   const sectionRef = useRef<HTMLElement>(null)
-  const isWide = useMediaQuery('(min-width: 1024px)')
+  const canPin = useMediaQuery('(min-width: 1024px) and (min-height: 700px)')
   const reduced = usePrefersReducedMotion()
-  const pinned = isWide && !reduced
+  const pinned = canPin && !reduced
   const [active, setActive] = useState(0)
   const [expanded, setExpanded] = useState<number | null>(null)
 
@@ -330,16 +330,16 @@ export const HomeHowItWorks: React.FC<Pick<HomeSectionProps, 'onNavigate'>> = ({
       className="relative"
       style={{ height: `${HOME_STEPS.length * 70 + 40}svh` }}
     >
-      <div className="sticky top-0 isolate h-[100svh] overflow-hidden flex items-center pt-16">
+      <div className="sticky top-0 isolate h-[100svh] overflow-hidden flex items-center pt-16 [@media(max-height:840px)]:pt-0">
         <HowBackdrop />
-        <div className="w-full max-w-6xl mx-auto px-8 grid grid-cols-[0.8fr_1.2fr] gap-16 items-center">
+        <div className="w-full max-w-6xl mx-auto px-8 grid grid-cols-[0.8fr_1.2fr] [@media(max-height:840px)]:grid-cols-[0.9fr_1.1fr] gap-16 items-center">
           <div>
             <HowItWorksIntro />
-            <ol className="mt-10 space-y-1 border-l border-line-subtle">
+            <ol className="mt-10 [@media(max-height:840px)]:mt-4 space-y-1 border-l border-line-subtle">
               {HOME_STEPS.map((step, index) => {
                 const isActive = index === active
                 return (
-                  <li key={step.id} className="relative pl-6 py-3" aria-current={isActive ? 'step' : undefined}>
+                  <li key={step.id} className="relative pl-6 py-3 [@media(max-height:840px)]:py-1" aria-current={isActive ? 'step' : undefined}>
                     <span
                       className="absolute -left-px top-3 bottom-3 w-0.5 rounded-full transition-colors duration-500"
                       style={{ background: isActive ? '#00ffcc' : 'transparent' }}
@@ -355,6 +355,7 @@ export const HomeHowItWorks: React.FC<Pick<HomeSectionProps, 'onNavigate'>> = ({
                       {step.title}
                     </h3>
                     <div
+                      inert={!isActive}
                       className="grid transition-[grid-template-rows,opacity] duration-500 ease-out"
                       style={{ gridTemplateRows: isActive ? '1fr' : '0fr', opacity: isActive ? 1 : 0 }}
                     >
@@ -544,15 +545,15 @@ export const HomeFaq: React.FC = () => (
 
 /* ── The invitation ──────────────────────────────────────────────────── */
 
-export const HomeFinalCta: React.FC<HomeSectionProps> = ({ authReady, onNavigate, onOpenAuth }) => (
+export const HomeFinalCta: React.FC<HomeSectionProps> = ({ onNavigate, onOpenAuth }) => (
   <section aria-labelledby="home-final-title" className="relative px-5 sm:px-8 pb-24 sm:pb-32">
     <ScrollReveal animation="scale-up">
       <div className="relative isolate mx-auto max-w-6xl overflow-hidden rounded-panel border border-cyan-glow/40 bg-gradient-to-br from-surface-2 via-abyss to-abyss lit-edge grid md:grid-cols-[1.15fr_0.85fr] items-center">
         {/* Separate desktop and portrait compositions cover the whole invitation. */}
-        <div className="absolute inset-0 -z-10" aria-hidden="true">
+        <DeferredBackdrop className="absolute inset-0 -z-10">
           <StoryImg image={HOME_FINAL_IMAGE} className="home-final-art h-full w-full object-cover" />
           <div className="home-final-vignette absolute inset-0" />
-        </div>
+        </DeferredBackdrop>
         <div className="absolute inset-0 -z-10 bg-gradient-to-b from-transparent via-abyss/55 to-abyss/80 md:bg-gradient-to-r md:from-abyss/70 md:via-abyss/15 md:to-transparent" aria-hidden="true" />
         <DepthLayer kind="caustics" className="-z-10 opacity-30" />
         <DepthLayer kind="snow" className="-z-10 opacity-25" />
@@ -567,13 +568,7 @@ export const HomeFinalCta: React.FC<HomeSectionProps> = ({ authReady, onNavigate
             Free to join, no card needed. Try the demo first if you’d rather look around.
           </p>
           <div className="mt-8 flex flex-col sm:flex-row items-stretch sm:items-center gap-3.5 sm:gap-4">
-            <Suspense fallback={<LandingAuthCtaSkeleton variant="bottom" />}>
-              {authReady ? (
-                <LazyLandingAuthCtas variant="bottom" onNavigate={onNavigate} onOpenAuth={onOpenAuth} />
-              ) : (
-                <LandingAuthCtaSkeleton variant="bottom" />
-              )}
-            </Suspense>
+            <LandingAuthCtas variant="bottom" onNavigate={onNavigate} onOpenAuth={onOpenAuth} />
           </div>
           <Link to="/guide" className="mt-7 group inline-flex items-center gap-2 rounded-control text-sm text-ink-muted hover:text-ink transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow">
             <BookOpen className="w-4 h-4 text-[#ffb547]" aria-hidden="true" />
