@@ -47,7 +47,7 @@ import { LoadMoreButton } from '@/components/ui/LoadMoreButton'
 import { streamOracleChat } from '../../lib/ai/stream-oracle-chat-client'
 import { createOracleEntityBridge, type OracleEntityBridge } from '@/lib/ai/oracle-entity-bridge'
 import { prefersReducedMotion } from '@/lib/ai/oracle-core-dive'
-import { useSafeOracle, OracleMode } from '../hud/OracleContext'
+import { useSafeOracle, type OracleDisplayMode } from '../hud/OracleContext'
 import { getOracleDefaultModelId, canUseOracleChatModel, getOracleModel, DEFAULT_ORACLE_PLACEHOLDER, type OracleAccessTier } from '../../lib/ai/oracle-models'
 import { AuthModal } from '../AuthModal'
 import { useAuthSession } from '../../hooks/useAuthSession'
@@ -826,7 +826,7 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({
     handleDraftChange(failed.content)
   }
 
-  const handleModeSwitch = (targetMode: OracleMode) => {
+  const handleModeSwitch = (targetMode: OracleDisplayMode) => {
     if (oracle) {
       oracle.setMode(targetMode)
     }
@@ -940,9 +940,9 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({
   const headerButton = headerIconButtonClasses(isPhone)
   const windowControls = (
     <>
-      {/* Phones always use the full page, so there is nothing to switch to. */}
+      {/* Phones always use the full-screen overlay, so there is nothing to switch to. */}
       {showModeControls && oracle && oracle.mode !== 'closed' && !isPhone && (
-        <OracleModeMenu mode={oracle.mode} onSelect={handleModeSwitch} />
+        <OracleModeMenu mode={oracle.mode === 'page' ? 'fullscreen' : oracle.mode} onSelect={handleModeSwitch} />
       )}
 
       <button

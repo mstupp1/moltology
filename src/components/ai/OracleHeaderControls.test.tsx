@@ -33,7 +33,7 @@ describe('OracleModeMenu', () => {
 
     openMenu()
     fireEvent.click(await screen.findByRole('menuitemradio', { name: 'Fullscreen' }))
-    expect(onSelect).toHaveBeenCalledWith('page')
+    expect(onSelect).toHaveBeenCalledWith('fullscreen')
   })
 
   it('does nothing when the current mode is picked again', async () => {

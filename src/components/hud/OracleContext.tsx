@@ -5,7 +5,8 @@ import { getAIThreadsFn } from '@/lib/server/api'
 import { oracleAuthData } from '@/lib/ai/oracle-auth-client'
 import { markOracleCoreIntroSeen } from '@/lib/ai/oracle-core-intro'
 
-export type OracleMode = 'closed' | 'popout' | 'sidebar' | 'page'
+export type OracleDisplayMode = 'popout' | 'sidebar' | 'fullscreen'
+export type OracleMode = 'closed' | 'page' | OracleDisplayMode
 
 // v2 (2026-11-19): fullscreen became the desktop default. The old key saved every open,
 // so nearly everyone had 'popout' stored without ever picking it; a fresh key lets every
@@ -24,9 +25,9 @@ export interface OracleThread {
 
 interface OracleContextType {
   mode: OracleMode
-  lastActiveMode: 'popout' | 'sidebar' | 'page'
-  setMode: (mode: OracleMode) => void
-  toggleMode: (targetMode?: 'popout' | 'sidebar' | 'page') => void
+  lastActiveMode: OracleDisplayMode
+  setMode: (mode: Exclude<OracleMode, 'page'>) => void
+  toggleMode: (targetMode?: OracleDisplayMode) => void
   activeThreadId: string | null
   setActiveThreadId: (id: string | null) => void
   threads: OracleThread[]
@@ -58,18 +59,19 @@ export const OracleProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [mode, setModeState] = useState<OracleMode>(() =>
     currentPath === '/oracle' ? 'page' : 'closed'
   )
-  const [lastActiveMode, setLastActiveMode] = useState<'popout' | 'sidebar' | 'page'>(() => {
+  const [lastActiveMode, setLastActiveMode] = useState<OracleDisplayMode>(() => {
     if (typeof window !== 'undefined') {
       try {
         const saved = localStorage.getItem(STORAGE_KEY_ORACLE_LAST_MODE)
-        if (saved === 'sidebar' || saved === 'popout' || saved === 'page') {
+        if (saved === 'page') return 'fullscreen'
+        if (saved === 'sidebar' || saved === 'popout' || saved === 'fullscreen') {
           return saved
         }
         localStorage.removeItem(LEGACY_STORAGE_KEY_ORACLE_LAST_MODE)
       } catch {}
     }
     // Desktop opens fullscreen until the member picks another mode (phones always use the overlay).
-    return 'page'
+    return 'fullscreen'
   })
   const [activeThreadId, setActiveThreadId] = useState<string | null>(null)
   const [pendingSkillId, setPendingSkillId] = useState<string | null>(null)
@@ -86,14 +88,17 @@ export const OracleProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     }
   }, [currentPath])
 
-  // Sync mode with current pathname
+  // Direct Oracle links keep their own route. Leaving the underlying page dismisses fullscreen.
+  const previousPathRef = useRef(currentPath)
   useEffect(() => {
+    const previousPath = previousPathRef.current
+    previousPathRef.current = currentPath
     if (currentPath === '/oracle') {
       if (mode !== 'page') {
         setModeState('page')
       }
     } else {
-      if (mode === 'page') {
+      if (mode === 'page' || (mode === 'fullscreen' && previousPath !== '/oracle')) {
         setModeState('closed')
       }
     }
@@ -145,24 +150,23 @@ export const OracleProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     setThreads((prev) => (prev.some((t) => t.id === thread.id) ? prev : [...prev, thread]))
   }
 
-  const setMode = (newMode: OracleMode) => {
-    // Narrow screens have no docked sidebar. Phones show 'popout' as a full-screen overlay
-    // that slides up over the current page; tablets get the dedicated page.
-    let targetMode = newMode
+  const resolveMode = (requested: Exclude<OracleMode, 'page'>): Exclude<OracleMode, 'page'> => {
     const width = typeof window !== 'undefined' ? window.innerWidth : Infinity
-    const isPhone = width < 640
-    if (targetMode === 'sidebar' && width < 768) {
-      targetMode = isPhone ? 'popout' : 'page'
-    }
+    if (requested === 'closed') return requested
+    if (width < 640) return 'popout'
+    if (requested === 'sidebar' && width < 768) return 'fullscreen'
+    return requested
+  }
 
-    // Phones only ever use the overlay, so their choice is not saved as the desktop preference.
-    if (targetMode !== 'closed' && !isPhone) {
+  const setMode = (newMode: Exclude<OracleMode, 'page'>, remember = true) => {
+    const targetMode = resolveMode(newMode)
+
+    // A phone or a viewport resize should not overwrite the chosen desktop display mode.
+    if (remember && typeof window !== 'undefined' && targetMode !== 'closed' && window.innerWidth >= 640) {
       setLastActiveMode(targetMode)
-      if (typeof window !== 'undefined') {
-        try {
-          localStorage.setItem(STORAGE_KEY_ORACLE_LAST_MODE, targetMode)
-        } catch {}
-      }
+      try {
+        localStorage.setItem(STORAGE_KEY_ORACLE_LAST_MODE, targetMode)
+      } catch {}
     }
 
     // If leaving sidebar mode, reset saved popout size and drop leftover position keys
@@ -178,18 +182,8 @@ export const OracleProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
     setModeState(targetMode)
 
-    if (targetMode === 'page') {
-      if (currentPath !== '/oracle') {
-        navigate({ to: '/oracle' })
-      }
-    } else {
-      if (currentPath === '/oracle') {
-        const destination =
-          lastNonOracleRouteRef.current && lastNonOracleRouteRef.current !== '/oracle'
-            ? lastNonOracleRouteRef.current
-            : '/dashboard'
-        navigate({ to: destination })
-      }
+    if (currentPath === '/oracle') {
+      navigate({ to: lastNonOracleRouteRef.current })
     }
   }
 
@@ -197,37 +191,26 @@ export const OracleProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   useEffect(() => {
     if (mode !== 'sidebar') return
     const onResize = () => {
-      if (window.innerWidth < 768) setMode('page')
+      if (window.innerWidth < 768) setMode('sidebar', false)
     }
     window.addEventListener('resize', onResize)
     return () => window.removeEventListener('resize', onResize)
   }, [mode])
 
-  const toggleMode = (targetMode?: 'popout' | 'sidebar' | 'page') => {
-    const effectiveTarget = targetMode || lastActiveMode || 'popout'
-    const width = typeof window !== 'undefined' ? window.innerWidth : Infinity
-    // Phones: every open is the slide-up overlay.
-    const resolvedMode =
-      width < 640 ? 'popout' : effectiveTarget === 'sidebar' && width < 768 ? 'page' : effectiveTarget
-
-    if (mode === resolvedMode) {
-      setMode('closed')
-    } else {
-      setMode(resolvedMode)
-    }
+  const toggleMode = (targetMode = lastActiveMode) => {
+    const resolvedMode = resolveMode(targetMode)
+    setMode(mode === resolvedMode ? 'closed' : resolvedMode)
   }
 
   const openWithSkill = (skillId: string) => {
     setActiveThreadId(null)
     setPendingSkillId(skillId)
-    const isPhone = typeof window !== 'undefined' && window.innerWidth < 640
-    if (mode === 'closed') setMode(isPhone ? 'popout' : lastActiveMode || 'popout')
+    if (mode === 'closed') setMode(lastActiveMode)
   }
 
   const openNewChat = () => {
     setActiveThreadId(null)
-    const isPhone = typeof window !== 'undefined' && window.innerWidth < 640
-    if (mode === 'closed') setMode(isPhone ? 'popout' : lastActiveMode || 'popout')
+    if (mode === 'closed') setMode(lastActiveMode)
   }
 
   return (

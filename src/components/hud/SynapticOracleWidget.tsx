@@ -9,8 +9,8 @@ import { useSafeOracle } from './OracleContext'
 const LazyAIChatPanel = React.lazy(() =>
   import('../ai/AIChatPanel').then((m) => ({ default: m.AIChatPanel }))
 )
-const LazyPhoneOracleOverlay = React.lazy(() =>
-  import('./PhoneOracleOverlay').then((m) => ({ default: m.PhoneOracleOverlay }))
+const LazyOracleOverlay = React.lazy(() =>
+  import('./OracleOverlay').then((m) => ({ default: m.OracleOverlay }))
 )
 
 export interface SynapticOracleWidgetProps {
@@ -45,6 +45,8 @@ export const SynapticOracleWidget: React.FC<SynapticOracleWidgetProps> = ({ user
   // Local state fallback if used without provider
   const [localIsOpen, setLocalIsOpen] = useState(false)
   const isPopoutActive = oracle ? oracle.mode === 'popout' : localIsOpen
+
+  const isFullscreen = oracle?.mode === 'fullscreen'
 
   const [isMounted, setIsMounted] = useState(false)
   const [isMobile, setIsMobile] = useState(false)
@@ -162,7 +164,7 @@ export const SynapticOracleWidget: React.FC<SynapticOracleWidgetProps> = ({ user
   }, [oracle?.mode, updatePopoutSize])
 
   // The phone launcher manages its own tip alongside the mobile navigation.
-  const launcherShown = isMounted && !isMobile && !isPopoutActive && !isRendered
+  const launcherShown = isMounted && !isMobile && !isFullscreen && !isPopoutActive && !isRendered
   const showIntro = useOracleCoreIntro(launcherShown)
 
   const handleToggle = () => {
@@ -178,16 +180,16 @@ export const SynapticOracleWidget: React.FC<SynapticOracleWidgetProps> = ({ user
     else setLocalIsOpen(false)
   }
 
-  const wasPopoutOpenRef = useRef(false)
+  const restoreLauncherFocusRef = useRef(false)
   useEffect(() => {
-    if (isPopoutActive) wasPopoutOpenRef.current = true
-    if (wasPopoutOpenRef.current && !isPopoutActive && !isRendered) {
-      wasPopoutOpenRef.current = false
+    if (isPopoutActive || isFullscreen) restoreLauncherFocusRef.current = true
+    if (restoreLauncherFocusRef.current && !isFullscreen && !isPopoutActive && !isRendered) {
+      restoreLauncherFocusRef.current = false
       // The bottom navigation extends through tablet widths, beyond the phone overlay.
       const launcher = window.innerWidth < 768 ? '[data-mobile-oracle-launcher]' : '[aria-label="Open Oracle AI Popout"]'
       document.querySelector<HTMLButtonElement>(launcher)?.focus({ preventScroll: true })
     }
-  }, [isPopoutActive, isRendered])
+  }, [isFullscreen, isPopoutActive, isRendered])
 
   const handleResetSize = () => {
     try {
@@ -272,15 +274,21 @@ export const SynapticOracleWidget: React.FC<SynapticOracleWidgetProps> = ({ user
 
   return (
     <>
+      {isFullscreen && (
+        <React.Suspense fallback={null}>
+          <LazyOracleOverlay desktop isOpen onClose={handleClose} userId={userId} />
+        </React.Suspense>
+      )}
+
       {/* Phones open a slide-up overlay over the current page. */}
       {isMobile && (phoneOverlayReady || isPopoutActive) && (
         <React.Suspense fallback={null}>
-          <LazyPhoneOracleOverlay isOpen={isPopoutActive} onClose={handleClose} userId={userId} />
+          <LazyOracleOverlay isOpen={isPopoutActive} onClose={handleClose} userId={userId} />
         </React.Suspense>
       )}
 
       {/* ── Desktop: the synaptic core launcher; hovering slides out the prompt ── */}
-      {!isMobile && !isPopoutActive && !isRendered && (
+      {!isMobile && !isFullscreen && !isPopoutActive && !isRendered && (
         <div className="hidden md:flex items-center gap-3 fixed z-40 right-6 bottom-4 font-sans select-none">
           {showIntro && (
             <OracleCoreTip placement="left" onOpen={handleToggle} onDismiss={markOracleCoreIntroSeen} />
@@ -311,7 +319,7 @@ export const SynapticOracleWidget: React.FC<SynapticOracleWidgetProps> = ({ user
       )}
 
       {/* ── Desktop: Bottom-right popout with fade and vertical motion ── */}
-      {!isMobile && isRendered && (
+      {!isMobile && !isFullscreen && isRendered && (
         <div
           className={`fixed z-40 right-6 bottom-4 font-sans overflow-hidden transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-none shadow-menu bg-surface-1 rounded-card border border-line hidden sm:block ${
             activeResizeDir ? 'select-none' : ''

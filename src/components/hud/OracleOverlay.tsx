@@ -12,17 +12,15 @@ const SWIPE_ZONE_PX = 72
 const SWIPE_CLOSE_PX = 110
 const HISTORY_KEY = 'moltologyOracleOverlay'
 
-export interface PhoneOracleOverlayProps {
+export interface OracleOverlayProps {
+  desktop?: boolean
   isOpen: boolean
   onClose: () => void
   userId?: string | null
 }
 
-/**
- * The phone overlay slides up above navigation and preserves the underlying scroll position.
- * Close with the X, Escape, a swipe down on its header, or the back gesture.
- */
-export function PhoneOracleOverlay({ isOpen, onClose, userId }: PhoneOracleOverlayProps) {
+/** Keeps the current page mounted behind the Oracle. Phones retain their swipe and Back gestures. */
+export function OracleOverlay({ desktop = false, isOpen, onClose, userId }: OracleOverlayProps) {
   const { mounted, visible } = usePanelPresence(isOpen, SLIDE_MS)
   const panelRef = useRef<HTMLDivElement>(null)
   const [drag, setDrag] = useState<number | null>(null)
@@ -34,7 +32,7 @@ export function PhoneOracleOverlay({ isOpen, onClose, userId }: PhoneOracleOverl
 
   // The back gesture closes the overlay instead of leaving the page underneath.
   useEffect(() => {
-    if (!isOpen || typeof window === 'undefined') return
+    if (!isOpen || desktop || typeof window === 'undefined') return
     let poppedByUser = false
     try {
       window.history.pushState({ ...(window.history.state ?? {}), [HISTORY_KEY]: true }, '')
@@ -53,7 +51,7 @@ export function PhoneOracleOverlay({ isOpen, onClose, userId }: PhoneOracleOverl
         } catch {}
       }
     }
-  }, [isOpen])
+  }, [desktop, isOpen])
 
   if (!mounted) return null
 
@@ -83,26 +81,30 @@ export function PhoneOracleOverlay({ isOpen, onClose, userId }: PhoneOracleOverl
     <div
       ref={panelRef}
       role="dialog"
-      aria-modal="true"
+      aria-modal={isOpen || undefined}
       aria-label="Synaptic Oracle"
-      data-testid="phone-oracle-overlay"
+      data-testid={desktop ? 'desktop-oracle-overlay' : 'phone-oracle-overlay'}
       tabIndex={-1}
       inert={!isOpen}
-      onTouchStart={handleTouchStart}
-      onTouchMove={handleTouchMove}
-      onTouchEnd={handleTouchEnd}
-      onTouchCancel={handleTouchEnd}
+      onTouchStart={desktop ? undefined : handleTouchStart}
+      onTouchMove={desktop ? undefined : handleTouchMove}
+      onTouchEnd={desktop ? undefined : handleTouchEnd}
+      onTouchCancel={desktop ? undefined : handleTouchEnd}
       style={{
-        transform: visible ? `translateY(${offset}px)` : 'translateY(100%)',
+        opacity: desktop && !visible ? 0 : undefined,
+        transform: desktop ? undefined : visible ? `translateY(${offset}px)` : 'translateY(100%)',
         transitionDuration: drag !== null ? '0ms' : `${SLIDE_MS}ms`,
       }}
-      className="sm:hidden fixed inset-x-0 top-0 bottom-[calc(var(--hud-tabbar-height)+env(safe-area-inset-bottom,0px))] z-[99980] flex flex-col bg-surface-1 pt-[env(safe-area-inset-top,0px)] font-sans text-ink shadow-menu transition-transform ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+      className={`fixed inset-x-0 top-0 z-[99980] flex flex-col bg-surface-1 pt-[env(safe-area-inset-top,0px)] font-sans text-ink shadow-menu ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+        desktop ? 'bottom-0 transition-opacity' : 'sm:hidden bottom-[calc(var(--hud-tabbar-height)+env(safe-area-inset-bottom,0px))] transition-transform'
+      } ${isOpen ? '' : 'pointer-events-none'}`}
     >
       <React.Suspense fallback={<div className="flex-1 min-h-0 h-full w-full bg-surface-1 animate-pulse" />}>
         <LazyAIChatPanel
+          desktopChatsSidebar={desktop}
           userId={userId}
           onClose={onClose}
-          closeOnEscape
+          closeOnEscape={isOpen}
           className="flex-1 min-h-0 h-full w-full border-none shadow-none bg-transparent"
         />
       </React.Suspense>
