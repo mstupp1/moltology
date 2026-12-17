@@ -121,6 +121,9 @@ describe('DailyQuestionCard', () => {
     }))
 
     const { rerender } = render(<DailyQuestionCard surface="dashboard" />)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    fireEvent.click(screen.getByTestId('daily-question-card'))
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Read the dispatch' })).toHaveAttribute(
       'href',
       '/news/embodied-ai-boba-test',
@@ -131,7 +134,7 @@ describe('DailyQuestionCard', () => {
     await waitFor(() => expect(submitAnswer).toHaveBeenCalledWith(1))
     rerender(<DailyQuestionCard surface="dashboard" />)
 
-    expect(screen.getByTestId('daily-question-card')).toHaveAttribute('data-state', 'reviewed')
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
     expect(screen.getByText('Fixing a mistake while it is still open beats sealing a defect.')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Read the dispatch' })).toHaveAttribute(
       'href',
@@ -166,11 +169,11 @@ describe('DailyQuestionCard', () => {
     const card = screen.getByTestId('daily-question-card')
     expect(card).toHaveAttribute('data-state', 'collapsed')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Review answer' }))
-    expect(screen.getByTestId('daily-question-card')).toHaveAttribute('data-state', 'reviewed')
+    fireEvent.click(screen.getByRole('button', { name: /Review answer/ }))
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
     expect(screen.getByText('Fixing a mistake while it is still open beats sealing a defect.')).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Hide' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
     expect(screen.getByTestId('daily-question-card')).toHaveAttribute('data-state', 'collapsed')
   })
 })
