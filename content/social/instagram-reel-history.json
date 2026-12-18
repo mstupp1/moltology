@@ -3693,6 +3693,62 @@
         "graduationStrategy": "SS_PERFORMANCE"
       },
       "createdAt": "2026-12-17T19:13:05.982Z"
+    },
+    {
+      "id": "reel-1797620627845",
+      "topic": "Christmas 2026 greeting: Bo dresses as Santa and calls himself Sandy Claws, plans to go down the chimney sideways, then wishes everyone a merry Christmas. Shows the Santa's Workshop gear.",
+      "hookHeadline": "Who are you supposed to be?",
+      "holidayOrEvent": "Christmas",
+      "relatedBlogSlug": null,
+      "characterArc": "juno, bo (animated 3D cast)",
+      "narrationScript": "Who are you supposed to be? Isn't it obvious? Sandy Claws. You can't even fit down a chimney. Don't need to. I go down sideways. That is not how chimneys work. Merry Christmas from the whole reef!",
+      "series": "Holiday greetings",
+      "episode": 2,
+      "format": "animated-sketch",
+      "cast": [
+        "juno",
+        "bo"
+      ],
+      "loudness": 4,
+      "seasonalTreatment": "strong",
+      "wardrobe": [
+        "elf-hat",
+        "elf-tunic",
+        "santa-belt",
+        "santa-boots",
+        "santa-hat",
+        "santa-suit"
+      ],
+      "archivePath": "Social Archive/2026/12/reel-879a395d42e8b43612a2dc1c",
+      "zernioMediaUrls": [
+        "https://media.zernio.com/temp/1797620628289_3664c994cd9cb1b6_048012b291809f474b8a9a0b6f71ac276658fb67308a1d45cce6ff3f6d2fb808.mp4"
+      ],
+      "thumbnailUrl": "https://media.zernio.com/temp/1797620630864_fc87600aed70bdbc_c6fcb7e1c3e97e88433abecfafd429f62c69d580d3c88bc4cc9a85c30cf6909c.jpeg",
+      "s3ThumbKey": null,
+      "durationSeconds": 14,
+      "status": "queued",
+      "scheduledFor": "2026-12-25T17:00:00.000Z",
+      "queueId": "6b00c2052c18af30956c81c9",
+      "zernioInstagramPostId": "6b258398f1617816d160217d",
+      "zernioYouTubePostId": "6b258398f1617816d160217d",
+      "zernioPostId": "6b258398f1617816d160217d",
+      "zernioCommentId": null,
+      "isAiGenerated": false,
+      "containsSyntheticMedia": false,
+      "firstComment": "The Santa's Workshop gear is in the shop: https://moltology.org",
+      "caption": "Would you trust Sandy Claws coming down your chimney sideways?\n\nMerry Christmas from the whole reef.\n\n#Christmas #CrabLogic #Moltology",
+      "hashtags": [
+        "#Christmas",
+        "#CrabLogic",
+        "#Moltology"
+      ],
+      "ctaGoal": "homepage",
+      "commentTriggerKeyword": "INITIATE",
+      "commentTriggerUrl": "https://moltology.org",
+      "trialParams": {
+        "graduationStrategy": "SS_PERFORMANCE"
+      },
+      "createdAt": "2026-12-18T19:03:53.903Z"
     }
   ]
 }
