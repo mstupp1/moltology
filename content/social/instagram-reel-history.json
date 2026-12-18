@@ -3749,6 +3749,72 @@
         "graduationStrategy": "SS_PERFORMANCE"
       },
       "createdAt": "2026-12-18T19:03:53.903Z"
+    },
+    {
+      "id": "reel-1797621338607",
+      "topic": "Crab Logic Ep. 7: Sol boasts he won the reef breakroom Secret Santa by filling the bowl with forty slips of his own name; Cora realizes she already bought his gift and Otto promises an empty box",
+      "hookHeadline": "I won Secret Santa.",
+      "holidayOrEvent": "Christmas (strong)",
+      "relatedBlogSlug": null,
+      "characterArc": "sol, cora, otto (animated 3D cast)",
+      "narrationScript": "I won Secret Santa. You can't win Secret Santa, Sol. You can when every slip says Sol. Wait. I already bought your gift! Everybody did. Best December of my life. Noted. Enjoy your empty box.",
+      "series": "Crab Logic",
+      "episode": 7,
+      "format": "animated-sketch",
+      "cast": [
+        "sol",
+        "cora",
+        "otto"
+      ],
+      "stopper": "Sol strutting right in a Santa hat and snowflake sweater under a crimson gift-tag sticker reading 'I won Secret Santa.' while gift-holding Cora and top-hat center Otto stare.",
+      "callback": "Launches Bucket 3 (Reef Breakroom Drama) in Crab Logic after Ep. 5 (faking a molt in the Christmas breakroom) and Ep. 6 (cookies for a home intruder), moving Sol into the lead.",
+      "loudness": 4,
+      "seasonalTreatment": "strong",
+      "setVariant": "christmas",
+      "wardrobe": [
+        "cable-knit-sweater",
+        "fleece-boots",
+        "holly-scarf",
+        "navy-pom-beanie",
+        "santa-belt",
+        "santa-hat",
+        "snow-boots",
+        "snowflake-sweater",
+        "snowman-top-hat",
+        "tortoiseshell-glasses",
+        "wire-reading-glasses",
+        "wrapped-gift"
+      ],
+      "archivePath": "Social Archive/2026/12/reel-72e05ee75174731be0d76034",
+      "zernioMediaUrls": [
+        "https://media.zernio.com/temp/1797621339656_069db1f076f0058b_786f51d633c4ab3b0536547bf4db45fb5e1b63dbaa68e02c563858c620003f82.mp4"
+      ],
+      "thumbnailUrl": "https://media.zernio.com/temp/1797621341488_7c8c2c122ccbf366_ea1bd09d33483a836907738abc4cf57db3474214953bd275d987b8f9495baf64.jpeg",
+      "s3ThumbKey": null,
+      "durationSeconds": 15.366667,
+      "status": "queued",
+      "scheduledFor": "2026-12-19T23:30:00.000Z",
+      "queueId": "6b00c2052c18af30956c81c9",
+      "zernioInstagramPostId": "6b25865e0a7c853a8b3bb27f",
+      "zernioYouTubePostId": "6b25865e0a7c853a8b3bb27f",
+      "zernioPostId": "6b25865e0a7c853a8b3bb27f",
+      "zernioCommentId": null,
+      "isAiGenerated": false,
+      "containsSyntheticMedia": false,
+      "firstComment": null,
+      "caption": "Rigging office Secret Santa: genius move or instant empty box?\n\nSol stuffed the bowl with forty slips of his own name. Otto took notes. More crustacean logic at moltology.org.\n\n#CrabLogic #SecretSanta #Moltology",
+      "hashtags": [
+        "#CrabLogic",
+        "#SecretSanta",
+        "#Moltology"
+      ],
+      "ctaGoal": "homepage",
+      "commentTriggerKeyword": "INITIATE",
+      "commentTriggerUrl": "https://moltology.org",
+      "trialParams": {
+        "graduationStrategy": "SS_PERFORMANCE"
+      },
+      "createdAt": "2026-12-18T19:15:44.470Z"
     }
   ]
 }
