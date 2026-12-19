@@ -3815,6 +3815,57 @@
         "graduationStrategy": "SS_PERFORMANCE"
       },
       "createdAt": "2026-12-18T19:15:44.470Z"
+    },
+    {
+      "id": "reel-1797689516825",
+      "topic": "French house · She swore she was leaving at 8:00",
+      "hookHeadline": "Leaving at 8:00 sharp.",
+      "holidayOrEvent": "Christmas",
+      "relatedBlogSlug": null,
+      "narrationScript": "Instrumental only. French house",
+      "series": "Claw Club",
+      "episode": 1,
+      "format": "instrumental-dance",
+      "cast": [
+        "maris",
+        "kit",
+        "moss"
+      ],
+      "loudness": 4,
+      "seasonalTreatment": "strong",
+      "wardrobe": [
+        "snowman-top-hat",
+        "dark-sunglasses",
+        "elf-hat",
+        "santa-hat",
+        "brass-reading-glasses"
+      ],
+      "archivePath": "Social Archive/2026/12/reel-c11f84bd1aeb4423d6f8ebb0",
+      "zernioMediaUrls": [
+        "https://media.zernio.com/temp/1797689518354_5f5c457ad4b09a6d_05757f0405e57c007057ae8a07971a8b817b6d95b8f0acae3688a88e8afa40c6.mp4"
+      ],
+      "thumbnailUrl": null,
+      "s3ThumbKey": null,
+      "durationSeconds": 22.9,
+      "status": "queued",
+      "scheduledFor": "2026-12-20T23:30:00.000Z",
+      "queueId": "6b220a2e375622287eccc272",
+      "zernioInstagramPostId": "6b2690b1c1f449368f6a1389",
+      "zernioYouTubePostId": "6b2690b1c1f449368f6a1389",
+      "zernioPostId": "6b2690b1c1f449368f6a1389",
+      "zernioCommentId": null,
+      "isAiGenerated": false,
+      "containsSyntheticMedia": true,
+      "firstComment": "What time did you actually leave the last party you promised to leave early?",
+      "caption": "Are you actually leaving the holiday party at 8:00, or closing the dance floor at midnight? Maris told Kit and Moss she had an early morning. Explore the reef at moltology.org.",
+      "hashtags": [],
+      "ctaGoal": "homepage",
+      "commentTriggerKeyword": "INITIATE",
+      "commentTriggerUrl": "https://moltology.org",
+      "trialParams": {
+        "graduationStrategy": "SS_PERFORMANCE"
+      },
+      "createdAt": "2026-12-19T14:12:04.864Z"
     }
   ]
 }
