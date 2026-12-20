@@ -17,7 +17,7 @@ import {
   parseLobsterAvatarConfig,
   randomLobsterSeed,
 } from '@/lib/lobster-avatar'
-import { parseMemberHandle } from '@/lib/member-handle'
+import { getHandleChangeCooldown, parseMemberHandle } from '@/lib/member-handle'
 import { stepsFor, type OnboardingDraft, type OnboardingStepProps } from './steps'
 
 export interface OnboardingFlowProps {
@@ -72,6 +72,7 @@ export function OnboardingFlow({ userName, onDismiss, initialStepId }: Onboardin
     handle: '',
   }))
   const [savedHandle, setSavedHandle] = useState<string | null>(null)
+  const [handleChangedAt, setHandleChangedAt] = useState<Date | string | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [authOpen, setAuthOpen] = useState(false)
@@ -97,6 +98,7 @@ export function OnboardingFlow({ userName, onDismiss, initialStepId }: Onboardin
       if (profile.status === 'fulfilled' && profile.value) {
         const handle = profile.value.handle?.trim() || ''
         setSavedHandle(handle || null)
+        setHandleChangedAt(profile.value.handleChangedAt ?? null)
         const saved = parseLobsterAvatarConfig(profile.value.avatarConfig)
         setDraft((d) => ({
           config: touched.current.config ? d.config : saved ?? readStoredConfig('guest') ?? d.config,
@@ -125,6 +127,9 @@ export function OnboardingFlow({ userName, onDismiss, initialStepId }: Onboardin
   const step = steps[index]
   const isLast = index === steps.length - 1
   const goTo = (i: number) => setStepId(steps[i].id)
+  const handleCooldown = savedHandle
+    ? getHandleChangeCooldown(handleChangedAt)
+    : ({ locked: false, nextChangeAt: null, daysRemaining: 0 } as const)
   const stepProps: OnboardingStepProps = {
     draft,
     update,
@@ -133,6 +138,7 @@ export function OnboardingFlow({ userName, onDismiss, initialStepId }: Onboardin
     error,
     busy,
     headingId,
+    handleCooldown,
   }
 
   // Move focus to each new step's heading so screen readers announce it.
@@ -165,8 +171,11 @@ export function OnboardingFlow({ userName, onDismiss, initialStepId }: Onboardin
     setError(null)
     try {
       const token = (await getAuthJWTToken().catch(() => null)) ?? undefined
-      await claimMemberHandleFn({ data: { handle: parsed.handle, userId, token } })
+      const result = await claimMemberHandleFn({ data: { handle: parsed.handle, userId, token } })
       setSavedHandle(parsed.handle)
+      if (result?.handleChangedAt !== undefined) {
+        setHandleChangedAt(result.handleChangedAt)
+      }
       window.dispatchEvent(new CustomEvent('member-handle-changed'))
       return true
     } catch (err) {

@@ -4,12 +4,17 @@ import { useToast } from '@/components/ui/ToastProvider'
 import { useAuthSession } from '@/hooks/useAuthSession'
 import { HudButton } from '@/components/ui/HudButton'
 import { HudSwitch } from '@/components/ui/HudSwitch'
+import { LocalTime } from '@/components/ui/LocalTime'
 import { HubSurfaceControls } from '@/components/hud/HubSurfaceControls'
 import { getAuthJWTToken } from '@/lib/jwt'
 import { claimMemberHandleFn, updateEmailPreferencesFn } from '@/lib/server/api'
-import { useAccountProfile } from '@/hooks/useAccountProfile'
+import { useAccountProfile, type AccountProfile } from '@/hooks/useAccountProfile'
 import { accountKeys, useAppQueryClient } from '@/lib/query/account'
-import { parseMemberHandle } from '@/lib/member-handle'
+import {
+  HANDLE_CHANGE_COOLDOWN_DAYS,
+  getHandleChangeCooldown,
+  parseMemberHandle,
+} from '@/lib/member-handle'
 import { DesignationField } from '../DesignationField'
 import { useHudPersist } from '@/hooks/useHudPersist'
 import { ConnectedAccounts } from './ConnectedAccounts'
@@ -31,6 +36,7 @@ export const SettingsPage: React.FC<{ oauthError?: string }> = ({ oauthError }) 
   const [emailSaving, setEmailSaving] = useState(false)
   const [designation, setDesignation] = useState('')
   const [savedDesignation, setSavedDesignation] = useState('')
+  const [handleChangedAt, setHandleChangedAt] = useState<Date | string | null>(null)
   // Shared, cached profile: a returning member's settings show at once and refresh quietly.
   const { profile, isLoading: profileLoading } = useAccountProfile(userId)
   const loading = session.isPending || profileLoading
@@ -47,8 +53,13 @@ export const SettingsPage: React.FC<{ oauthError?: string }> = ({ oauthError }) 
     const nextHandle = profile?.handle?.trim() || ''
     setDesignation((current) => (current === savedDesignation ? nextHandle : current))
     setSavedDesignation(nextHandle)
+    setHandleChangedAt(profile?.handleChangedAt ?? null)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile])
+
+  const handleCooldown = savedDesignation
+    ? getHandleChangeCooldown(handleChangedAt)
+    : ({ locked: false, nextChangeAt: null, daysRemaining: 0 } as const)
 
   const toggleEmailOptIn = async () => {
     if (!userId || emailSaving) return
@@ -79,21 +90,34 @@ export const SettingsPage: React.FC<{ oauthError?: string }> = ({ oauthError }) 
   }
 
   const handleSaveDesignation = async () => {
-    if (!userId) return
+    if (!userId || handleCooldown.locked) return
     const parsed = parseMemberHandle(designation)
     if (!parsed.ok) {
       toast.error(parsed.message)
       return
     }
     try {
-      await persist.run('settings-designation', async () => {
+      const result = await persist.run('settings-designation', async () => {
         const token = await getAuthJWTToken()
-        await claimMemberHandleFn({
+        return claimMemberHandleFn({
           data: { handle: parsed.handle, userId, token: token ?? undefined },
         })
       })
       setSavedDesignation(parsed.handle)
       setDesignation(parsed.handle)
+      if (result?.handleChangedAt !== undefined) {
+        const nextChangedAt = result.handleChangedAt
+        setHandleChangedAt(nextChangedAt)
+        queryClient.setQueryData<AccountProfile | null>(accountKeys.profile(userId), (prev) =>
+          prev
+            ? {
+                ...prev,
+                handle: parsed.handle,
+                handleChangedAt: nextChangedAt,
+              }
+            : prev,
+        )
+      }
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('member-handle-changed'))
       }
@@ -138,16 +162,36 @@ export const SettingsPage: React.FC<{ oauthError?: string }> = ({ oauthError }) 
           >
             <SettingsRows>
               <div className="space-y-2.5">
-                <DesignationField value={designation} onChange={setDesignation} />
-                <HudButton
-                  type="button"
-                  variant="secondary"
-                  size="md"
-                  onClick={handleSaveDesignation}
-                  disabled={!parseMemberHandle(designation).ok || designation === savedDesignation}
-                >
-                  Save username
-                </HudButton>
+                <DesignationField
+                  value={designation}
+                  onChange={setDesignation}
+                  disabled={handleCooldown.locked}
+                  hint={
+                    handleCooldown.locked ? (
+                      <span data-testid="handle-cooldown-status">
+                        You can change your username again on <LocalTime value={handleCooldown.nextChangeAt} />.
+                      </span>
+                    ) : undefined
+                  }
+                />
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                  <HudButton
+                    type="button"
+                    variant="secondary"
+                    size="md"
+                    onClick={handleSaveDesignation}
+                    disabled={
+                      handleCooldown.locked || !parseMemberHandle(designation).ok || designation === savedDesignation
+                    }
+                  >
+                    Save username
+                  </HudButton>
+                  {!handleCooldown.locked && savedDesignation ? (
+                    <p className="text-xs text-ink-muted font-sans" data-testid="handle-cooldown-policy">
+                      You can change your username once every {HANDLE_CHANGE_COOLDOWN_DAYS} days.
+                    </p>
+                  ) : null}
+                </div>
               </div>
               <ConnectedAccounts oauthError={oauthError} />
             </SettingsRows>

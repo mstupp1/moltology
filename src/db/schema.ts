@@ -126,6 +126,8 @@ export const profiles = pgTable('profiles', {
   larvaId: text('larvaId').default('LARVA UNIT #8971').notNull(),
   /** Chosen public designation. Unique case-insensitive. Null until claimed. */
   handle: text('handle'),
+  /** When the member last changed an existing handle. Null until first rename. */
+  handleChangedAt: timestamp('handleChangedAt'),
   stage: integer('stage').default(1).notNull(), // 1: Larva, 2: Soft-Shed, 3: Architect, 4: Ascendant
   xp: integer('xp').default(0).notNull(),
   moltCredits: decimal('moltCredits', { precision: 12, scale: 2 }).default('0.00').notNull(),

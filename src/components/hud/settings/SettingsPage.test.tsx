@@ -3,7 +3,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { ToastProvider } from '@/components/ui/ToastProvider'
 import { SettingsPage } from './SettingsPage'
-import { updateEmailPreferencesFn } from '@/lib/server/api'
+import { claimMemberHandleFn, getUserProfileFn, updateEmailPreferencesFn } from '@/lib/server/api'
+import { getQueryClient } from '@/lib/query/client'
 
 vi.mock('@tanstack/react-router', () => ({ Link: ({to,children,...props}:any) => <a href={to} {...props}>{children}</a> }))
 
@@ -67,7 +68,15 @@ vi.mock('@/lib/auth-config', async (importOriginal) => {
 
 describe('SettingsPage', () => {
   beforeEach(() => {
+    vi.clearAllMocks()
     localStorage.clear()
+    getQueryClient().clear()
+    vi.mocked(getUserProfileFn).mockResolvedValue({
+      emailOptIn: false,
+      handle: 'operative',
+      handleChangedAt: null,
+      avatarConfig: null,
+    } as never)
   })
 
   it('groups settings into titled cards without the old effects toggle', async () => {
@@ -116,5 +125,87 @@ describe('SettingsPage', () => {
     expect(screen.queryByRole('link', { name: 'Open character studio' })).not.toBeInTheDocument()
     expect(screen.queryByText('Manage your account, email preferences, sign-in methods, and display options.')).not.toBeInTheDocument()
     expect(screen.queryByTestId('avatar-creator-panel')).not.toBeInTheDocument()
+  })
+
+  it('shows the 30-day policy when unlocked and locks immediately after a rename', async () => {
+    const changedAt = new Date().toISOString()
+    vi.mocked(claimMemberHandleFn).mockResolvedValueOnce({
+      handle: 'new_shell',
+      displayName: 'new_shell',
+      larvaId: 'LARVA UNIT #1',
+      handleChangedAt: changedAt,
+    } as never)
+    vi.mocked(getUserProfileFn)
+      .mockResolvedValueOnce({
+        emailOptIn: false,
+        handle: 'operative',
+        handleChangedAt: null,
+        avatarConfig: null,
+      } as never)
+      .mockResolvedValue({
+        emailOptIn: false,
+        handle: 'new_shell',
+        handleChangedAt: changedAt,
+        avatarConfig: null,
+      } as never)
+
+    render(<ToastProvider><SettingsPage /></ToastProvider>)
+
+    const input = await screen.findByLabelText(/Username/)
+    expect(input).toBeEnabled()
+    expect(screen.getByTestId('handle-cooldown-policy')).toHaveTextContent(
+      'You can change your username once every 30 days.',
+    )
+
+    fireEvent.change(input, { target: { value: 'new_shell' } })
+    const saveButton = screen.getByRole('button', { name: 'Save username' })
+    expect(saveButton).toBeEnabled()
+    fireEvent.click(saveButton)
+
+    await waitFor(() => expect(screen.getByText('Username saved.')).toBeInTheDocument())
+    expect(input).toBeDisabled()
+    expect(saveButton).toBeDisabled()
+    expect(screen.getByTestId('handle-cooldown-status')).toHaveTextContent(
+      /You can change your username again on/,
+    )
+    expect(screen.queryByTestId('handle-cooldown-policy')).not.toBeInTheDocument()
+  })
+
+  it('disables the username field while within the 30-day cooldown', async () => {
+    const recentChange = new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString()
+    vi.mocked(getUserProfileFn).mockResolvedValueOnce({
+      emailOptIn: false,
+      handle: 'operative',
+      handleChangedAt: recentChange,
+      avatarConfig: null,
+    } as never)
+
+    render(<ToastProvider><SettingsPage /></ToastProvider>)
+
+    const input = await screen.findByLabelText(/Username/)
+    expect(input).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Save username' })).toBeDisabled()
+    expect(screen.getByTestId('handle-cooldown-status')).toHaveTextContent(
+      /You can change your username again on/,
+    )
+  })
+
+  it('allows editing again once 30 days have passed', async () => {
+    const oldChange = new Date(Date.now() - 31 * 24 * 60 * 60 * 1000).toISOString()
+    vi.mocked(getUserProfileFn).mockResolvedValueOnce({
+      emailOptIn: false,
+      handle: 'operative',
+      handleChangedAt: oldChange,
+      avatarConfig: null,
+    } as never)
+
+    render(<ToastProvider><SettingsPage /></ToastProvider>)
+
+    const input = await screen.findByLabelText(/Username/)
+    expect(input).toBeEnabled()
+    expect(screen.getByTestId('handle-cooldown-policy')).toHaveTextContent(
+      'You can change your username once every 30 days.',
+    )
+    expect(screen.queryByTestId('handle-cooldown-status')).not.toBeInTheDocument()
   })
 })

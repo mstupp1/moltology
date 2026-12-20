@@ -9,7 +9,7 @@ import {
 } from '../notifications-refresh'
 import { changelogs, profiles, users, userStats, routines, routineCompletions, routineDaySummaries, routineStreakCarries, practiceDaySchedules, blogPosts, blogComments, forumCategories, forumTopics, forumPosts, forumVotes, forumReports, forumTopicVisits, forumBoardVisits, leads, userGearItems, friendRequests, friendships, suggestionDismissals, memberBonds, notifications, xpTransactions, type NotificationKind, type NotificationPayload } from '../../db/schema'
 import { getDb } from '../../db'
-import { eq, desc, like, or, sql, and, asc, ne, ilike, inArray, notInArray, isNull, getTableColumns } from 'drizzle-orm'
+import { eq, desc, like, or, sql, and, asc, ne, ilike, inArray, notInArray, isNull, lte, getTableColumns } from 'drizzle-orm'
 import { union } from 'drizzle-orm/pg-core'
 import { MIN_PRACTICE_DAYS, normalizeSchedule, practiceDayChecker, isValidPracticeDays, type PracticeSchedule } from '../practice-days'
 import { MAX_PAGE_SIZE, PAGE_SIZES, clampOffset, clampPageSize, nextOffsetFor, takePage } from '../pagination'
@@ -29,7 +29,10 @@ import {
   sanitizeMemberSearchQuery,
 } from '../member-search'
 import {
+  HANDLE_CHANGE_COOLDOWN_MS,
   HANDLE_TAKEN_MESSAGE,
+  formatHandleCooldownError,
+  getHandleChangeCooldown,
   isUniqueViolation,
   normalizeHandleForCompare,
   parseMemberHandle,
@@ -329,6 +332,43 @@ export async function claimMemberHandleHandler({
   }
 
   const { userId, dbClient } = auth
+  const [current] = await dbClient
+    .select({
+      handle: profiles.handle,
+      larvaId: profiles.larvaId,
+      handleChangedAt: profiles.handleChangedAt,
+    })
+    .from(profiles)
+    .where(eq(profiles.id, userId))
+    .limit(1)
+
+  if (!current) {
+    throw new Error('Could not save username. Try again.')
+  }
+
+  const currentHandle = current.handle?.trim() || null
+  if (currentHandle === parsed.handle) {
+    return {
+      handle: currentHandle,
+      displayName: resolveMemberPublicName({
+        userId,
+        handle: currentHandle,
+        larvaId: current.larvaId,
+      }),
+      larvaId: current.larvaId,
+      handleChangedAt: current.handleChangedAt ?? null,
+    }
+  }
+
+  const isRename = currentHandle !== null
+  const now = new Date()
+  if (isRename) {
+    const cooldown = getHandleChangeCooldown(current.handleChangedAt, now)
+    if (cooldown.locked) {
+      throw new Error(formatHandleCooldownError(cooldown.nextChangeAt))
+    }
+  }
+
   const [taken] = await dbClient
     .select({ id: profiles.id })
     .from(profiles)
@@ -345,13 +385,34 @@ export async function claimMemberHandleHandler({
   }
 
   try {
+    const cooldownCutoff = new Date(now.getTime() - HANDLE_CHANGE_COOLDOWN_MS)
+    const updateCondition = isRename
+      ? and(
+          eq(profiles.id, userId),
+          or(isNull(profiles.handleChangedAt), lte(profiles.handleChangedAt, cooldownCutoff)),
+        )
+      : and(eq(profiles.id, userId), sql`nullif(btrim(${profiles.handle}), '') is null`)
+
     const [updated] = await dbClient
       .update(profiles)
-      .set({ handle: parsed.handle, updatedAt: new Date() })
-      .where(eq(profiles.id, userId))
+      .set({
+        handle: parsed.handle,
+        ...(isRename ? { handleChangedAt: now } : {}),
+        updatedAt: now,
+      })
+      .where(updateCondition)
       .returning()
 
     if (!updated) {
+      const [latest] = await dbClient
+        .select({ handleChangedAt: profiles.handleChangedAt })
+        .from(profiles)
+        .where(eq(profiles.id, userId))
+        .limit(1)
+      const latestCooldown = getHandleChangeCooldown(latest?.handleChangedAt, now)
+      if (latestCooldown.locked) {
+        throw new Error(formatHandleCooldownError(latestCooldown.nextChangeAt))
+      }
       throw new Error('Could not save username. Try again.')
     }
 
@@ -368,6 +429,7 @@ export async function claimMemberHandleHandler({
         larvaId: updated.larvaId,
       }),
       larvaId: updated.larvaId,
+      handleChangedAt: updated.handleChangedAt ?? null,
     }
   } catch (error) {
     if (isUniqueViolation(error)) {

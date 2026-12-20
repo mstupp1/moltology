@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
+  HANDLE_CHANGE_COOLDOWN_DAYS,
+  HANDLE_CHANGE_COOLDOWN_MS,
   HANDLE_MESSAGES,
   HANDLE_TAKEN_MESSAGE,
+  formatHandleCooldownError,
+  getHandleChangeCooldown,
   isReservedHandle,
   isUniqueViolation,
   parseMemberHandle,
@@ -182,5 +186,57 @@ describe('isUniqueViolation', () => {
     expect(isUniqueViolation({ code: '23505' })).toBe(true)
     expect(isUniqueViolation({ message: 'duplicate key value violates unique constraint "profiles_handle_lower_uidx"' })).toBe(true)
     expect(isUniqueViolation({ message: HANDLE_TAKEN_MESSAGE })).toBe(false)
+  })
+})
+
+describe('getHandleChangeCooldown', () => {
+  const dayMs = 24 * 60 * 60 * 1000
+  const base = new Date('2026-10-01T12:00:00.000Z')
+
+  it('stays unlocked when never changed or given an invalid date', () => {
+    expect(getHandleChangeCooldown(null, base)).toEqual({ locked: false, nextChangeAt: null, daysRemaining: 0 })
+    expect(getHandleChangeCooldown(undefined, base)).toEqual({ locked: false, nextChangeAt: null, daysRemaining: 0 })
+    expect(getHandleChangeCooldown('not-a-date', base)).toEqual({ locked: false, nextChangeAt: null, daysRemaining: 0 })
+  })
+
+  it('reports remaining days and next eligible date from Date and ISO inputs', () => {
+    expect(getHandleChangeCooldown(base, base)).toEqual({
+      locked: true,
+      nextChangeAt: new Date(base.getTime() + HANDLE_CHANGE_COOLDOWN_MS),
+      daysRemaining: HANDLE_CHANGE_COOLDOWN_DAYS,
+    })
+    expect(getHandleChangeCooldown(base.toISOString(), new Date(base.getTime() + 10 * dayMs))).toEqual({
+      locked: true,
+      nextChangeAt: new Date(base.getTime() + HANDLE_CHANGE_COOLDOWN_MS),
+      daysRemaining: 20,
+    })
+    expect(getHandleChangeCooldown(base, new Date(base.getTime() + 29 * dayMs + 23 * 60 * 60 * 1000))).toEqual({
+      locked: true,
+      nextChangeAt: new Date(base.getTime() + HANDLE_CHANGE_COOLDOWN_MS),
+      daysRemaining: 1,
+    })
+  })
+
+  it('unlocks exactly at and after 30 days', () => {
+    expect(getHandleChangeCooldown(base, new Date(base.getTime() + HANDLE_CHANGE_COOLDOWN_MS))).toEqual({
+      locked: false,
+      nextChangeAt: null,
+      daysRemaining: 0,
+    })
+    expect(getHandleChangeCooldown(base, new Date(base.getTime() + 31 * dayMs))).toEqual({
+      locked: false,
+      nextChangeAt: null,
+      daysRemaining: 0,
+    })
+  })
+
+  it('formats a plain-English cooldown error', () => {
+    const next = new Date('2026-10-31T12:00:00.000Z')
+    expect(formatHandleCooldownError(next, 'UTC')).toBe(
+      'You can change your username once every 30 days. Try again on Oct 31, 2026.',
+    )
+    expect(formatHandleCooldownError(new Date('invalid'))).toBe(
+      'You can change your username once every 30 days.',
+    )
   })
 })

@@ -7,13 +7,13 @@ import type { LogicAtlas } from '../logic-atlas/types'
 
 export const LOGIC_ATLAS: LogicAtlas = {
   "version": 1,
-  "syncedAt": "2026-12-16",
+  "syncedAt": "2026-12-19",
   "repoUrl": "https://github.com/mstupp1/moltology",
   "stats": {
     "domains": 12,
-    "rules": 142,
+    "rules": 143,
     "decisions": 67,
-    "anchors": 300,
+    "anchors": 303,
     "drifted": 41,
     "flagged": 8
   },
@@ -251,11 +251,12 @@ export const LOGIC_ATLAS: LogicAtlas = {
         "x": 2683,
         "y": 1996,
         "width": 904,
-        "height": 652
+        "height": 808
       },
       "ruleIds": [
         "social.handle-rules",
         "social.handle-at-character-create",
+        "social.handle-change-cooldown",
         "social.public-name",
         "social.honest-feeds",
         "social.circle-scope",
@@ -487,18 +488,18 @@ export const LOGIC_ATLAS: LogicAtlas = {
         {
           "file": "src/db/schema.ts",
           "symbol": "profiles.moltCredits",
-          "line": 131,
+          "line": 133,
           "value": "decimal('moltCredits', { precision: 12, scale: 2 }).default('0.00').notNull()",
           "drift": "ok",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/db/schema.ts#L131"
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/db/schema.ts#L133"
         },
         {
           "file": "src/db/schema.ts",
           "symbol": "profiles.chitinGems",
-          "line": 133,
+          "line": 135,
           "value": "integer('chitinGems').default(0).notNull()",
           "drift": "ok",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/db/schema.ts#L133"
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/db/schema.ts#L135"
         },
         {
           "file": "src/lib/gems.ts",
@@ -1517,18 +1518,18 @@ export const LOGIC_ATLAS: LogicAtlas = {
         {
           "file": "src/db/schema.ts",
           "symbol": "xpTransactions",
-          "line": 423,
+          "line": 425,
           "value": "pgTable('xp_transactions', { id: uuid('id').defaultRandom().primaryKey(), userId: text('userId').notNull().references(() => profiles.id, { onDelete: 'cascade' …",
           "drift": "changed",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/db/schema.ts#L423"
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/db/schema.ts#L425"
         },
         {
           "file": "src/lib/server/db-services.ts",
           "symbol": "toggleDailyAlignmentTaskHandler",
-          "line": 3770,
+          "line": 3832,
           "value": "toggleDailyAlignmentTaskHandler({ data, context, })",
           "drift": "ok",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/db-services.ts#L3770"
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/db-services.ts#L3832"
         }
       ],
       "tests": [
@@ -1580,10 +1581,10 @@ export const LOGIC_ATLAS: LogicAtlas = {
         {
           "file": "src/lib/server/db-services.ts",
           "symbol": "toggleDailyAlignmentTaskHandler",
-          "line": 3770,
+          "line": 3832,
           "value": "toggleDailyAlignmentTaskHandler({ data, context, })",
           "drift": "ok",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/db-services.ts#L3770"
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/db-services.ts#L3832"
         }
       ],
       "tests": [
@@ -1653,10 +1654,10 @@ export const LOGIC_ATLAS: LogicAtlas = {
         {
           "file": "src/lib/server/db-services.ts",
           "symbol": "setPracticeDaysHandler",
-          "line": 3982,
+          "line": 4044,
           "value": "setPracticeDaysHandler({ data, context, })",
           "drift": "ok",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/db-services.ts#L3982"
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/db-services.ts#L4044"
         }
       ],
       "tests": [
@@ -1696,10 +1697,10 @@ export const LOGIC_ATLAS: LogicAtlas = {
         {
           "file": "src/lib/server/db-services.ts",
           "symbol": "syncUserProgression",
-          "line": 3528,
+          "line": 3590,
           "value": "syncUserProgression(dbClient, userId)",
           "drift": "ok",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/db-services.ts#L3528"
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/db-services.ts#L3590"
         },
         {
           "file": "src/lib/progression.ts",
@@ -1834,10 +1835,10 @@ export const LOGIC_ATLAS: LogicAtlas = {
         {
           "file": "src/lib/server/db-services.ts",
           "symbol": "syncUserProgression",
-          "line": 3528,
+          "line": 3590,
           "value": "syncUserProgression(dbClient, userId)",
           "drift": "ok",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/db-services.ts#L3528"
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/db-services.ts#L3590"
         }
       ],
       "tests": [],
@@ -3752,18 +3753,18 @@ export const LOGIC_ATLAS: LogicAtlas = {
         {
           "file": "src/lib/server/db-services.ts",
           "symbol": "submitLeadHandler",
-          "line": 3344,
+          "line": 3406,
           "value": "submitLeadHandler(args)",
           "drift": "ok",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/db-services.ts#L3344"
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/db-services.ts#L3406"
         },
         {
           "file": "src/lib/server/db-services.ts",
           "symbol": "createBlogCommentHandler",
-          "line": 820,
+          "line": 882,
           "value": "createBlogCommentHandler({ data, context })",
           "drift": "changed",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/db-services.ts#L820"
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/db-services.ts#L882"
         }
       ],
       "tests": [
@@ -3921,10 +3922,10 @@ export const LOGIC_ATLAS: LogicAtlas = {
         {
           "file": "src/db/schema.ts",
           "symbol": "profiles.hasPurchasedPremium",
-          "line": 164,
+          "line": 166,
           "value": "boolean('hasPurchasedPremium').default(false).notNull()",
           "drift": "ok",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/db/schema.ts#L164"
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/db/schema.ts#L166"
         }
       ],
       "tests": [
@@ -4426,18 +4427,18 @@ export const LOGIC_ATLAS: LogicAtlas = {
         {
           "file": "src/lib/server/db-services.ts",
           "symbol": "createForumTopicHandler",
-          "line": 1826,
+          "line": 1888,
           "value": "createForumTopicHandler({ data, context })",
           "drift": "changed",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/db-services.ts#L1826"
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/db-services.ts#L1888"
         },
         {
           "file": "src/lib/server/db-services.ts",
           "symbol": "requirePublishableForumPost",
-          "line": 1002,
+          "line": 1064,
           "value": "requirePublishableForumPost(input)",
           "drift": "ok",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/db-services.ts#L1002"
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/db-services.ts#L1064"
         }
       ],
       "tests": [
@@ -4799,10 +4800,10 @@ export const LOGIC_ATLAS: LogicAtlas = {
         {
           "file": "src/lib/server/db-services.ts",
           "symbol": "createBlogCommentHandler",
-          "line": 820,
+          "line": 882,
           "value": "createBlogCommentHandler({ data, context })",
           "drift": "changed",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/db-services.ts#L820"
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/db-services.ts#L882"
         },
         {
           "file": "src/lib/server/forum-write-limit.ts",
@@ -5158,10 +5159,10 @@ export const LOGIC_ATLAS: LogicAtlas = {
         {
           "file": "src/lib/server/db-services.ts",
           "symbol": "assertForumAuthor",
-          "line": 1010,
+          "line": 1072,
           "value": "assertForumAuthor(rowUserId, actorId, action)",
           "drift": "ok",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/db-services.ts#L1010"
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/db-services.ts#L1072"
         }
       ],
       "tests": [
@@ -5204,10 +5205,10 @@ export const LOGIC_ATLAS: LogicAtlas = {
         {
           "file": "src/lib/server/db-services.ts",
           "symbol": "createForumPostHandler",
-          "line": 1973,
+          "line": 2035,
           "value": "createForumPostHandler({ data, context })",
           "drift": "changed",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/db-services.ts#L1973"
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/db-services.ts#L2035"
         }
       ],
       "tests": [
@@ -5294,26 +5295,26 @@ export const LOGIC_ATLAS: LogicAtlas = {
         {
           "file": "src/lib/server/db-services.ts",
           "symbol": "assertCovenantSteward",
-          "line": 2623,
+          "line": 2685,
           "value": "assertCovenantSteward(dbClient, userId, payload)",
           "drift": "ok",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/db-services.ts#L2623"
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/db-services.ts#L2685"
         },
         {
           "file": "src/lib/server/db-services.ts",
           "symbol": "reviewForumReportHandler",
-          "line": 2930,
+          "line": 2992,
           "value": "reviewForumReportHandler({ data, context, })",
           "drift": "ok",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/db-services.ts#L2930"
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/db-services.ts#L2992"
         },
         {
           "file": "src/lib/server/db-services.ts",
           "symbol": "removeForumReportTargetHandler",
-          "line": 3000,
+          "line": 3062,
           "value": "removeForumReportTargetHandler({ data, context, })",
           "drift": "ok",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/db-services.ts#L3000"
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/db-services.ts#L3062"
         }
       ],
       "tests": [
@@ -6404,26 +6405,26 @@ export const LOGIC_ATLAS: LogicAtlas = {
         {
           "file": "src/lib/member-handle.ts",
           "symbol": "HANDLE_MIN_LENGTH",
-          "line": 11,
-          "value": "3",
-          "drift": "ok",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/member-handle.ts#L11"
-        },
-        {
-          "file": "src/lib/member-handle.ts",
-          "symbol": "HANDLE_MAX_LENGTH",
           "line": 12,
-          "value": "20",
+          "value": "3",
           "drift": "ok",
           "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/member-handle.ts#L12"
         },
         {
           "file": "src/lib/member-handle.ts",
+          "symbol": "HANDLE_MAX_LENGTH",
+          "line": 13,
+          "value": "20",
+          "drift": "ok",
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/member-handle.ts#L13"
+        },
+        {
+          "file": "src/lib/member-handle.ts",
           "symbol": "parseMemberHandle",
-          "line": 100,
+          "line": 139,
           "value": "parseMemberHandle(raw)",
           "drift": "ok",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/member-handle.ts#L100"
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/member-handle.ts#L139"
         },
         {
           "file": "src/db/schema.ts",
@@ -6443,6 +6444,7 @@ export const LOGIC_ATLAS: LogicAtlas = {
       "dependsOn": [],
       "usedBy": [
         "social.handle-at-character-create",
+        "social.handle-change-cooldown",
         "social.public-name"
       ],
       "decisions": [
@@ -6451,7 +6453,7 @@ export const LOGIC_ATLAS: LogicAtlas = {
       "flag": null,
       "flow": null,
       "position": {
-        "x": 364,
+        "x": 386,
         "y": 364
       },
       "drift": "ok"
@@ -6467,17 +6469,19 @@ export const LOGIC_ATLAS: LogicAtlas = {
         {
           "file": "src/lib/member-handle.ts",
           "symbol": "parseMemberHandle",
-          "line": 100,
+          "line": 139,
           "value": "parseMemberHandle(raw)",
           "drift": "ok",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/member-handle.ts#L100"
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/member-handle.ts#L139"
         }
       ],
       "tests": [],
       "dependsOn": [
         "social.handle-rules"
       ],
-      "usedBy": [],
+      "usedBy": [
+        "social.handle-change-cooldown"
+      ],
       "decisions": [
         "handle-at-character-create"
       ],
@@ -6486,6 +6490,63 @@ export const LOGIC_ATLAS: LogicAtlas = {
       "position": {
         "x": 320,
         "y": 520
+      },
+      "drift": "ok"
+    },
+    {
+      "id": "social.handle-change-cooldown",
+      "domain": "social",
+      "title": "30-day handle change cooldown",
+      "kind": "limit",
+      "status": "active",
+      "statement": "Claiming a first handle does not start a cooldown. Once a member has a handle, changing it records the timestamp and locks further changes for 30 days.",
+      "anchors": [
+        {
+          "file": "src/lib/member-handle.ts",
+          "symbol": "HANDLE_CHANGE_COOLDOWN_DAYS",
+          "line": 81,
+          "value": "30",
+          "drift": "ok",
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/member-handle.ts#L81"
+        },
+        {
+          "file": "src/lib/member-handle.ts",
+          "symbol": "getHandleChangeCooldown",
+          "line": 88,
+          "value": "getHandleChangeCooldown(handleChangedAt, now)",
+          "drift": "ok",
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/member-handle.ts#L88"
+        },
+        {
+          "file": "src/db/schema.ts",
+          "symbol": "profiles.handleChangedAt",
+          "line": 130,
+          "value": "timestamp('handleChangedAt')",
+          "drift": "ok",
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/db/schema.ts#L130"
+        }
+      ],
+      "tests": [
+        {
+          "file": "src/lib/member-handle.test.ts",
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/member-handle.test.ts"
+        },
+        {
+          "file": "src/lib/server/member-handle.test.ts",
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/member-handle.test.ts"
+        }
+      ],
+      "dependsOn": [
+        "social.handle-rules",
+        "social.handle-at-character-create"
+      ],
+      "usedBy": [],
+      "decisions": [],
+      "flag": null,
+      "flow": null,
+      "position": {
+        "x": 364,
+        "y": 676
       },
       "drift": "ok"
     },
@@ -6500,10 +6561,10 @@ export const LOGIC_ATLAS: LogicAtlas = {
         {
           "file": "src/lib/member-handle.ts",
           "symbol": "resolveMemberPublicName",
-          "line": 143,
+          "line": 182,
           "value": "resolveMemberPublicName(input)",
           "drift": "ok",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/member-handle.ts#L143"
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/member-handle.ts#L182"
         }
       ],
       "tests": [
@@ -6522,7 +6583,7 @@ export const LOGIC_ATLAS: LogicAtlas = {
       "flag": null,
       "flow": null,
       "position": {
-        "x": 612,
+        "x": 605,
         "y": 520
       },
       "drift": "ok"
@@ -6834,18 +6895,18 @@ export const LOGIC_ATLAS: LogicAtlas = {
         {
           "file": "src/lib/server/db-services.ts",
           "symbol": "getPublicProfileHandler",
-          "line": 4581,
+          "line": 4643,
           "value": "getPublicProfileHandler({ data, context, })",
           "drift": "changed",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/db-services.ts#L4581"
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/db-services.ts#L4643"
         },
         {
           "file": "src/lib/server/db-services.ts",
           "symbol": "getMemberLoadoutHandler",
-          "line": 4721,
+          "line": 4783,
           "value": "getMemberLoadoutHandler({ data, context, })",
           "drift": "ok",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/db-services.ts#L4721"
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/db-services.ts#L4783"
         }
       ],
       "tests": [
@@ -7114,10 +7175,10 @@ export const LOGIC_ATLAS: LogicAtlas = {
         {
           "file": "src/lib/server/db-services.ts",
           "symbol": "getBlogPostBySlugHandler",
-          "line": 664,
+          "line": 726,
           "value": "getBlogPostBySlugHandler({ data: slug, context })",
           "drift": "ok",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/db-services.ts#L664"
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/db-services.ts#L726"
         },
         {
           "file": "src/routes/news/$slug.tsx",
@@ -7438,10 +7499,10 @@ export const LOGIC_ATLAS: LogicAtlas = {
         {
           "file": "src/lib/server/db-services.ts",
           "symbol": "saveCharacterHandler",
-          "line": 4212,
+          "line": 4274,
           "value": "saveCharacterHandler({ data, context })",
           "drift": "ok",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/db-services.ts#L4212"
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/db-services.ts#L4274"
         },
         {
           "file": "src/lib/character-appearance.ts",
@@ -7490,10 +7551,10 @@ export const LOGIC_ATLAS: LogicAtlas = {
         {
           "file": "src/lib/server/db-services.ts",
           "symbol": "publicAvatarConfig",
-          "line": 177,
+          "line": 180,
           "value": "sql<LobsterAvatarConfig | null>`CASE WHEN ${profiles.avatarConfig} IS NULL THEN NULL ELSE (${profiles.avatarConfig} - 'accessory' - 'claws' - 'equipment') || j…",
           "drift": "ok",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/db-services.ts#L177"
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/db-services.ts#L180"
         },
         {
           "file": "src/components/UserAvatar.tsx",
@@ -12281,6 +12342,18 @@ export const LOGIC_ATLAS: LogicAtlas = {
       "id": "social.handle-rules->social.handle-at-character-create",
       "source": "social.handle-rules",
       "target": "social.handle-at-character-create",
+      "crossDomain": false
+    },
+    {
+      "id": "social.handle-rules->social.handle-change-cooldown",
+      "source": "social.handle-rules",
+      "target": "social.handle-change-cooldown",
+      "crossDomain": false
+    },
+    {
+      "id": "social.handle-at-character-create->social.handle-change-cooldown",
+      "source": "social.handle-at-character-create",
+      "target": "social.handle-change-cooldown",
       "crossDomain": false
     },
     {

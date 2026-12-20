@@ -6,6 +6,7 @@
  * then the member's larva unit. Never invent Ellis-style names from auth.
  */
 
+import { formatDay, toDate, type DateInput } from './dates'
 import { resolveMemberLarvaId } from './larva-id'
 
 export const HANDLE_MIN_LENGTH = 3
@@ -76,6 +77,44 @@ export const HANDLE_MESSAGES: Record<HandleValidationCode, string> = {
 }
 
 export const HANDLE_TAKEN_MESSAGE = 'That username is already taken.'
+
+export const HANDLE_CHANGE_COOLDOWN_DAYS = 30
+export const HANDLE_CHANGE_COOLDOWN_MS = HANDLE_CHANGE_COOLDOWN_DAYS * 24 * 60 * 60 * 1000
+
+export type HandleChangeCooldown =
+  | { locked: false; nextChangeAt: null; daysRemaining: 0 }
+  | { locked: true; nextChangeAt: Date; daysRemaining: number }
+
+export function getHandleChangeCooldown(
+  handleChangedAt: DateInput | null | undefined,
+  now: Date = new Date(),
+): HandleChangeCooldown {
+  if (handleChangedAt == null) {
+    return { locked: false, nextChangeAt: null, daysRemaining: 0 }
+  }
+  const changedAt = toDate(handleChangedAt)
+  if (!changedAt) {
+    return { locked: false, nextChangeAt: null, daysRemaining: 0 }
+  }
+  const nextChangeAt = new Date(changedAt.getTime() + HANDLE_CHANGE_COOLDOWN_MS)
+  const remainingMs = nextChangeAt.getTime() - now.getTime()
+  if (remainingMs <= 0) {
+    return { locked: false, nextChangeAt: null, daysRemaining: 0 }
+  }
+  return {
+    locked: true,
+    nextChangeAt,
+    daysRemaining: Math.max(1, Math.ceil(remainingMs / (24 * 60 * 60 * 1000))),
+  }
+}
+
+export function formatHandleCooldownError(nextChangeAt: Date, timeZone: string = 'UTC'): string {
+  const day = formatDay(nextChangeAt, timeZone)
+  if (!day) {
+    return `You can change your username once every ${HANDLE_CHANGE_COOLDOWN_DAYS} days.`
+  }
+  return `You can change your username once every ${HANDLE_CHANGE_COOLDOWN_DAYS} days. Try again on ${day}.`
+}
 
 export function normalizeHandleForCompare(value: string): string {
   return value.trim().toLowerCase()
