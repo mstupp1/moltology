@@ -103,7 +103,7 @@ Always check `npm run social:continuity` and pick the **next format in rotation*
      --queue-id 6b10f0a6904f9044c99cc13c --commit
    ```
 4. **Verify Zernio & sync Git:**
-   - Add `--tiktok-confirm` after the account owner reviews the final video and consents to public TikTok posting. Follow the [TikTok queueing procedure](../../../docs/social-publishing-storage.md#queue-a-short-video-to-tiktok) for caption and schedule checks.
+   - `reel:create` queues Instagram Reels, YouTube Shorts, and TikTok (`@moltologyhq`) together by default. Follow the [TikTok queueing procedure](../../../docs/social-publishing-storage.md#queue-a-short-video-to-tiktok) for caption and schedule checks.
    - Confirm via `GET /posts/<postId>` that `status` is `scheduled`, `queueId` is `6b10f0a6904f9044c99cc13c`, Instagram `isAiGenerated: false`, YouTube `containsSyntheticMedia: true` for generated music or `false` for unscored animation (default for deterministic 3D renders; opt in via lesson JSON or `--ai-label` / `--youtube-synthetic-media` if a `Costumed Ad Parody` plate or exhibit uses photorealistic AI visuals), and native `firstComment` entries match (or are intentionally omitted when passing `--no-first-comment`, such as the Dec 17–30, 2026 A/B test).
    - Sync committed `content/**` updates back to `main` via PR per `docs/content-worktree-hygiene.md`.
 

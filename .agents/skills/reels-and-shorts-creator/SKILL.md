@@ -86,7 +86,7 @@ npm run reel:create -- --content-json tmp/reel-next/draft.json \
   --mascot "$MASCOT" --cta-goal quiz --commit
 ```
 
-For TikTok, review the caption and get the account owner’s consent for the final video. Follow the [TikTok queueing procedure](../../../docs/social-publishing-storage.md#queue-a-short-video-to-tiktok).
+`reel:create` queues Instagram Reels, YouTube Shorts, and TikTok (`@moltologyhq`) together by default. Follow the [TikTok queueing procedure](../../../docs/social-publishing-storage.md#queue-a-short-video-to-tiktok) for caption and schedule checks.
 
 If review or queueing is deferred, follow the [Drive handoff](references/production.md#preserve-an-export-when-queueing-is-deferred) before opening or merging a PR or ending the run.
 

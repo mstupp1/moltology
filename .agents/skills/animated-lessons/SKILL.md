@@ -154,7 +154,7 @@ npm run reel:create -- --content-json tmp/anim-<id>/draft.json \
   --queue-id 6a84b7702421e968ac81f5bd --commit
 ```
 
-Add `--tiktok-confirm` after the account owner reviews the final video and consents to public TikTok posting. Follow the [TikTok queueing procedure](../../../docs/social-publishing-storage.md#queue-a-short-video-to-tiktok) for caption and schedule checks.
+This queues Instagram Reels, YouTube Shorts, and TikTok (`@moltologyhq`) together by default. Follow the [TikTok queueing procedure](../../../docs/social-publishing-storage.md#queue-a-short-video-to-tiktok) for caption and schedule checks.
 
 Use the next queue slot; never `--publish-now` without an explicit request. Unscored deterministic `anim:create` drafts default to Instagram `isAiGenerated: false` and YouTube `containsSyntheticMedia: false` (stylized 3D animation; set those fields in the lesson JSON or pass `--ai-label` / `--youtube-synthetic-media` only if an episode includes photorealistic AI visuals). Report the pitches, the final script and word count, the checks, the schedule and the voice cost.
 

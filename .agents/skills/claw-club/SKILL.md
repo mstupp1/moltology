@@ -62,7 +62,7 @@ Skip Fish voice and the lesson sticker. The renderer draws its own opening line.
 
 ## Archive and queue
 
-For an authorized weekly run only, replace `<id>` with the episode id and inspect the dry run. Confirm both Instagram and YouTube, the dedicated queue, the native first comment and YouTube synthetic media disclosure. Repeat with `--commit` in place of `--dry-run` once. The reel CLI archives the master to Drive before uploading locally to Zernio.
+For an authorized weekly run only, replace `<id>` with the episode id and inspect the dry run. Confirm Instagram, YouTube, and TikTok (`@moltologyhq`), the dedicated queue, the native first comment and YouTube synthetic media disclosure. Repeat with `--commit` in place of `--dry-run` once. The reel CLI archives the master to Drive before uploading locally to Zernio.
 
 ```sh
 npm run reel:create -- --content-json tmp/anim-<id>/draft.json \

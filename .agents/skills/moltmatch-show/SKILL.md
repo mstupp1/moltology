@@ -80,5 +80,5 @@ Available built-in cues for `scene.sfx`: `game-show-sting`, `applause-short`, `a
      --custom-video tmp/anim-<id>/final.mp4 --mascot none --cta-goal moltmatch \
      --scheduled-for <NEXT_WEDNESDAY_18:30_EST_ISO> --dry-run
    ```
-   Add `--tiktok-confirm` after the account owner reviews the final video and consents to public TikTok posting. Follow the [TikTok queueing procedure](../../../docs/social-publishing-storage.md#queue-a-short-video-to-tiktok) for caption and schedule checks.
+   `reel:create` queues Instagram Reels, YouTube Shorts, and TikTok (`@moltologyhq`) together by default. Follow the [TikTok queueing procedure](../../../docs/social-publishing-storage.md#queue-a-short-video-to-tiktok) for caption and schedule checks.
    Once a dedicated `MoltMatch` Zernio queue is configured, pass `--queue-id <moltmatchQueueId>` instead of `--scheduled-for`. Confirm `firstComment` links directly to `https://moltology.org/moltmatch` and verify platform schedule plus `isAiGenerated: false` (Instagram) and the draft’s YouTube `containsSyntheticMedia` value (true with generated music) via `GET /posts/<postId>?include=platformOptions`.
