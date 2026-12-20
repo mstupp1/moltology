@@ -102,7 +102,7 @@ describe('Zernio hosted publishing media', () => {
       .toEqual([hosted, secondHosted, hosted])
   })
 
-  it('uploads a reviewed short video once for all three platforms', async () => {
+  it('uploads a short video once for all three platforms by default without requiring tiktokConfirmed', async () => {
     const hostedVideo = 'https://media.zernio.com/temp/reel.mp4'
     const spy = vi.spyOn(globalThis, 'fetch')
       .mockResolvedValueOnce(json({
@@ -117,7 +117,7 @@ describe('Zernio hosted publishing media', () => {
     const result = await queueDualReelAndShort({
       videoUrl: `${origin}/videos/social/reels/a.mp4`, videoPath: path.join(tempDir, 'reel.mp4'),
       instagramCaption: 'Caption', youtubeTitle: 'Title', youtubeDescription: 'Description',
-      tiktokAccountId: 'tiktok-account', tiktokCaption: 'TikTok caption', tiktokConfirmed: true,
+      tiktokAccountId: 'tiktok-account', tiktokCaption: 'TikTok caption',
       videoDurationSeconds: 30, firstComment: 'Instagram and YouTube comment',
     })
     expect(spy.mock.calls[0][0]).toBe('https://api.zernio.com/v2/accounts/tiktok-account/publishing-limits?mediaType=video')
@@ -142,6 +142,11 @@ describe('Zernio hosted publishing media', () => {
     const hostedVideo = 'https://media.zernio.com/temp/reel.mp4'
     const hostedThumb = 'https://media.zernio.com/temp/thumb.jpg'
     const spy = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(json({
+        platform: 'tiktok',
+        privacyLevels: [{ value: 'PUBLIC_TO_EVERYONE' }],
+        postingLimits: { maxVideoDurationSec: 60, interactionSettings: { allow_comment: { enabled: true } } },
+      }))
       .mockResolvedValueOnce(startUpload(hostedVideo, 'up-vid'))
       .mockResolvedValueOnce(new Response(null))
       .mockResolvedValueOnce(completeUpload(hostedVideo, 'up-vid'))
@@ -157,16 +162,19 @@ describe('Zernio hosted publishing media', () => {
       instagramCaption: 'Caption',
       youtubeTitle: 'Title',
       youtubeDescription: 'Description',
+      tiktokAccountId: 'tiktok-account',
       isAiGenerated: false,
       containsSyntheticMedia: false,
     })
 
-    expect(spy).toHaveBeenCalledTimes(7)
-    const payload = JSON.parse(spy.mock.calls[6][1]!.body as string)
+    expect(spy).toHaveBeenCalledTimes(8)
+    const payload = JSON.parse(spy.mock.calls[7][1]!.body as string)
     expect(payload.mediaItems).toEqual([{ type: 'video', url: hostedVideo, thumbnail: hostedThumb }])
     expect(payload.platforms[0].platformOptions.thumbnailUrl).toBe(hostedThumb)
+    expect(payload.platforms.map((p: { platform: string }) => p.platform)).toEqual(['instagram', 'youtube', 'tiktok'])
     expect(result.thumbnailUrl).toBe(hostedThumb)
     expect(result.instagramThumbnailUrl).toBe(hostedThumb)
+    expect(result.tiktokPostId).toBe('reel-with-thumb')
   })
 
   it('does not upload, download, or read missing files in any dry-run path', async () => {

@@ -64,7 +64,17 @@ describe('zernio-client', () => {
     await expect(getConnectedTikTokAccountId()).rejects.toThrow('Expected one connected TikTok account')
   })
 
-  it('requires consent and checks public visibility for a TikTok-only post', async () => {
+  const mockTikTokAccountsResponse = () => json({
+    data: [{ id: 'tiktok-account', platform: 'tiktok', profileId: DEFAULT_PROFILE_ID, status: 'connected' }],
+    pagination: { hasMore: false, nextCursor: null },
+  }, 200)
+  const mockTikTokLimitsResponse = () => json({
+    platform: 'tiktok',
+    privacyLevels: [{ value: 'PUBLIC_TO_EVERYONE' }],
+    postingLimits: { maxVideoDurationSec: 600, interactionSettings: { allow_comment: { enabled: true } } },
+  }, 200)
+
+  it('checks public visibility for a TikTok-only post without requiring extra confirmation', async () => {
     const spy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(json({
       platform: 'tiktok',
       privacyLevels: [{ value: 'SELF_ONLY' }],
@@ -77,9 +87,7 @@ describe('zernio-client', () => {
       youtubeDescription: 'Description',
       tiktokAccountId: 'tiktok-account',
     }
-    await expect(queueDualReelAndShort(options)).rejects.toThrow('--tiktok-confirm')
-    expect(spy).not.toHaveBeenCalled()
-    await expect(queueDualReelAndShort({ ...options, tiktokConfirmed: true }))
+    await expect(queueDualReelAndShort(options))
       .rejects.toThrow('does not allow public video posts')
     expect(spy).toHaveBeenCalledOnce()
   })
@@ -252,11 +260,13 @@ describe('zernio-client', () => {
     })
   })
 
-  it('queues a unified dual broadcast for Reel and Short into Reels & Shorts queue', async () => {
+  it('queues a unified broadcast for Reel, Short, and TikTok into Reels & Shorts queue by default', async () => {
     const mockPost = { id: 'unified_reel_1', status: 'scheduled', scheduledFor: '2026-09-05T22:30:00.000Z' }
 
     const fetchSpy = vi
       .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(mockTikTokAccountsResponse())
+      .mockResolvedValueOnce(mockTikTokLimitsResponse())
       .mockResolvedValueOnce(json(mockPost))
 
     const result = await queueDualReelAndShort({
@@ -273,14 +283,15 @@ describe('zernio-client', () => {
     expect(result.postId).toBe('unified_reel_1')
     expect(result.instagramPostId).toBe('unified_reel_1')
     expect(result.youtubePostId).toBe('unified_reel_1')
+    expect(result.tiktokPostId).toBe('unified_reel_1')
     expect(result.commentId).toBeNull()
-    expect(fetchSpy).toHaveBeenCalledOnce()
+    expect(fetchSpy).toHaveBeenCalledTimes(3)
 
-    const postPayload = JSON.parse(fetchSpy.mock.calls[0][1]?.body as string)
+    const postPayload = JSON.parse(fetchSpy.mock.calls[2][1]?.body as string)
     expect(postPayload.queueId).toBe(QUEUE_IDS.REELS_AND_SHORTS)
     expect(postPayload.mediaItems).toHaveLength(1)
     expect(postPayload.mediaItems[0].url).toBe('https://media.zernio.com/reel.mp4')
-    expect(postPayload.platforms).toHaveLength(2)
+    expect(postPayload.platforms).toHaveLength(3)
 
     // Instagram platform target
     expect(postPayload.platforms[0].platform).toBe('instagram')
@@ -298,9 +309,16 @@ describe('zernio-client', () => {
     expect(postPayload.platforms[1].platformOptions.tags).toEqual(['shorts', 'molt'])
     expect(postPayload.platforms[1].platformOptions.firstComment).toBe('Comment QUIZ')
     expect(postPayload.platforms[1].platformOptions.containsSyntheticMedia).toBe(true)
+
+    // TikTok platform target (included automatically by default)
+    expect(postPayload.platforms[2].platform).toBe('tiktok')
+    expect(postPayload.platforms[2].accountId).toBe('tiktok-account')
+    expect(postPayload.platforms[2].customContent).toBe('IG Reel caption')
+    expect(postPayload.platforms[2].platformOptions.privacyLevel).toBe('PUBLIC_TO_EVERYONE')
+    expect(postPayload.platforms[2].platformOptions.videoMadeWithAi).toBe(true)
   })
 
-  it('supports dry-run mode for unified Reel and Short without making HTTP calls', async () => {
+  it('supports dry-run mode for unified Reel, Short, and TikTok without making HTTP calls', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch')
     const result = await queueDualReelAndShort({
       videoUrl: 'https://media.zernio.com/reel.mp4',
@@ -314,6 +332,7 @@ describe('zernio-client', () => {
     expect(result.postId).toContain('dry-run-reel-short')
     expect(result.instagramPostId).toBe(result.postId)
     expect(result.youtubePostId).toBe(result.postId)
+    expect(result.tiktokPostId).toBe(result.postId)
     expect(fetchSpy).not.toHaveBeenCalled()
   })
 
@@ -342,6 +361,8 @@ describe('zernio-client', () => {
 
   it('publishes immediately without queue fields or redundant inbox comment calls', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(mockTikTokAccountsResponse())
+      .mockResolvedValueOnce(mockTikTokLimitsResponse())
       .mockResolvedValueOnce(json({ id: 'live_dual_1', status: 'publishing' }, 202))
       .mockResolvedValueOnce(json({ status: 'succeeded' }, 200))
       .mockResolvedValueOnce(json({ id: 'live_dual_1', status: 'published' }, 200))
@@ -359,27 +380,32 @@ describe('zernio-client', () => {
     expect(result.postId).toBe('live_dual_1')
     expect(result.status).toBe('published')
     expect(result.commentId).toBeNull()
-    expect(fetchSpy.mock.calls.map(([url]) => url)).toEqual([
+    expect(fetchSpy.mock.calls.slice(2).map(([url]) => url)).toEqual([
       'https://api.zernio.com/v2/posts',
       'https://api.zernio.com/v2/jobs/job_post_live_dual_1',
       'https://api.zernio.com/v2/posts/live_dual_1',
     ])
 
-    const postPayload = JSON.parse(fetchSpy.mock.calls[0][1]?.body as string)
+    const postPayload = JSON.parse(fetchSpy.mock.calls[2][1]?.body as string)
     expect(postPayload.publishNow).toBe(true)
     expect(postPayload).not.toHaveProperty('queueId')
     expect(postPayload).not.toHaveProperty('queuedFromProfile')
     expect(postPayload).not.toHaveProperty('scheduledFor')
-    expect(postPayload.platforms).toHaveLength(2)
+    expect(postPayload.platforms).toHaveLength(3)
     expect(postPayload.platforms[0].platformOptions.firstComment).toBe('More crustacean logic: https://moltology.org')
     expect(postPayload.platforms[1].platformOptions.firstComment).toBe('More crustacean logic: https://moltology.org')
+    expect(postPayload.platforms[2].platform).toBe('tiktok')
   })
 
-  it('supports false and independent per-platform AI disclosure flags on dual reels', async () => {
+  it('supports false and independent per-platform AI disclosure flags on unified reels', async () => {
     const mockPost = { id: 'dual_flags', status: 'scheduled' }
     const fetchSpy = vi
       .spyOn(globalThis, 'fetch')
-      .mockImplementation(async () => json(mockPost))
+      .mockImplementation(async (url) => {
+        if (String(url).includes('/accounts?')) return mockTikTokAccountsResponse()
+        if (String(url).includes('/publishing-limits')) return mockTikTokLimitsResponse()
+        return json(mockPost)
+      })
 
     await queueDualReelAndShort({
       videoUrl: 'https://media.zernio.com/reel.mp4',
@@ -388,9 +414,11 @@ describe('zernio-client', () => {
       youtubeDescription: 'Desc',
       isAiGenerated: false,
     })
-    let payload = JSON.parse(fetchSpy.mock.calls[0][1]?.body as string)
+    const postCalls = () => fetchSpy.mock.calls.filter(([url]) => String(url).endsWith('/v2/posts'))
+    let payload = JSON.parse(postCalls()[0][1]?.body as string)
     expect(payload.platforms[0].platformOptions.isAiGenerated).toBe(false)
     expect(payload.platforms[1].platformOptions.containsSyntheticMedia).toBe(false)
+    expect(payload.platforms[2].platformOptions.videoMadeWithAi).toBe(false)
 
     await queueDualReelAndShort({
       videoUrl: 'https://media.zernio.com/reel.mp4',
@@ -400,9 +428,10 @@ describe('zernio-client', () => {
       isAiGenerated: true,
       containsSyntheticMedia: false,
     })
-    payload = JSON.parse(fetchSpy.mock.calls[1][1]?.body as string)
+    payload = JSON.parse(postCalls()[1][1]?.body as string)
     expect(payload.platforms[0].platformOptions.isAiGenerated).toBe(true)
     expect(payload.platforms[1].platformOptions.containsSyntheticMedia).toBe(false)
+    expect(payload.platforms[2].platformOptions.videoMadeWithAi).toBe(true)
 
     await queueDualReelAndShort({
       videoUrl: 'https://media.zernio.com/reel.mp4',
@@ -412,9 +441,10 @@ describe('zernio-client', () => {
       isAiGenerated: false,
       containsSyntheticMedia: true,
     })
-    payload = JSON.parse(fetchSpy.mock.calls[2][1]?.body as string)
+    payload = JSON.parse(postCalls()[2][1]?.body as string)
     expect(payload.platforms[0].platformOptions.isAiGenerated).toBe(false)
     expect(payload.platforms[1].platformOptions.containsSyntheticMedia).toBe(true)
+    expect(payload.platforms[2].platformOptions.videoMadeWithAi).toBe(false)
   })
 
   it('updates an existing post via Zernio v2 PATCH', async () => {
@@ -455,9 +485,13 @@ describe('zernio-client', () => {
   it('forwards Shorts thumbnails and Instagram Reel cover options cleanly', async () => {
     const fetchSpy = vi
       .spyOn(globalThis, 'fetch')
-      .mockImplementation(async () => json({ id: 'thumb_post_1', status: 'scheduled' }))
+      .mockImplementation(async (url) => {
+        if (String(url).includes('/accounts?')) return mockTikTokAccountsResponse()
+        if (String(url).includes('/publishing-limits')) return mockTikTokLimitsResponse()
+        return json({ id: 'thumb_post_1', status: 'scheduled' })
+      })
 
-    // Dual broadcast: YouTube gets mediaItems[0].thumbnail and Instagram gets thumbnailUrl (overriding thumbOffset)
+    // Unified broadcast: YouTube gets mediaItems[0].thumbnail and Instagram gets thumbnailUrl (overriding thumbOffset)
     const dualResult = await queueDualReelAndShort({
       videoUrl: 'https://media.zernio.com/reel.mp4',
       thumbnailUrl: 'https://media.zernio.com/yt-thumb.jpg',
@@ -468,7 +502,8 @@ describe('zernio-client', () => {
       youtubeDescription: 'Desc',
       isAiGenerated: false,
     })
-    let payload = JSON.parse(fetchSpy.mock.calls[0][1]?.body as string)
+    const postCalls = () => fetchSpy.mock.calls.filter(([url]) => String(url).endsWith('/v2/posts'))
+    let payload = JSON.parse(postCalls()[0][1]?.body as string)
     expect(payload.mediaItems[0].thumbnail).toBe('https://media.zernio.com/yt-thumb.jpg')
     expect(payload.platforms[0].platformOptions.thumbnailUrl).toBe('https://media.zernio.com/ig-cover.jpg')
     expect(payload.platforms[0].platformOptions).not.toHaveProperty('thumbOffset')
@@ -485,7 +520,7 @@ describe('zernio-client', () => {
       youtubeDescription: 'Desc',
       platform: 'instagram',
     })
-    payload = JSON.parse(fetchSpy.mock.calls[1][1]?.body as string)
+    payload = JSON.parse(postCalls()[1][1]?.body as string)
     expect(payload.mediaItems[0]).not.toHaveProperty('thumbnail')
     expect(payload.platforms).toHaveLength(1)
     expect(payload.platforms[0].platformOptions.thumbOffset).toBe(1500)

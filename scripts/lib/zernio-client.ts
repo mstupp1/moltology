@@ -701,7 +701,7 @@ export interface QueueDualReelAndShortOptions {
   youtubeAccountId?: string
   tiktokAccountId?: string
   tiktokCaption?: string
-  /** The account owner previewed this video and explicitly consented to public TikTok posting. */
+  /** @deprecated TikTok is included by default when platform is 'all' or 'tiktok'. */
   tiktokConfirmed?: boolean
   videoDurationSeconds?: number
   isAiGenerated?: boolean
@@ -753,7 +753,7 @@ export async function queueDualReelAndShort(
   const igAccountId = options.instagramAccountId || DEFAULT_INSTAGRAM_ACCOUNT_ID
   const ytAccountId = options.youtubeAccountId || DEFAULT_YOUTUBE_ACCOUNT_ID
   const platformTarget = options.platform || 'all'
-  const includeTikTok = platformTarget === 'tiktok' || (platformTarget === 'all' && !!options.tiktokConfirmed)
+  const includeTikTok = platformTarget === 'all' || platformTarget === 'tiktok'
   const tiktokCaption = options.tiktokCaption?.trim() || options.instagramCaption.trim()
   const instagramAiLabel = options.isAiGenerated ?? true
   const youtubeSyntheticMedia = options.containsSyntheticMedia ?? options.isAiGenerated ?? true
@@ -761,9 +761,6 @@ export async function queueDualReelAndShort(
   const includeYouTube = platformTarget === 'all' || platformTarget === 'youtube'
   if (includeTikTok && Array.from(tiktokCaption).length > 2200) {
     throw new Error('TikTok video captions must be at most 2,200 characters. Shorten the caption or set tiktokCaption.')
-  }
-  if (includeTikTok && !options.dryRun && !options.tiktokConfirmed) {
-    throw new Error('Preview the final video and confirm consent before queueing it to TikTok (--tiktok-confirm).')
   }
 
   console.log(`\n📡 [Zernio API] Staging Unified Reel/Short (${platformTarget}) to Queue (${queueId})...`)
@@ -791,7 +788,7 @@ export async function queueDualReelAndShort(
       }
     }
     if (includeTikTok) {
-      console.log(`      • TikTok: public video, AI disclosure: ${instagramAiLabel}, consent: ${!!options.tiktokConfirmed}`)
+      console.log(`      • TikTok: public video, AI disclosure: ${instagramAiLabel}`)
     }
     console.log(`      • Instagram / YouTube first comment: ${platformTarget !== 'tiktok' && options.firstComment ? 'Yes' : 'No'}`)
     const dryRunId = `dry-run-reel-short-${Date.now()}`

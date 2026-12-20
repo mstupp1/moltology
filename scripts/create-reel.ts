@@ -912,10 +912,7 @@ export function autoCommitReelPublish(
 export const createReel = createDailyReel
 export async function createDailyReel(options: CreateDailyReelOptions = {}): Promise<any> {
   const platformTarget = options.platforms?.length === 1 ? options.platforms[0] : options.platform || 'all'
-  const includeTikTok = platformTarget === 'tiktok' || (platformTarget === 'all' && !!options.tiktokConfirmed)
-  if (includeTikTok && !options.dryRun && !options.renderOnly && (!options.tiktokConfirmed || !options.customVideo)) {
-    throw new Error('Preview the final video and confirm consent before queueing it to TikTok. Pass --custom-video and --tiktok-confirm.')
-  }
+  const includeTikTok = platformTarget === 'all' || platformTarget === 'tiktok'
   const timestamp = Date.now()
   const tempDir = path.resolve(process.cwd(), 'tmp', `reel-daily-${timestamp}`)
   fs.mkdirSync(tempDir, { recursive: true })
@@ -1213,6 +1210,7 @@ export async function createDailyReel(options: CreateDailyReelOptions = {}): Pro
       tempDir: path.join(tempDir, 'ffmpeg-build'),
     })
     durationSeconds = compositeResult.durationSeconds
+    measuredVideoDuration = compositeResult.durationSeconds
   }
 
   if (options.renderOnly) {
@@ -1237,7 +1235,6 @@ export async function createDailyReel(options: CreateDailyReelOptions = {}): Pro
     ...(options.scheduledFor ? { scheduledFor: options.scheduledFor } : {}),
     ...(includeTikTok ? {
       tiktokCaption: scriptData.tiktokCaption,
-      tiktokConfirmed: options.tiktokConfirmed,
       videoDurationSeconds: measuredVideoDuration,
       tiktokAccountId: options.dryRun ? undefined : await getConnectedTikTokAccountId(),
     } : {}),
@@ -1441,9 +1438,8 @@ Options:
   --ai-outro                Generate bespoke 3D outro card via Gemini API (needs an image generator)
   --no-director             Skip the Gemini shot list and use the curated scene prompts (still continuity-styled)
   --image-model <name>      Image model for AI outro: nano-banana-3 | nano-banana-2.1 | nano-banana-pro | nano-banana-2 (default: nano-banana-3)
-  --platform <name>         all | instagram | youtube | tiktok (default: all)
-  --tiktok-confirm          Add TikTok to all, or confirm TikTok-only posting. Use after reviewing the
-                            final --custom-video and obtaining the account owner's consent to post publicly.
+  --platform <name>         all | instagram | youtube | tiktok (default: all — Instagram, YouTube, and TikTok)
+  --tiktok-confirm          Deprecated no-op; TikTok is included by default with --platform all or tiktok.
   --queue-id <id>           Override target Zernio queue ID (default: script.queueId or Moltology Reels & Shorts)
   --custom-video <path/url> Path or URL to pre-rendered master video to skip generation
   --ai-label                Set Instagram and TikTok AI labels (and YouTube default unless overridden)

@@ -148,7 +148,7 @@ Now and then (at most one episode in five) the joke is the cast stuck inside an 
    ```
 
 5. **Verify & sync Git:**
-   - Add `--tiktok-confirm` after the account owner reviews the final video and consents to public TikTok posting. Follow the [TikTok queueing procedure](../../../docs/social-publishing-storage.md#queue-a-short-video-to-tiktok) for caption and schedule checks.
+   - `reel:create` queues Instagram Reels, YouTube Shorts, and TikTok (`@moltologyhq`) together by default. Follow the [TikTok queueing procedure](../../../docs/social-publishing-storage.md#queue-a-short-video-to-tiktok) for caption and schedule checks.
    - Confirm via Zernio `GET /posts/<postId>` that `status` is `scheduled`, `queueId` is `6b00c2052c18af30956c81c9`, Instagram `isAiGenerated: false`, YouTube `containsSyntheticMedia: false` (default for deterministic 3D renders; opt in via lesson JSON or `--ai-label` / `--youtube-synthetic-media` only if an episode uses photorealistic AI visuals), and both native `firstComment` entries match (or are intentionally omitted when passing `--no-first-comment`, such as the Dec 17–30, 2026 A/B test).
    - Record the episode in `content/social/reels-strategy.md` if testing a comedic/production variable.
    - Sync committed `content/**` updates back to `main` via `gh pr create` + `gh pr merge --auto --squash --delete-branch` per `docs/content-worktree-hygiene.md` (leave open for review if code/sets changed).

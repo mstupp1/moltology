@@ -31,13 +31,12 @@ Connect the brand TikTok account under the Moltology profile in Zernio. The
 reel CLI looks up the connected TikTok account on that profile and checks its
 public video settings before uploading.
 
-After the account owner previews the final video and gives express consent to
-post it publicly on TikTok, add `--tiktok-confirm` to the usual
-`reel:create -- --content-json <draft.json> --custom-video <final.mp4>`
-command. This queues one post to all three destinations. Add
-`--platform tiktok` to queue only to TikTok. Use `--dry-run` to preview the
-selection without network writes. Existing commands without either TikTok
-flag continue to queue to Instagram and YouTube.
+The usual `reel:create -- --content-json <draft.json> --custom-video <final.mp4>`
+command (`--platform all`, the default) queues one unified post to Instagram Reels,
+YouTube Shorts, and TikTok automatically with no extra confirmation flag. Add
+`--platform tiktok` to queue only to TikTok, or `--platform instagram` / `--platform youtube`
+to target a single platform. Use `--dry-run` to preview the selection without network writes.
+`--tiktok-confirm` remains accepted as a backwards-compatible no-op.
 
 Set `tiktokCaption` in the reviewed draft when the TikTok caption needs its own
 copy. Otherwise the CLI uses the Instagram caption. Keep the website
