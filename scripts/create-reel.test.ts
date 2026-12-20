@@ -13,6 +13,7 @@ import {
   checkReelVideoBudget,
   resolveReelSceneFrames,
   resolveReelThumbnailPath,
+  shouldExtractFrameZeroThumbnail,
   loadReviewedReelScript,
   reelQueue,
   resolveReelDisclosures,
@@ -127,6 +128,16 @@ describe('Reviewed reel production inputs', () => {
       expect(() =>
         resolveReelThumbnailPath({ contentJsonPath: draftPath, thumbnailPath: path.join(dir, 'missing.jpg') }, {}),
       ).toThrow('Thumbnail file not found')
+
+      expect(shouldExtractFrameZeroThumbnail({ platform: 'all' }, undefined, videoPath)).toBe(true)
+      expect(shouldExtractFrameZeroThumbnail({}, undefined, videoPath)).toBe(true)
+      expect(shouldExtractFrameZeroThumbnail({ platform: 'youtube' }, undefined, videoPath)).toBe(true)
+      expect(shouldExtractFrameZeroThumbnail({ platform: 'all', noThumbnail: true }, undefined, videoPath)).toBe(false)
+      expect(shouldExtractFrameZeroThumbnail({ platform: 'all' }, frameZero, videoPath)).toBe(false)
+      expect(shouldExtractFrameZeroThumbnail({ platform: 'instagram' }, undefined, videoPath)).toBe(false)
+      expect(shouldExtractFrameZeroThumbnail({ platform: 'tiktok' }, undefined, videoPath)).toBe(false)
+      expect(shouldExtractFrameZeroThumbnail({ platform: 'youtube' }, undefined, 'https://media.zernio.com/video.mp4')).toBe(false)
+      expect(shouldExtractFrameZeroThumbnail({ platform: 'youtube' }, undefined, path.join(dir, 'missing.mp4'))).toBe(false)
     } finally {
       fs.rmSync(dir, { recursive: true, force: true })
     }

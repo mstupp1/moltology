@@ -9,6 +9,7 @@ import {
   QUEUE_IDS,
   getZernioApiKey,
   getConnectedTikTokAccountId,
+  checkYouTubeCustomThumbnailEligibility,
   getNextQueueSlot,
   createZernioPost,
   updateZernioPost,
@@ -534,6 +535,40 @@ describe('zernio-client', () => {
         youtubeDescription: 'Desc',
       }),
     ).rejects.toThrow('non-negative integer')
+  })
+
+  it('checks YouTube custom thumbnail eligibility from youtubeLongUploadsStatus', async () => {
+    const spy = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(json({ id: DEFAULT_YOUTUBE_ACCOUNT_ID, youtubeLongUploadsStatus: 'allowed' }, 200))
+      .mockResolvedValueOnce(json({ id: DEFAULT_YOUTUBE_ACCOUNT_ID, youtubeLongUploadsStatus: 'eligible' }, 200))
+      .mockResolvedValueOnce(json({ id: DEFAULT_YOUTUBE_ACCOUNT_ID, youtubeLongUploadsStatus: 'disallowed' }, 200))
+      .mockResolvedValueOnce(json({ id: DEFAULT_YOUTUBE_ACCOUNT_ID, youtubeLongUploadsStatus: null }, 200))
+
+    await expect(checkYouTubeCustomThumbnailEligibility()).resolves.toEqual({
+      accountId: DEFAULT_YOUTUBE_ACCOUNT_ID,
+      eligible: true,
+      longUploadsStatus: 'allowed',
+    })
+    const unverified = await checkYouTubeCustomThumbnailEligibility()
+    expect(unverified).toMatchObject({
+      accountId: DEFAULT_YOUTUBE_ACCOUNT_ID,
+      eligible: false,
+      longUploadsStatus: 'eligible',
+    })
+    expect(unverified.reason).toContain('https://www.youtube.com/verify')
+    const disallowed = await checkYouTubeCustomThumbnailEligibility()
+    expect(disallowed).toMatchObject({
+      accountId: DEFAULT_YOUTUBE_ACCOUNT_ID,
+      eligible: false,
+      longUploadsStatus: 'disallowed',
+    })
+    await expect(checkYouTubeCustomThumbnailEligibility()).resolves.toEqual({
+      accountId: DEFAULT_YOUTUBE_ACCOUNT_ID,
+      eligible: true,
+      longUploadsStatus: null,
+    })
+    expect(spy).toHaveBeenCalledTimes(4)
+    expect(spy.mock.calls[0][0]).toBe(`https://api.zernio.com/v2/accounts/${DEFAULT_YOUTUBE_ACCOUNT_ID}`)
   })
 
   it('stages a local thumbnail on updateZernioPost without re-uploading an existing Zernio video URL', async () => {

@@ -24,6 +24,7 @@ import { publishArchivedSocial } from './lib/social-archive'
 import { continuityFields } from './lib/social-continuity'
 import { getRandomCharacterKey, CharacterKey } from './lib/character-overlay'
 import {
+  checkYouTubeCustomThumbnailEligibility,
   getConnectedTikTokAccountId,
   queueDualReelAndShort,
   QueueDualReelAndShortResult,
@@ -618,6 +619,26 @@ export function resolveReelThumbnailPath(
     }
   }
   return undefined
+}
+
+/**
+ * Determine whether frame 0 should be auto-extracted from the local master video as the
+ * YouTube Shorts custom thumbnail when no explicit or discovered thumbnail file is available.
+ */
+export function shouldExtractFrameZeroThumbnail(
+  options: Pick<CreateReelOptions, 'noThumbnail' | 'platform'>,
+  resolvedThumbnailPath: string | undefined,
+  masterReelPath: string,
+): boolean {
+  const platformTarget = options.platform || 'all'
+  return Boolean(
+    !options.noThumbnail &&
+    !resolvedThumbnailPath &&
+    (platformTarget === 'all' || platformTarget === 'youtube') &&
+    masterReelPath &&
+    !/^https?:\/\//i.test(masterReelPath) &&
+    fs.existsSync(masterReelPath),
+  )
 }
 
 export function checkReelVideoBudget(durations: number[], model: string, budgetUsd = 3.30): number {
@@ -1274,16 +1295,25 @@ export async function createDailyReel(options: CreateDailyReelOptions = {}): Pro
       scriptData,
     )
     if (
-      !options.noThumbnail &&
-      !resolvedThumbnailPath &&
-      (platformTarget === 'all' || platformTarget === 'youtube') &&
-      scriptData.format &&
-      DETERMINISTIC_3D_REEL_FORMATS.has(scriptData.format) &&
-      fs.existsSync(masterReelPath)
+      shouldExtractFrameZeroThumbnail(
+        { noThumbnail: options.noThumbnail, platform: platformTarget },
+        resolvedThumbnailPath,
+        masterReelPath,
+      )
     ) {
       const extractedThumb = path.join(tempDir, 'frame-zero.jpg')
       execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', masterReelPath, '-frames:v', '1', '-q:v', '2', extractedThumb])
       if (fs.existsSync(extractedThumb)) resolvedThumbnailPath = extractedThumb
+    }
+    if ((platformTarget === 'all' || platformTarget === 'youtube') && resolvedThumbnailPath) {
+      try {
+        const thumbEligibility = await checkYouTubeCustomThumbnailEligibility(publication.youtubeAccountId)
+        if (!thumbEligibility.eligible) {
+          console.warn(`⚠️  YouTube custom thumbnail will be skipped: ${thumbEligibility.reason}`)
+        }
+      } catch (err) {
+        console.warn(`⚠️  Could not verify YouTube custom thumbnail eligibility: ${String(err)}`)
+      }
     }
     const archiveFiles = [masterReelPath]
     let ytThumbIndex: number | undefined
@@ -1372,6 +1402,15 @@ export async function createDailyReel(options: CreateDailyReelOptions = {}): Pro
       scriptData,
     )
     console.log(`\n5️⃣ [Dry Run] Skipped Drive archive and uploads. Master video saved at: ${masterReelPath}`)
+    if (
+      shouldExtractFrameZeroThumbnail(
+        { noThumbnail: options.noThumbnail, platform: platformTarget },
+        resolvedThumbnailPath,
+        masterReelPath,
+      )
+    ) {
+      console.log('   • YouTube Thumbnail: will auto-extract frame-zero.jpg from master video on live run')
+    }
     queueResult = await queueDualReelAndShort({
       ...publication,
       videoUrl: publicUrl || `https://placeholder.storage.neon.tech/moltology-public-assets/videos/social/reels/${path.basename(masterReelPath)}`,

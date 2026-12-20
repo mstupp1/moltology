@@ -91,6 +91,9 @@ async function main() {
   ])
   if (!values.preview) {
     checkAnimationMaster(file, timeline.frames)
+    const checksDir = path.join(dir, 'checks')
+    fs.mkdirSync(checksDir, { recursive: true })
+    execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', file, '-frames:v', '1', '-q:v', '2', path.join(checksDir, 'frame-zero.jpg')])
     fs.writeFileSync(path.join(dir, 'art.json'), JSON.stringify(spec.art ?? {}, null, 2))
     fs.writeFileSync(path.join(dir, 'draft.json'), JSON.stringify(danceDraft(spec), null, 2))
   }
