@@ -9,6 +9,7 @@ export interface DesignationFieldProps {
   id?: string
   disabled?: boolean
   showLiveHint?: boolean
+  hint?: React.ReactNode
 }
 
 export function DesignationField({
@@ -17,14 +18,18 @@ export function DesignationField({
   id = 'member-designation',
   disabled = false,
   showLiveHint = true,
+  hint: hintOverride,
 }: DesignationFieldProps) {
   const parsed = useMemo(() => (value ? parseMemberHandle(value) : null), [value])
-  const hint =
-    !showLiveHint || !value
+  const hasOverride = hintOverride !== undefined
+  const hint = hasOverride
+    ? hintOverride
+    : !showLiveHint || !value
       ? 'Letters, numbers, and underscores (3 to 20 characters).'
       : parsed?.ok
         ? 'Username format is valid.'
         : parsed?.message
+  const isInvalid = !hasOverride && Boolean(value && parsed && !parsed.ok)
 
   return (
     <div className="space-y-1.5">
@@ -38,14 +43,14 @@ export function DesignationField({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder="your_username"
-        aria-invalid={Boolean(value && parsed && !parsed.ok)}
+        aria-invalid={isInvalid}
         aria-describedby={`${id}-hint`}
         startIcon={<AtSign className="w-4 h-4 text-cyan-glow" />}
       />
       <p
         id={`${id}-hint`}
         className={`text-2xs font-sans leading-snug ${
-          value && parsed && !parsed.ok ? 'text-crimson-text' : 'text-ink-muted'
+          isInvalid ? 'text-crimson-text' : 'text-ink-muted'
         }`}
       >
         {hint}

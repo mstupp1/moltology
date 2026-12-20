@@ -27,6 +27,19 @@ rules:
     anchors:
       - file: src/lib/member-handle.ts
         symbol: parseMemberHandle
+  - id: social.handle-change-cooldown
+    title: 30-day handle change cooldown
+    kind: limit
+    statement: Claiming a first handle does not start a cooldown. Once a member has a handle, changing it records the timestamp and locks further changes for 30 days.
+    dependsOn: [social.handle-rules, social.handle-at-character-create]
+    anchors:
+      - file: src/lib/member-handle.ts
+        symbol: HANDLE_CHANGE_COOLDOWN_DAYS
+      - file: src/lib/member-handle.ts
+        symbol: getHandleChangeCooldown
+      - file: src/db/schema.ts
+        symbol: profiles.handleChangedAt
+    tests: [src/lib/member-handle.test.ts, src/lib/server/member-handle.test.ts]
   - id: social.public-name
     title: Public name fallback
     kind: invariant

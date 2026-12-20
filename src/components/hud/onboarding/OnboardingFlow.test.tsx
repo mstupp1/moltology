@@ -149,6 +149,27 @@ describe('OnboardingFlow', () => {
     expect(mockSaveAvatar).toHaveBeenCalled()
   })
 
+  it('on a replay during cooldown, disables the username input and still lets Next advance', async () => {
+    const recentChange = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString()
+    mockGetProfile.mockResolvedValue({
+      handle: 'old_shell',
+      handleChangedAt: recentChange,
+      avatarConfig: null,
+    })
+    renderFlow({ initialStepId: 'username' })
+
+    const input = await screen.findByLabelText(/Username/)
+    await waitFor(() => expect(input).toHaveValue('old_shell'))
+    expect(input).toBeDisabled()
+    expect(screen.getByTestId('onboarding-handle-cooldown-status')).toHaveTextContent(
+      /You can change your username again on/,
+    )
+
+    next()
+    await screen.findByRole('heading', { name: 'Make your character' })
+    expect(mockClaimHandle).not.toHaveBeenCalled()
+  })
+
   it('skips the username step for guests and ends on a free account offer', async () => {
     guest()
     const { onDismiss } = renderFlow({ userName: 'Guest' })

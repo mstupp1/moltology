@@ -6,7 +6,8 @@ const LazyBrandIcon3D = React.lazy(() =>
   import('@/components/ui/BrandIcon3D').then((m) => ({ default: m.BrandIcon3D }))
 )
 import type { LobsterAvatarConfig } from '@/lib/lobster-avatar'
-import { parseMemberHandle } from '@/lib/member-handle'
+import { parseMemberHandle, type HandleChangeCooldown } from '@/lib/member-handle'
+import { LocalTime } from '@/components/ui/LocalTime'
 import { AvatarCreatorPanel } from '../avatar/AvatarCreatorPanel'
 import { AvatarCreatorPreview } from '../avatar/AvatarCreatorPreview'
 import { DesignationField } from '../DesignationField'
@@ -29,6 +30,8 @@ export interface OnboardingStepProps {
   busy: boolean
   /** Id for the step's heading. The flow labels the dialog with it and focuses it on each step. */
   headingId: string
+  /** Active cooldown when the member already changed their handle in the last 30 days. */
+  handleCooldown?: HandleChangeCooldown
 }
 
 export interface OnboardingStep {
@@ -164,14 +167,27 @@ function CharacterStep({ draft, update, busy, headingId }: OnboardingStepProps) 
   )
 }
 
-function UsernameStep({ draft, update, error, busy, headingId }: OnboardingStepProps) {
+function UsernameStep({ draft, update, error, busy, headingId, handleCooldown }: OnboardingStepProps) {
+  const locked = Boolean(handleCooldown?.locked)
   return (
     <div className="max-w-md mx-auto w-full space-y-6 py-2">
       <StepHeading id={headingId} title="Pick a username">
         This is how other members see you in the forum and member lists. You can change it later in Settings.
       </StepHeading>
       <div className="space-y-2">
-        <DesignationField id="onboarding-username" value={draft.handle} onChange={(handle) => update({ handle })} disabled={busy} />
+        <DesignationField
+          id="onboarding-username"
+          value={draft.handle}
+          onChange={(handle) => update({ handle })}
+          disabled={busy || locked}
+          hint={
+            handleCooldown?.locked ? (
+              <span data-testid="onboarding-handle-cooldown-status">
+                You can change your username again on <LocalTime value={handleCooldown.nextChangeAt} />.
+              </span>
+            ) : undefined
+          }
+        />
         {error ? (
           <p role="alert" className="font-sans text-xs text-crimson-text">
             {error}
