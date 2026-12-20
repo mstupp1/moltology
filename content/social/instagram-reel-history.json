@@ -3868,6 +3868,66 @@
         "graduationStrategy": "SS_PERFORMANCE"
       },
       "createdAt": "2026-12-19T14:12:04.864Z"
+    },
+    {
+      "id": "reel-1797794791913",
+      "topic": "Molt Pod Reacts Ep. 7: Juno and Vera react to Smosh Mouth's Elf on the Shelf oven meltdown story and the 2005 origin reveal",
+      "hookHeadline": "Ban the Elf on the Shelf.",
+      "holidayOrEvent": "Christmas (strong)",
+      "relatedBlogSlug": null,
+      "characterArc": "juno, vera (animated 3D cast)",
+      "narrationScript": "Ban the Elf on the Shelf. Half its face melted. Humans invented midnight homework, then baked it. Relax, Vera. It is a classic Christmas tradition. Classic? Check the year. Two thousand five! That plastic spy is younger than flip phones. Set one alarm. Let kids wake up to magic. Team Ban It. Zero snitch dolls here. Team Keep It. Just skip the oven.",
+      "series": "Molt Pod Reacts",
+      "episode": 7,
+      "format": "molt-pod-reaction",
+      "cast": [
+        "juno",
+        "vera"
+      ],
+      "loudness": 4,
+      "seasonalTreatment": "strong",
+      "setVariant": "christmas",
+      "wardrobe": [
+        "brass-reading-glasses",
+        "evergreen-cape",
+        "santa-belt",
+        "santa-hat",
+        "snow-pom-beanie",
+        "snowflake-sweater",
+        "striped-sweater",
+        "wire-reading-glasses"
+      ],
+      "archivePath": "Social Archive/2026/12/reel-9c7fe87e3b0e2b4ccd4bba42",
+      "zernioMediaUrls": [
+        "https://media.zernio.com/temp/1797794795674_53fe60fc1c9c2e2e_601ff258077b3d52e24a7cd169652fd62c98e37270be64c57a4d1b5a0412249c.mp4"
+      ],
+      "thumbnailUrl": "https://media.zernio.com/temp/1797794798661_0b75acdbe80d55f4_07178642e44bdd716494d00aa16a9620035dfe311c8b99d821b907e486009fb5.jpeg",
+      "s3ThumbKey": null,
+      "durationSeconds": 35.766667,
+      "status": "queued",
+      "scheduledFor": "2026-12-21T23:30:00.000Z",
+      "queueId": "6b0a417a494a7f556edd91b9",
+      "zernioInstagramPostId": "6b282bef531fd221e750e0c6",
+      "zernioYouTubePostId": "6b282bef531fd221e750e0c6",
+      "zernioTikTokPostId": "6b282bef531fd221e750e0c6",
+      "zernioPostId": "6b282bef531fd221e750e0c6",
+      "zernioCommentId": null,
+      "isAiGenerated": false,
+      "containsSyntheticMedia": false,
+      "firstComment": "More crustacean logic: https://moltology.org",
+      "caption": "Team Vera or Team Juno on Elf on the Shelf: ban the nightly chore or keep the holiday magic?\n\nJuno and Vera react to Smosh Mouth's Elf on the Shelf oven story and the 2005 origin reveal. More crustacean logic at moltology.org.\n\n#MoltPod #ElfOnTheShelf #Moltology",
+      "hashtags": [
+        "#MoltPod",
+        "#ElfOnTheShelf",
+        "#Moltology"
+      ],
+      "ctaGoal": "homepage",
+      "commentTriggerKeyword": "INITIATE",
+      "commentTriggerUrl": "https://moltology.org",
+      "trialParams": {
+        "graduationStrategy": "SS_PERFORMANCE"
+      },
+      "createdAt": "2026-12-20T19:26:42.612Z"
     }
   ]
 }
