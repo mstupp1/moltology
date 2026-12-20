@@ -178,6 +178,45 @@ export async function readLegacyPostForCleanup(postId: string): Promise<LegacyCl
   )).data
 }
 
+export interface YouTubeCustomThumbnailStatus {
+  accountId: string
+  eligible: boolean
+  longUploadsStatus: string | null
+  reason?: string
+}
+
+/**
+ * Inspect whether the connected YouTube channel is phone-verified and able to accept custom
+ * thumbnails via Zernio. Missing metadata returns eligible: true to avoid false positives.
+ */
+export async function checkYouTubeCustomThumbnailEligibility(
+  accountId: string = DEFAULT_YOUTUBE_ACCOUNT_ID,
+): Promise<YouTubeCustomThumbnailStatus> {
+  const account = await fetchZernio<{ youtubeLongUploadsStatus?: string | null }>(
+    `/accounts/${encodeURIComponent(accountId)}`,
+  )
+  const longUploadsStatus = account.youtubeLongUploadsStatus ?? null
+  if (longUploadsStatus === 'eligible') {
+    return {
+      accountId,
+      eligible: false,
+      longUploadsStatus,
+      reason:
+        'YouTube channel is not phone-verified yet (youtubeLongUploadsStatus="eligible"). Verify at https://www.youtube.com/verify and wait up to 24h (or reconnect YouTube in Zernio) so YouTube accepts custom thumbnails.',
+    }
+  }
+  if (longUploadsStatus === 'disallowed') {
+    return {
+      accountId,
+      eligible: false,
+      longUploadsStatus,
+      reason:
+        'YouTube channel is not eligible for custom thumbnails (youtubeLongUploadsStatus="disallowed"). Check YouTube Studio feature eligibility.',
+    }
+  }
+  return { accountId, eligible: true, longUploadsStatus }
+}
+
 /**
  * Inspect the next available queue slot for a specific queue ID.
  */

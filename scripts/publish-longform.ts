@@ -14,7 +14,7 @@
 import 'dotenv/config'
 import fs from 'node:fs'
 import path from 'node:path'
-import { DEFAULT_YOUTUBE_ACCOUNT_ID, createZernioPost } from './lib/zernio-client'
+import { DEFAULT_YOUTUBE_ACCOUNT_ID, checkYouTubeCustomThumbnailEligibility, createZernioPost } from './lib/zernio-client'
 import { publishArchivedSocial } from './lib/social-archive'
 
 interface Package {
@@ -71,6 +71,14 @@ async function main() {
   if (dryRun) {
     console.log(`\n${pkg.description}\n\nDry run: nothing archived or uploaded.`)
     return
+  }
+  try {
+    const thumbEligibility = await checkYouTubeCustomThumbnailEligibility(DEFAULT_YOUTUBE_ACCOUNT_ID)
+    if (!thumbEligibility.eligible) {
+      console.warn(`⚠️  YouTube custom thumbnail will be skipped: ${thumbEligibility.reason}`)
+    }
+  } catch (err) {
+    console.warn(`⚠️  Could not verify YouTube custom thumbnail eligibility: ${String(err)}`)
   }
   const { archive, result } = await publishArchivedSocial(
     { kind: 'video', files: [video, thumbnail, captions], metadata: { episode: ep.id, ...pkg, visibility, containsSyntheticMedia } },

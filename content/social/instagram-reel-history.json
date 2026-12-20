@@ -3844,7 +3844,7 @@
       "zernioMediaUrls": [
         "https://media.zernio.com/temp/1797689518354_5f5c457ad4b09a6d_05757f0405e57c007057ae8a07971a8b817b6d95b8f0acae3688a88e8afa40c6.mp4"
       ],
-      "thumbnailUrl": null,
+      "thumbnailUrl": "https://media.zernio.com/media/1797733493641_52392d2cf66ea4cb_12ce1ee8ecde2f615bd473337d147f56a357772b2850a4ef1d33d1e5d6e60b56.jpeg",
       "s3ThumbKey": null,
       "durationSeconds": 22.9,
       "status": "queued",
