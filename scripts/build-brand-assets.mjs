@@ -11,13 +11,13 @@ import tailwind from '../tailwind.config.js'
 export const PART_NAMES = ['icon', 'primary', 'secondary-benthic', 'secondary-foundation']
 // Part framing is tight. Each icon format sets how much of its canvas the emblem box
 // fills (the emblem is ~96% of that box) and whether it carries its own rounded tile.
-// - favicon: circular Surface 3 background with room around the emblem.
+// - favicon: rounded Surface 3 tile, framed tight because browsers draw it at 16px.
 // - tile: desktop "any" install icons, rounded tiles.
 // - apple: iOS rounds the corners itself, so a full square with a larger emblem.
 // - maskable and monochrome: leave breathing room inside the launcher safe circle.
 const launcherScale = 0.75
 export const ICON_LAYOUT = {
-  favicon: { scale: 0.79, radius: 0.5 },
+  favicon: { scale: 0.92, radius: 0.2 },
   tile: { scale: 0.835, radius: 0.22 },
   apple: { scale: 0.86 },
   maskable: { scale: launcherScale },
