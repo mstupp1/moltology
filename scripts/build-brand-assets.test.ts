@@ -32,11 +32,11 @@ describe('brand asset generation', () => {
     expect(() => parsePart(part.replace('</g>', '<path d="M1 1 Z"/></g>'))).toThrow()
   })
 
-  it('centres the emblem on a circular background when a background is given', () => {
+  it('centres the emblem on a rounded tile when a background is given', () => {
     const part = { viewBox: '0 0 100 100', transform: 'scale(1)', d: 'M0 0 L1 1 Z' }
     const svg = iconSvg(part, '#ff453a', 512, { background: '#172325', ...ICON_LAYOUT.favicon })
-    expect(svg).toContain(`<rect width="512" height="512" rx="256" fill="#172325"/>`)
-    expect(svg).toContain('<svg x="53.76" y="53.76" width="404.48" height="404.48"')
+    expect(svg).toContain(`<rect width="512" height="512" rx="102.4" fill="#172325"/>`)
+    expect(svg).toContain('<svg x="20.48" y="20.48" width="471.04" height="471.04"')
     expect(iconSvg(part, '#fff')).not.toContain('<rect')
   })
 

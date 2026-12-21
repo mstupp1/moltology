@@ -93,10 +93,10 @@ function checkTile(file, data, size, fit) {
   checkEmblemFit(file, size, fit, (i) => data[i+3] >= 128 && data[i]-data[i+1] >= (redRgb[0]-redRgb[1])/2)
 }
 const tileFit = { rounded: true, minHeight: 0.76, maxHeight: 0.84 }
-const faviconFit = { rounded: true, circular: true, minHeight: 0.72, maxHeight: 0.8 }
+const faviconFit = { rounded: true, minHeight: 0.84, maxHeight: 0.94 }
 const launcherFit = { minHeight: 0.7, maxHeight: 0.73, maxRadius: 0.37 }
 checkTile('favicon.png', await pixels('public/favicon.png', 64), 64, faviconFit)
-assert.match(await read('public/favicon.svg'), new RegExp(`<rect [^>]*rx="256" fill="${colors.surface[3]}"/>`), 'favicon.svg must draw a Surface 3 circle')
+assert.match(await read('public/favicon.svg'), new RegExp(`<rect [^>]*rx="102\\.4" fill="${colors.surface[3]}"/>`), 'favicon.svg must draw a Surface 3 rounded tile')
 for (const [file, size, fit] of [
   ['icon-192.png', 192, tileFit],
   ['icon-512.png', 512, tileFit],
@@ -124,7 +124,7 @@ for (const [i, size] of [16, 32, 48].entries()) {
   assert.equal(image.width, size)
   const canvas = createCanvas(size, size)
   canvas.getContext('2d').drawImage(image, 0, 0)
-  checkTile(`favicon.ico ${size}px`, canvas.getContext('2d').getImageData(0, 0, size, size).data, size, { ...faviconFit, minHeight: 11/16, maxHeight: 0.82 })
+  checkTile(`favicon.ico ${size}px`, canvas.getContext('2d').getImageData(0, 0, size, size).data, size, { ...faviconFit, minHeight: 13/16, maxHeight: 0.94 })
 }
 const manifest = JSON.parse(await read('public/manifest.webmanifest'))
 assert.deepEqual(manifest.icons.map(({ sizes, type, purpose }) => [sizes, type, purpose]), [
