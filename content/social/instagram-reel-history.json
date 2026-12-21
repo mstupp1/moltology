@@ -3928,6 +3928,73 @@
         "graduationStrategy": "SS_PERFORMANCE"
       },
       "createdAt": "2026-12-20T19:26:42.612Z"
+    },
+    {
+      "id": "reel-1797880558644",
+      "topic": "Crab Logic Ep. 8: Cora hangs ten Christmas stockings because she has ten legs; Maris explains surface humans only hang one each and Otto decides to buy nine more",
+      "hookHeadline": "I hung ten stockings.",
+      "holidayOrEvent": "Christmas (strong)",
+      "relatedBlogSlug": null,
+      "characterArc": "cora, otto, maris (animated 3D cast)",
+      "narrationScript": "I hung ten stockings. You live alone. Why ten? Ten legs, ten stockings. Basic math. Surface humans only hang one each. With two whole legs? They're getting robbed. Respect. Buying nine more.",
+      "series": "Crab Logic",
+      "episode": 8,
+      "format": "animated-sketch",
+      "cast": [
+        "cora",
+        "otto",
+        "maris"
+      ],
+      "stopper": "Illustrated red stocking sticker reading 'I hung ten stockings.' over Cora strutting in winter gear while Otto and Maris stare deadpan",
+      "callback": "Returns to Bucket 2 (Literal Crab Logic) after Ep. 7 (Secret Santa in the breakroom) and Ep. 6 (cookies for a home intruder), giving Cora her first lead turn and caching surface-window@christmas.",
+      "loudness": 4,
+      "seasonalTreatment": "strong",
+      "setVariant": "christmas",
+      "wardrobe": [
+        "berry-scarf",
+        "brass-reading-glasses",
+        "cable-knit-sweater",
+        "cocoa-mug",
+        "evergreen-cape",
+        "fleece-boots",
+        "navy-pom-beanie",
+        "santa-hat",
+        "snow-boots",
+        "snow-pom-beanie",
+        "snowflake-sweater",
+        "tortoiseshell-glasses"
+      ],
+      "archivePath": "Social Archive/2026/12/reel-4b5e525e7b3a66b7d46d444e",
+      "zernioMediaUrls": [
+        "https://media.zernio.com/temp/1797880563427_24244f533db59712_ef25e431acdd8d4594c1f2991dd94255b2bc6e72b159d067ceaf66b2b22d3f48.mp4"
+      ],
+      "thumbnailUrl": "https://media.zernio.com/temp/1797880565472_c1381637f19a2693_896cdae545b63b6a2295189bcfa0e308ec4138fb6aa625896d0ecc0d9341190b.jpeg",
+      "s3ThumbKey": null,
+      "durationSeconds": 15.2,
+      "status": "queued",
+      "scheduledFor": "2026-12-22T23:30:00.000Z",
+      "queueId": "6b00c2052c18af30956c81c9",
+      "zernioInstagramPostId": "6b297af697131520ac363eac",
+      "zernioYouTubePostId": "6b297af697131520ac363eac",
+      "zernioTikTokPostId": "6b297af697131520ac363eac",
+      "zernioPostId": "6b297af697131520ac363eac",
+      "zernioCommentId": null,
+      "isAiGenerated": false,
+      "containsSyntheticMedia": false,
+      "firstComment": null,
+      "caption": "One stocking per leg or one per crab?\n\nCora did the math and Otto is already on his way to the store. More crustacean logic at moltology.org.\n\n#CrabLogic #ChristmasHumor #Moltology",
+      "hashtags": [
+        "#CrabLogic",
+        "#ChristmasHumor",
+        "#Moltology"
+      ],
+      "ctaGoal": "homepage",
+      "commentTriggerKeyword": "INITIATE",
+      "commentTriggerUrl": "https://moltology.org",
+      "trialParams": {
+        "graduationStrategy": "SS_PERFORMANCE"
+      },
+      "createdAt": "2026-12-21T19:16:08.841Z"
     }
   ]
 }
