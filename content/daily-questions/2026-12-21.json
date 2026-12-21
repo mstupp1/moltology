@@ -1,0 +1,131 @@
+{
+  "weekOf": "2026-12-21",
+  "questions": [
+    {
+      "date": "2026-12-21",
+      "slug": "gemini-transcribe-two-clocks",
+      "category": "blog",
+      "prompt": "Gemini Transcribe 1 returns word timestamps on up to eight hours of audio, yet enabling speaker diarization drops that limit to 15 minutes. What extra job appears when an editor splits a long interview?",
+      "choices": [
+        "Re-transcribing every word from scratch because timestamps stop working across shorter files",
+        "Proving whether a speaker label in the next excerpt still belongs to the same voice across the cut",
+        "Converting stereo tracks to mono so word error rate stays low on overlapping questions",
+        "Dropping producer questions before building a searchable index of interview topics"
+      ],
+      "correctIndex": 1,
+      "explanation": "A script can stitch word timestamps back onto one clock, yet anonymous speaker labels do not carry across cuts. A quote can be spelled cleanly and still get credited to the wrong speaker.",
+      "source": {
+        "label": "Read: Gemini Gives Editors Two Clocks",
+        "href": "/news/speaker-diarization-gemini"
+      }
+    },
+    {
+      "date": "2026-12-22",
+      "slug": "qotd-rewards-and-hard-task-credit",
+      "category": "platform",
+      "prompt": "On Moltology, what happens to your daily progress when you answer today's Question of the Day and choose the right option?",
+      "choices": [
+        "You earn 15 XP only for a correct answer, and a wrong guess gives no credit toward daily tasks",
+        "You earn 10 Chitin Gems per question, with XP added only after finishing a seven-day streak",
+        "You earn 20 XP only when answering from Academy, while Dashboard attempts count as practice",
+        "You earn 10 XP for answering, 10 bonus XP and 5 Chitin Gems for getting it right, and alignment credit"
+      ],
+      "correctIndex": 3,
+      "explanation": "Every attempt earns 10 XP and counts toward \"Learn something hard\" in today's alignment. Picking the right answer adds 10 bonus XP and 5 Chitin Gems alongside a brief explanation.",
+      "source": {
+        "label": "Read: Question of the Day changelog",
+        "href": "/changelog/2026-12-09-question-of-the-day-store-essentials-and-faster-app"
+      }
+    },
+    {
+      "date": "2026-12-23",
+      "slug": "physical-intelligence-pi1-task-horizon",
+      "category": "news",
+      "prompt": "On December 16, 2026, Physical Intelligence announced pi-1 with a physical task horizon of 6 minutes and 53 seconds, up from 39 seconds on pi-0.7. What does that horizon measure?",
+      "choices": [
+        "The task length, measured in human-teleoperator time, where the robot still keeps at least a 50% success rate",
+        "The longest battery window a mobile manipulator can run before returning to its charging dock",
+        "The average time needed to fine-tune the model on a brand-new warehouse task from scratch",
+        "The total camera latency between a spoken instruction and the robot arm's first movement"
+      ],
+      "correctIndex": 0,
+      "explanation": "Modeled on time-horizon benchmarks, Physical Intelligence measures how long a multi-step job runs before success falls below 50%. Jumping from 39 seconds to nearly seven minutes reflects sustained multi-step control.",
+      "source": {
+        "label": "Read: Physical Intelligence pi-1",
+        "href": "https://www.pi.website/pi1"
+      }
+    },
+    {
+      "date": "2026-12-24",
+      "slug": "isolation-dome-permanent-opening",
+      "category": "moltology",
+      "prompt": "In The Isolation Protocols, the Order teaches you to close the Isolation Dome before deep work, yet leaves one permanent opening that never adjusts. Who stays reachable through it?",
+      "choices": [
+        "Only fellow members who have already reached Stage 3 Exoshell Born",
+        "Anyone sending an urgent calendar invite during weekday work hours",
+        "The people who love you, anyone who genuinely needs help, and anyone who can help you",
+        "Nobody at all until the full two-hour focus timer reaches zero"
+      ],
+      "correctIndex": 2,
+      "explanation": "A real carapace always opens from the inside. Moltology treats depth as a room you visit daily and leave nightly, never a bunker that locks out family, care, or real emergencies.",
+      "source": {
+        "label": "Read: The Isolation Protocols (Codex)",
+        "href": "/codex/scr-031"
+      }
+    },
+    {
+      "date": "2026-12-25",
+      "slug": "crustacean-copper-blue-blood",
+      "category": "humor",
+      "prompt": "Crabs and lobsters pump blue blood through their bodies instead of red. What metal carries their oxygen, and why does it suit life in cold, deep water?",
+      "choices": [
+        "Copper in hemocyanin, which transports oxygen reliably in chilly, low-oxygen water",
+        "Cobalt in chitin plasma, which keeps their joints flexible below 1,000 meters",
+        "Magnesium in sea brine, which lets crustaceans pause gill breathing in winter",
+        "Silver in shell fluid, which reflects predators' bioluminescent flashes at depth"
+      ],
+      "correctIndex": 0,
+      "explanation": "Crustaceans rely on copper-based hemocyanin dissolved directly in their blood, turning blue when oxygenated and holding up well in cold, low-oxygen water. Staying steady in chilly depths is built into the plumbing.",
+      "source": {
+        "label": "Read: The Abyss Hypothesis (Codex)",
+        "href": "/codex/scr-011"
+      }
+    },
+    {
+      "date": "2026-12-26",
+      "slug": "fiddler-crabs-arid-mangrove-microbes",
+      "category": "mix",
+      "prompt": "A December 2026 study in arid Red Sea mangroves tracked how tiny fiddler crabs reshape harsh, salty mud just by burrowing and feeding. What happens to the microbes around them?",
+      "choices": [
+        "The crabs clear out sediment bacteria so mangrove roots grow in sterile, low-salt sand",
+        "Crab burrowing shifts microbes toward nutrient cycling and plant-growth support across the forest",
+        "Methane emissions spike sharply whenever fiddler crabs disturb dry shoreline mud",
+        "Sediment microbes stay dormant until seasonal rain washes excess salt off the tidal flats"
+      ],
+      "correctIndex": 1,
+      "explanation": "Bioturbation by Cranuca inversa changes sediment chemistry and boosts microbial functions that recycle nutrients and help mangroves grow. Quiet, steady maintenance is how a habitat holds together under harsh conditions.",
+      "source": {
+        "label": "Read: Newcastle University fiddler crab study",
+        "href": "https://www.ncl.ac.uk/press/articles/latest/2026/12/fiddler-crabs/"
+      }
+    },
+    {
+      "date": "2026-12-27",
+      "slug": "long-ledger-sediment-not-weather",
+      "category": "moltology",
+      "prompt": "In The Long Ledger, the Order logs every shed habit like seafloor sediment. Why does the Ledger refuse to record failures, missed days, or comparisons between members?",
+      "choices": [
+        "Because the archive only saves entries once a member reaches Stage 4 Full Carcinization",
+        "Because members are expected to prune missed weeks by hand at the end of every month",
+        "Because missed days and comparisons are passing weather, not the solid record of what settled",
+        "Because recording missed days would subtract from a member's public forum Standing"
+      ],
+      "correctIndex": 2,
+      "explanation": "Sediment records what settled, not the storms that blew past. Reading your year-end record against your own earlier entries keeps reflection honest instead of turning it into self-punishment.",
+      "source": {
+        "label": "Read: The Long Ledger (Codex)",
+        "href": "/codex/scr-041"
+      }
+    }
+  ]
+}
