@@ -3995,6 +3995,64 @@
         "graduationStrategy": "SS_PERFORMANCE"
       },
       "createdAt": "2026-12-21T19:16:08.841Z"
+    },
+    {
+      "id": "reel-1797967109567",
+      "topic": "Muting the family Christmas group chat without starting holiday drama",
+      "hookHeadline": "Too many group texts.",
+      "holidayOrEvent": "Christmas",
+      "relatedBlogSlug": null,
+      "narrationScript": "Too many group texts. How do I mute the family Christmas chat without drama? Aunt Carol's snowman emoji arrives like a depth charge. Before bed, set the chat to mute notifications and pin it so it stays visible, not screaming. If asked, say \"I'm keeping pings quiet, still reading.\" They keep the warmth; you keep the shell. Ask the Oracle at moltology.org.",
+      "series": "Ask the Oracle",
+      "episode": 3,
+      "format": "oracle-mailbag",
+      "cast": [
+        "Synaptic Oracle",
+        "moss"
+      ],
+      "stopper": "Bold crimson die-cut 'Too many group texts.' sticker opening into the ticking letter seal and Moss in a Christmas sweater",
+      "callback": "The ceramic snowman from last week’s forty-minute Christmas goodbye",
+      "loudness": 3,
+      "seasonalTreatment": "strong",
+      "setVariant": "christmas",
+      "wardrobe": [
+        "brass-reading-glasses",
+        "cable-knit-sweater",
+        "fleece-boots",
+        "holly-scarf",
+        "peppermint-cocoa"
+      ],
+      "archivePath": "Social Archive/2026/12/reel-e428b92fc796bfd48dd4662b",
+      "zernioMediaUrls": [
+        "https://media.zernio.com/temp/1797967114987_afff7cce6c8f1aab_537eb658827e9faec06d7b2b1fc3a582f2a392ee74cee81e35da836652abd533.mp4"
+      ],
+      "thumbnailUrl": "https://media.zernio.com/temp/1797967117949_f845e2cbbfc011d4_769d15daf9f2dcdcc114b79dde0bfd5740a8b9796547edd94d035a2441dd3562.jpeg",
+      "s3ThumbKey": null,
+      "durationSeconds": 28.333333,
+      "status": "queued",
+      "scheduledFor": "2026-12-23T23:30:00.000Z",
+      "queueId": "6b1f837521343cd0481af232",
+      "zernioInstagramPostId": "6b2acd0f1bcd39acb61125c3",
+      "zernioYouTubePostId": "6b2acd0f1bcd39acb61125c3",
+      "zernioTikTokPostId": "6b2acd0f1bcd39acb61125c3",
+      "zernioPostId": "6b2acd0f1bcd39acb61125c3",
+      "zernioCommentId": null,
+      "isAiGenerated": false,
+      "containsSyntheticMedia": false,
+      "firstComment": "Ask the Oracle at https://moltology.org/oracle",
+      "caption": "How many unread messages are in your family group chat right now?\nToo many group texts. Mute notifications and pin the thread so it stays visible, not screaming.\nAsk the Oracle at moltology.org.\n#Christmas #Boundaries #Moltology",
+      "hashtags": [
+        "#Christmas",
+        "#Boundaries",
+        "#Moltology"
+      ],
+      "ctaGoal": "oracle",
+      "commentTriggerKeyword": "ORACLE",
+      "commentTriggerUrl": "https://moltology.org/oracle",
+      "trialParams": {
+        "graduationStrategy": "SS_PERFORMANCE"
+      },
+      "createdAt": "2026-12-22T19:18:43.441Z"
     }
   ]
 }
