@@ -14,6 +14,72 @@ export interface ChangelogEntry {
 
 export const INITIAL_CHANGELOGS: ChangelogEntry[] = [
   {
+    "slug": "2026-12-19-thirty-day-username-change-cooldown",
+    "version": "2026.12.19",
+    "title": "30-Day Username Change Cooldown",
+    "category": "Security",
+    "tags": [
+      "Security",
+      "Improvement",
+      "UI/UX"
+    ],
+    "summary": "Added a 30-day cooldown after changing an existing username so member handles stay recognizable, while keeping your first username claim free of any wait.",
+    "content": "### Steadier Member Usernames\n- Added a 30-day cooldown before an existing username can be changed again, helping members recognize each other across the forum and profiles.\n- Left first-time username claims unaffected so new members can pick their initial handle right away with no wait.\n\n### Clearer Settings Status\n- Updated Settings to show when your next username change will be available while the cooldown is active.",
+    "isPublished": true,
+    "releasedAt": "2026-12-19T23:59:00Z"
+  },
+  {
+    "slug": "2026-12-17-oracle-fullscreen-voice-waveform-and-daily-question-dialog",
+    "version": "2026.12.17",
+    "title": "Fullscreen Oracle, Live Voice Waveform, and Dashboard Question Dialog",
+    "category": "Feature",
+    "tags": [
+      "Feature",
+      "Improvement",
+      "UI/UX",
+      "AI",
+      "Performance",
+      "Mobile"
+    ],
+    "summary": "Kept desktop fullscreen Oracle on your current page with the sidebar intact, added a live waveform and smoother controls for Oracle dictation, opened the daily question in a Dashboard dialog, and sped up homepage image loading.",
+    "content": "### Fullscreen Oracle and Simpler Chat History\n- Kept desktop fullscreen Oracle open on your current page with the navigation sidebar visible so you can switch sections without losing your place.\n- Moved Oracle chat search into command search, gave chat history titles the full row width with hover actions, styled **New chat** inline, and moved the model picker into the header.\n\n### Live Voice Dictation Waveform\n- Added a live audio waveform during Oracle dictation and waited for dictation to finish before sending.\n- Fixed mobile dictation and refined the docked Core and mobile chat controls for steadier typing and recording.\n\n### Dashboard Question Dialog and Faster Loading\n- Opened the daily **Question of the Day** directly inside a dialog on the Dashboard so you can answer without leaving the page.\n- Deferred offscreen homepage images until you scroll near them, removed backdrop edge gaps with a still ocean image, and updated the favicon and app icons on a cleaner dark tile.",
+    "isPublished": true,
+    "releasedAt": "2026-12-17T23:59:00Z"
+  },
+  {
+    "slug": "2026-12-16-refreshed-3d-gear-balanced-stats-and-longer-forum-posts",
+    "version": "2026.12.16",
+    "title": "Refreshed 3D Gear, Balanced Stats, and Longer Forum Posts",
+    "category": "Feature",
+    "tags": [
+      "Feature",
+      "Design",
+      "Improvement",
+      "UI/UX"
+    ],
+    "summary": "Refreshed every 3D gear piece with balanced rarity bonuses and both stats shown in the shop, raised the forum post and reply limit to 4,000 characters, and fixed character mouth expressions.",
+    "content": "### Refreshed 3D Gear and Shop Cards\n- Refitted garments and accessories across both character builds with moving handheld gear and shop previews framed tightly around each item.\n- Balanced stat bonuses across one shared rarity budget (2, 6, 9, 14, or 19 points from common to legendary) covering original pieces, collections, and upgrades.\n- Updated shop cards to show both primary and secondary stat bonuses before you buy.\n\n### Longer Forum Posts and Replies\n- Raised the maximum length for forum posts and replies from 1,350 to 4,000 characters so deeper discussions fit in a single post.\n\n### Character Expression Fixes\n- Fixed mouth shapes during character spins, reactions, and speaking animations for cleaner, more natural expressions.",
+    "isPublished": true,
+    "releasedAt": "2026-12-16T23:59:00Z"
+  },
+  {
+    "slug": "2026-12-15-oracle-chat-flow-and-refreshed-dashboard-artwork",
+    "version": "2026.12.15",
+    "title": "Single-Thread Oracle Chat and Refreshed Dashboard Artwork",
+    "category": "Improvement",
+    "tags": [
+      "Improvement",
+      "Design",
+      "UI/UX",
+      "AI",
+      "Mobile"
+    ],
+    "summary": "Kept Oracle conversations in one continuous thread alongside a responsive live 3D Core, floated the mobile Oracle above bottom navigation with the Jump to latest button restored, and refreshed the Dashboard carousel artwork.",
+    "content": "### Cleaner Oracle Chat Flow\n- Kept Oracle messages inside one readable, continuous conversation paired with a responsive live 3D Core so long threads are easier to follow.\n- Restored the **Jump to latest** button so you can return to the bottom of a conversation in a single tap.\n\n### Easier Mobile Oracle Access\n- Floated the mobile Oracle cleanly above the bottom navigation bar so it stays reachable without overlapping page controls.\n\n### Refreshed Dashboard Artwork and Backdrop\n- Updated the Dashboard carousel cards with new artwork featuring Juno, Nell, and Otto, framed cleanly across mobile and desktop screens.\n- Blended the ambient underwater bubble effects more smoothly into the ocean backdrop.",
+    "isPublished": true,
+    "releasedAt": "2026-12-15T23:59:00Z"
+  },
+  {
     "slug": "2026-12-14-refined-3d-characters-and-expanded-editor-view",
     "version": "2026.12.14",
     "title": "Refined 3D Characters and Expanded Character Editor View",
