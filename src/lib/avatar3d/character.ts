@@ -17,6 +17,7 @@ import { arc, GESTURE_SECONDS, gestureCurve, holdCurve, hops, jitter, jump, legT
 import { blendMouth, MOUTH_PARAMS, mouthParams, type MouthParams, type MouthShape } from './mouth-shapes'
 import { POSES, poseExtras, poseTargets } from './poses'
 import { aimQuaternion, Rig, type MaterialSlot } from './rig'
+import { clearShell, growMaterials, grownPaint, growthOf } from './growth'
 import { buildCrab, buildLobster, EYE_STRETCH, SWIMMERETS, TAIL_FAN, type FaceRig } from './species'
 
 import { captureSurface } from './parts'
@@ -361,8 +362,7 @@ export function buildCharacter(look: Avatar3DLook, castIndex = 0): Character3D {
   const built = look.race === 'crab' ? buildCrab(rig, look) : buildLobster(rig, look)
   const face: FaceRig = built.face
   const paint = (of: Avatar3DLook) => ({
-    palette: of.palette,
-    finish: of.finish,
+    ...grownPaint(of),
     marking: of.marking,
     eyeColor: of.eyeColor,
     eyeColorRight: of.eyeColorRight,
@@ -377,6 +377,7 @@ export function buildCharacter(look: Avatar3DLook, castIndex = 0): Character3D {
     blush: of.blush,
   })
   const materials: Record<MaterialSlot, Material> = buildMaterials(paint(look))
+  growMaterials(materials, look.stage)
   rig.finalize(materials)
   {
     // The body's middle and reach, for the tip fade, and the cheeks, for the blush.
@@ -409,9 +410,10 @@ export function buildCharacter(look: Avatar3DLook, castIndex = 0): Character3D {
     return [{ ...grip, centre: box.getCenter(new Vector3()), span }]
   })
   const closeUps = new Map<string, ReturnType<typeof gearFrame>>()
-  const stature = applyStature(rig, look.heightScale, built.height)
+  const stature = applyStature(rig, look.heightScale * growthOf(look).height, built.height)
   // The bendy parts are built once the legs have their final length.
   rig.finalizeSkinned(materials)
+  const dropDepth = look.stage === 1 ? clearShell(rig) : null
   // Gear tiles are sized to the finished, resting character, so live scaling never slides them.
   bakeWorkPos(rig.root)
   const occluders = buildOccluders(rig)
@@ -1980,6 +1982,7 @@ export function buildCharacter(look: Avatar3DLook, castIndex = 0): Character3D {
     repaint(next) {
       character.look = next
       repaintMaterials(materials, paint(next))
+      growMaterials(materials, next.stage)
     },
     setTemperament(temperament) {
       mood = MOODS[temperament ?? 'calm']
@@ -2118,6 +2121,7 @@ export function buildCharacter(look: Avatar3DLook, castIndex = 0): Character3D {
         if (mesh instanceof SkinnedMesh) mesh.skeleton.dispose()
       }
       disposeMaterials(materials)
+      dropDepth?.()
       for (const item of gear) item.dispose()
       rig.root.removeFromParent()
     },

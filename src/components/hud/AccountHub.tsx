@@ -8,15 +8,15 @@ import { useModalPanelFocus } from '@/hooks/useModalPanelFocus'
 import { useOptionalToast } from '@/components/ui/ToastProvider'
 import { useDailyAlignment } from '@/hooks/useDailyAlignment'
 import { OPEN_ALIGNMENT_PANEL_EVENT, isAlignmentPanelHostVisible } from '@/lib/alignment-panel'
-import { STAGE_PIPELINE_DATA } from '@/lib/codexStages'
 import { getAssetUrl } from '@/lib/assets'
 import { getEffectiveRole } from '@/lib/permissions'
 import { useWalletBalances } from '@/hooks/useWalletBalances'
-import { STAGE_THRESHOLDS, calculateSubStageProgress, type SubStageProgress } from '@/lib/progression'
+import { calculateSubStageProgress, type SubStageProgress } from '@/lib/progression'
 import { UserAvatar } from '../UserAvatar'
 import { RankCrest } from '@/components/leaderboard/RankCrest'
 import { useSignOutButton, type UserAvatarMenuProps } from '../UserAvatarMenu'
 import { AlignmentTodayList } from './AlignmentTodayList'
+import { StageReachedCard } from './StageReachedCard'
 import { XpRing } from './XpRing'
 
 export interface AccountHubProps {
@@ -56,11 +56,6 @@ function writeSeen(userId: string, index: number) {
 
 function prefersReducedMotion() {
   return typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-}
-
-/** "THE SOFT-SHED" -> "The Soft-Shed" */
-function titleCase(text: string) {
-  return text.toLowerCase().replace(/(^|[\s-])([a-z])/g, (_, sep: string, ch: string) => sep + ch.toUpperCase())
 }
 
 function stageIndexOf(subIndex: number) {
@@ -114,6 +109,7 @@ export function AccountHub({
   const [view, setView] = useState<RingView>({ ratio: 0, instant: true, pulseKey: 0 })
   const [gain, setGain] = useState<{ id: number; amount: number } | null>(null)
   const [stageCard, setStageCard] = useState<number | null>(null)
+  const closeStageCard = useCallback(() => setStageCard(null), [])
   const [poppedNotch, setPoppedNotch] = useState<number | null>(null)
   const prevRef = useRef<{ userId: string; xp: number; index: number; confirmed: boolean } | null>(null)
   const timersRef = useRef<number[]>([])
@@ -127,6 +123,8 @@ export function AccountHub({
     if (seen === null) return
     if (stageIndexOf(current.index) > stageIndexOf(seen)) {
       setStageCard(current.stageNum)
+      // The character has grown: pictures of it on the page should show that.
+      window.dispatchEvent(new CustomEvent('profile-avatar-changed'))
       return
     }
     toastRef.current?.toast.success(current.shortTitle, {
@@ -506,7 +504,16 @@ export function AccountHub({
       )}
 
       {mounted && stageCard !== null && (
-        <StageReachedCard stageNum={stageCard} portrait={portrait} onClose={() => setStageCard(null)} onNavigate={onNavigate} />
+        <StageReachedCard
+          stageNum={stageCard}
+          config={user.avatarConfig}
+          portrait={portrait}
+          onClose={closeStageCard}
+          onSeeProgress={() => {
+            closeStageCard()
+            onNavigate(PROGRESS_PATH)
+          }}
+        />
       )}
     </div>
   )
@@ -619,79 +626,5 @@ function WalletAmount({ icon, value, unit }: { icon: string; value: string | nul
       {value !== null && <span className="font-grotesk font-semibold tabular-nums text-ink">{value}</span>}
       <span className="text-ink-muted">{unit}</span>
     </span>
-  )
-}
-
-/** Shown once when a member enters a new macro stage. */
-function StageReachedCard({
-  stageNum,
-  portrait,
-  onClose,
-  onNavigate,
-}: {
-  stageNum: number
-  portrait: React.ReactNode
-  onClose: () => void
-  onNavigate: (path: string) => void
-}) {
-  const stage = STAGE_THRESHOLDS.find((s) => s.stage === stageNum)
-  const info = STAGE_PIPELINE_DATA.find((s) => s.stageNum === stageNum)
-  const buttonRef = useRef<HTMLButtonElement>(null)
-
-  useEffect(() => {
-    buttonRef.current?.focus()
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose()
-    }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [onClose])
-
-  if (!stage) return null
-
-  return createPortal(
-    <div className="fixed inset-0 z-[300] flex items-center justify-center p-4 font-sans">
-      <button type="button" aria-label="Close" onClick={onClose} className="absolute inset-0 bg-abyss/80 backdrop-blur-sm cursor-default" />
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="stage-reached-title"
-        data-testid="stage-reached"
-        className="relative w-full max-w-sm rounded-panel border border-cyan-glow/35 bg-surface-1 shadow-menu p-6 text-center animate-in fade-in zoom-in-95 duration-200"
-      >
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close"
-          className={`absolute top-3 right-3 p-1.5 rounded-control text-ink-muted hover:text-ink hover:bg-surface-2 ${focusRing}`}
-        >
-          <X className="w-4 h-4" />
-        </button>
-        <div className="relative mx-auto w-32 h-32 flex items-center justify-center">
-          <span aria-hidden="true" className="xp-stage-burst absolute inset-0 rounded-full border-2 border-emerald-300/50" />
-          <span aria-hidden="true" className="absolute inset-0 rounded-full p-[5px] bg-gradient-to-br from-cyan-glow to-emerald-300 shadow-[0_0_28px_rgba(0,255,204,0.45)]">
-            <span className="block w-full h-full rounded-full bg-surface-1" />
-          </span>
-          <span className="relative w-[104px] h-[104px] rounded-full overflow-hidden">{portrait}</span>
-        </div>
-        <div className="eyebrow mt-5">Stage {stageNum} reached</div>
-        <h2 id="stage-reached-title" className="mt-1.5 text-2xl font-semibold font-grotesk text-ink">
-          {titleCase(stage.title)}
-        </h2>
-        {info?.subtitle && <p className="mt-2 text-sm text-ink-body leading-relaxed">{info.subtitle}</p>}
-        <button
-          ref={buttonRef}
-          type="button"
-          onClick={() => {
-            onClose()
-            onNavigate(PROGRESS_PATH)
-          }}
-          className={`mt-5 min-h-11 px-5 rounded-control bg-cyan-glow text-abyss text-xs font-semibold hover:bg-cyan-hover transition-colors ${focusRing}`}
-        >
-          See your progress
-        </button>
-      </div>
-    </div>,
-    document.body,
   )
 }

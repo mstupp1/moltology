@@ -31,6 +31,9 @@ import { bakedLightTexture, KEY_WITH_PANELS, type SceneLightHint, type StageLigh
 import type { BakeOptions } from './bake'
 import { lookChange, type Avatar3DLook } from './look'
 import { withLoftDetail } from './loft'
+import { createMolt, MOLT_SPAN, MOLT_STEP_ASIDE, type Molt } from './molt'
+import { pickEnding, type HuskEnding } from './molt-endings'
+import { unlockMoltSound } from './molt-sound'
 import { REACTION_SECONDS, type Reaction } from './motion'
 import { createSpinFx, type SpinFx } from './spin-fx'
 import { createSpinTracker, NORMAL_DECAY, SPIN_JOY_DECAY, spinJoyVelocity } from './spin-physics'
@@ -70,8 +73,18 @@ export interface StageOptions {
   quality?: 'high' | 'low'
   /** How finely to bake the character's creases (bake.ts); small stills ask for a quick one. */
   bake?: BakeOptions
+  /** Keep a molt built and compiled in the background, so `molt` starts at once. */
+  molt?: boolean
   /** The browser took the 3D context away (too many canvases, or the graphics driver reset). */
   onContextLost?: () => void
+}
+
+export interface MoltOptions {
+  silent?: boolean
+  /** What climbs out, when the molt changes the character. The shell left behind is the old one. */
+  into?: Avatar3DLook
+  /** Called once, when the last beat is over. */
+  onDone?: () => void
 }
 
 export interface Stage {
@@ -107,6 +120,16 @@ export interface Stage {
   setFall: (on: boolean) => void
   /** Hit something overhead (Character3D.bonk). */
   bonk: () => void
+  /**
+   * Molt (prototype, molt.ts): the character pops out of its old shell and lands beside it. The
+   * shell then does one of five things, a different one each time unless `ending` names it. It
+   * stays until `clearMolt`, which walks the character back to its mark, or a new look. Asking
+   * again once it is over replays it from the start.
+   */
+  molt: (ending?: HuskEnding, how?: MoltOptions) => void
+  /** Allow the molt's sounds. Call from the press itself when `molt` follows a little later. */
+  unlockSound: () => void
+  clearMolt: () => void
   /** Zoom (1 is the whole figure) and tilt back to where they started. */
   resetView: () => void
   /**
@@ -316,6 +339,8 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       mesh.position.y = 0.0025
       mesh.renderOrder = -1
       mesh.visible = false
+      // The same as the stage's own, so a second pair needs no new shader.
+      dither(mesh)
       scene.add(mesh)
       return mesh
     }
@@ -395,7 +420,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   // any set dressing.
   let primaryX = 0
   let primaryZ = 0
-  let extras: { character: Character3D; x: number; z: number; yaw: number; blob: Mesh; feet: [Mesh, Mesh] }[] = []
+  let extras: { character: Character3D; x: number; z: number; yaw: number; blob: Mesh; feet: [Mesh, Mesh]; still?: boolean }[] = []
   let props: Object3D | null = null
   const freeProps = (node: Object3D) => {
     node.removeFromParent()
@@ -412,9 +437,10 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       }
     })
   }
-  const clearExtras = () => {
+  /** Take everyone else off the stage. A shell that is about to be used again is kept. */
+  const clearExtras = (keepShell = false) => {
     for (const e of extras) {
-      e.character.dispose()
+      if (!(keepShell && e.still)) e.character.dispose()
       e.blob.removeFromParent()
       e.blob.geometry.dispose()
       ;(e.blob.material as MeshBasicMaterial).dispose()
@@ -425,6 +451,163 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       }
     }
     extras = []
+  }
+  // The molt being performed, or standing finished with its shell still out.
+  interface MoltRun {
+    act: Molt
+    /** The stage's own character, which comes back when the molt is put away. */
+    member: Character3D
+    into?: string
+    compiled: boolean
+    drawn: boolean
+    /** Under way, rather than waiting for its shaders. */
+    ready: boolean
+    done: boolean
+    how?: MoltOptions
+  }
+  let molt: MoltRun | null = null
+  /** Built ahead of the press (`options.molt`). */
+  let spare: MoltRun | null = null
+  let spareTimer: ReturnType<typeof setTimeout> | undefined
+  let nextEnding: HuskEnding = pickEnding(null)
+  let walkHome = false
+  /** The molt's own framing, on top of whatever zoom and pan the visitor chose. */
+  let shotZoom = 1
+  let shotPan = 0
+  const endMolt = () => {
+    if (!molt) return
+    molt.act.dispose()
+    character = molt.member
+    // Shed already: it stands among the extras. Otherwise it is still waiting, hidden.
+    if (extras.some((e) => e.still)) clearExtras()
+    else molt.act.husk.dispose()
+    molt = null
+    // Interrupted in the air: feet down.
+    if (character) {
+      character.root.userData.jumpY = 0
+      character.land()
+    }
+    shotZoom = 1
+    shotPan = 0
+  }
+  /** A phone builds its live characters from slightly coarser meshes; stills choose their own detail. */
+  const buildLive = (look: Avatar3DLook) => (low && !options.manual ? withLoftDetail(0.8, () => buildCharacter(look)) : buildCharacter(look))
+  const bakeLive = (who: Character3D) => who.bake(renderer, options.bake ?? (low && !options.manual ? { directions: 24, size: 384 } : undefined))
+  const buildMolt = (member: Character3D, into?: Avatar3DLook): MoltRun => {
+    const grown = into && buildLive(into)
+    const act = createMolt(member, grown)
+    if (grown) {
+      dither(grown.root)
+      bakeLive(grown)
+      scene.add(grown.root)
+    }
+    dither(act.husk.root)
+    dither(act.mess)
+    act.husk.root.visible = act.mess.visible = false
+    bakeLive(act.husk)
+    scene.add(act.husk.root, act.mess, act.warmUp)
+    const run: MoltRun = { act, member, into: into && JSON.stringify(into), compiled: false, drawn: false, ready: false, done: false }
+    const compiled = () => {
+      run.compiled = true
+      if (run === molt || run === spare) wake()
+    }
+    if (options.manual) {
+      renderer.compile(scene, camera)
+      compiled()
+    } else void renderer.compileAsync(scene, camera).then(compiled, compiled)
+    return run
+  }
+  const dropSpare = () => {
+    clearTimeout(spareTimer)
+    spare?.act.dispose()
+    spare?.act.husk.dispose()
+    spare = null
+  }
+  /** Build the next molt once the character has been left alone for a moment. */
+  const readySpare = () => {
+    dropSpare()
+    if (!options.molt || options.manual) return
+    spareTimer = setTimeout(() => {
+      if (disposed || molt || !character) return
+      if (dragging || !active) return readySpare()
+      spare = buildMolt(character)
+    }, 400)
+  }
+  /**
+   * Draw everything a molt will need once, under the frame about to be drawn over it, so that
+   * sending it to the graphics card does not hold up the performance.
+   */
+  const rehearseMolt = (run: MoltRun) => {
+    run.drawn = true
+    if (options.manual) return
+    const { husk, mess, warmUp } = run.act
+    const grown = run.act.grown?.root
+    husk.root.visible = mess.visible = warmUp.visible = true
+    if (grown) grown.visible = true
+    renderer.render(scene, camera)
+    husk.root.visible = mess.visible = warmUp.visible = false
+    if (grown) grown.visible = false
+  }
+  const addShadow = (x: number, z: number) => {
+    const material = (blob.material as MeshBasicMaterial).clone()
+    material.opacity = blobBaseOpacity
+    const shadow = new Mesh(blob.geometry.clone(), material)
+    shadow.rotation.x = -Math.PI / 2
+    shadow.position.set(x, 0.002, z)
+    scene.add(shadow)
+    return shadow
+  }
+  /** Move the character, the shell and the camera to where the molt has them this frame. */
+  const playMolt = (dt: number) => {
+    const waiting = molt ?? spare
+    if (waiting?.compiled && !waiting.drawn) {
+      rehearseMolt(waiting)
+      // That took a while; do not count it as performance time.
+      dt = 0
+    }
+    if (!molt?.compiled || !character) return
+    if (!molt.ready) {
+      molt.act.begin(nextEnding, molt.how?.silent)
+      molt.act.mess.visible = true
+      molt.ready = true
+    }
+    const { frame: at, split, jolt, done } = molt.act.update(dt, Boolean(options.reducedMotion))
+    if (split) {
+      // From here on the stage's character is whoever climbed out.
+      character = molt.act.grown ?? character
+      extras.push({ character: molt.act.husk, x: 0, z: 0, yaw, blob: addShadow(0, 0), feet: makeFootShadows(), still: true })
+    }
+    const shell = extras.find((e) => e.still)
+    if (shell) shell.yaw = at.ending.yaw
+    if (jolt) shake = Math.max(shake, jolt)
+    primaryX = at.x
+    primaryZ = at.z
+    character.root.userData.jumpY = at.y
+    // Once it is over the visitor can turn the character again.
+    if (!molt.done) yaw = at.shed ? at.yaw : yaw * Math.exp(-dt * 8)
+    const over = done && !molt.done
+    molt.done = done
+    const need = ((MOLT_SPAN / 2 / (Math.tan((camera.fov * Math.PI) / 360) * camera.aspect)) * 1.06) / home.dist
+    shotZoom = (1 + 0.16 * at.push) * (1 + (1 / Math.max(1.08, need) - 1) * at.wide)
+    // Lead the jump, so the landing is already in the picture.
+    shotPan = (MOLT_STEP_ASIDE / 2) * at.wide - 0.16 * at.watch
+    if (over) molt.how?.onDone?.()
+  }
+  /** After the shell is put away, scuttle sideways back to the middle. */
+  const stepHome = (dt: number) => {
+    if (!walkHome || !character) return
+    const step = 1.5 * dt
+    if (options.reducedMotion || Math.abs(primaryX) <= step) {
+      primaryX = primaryZ = 0
+      walkHome = false
+      shotPan = 0
+      character.setWalk(null)
+      return
+    }
+    primaryZ *= 1 - Math.min(1, step / Math.abs(primaryX))
+    primaryX -= Math.sign(primaryX) * step
+    shotPan = primaryX
+    character.setWalk({ x: -Math.sign(primaryX) * 1.5, z: 0 })
   }
   // The character just replaced. Freed only after the next one has been drawn, so the shader
   // programs both share stay alive in between instead of being thrown away and recompiled.
@@ -454,7 +637,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     if (!close) {
       const on = subject > 0 ? (extras[subject - 1]?.character ?? character) : character
       const seatY = (on?.root.userData.seatY as number | undefined) ?? 0
-      frameShot(home, (on?.height ?? 1.8) * 0.8 + seatY, zoom, tilt, pan, lift, wantPosition, wantLook)
+      frameShot(home, (on?.height ?? 1.8) * 0.8 + seatY, zoom * shotZoom, tilt, pan + shotPan, lift, wantPosition, wantLook)
       return
     }
     const at = closeAt.copy(close.at).applyAxisAngle(UP, yaw)
@@ -513,7 +696,10 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     // In the tall phone viewer the nearest gauntlet can project past the
     // edge of the frame. Allow a little extra width for the turntable.
     const aspect = options.interactive && camera.aspect < 1 ? camera.aspect * 0.93 : camera.aspect
-    home = homeFraming(character?.height ?? 1.8, aspect, camera.fov)
+    home = homeFraming(Math.max(character?.height ?? 1.8, molt?.act.grown?.height ?? 0), aspect, camera.fov)
+    // The later stages grow wider faster than taller: step back until the claws fit.
+    const { stage: grownTo, race } = (molt?.act.grown ?? character)?.look ?? {}
+    if (grownTo === 3 || grownTo === 4) home.dist *= 1 + (grownTo === 4 ? 0.14 : 0.04) * (race === 'crab' ? 1 : 0.6)
     camera.updateProjectionMatrix()
     if (!started) place(wantPosition.set(0, home.positionY, home.dist), wantLook.set(0, home.lookY, 0))
   }
@@ -536,6 +722,8 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   }
 
   const draw = (dt: number, time: number, render = true) => {
+    playMolt(dt)
+    stepHome(dt)
     if (framing !== 'portrait') {
       target()
       // Ease in like a game camera; snap when motion is reduced or nothing has been drawn yet.
@@ -564,13 +752,14 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       character.root.rotation.y = yaw
       character.root.position.set(primaryX, primarySeatY + (character.root.userData.jumpY ?? 0), primaryZ)
       character.update(dt, time, !options.reducedMotion)
+      if (molt?.ready) molt.act.follow()
     }
     blob.position.set(primaryX, 0.002, primaryZ)
     for (const e of extras) {
       e.character.root.rotation.y = e.yaw
       e.character.root.position.set(e.x, ((e.character.root.userData.seatY as number | undefined) ?? 0) + (e.character.root.userData.jumpY ?? 0), e.z)
       e.blob.position.set(e.x, 0.002, e.z)
-      e.character.update(dt, time, !options.reducedMotion)
+      if (!e.still) e.character.update(dt, time, !options.reducedMotion)
     }
     // With a cast, everyone has moved now: settle claws that swung into a neighbour (scripted only).
     for (let pass = 0; extras.length && pass < 3; pass++) {
@@ -675,7 +864,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   let spinJoyTriggeredThisDrag = false
 
   const triggerSpinJoy = (dir: 1 | -1, rawSpeed: number, boostVelocity: boolean) => {
-    if (!character || options.reducedMotion || !options.interactive || focused) return
+    if (!character || options.reducedMotion || !options.interactive || focused || molt) return
     const intensity = clamp(rawSpeed / 16, 0.85, 1.35)
     character.react('twirl', dir)
     ensureSpinFx().burst(character.height, dir, intensity, { x: primaryX, z: primaryZ })
@@ -802,6 +991,11 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
 
   return {
     setLook(look, fresh = false) {
+      if (molt) {
+        endMolt()
+        walkHome = true
+      }
+      dropSpare()
       const before = character?.look
       const change = before && !fresh ? lookChange(before, look) : 'shape'
       if (character && change !== 'shape') {
@@ -811,22 +1005,25 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
         } else character.look = look
         if (before!.pose !== look.pose) character.setPose(look.pose)
         character.setTemperament(look.temperament)
+        readySpare()
         wake()
         return
       }
+      primaryX = primaryZ = shotPan = 0
+      walkHome = false
       retired?.dispose()
       retired = character
       retired?.root.removeFromParent()
-      // A live character on a phone is built from slightly coarser meshes; stills choose their own detail.
-      character = low && !options.manual ? withLoftDetail(0.8, () => buildCharacter(look)) : buildCharacter(look)
+      character = buildLive(look)
       dither(character.root)
       scene.add(character.root)
       // Bake its creases once, in the pose it stands in. Phones look from fewer directions.
-      character.bake(renderer, options.bake ?? (low && !options.manual ? { directions: 24, size: 384 } : undefined))
+      bakeLive(character)
       lightHalo(look, character.height)
       // New gear on a live character: it tries the piece on.
       if (before && follow && JSON.stringify(before.equipment ?? {}) !== JSON.stringify(look.equipment ?? {})) character.react('equip')
       frame()
+      readySpare()
       wake()
     },
     setPose: (pose, immediate) => {
@@ -898,6 +1095,46 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       character?.bonk()
       wake()
     },
+    unlockSound: unlockMoltSound,
+    molt(ending, how) {
+      if (!character || focused || (molt && !molt.done)) return
+      const into = how?.into && JSON.stringify(how.into)
+      if (molt && molt.into !== into) endMolt()
+      if (molt) {
+        // Everything is built and compiled already: put it back as it was and go again.
+        molt.act.rewind()
+        clearExtras(true)
+        character.root.userData.jumpY = 0
+        character.land()
+        character = molt.member
+        character.root.userData.jumpY = 0
+        character.land()
+        molt.ready = molt.done = false
+        shotZoom = 1
+        shotPan = 0
+      }
+      primaryX = primaryZ = 0
+      walkHome = false
+      character.setWalk(null)
+      if (!options.reducedMotion && !how?.silent) unlockMoltSound()
+      nextEnding = ending ?? pickEnding(nextEnding)
+      clearTimeout(spareTimer)
+      if (into) dropSpare()
+      molt ??= spare ?? buildMolt(character, how?.into)
+      spare = null
+      frame()
+      molt.how = how
+      molt.act.brace()
+      velocity = 0
+      wake()
+    },
+    clearMolt() {
+      if (!molt?.done) return
+      endMolt()
+      walkHome = true
+      readySpare()
+      wake()
+    },
     resetView() {
       zoom = 1
       tilt = 0
@@ -948,6 +1185,8 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     },
     character: () => character,
     setCast(members) {
+      endMolt()
+      dropSpare()
       clearExtras()
       if (!members.length) return
       const [first, ...rest] = members
@@ -960,12 +1199,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
         dither(built.root)
         scene.add(built.root)
         built.bake(renderer, options.bake ?? (low && !options.manual ? { directions: 24, size: 384 } : undefined))
-        const shadowMat = (blob.material as MeshBasicMaterial).clone()
-        shadowMat.opacity = blobBaseOpacity
-        const shadow = new Mesh(blob.geometry.clone(), shadowMat)
-        shadow.rotation.x = -Math.PI / 2
-        shadow.position.set(m.x, 0.002, m.z ?? 0)
-        scene.add(shadow)
+        const shadow = addShadow(m.x, m.z ?? 0)
         extras.push({ character: built, x: m.x, z: m.z ?? 0, yaw: m.yaw ?? 0, blob: shadow, feet: makeFootShadows() })
       }
       // Widen the sun's shadow to take in everyone.
@@ -1020,6 +1254,8 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       window.removeEventListener('pointermove', onSeen)
       window.removeEventListener('scroll', markCanvasRectDirty)
       canvas.removeEventListener('webglcontextlost', onLost)
+      endMolt()
+      dropSpare()
       retired?.dispose()
       character?.dispose()
       clearExtras()

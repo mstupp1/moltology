@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from 'react'
+import React, { useMemo, useRef, useState } from 'react'
+import type { Stage } from '@/lib/avatar3d'
 import { baselineLook, type Avatar3DLook } from '@/lib/avatar3d/look'
 import {
   AVATAR_ANTENNAE,
@@ -114,6 +115,7 @@ function Swatches<T extends string>({ label, options, value, onChange }: { label
 export function Avatar3DLab() {
   const [look, setLook] = useState<Avatar3DLook>(() => baselineLook('lobster'))
   const [spin, setSpin] = useState(false)
+  const stage = useRef<Stage | null>(null)
   const [gear, setGear] = useState<GearPicks>({})
   const [tier, setTier] = useState<EquipmentRarity>('common')
   const shown = useMemo<Avatar3DLook>(() => {
@@ -130,7 +132,7 @@ export function Avatar3DLab() {
     <div className="flex min-h-0 w-full flex-1 flex-col gap-4 lg:flex-row lg:gap-6" data-testid="avatar-3d-lab">
       <section className="relative h-[46vh] min-h-[300px] shrink-0 overflow-hidden rounded-card bg-surface-1 lg:h-auto lg:min-h-[520px] lg:flex-1">
         <div aria-hidden className="absolute inset-0 bg-[radial-gradient(circle_at_50%_38%,rgba(34,211,238,0.14),transparent_62%)]" />
-        <Avatar3DStage look={shown} spin={spin} className="relative" />
+        <Avatar3DStage look={shown} spin={spin} stageOut={stage} molt className="relative" />
         <p className="pointer-events-none absolute left-3 top-3 text-xs text-ink-muted">Drag to turn</p>
       </section>
 
@@ -141,6 +143,17 @@ export function Avatar3DLab() {
             An early look at the 3D character builder. Nothing here is saved, and your current character does not change.
           </p>
         </div>
+        <fieldset className="min-w-0">
+          <legend className="eyebrow mb-1.5">Molt prototype</legend>
+          <div className="flex flex-wrap gap-1.5">
+            <button type="button" onClick={() => stage.current?.molt()} className="inline-flex min-h-8 items-center rounded-control bg-surface-2 px-2.5 text-xs font-medium text-ink-muted transition-colors hover:bg-surface-3/60 hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow">
+              Molt
+            </button>
+            <button type="button" onClick={() => stage.current?.clearMolt()} className="inline-flex min-h-8 items-center rounded-control bg-surface-2 px-2.5 text-xs font-medium text-ink-muted transition-colors hover:bg-surface-3/60 hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow">
+              Put the shell away
+            </button>
+          </div>
+        </fieldset>
         <Chips label="Species" options={AVATAR_RACES} value={look.race} onChange={(v) => set('race', v)} labels={AVATAR_RACE_LABELS} />
         <Chips label="Pose" options={AVATAR_POSES} value={look.pose} onChange={(v) => set('pose', v)} labels={AVATAR_POSE_LABELS} />
         <Swatches

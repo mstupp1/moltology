@@ -110,6 +110,7 @@ export const ChassisStatusPage: React.FC = () => {
       seed: `member-${userId}`,
       shellFinish: 'satin',
       pose: 'rest',
+      stage: 1,
     }
   const accept = (payload: ChassisLoadoutPayload) => {
     draftTouched.current = false
@@ -133,7 +134,8 @@ export const ChassisStatusPage: React.FC = () => {
           const stored = readGuestCharacter()
           accept({
             ...payload,
-            config: stored.config ?? lockAvatarConfig(rerollAvatarConfig({ race: 'lobster' })),
+            // As they would join: at the first stage.
+            config: { ...(stored.config ?? lockAvatarConfig(rerollAvatarConfig({ race: 'lobster' }))), stage: 1 },
           })
           if (stored.items) setItems(stored.items)
           setGuestEdited(Boolean(stored.config || stored.items))

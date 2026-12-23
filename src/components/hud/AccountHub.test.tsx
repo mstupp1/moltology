@@ -48,7 +48,7 @@ function setAlignment(partial: Partial<AlignmentContextValue>) {
 }
 vi.mock('@/hooks/useDailyAlignment', () => ({ useDailyAlignment: () => alignment }))
 
-const user = { id: 'member-1', name: 'Bellshot', email: 'bell@example.com' }
+const user = { id: 'member-1', name: 'Bellshot', email: 'bell@example.com', avatarConfig: null }
 const hub = () => <AccountHub variant="desktop" user={user} onNavigate={vi.fn()} />
 
 describe('AccountHub', () => {

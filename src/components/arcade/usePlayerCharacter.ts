@@ -31,7 +31,7 @@ export function usePlayerCharacter(): PlayerCharacter {
     const config = stored.config ?? lockAvatarConfig(rerollAvatarConfig({ race: 'crab' }))
     const items = stored.items ?? guestStarterItems()
     const equipment = equipmentAppearance(items, GEAR_CATALOG as unknown as CatalogRef[])
-    setGuest({ config: { ...config, equipment }, standIn: !stored.config })
+    setGuest({ config: { ...config, equipment, stage: 1 }, standIn: !stored.config })
   }, [session.isPending, session.userId])
 
   if (session.isPending) return { config: undefined, userId: null, isGuest: false, standIn: false }

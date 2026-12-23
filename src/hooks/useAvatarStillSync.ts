@@ -42,7 +42,7 @@ export function useAvatarStillSync(userId: string | null | undefined, config: Lo
         const token = await getAuthJWTToken()
         const { saveAvatarStillFn } = await import('@/lib/server/api')
         const result = await saveAvatarStillFn({
-          data: { userId, token: token ?? undefined, image: url, large: large?.startsWith('data:image/webp') ? large : undefined },
+          data: { userId, token: token ?? undefined, image: url, drawn: hash, large: large?.startsWith('data:image/webp') ? large : undefined },
         })
         if (result.still) window.dispatchEvent(new CustomEvent('profile-avatar-changed'))
         else localStorage.setItem(memo(hash), String(Date.now()))

@@ -19,6 +19,8 @@ export interface Avatar3DLook extends CharacterSpec {
   tipColor?: string
   /** Rosy cheeks. */
   blush?: boolean
+  /** How far the member has grown (growth.ts). Unset is the original character. */
+  stage?: 1 | 2 | 3 | 4
 }
 
 /** The approved reference look for a species: coral shell, green eyes, easy smile. */
@@ -81,6 +83,7 @@ export function lookFromConfig(config: LobsterAvatarConfig): Avatar3DLook {
     markingScale: config.markingScale,
     tipColor: config.tipColor && config.tipColor !== traits.shellColor ? config.tipColor : undefined,
     blush: config.blush || undefined,
+    stage: config.stage,
   }
 }
 

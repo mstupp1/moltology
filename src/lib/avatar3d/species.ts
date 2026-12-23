@@ -22,7 +22,6 @@ import {
   mirrorX,
   placed,
   ridge,
-  shellSpine,
   surfacePatch,
   tailLobe,
   withAo,
@@ -30,6 +29,7 @@ import {
 } from './parts'
 import { addSleeve } from './flex'
 import { addAntennae } from './antennae'
+import { growClaw, growPlate, growShell, growthOf, spine } from './growth'
 import { aimQuaternion, lookQuaternion, type Rig, type Wearable } from './rig'
 import type { Avatar3DLook } from './look'
 import type { LipPose } from './faces'
@@ -449,11 +449,12 @@ interface ArmLayout {
 
 function addArms(rig: Rig, look: Avatar3DLook, a: ArmLayout): Wearable['arm'] {
   const style = CLAW_STYLES[look.claws]
-  const size = a.clawSize * look.armScale
+  const size = a.clawSize * look.armScale * growthOf(look).claws
   const mitten = (slot: 'claws-1' | 'claws-2') => getEquipmentVisual(look.equipment?.[slot]?.visualKey ?? '')?.motif === 'mitten'
   const left = mitten('claws-1')
   const right = mitten('claws-2')
   const pair = claw(style, left && right)
+  if (!(left && right)) pair.palm = growClaw(look, pair.palm, pair.palmSurface)
   for (const { s, tag } of SIDES) {
     const parts = (tag === 'L' ? left : right) ? pair.smooth : pair
     const shoulder = sided(a.shoulder, s)
@@ -468,6 +469,8 @@ function addArms(rig: Rig, look: Avatar3DLook, a: ArmLayout): Wearable['arm'] {
     // The elbow bends under a sleeve of membrane; the ball inside only fills the gap.
     rig.add(`forearm${tag}`, 'shell', merge([jointBall(r * 0.8), limbSegment(elbow.distanceTo(wrist), r * 0.98, r * 1.05, { plate: 'arm', cuff: true })]))
     addSleeve(rig, `arm${tag}`, `forearm${tag}`, r)
+    growPlate(rig, look, `arm${tag}`, 'shoulder', shoulder, v(s * 0.8, 0.75, 0.12), r)
+    growPlate(rig, look, `forearm${tag}`, 'forearm', elbow.clone().lerp(wrist, 0.45), v(s * 0.75, 0.55, 0.35), r)
 
     const facing = sided(a.clawFacing, s)
     const clawQ = aimQuaternion(tip.clone().sub(wrist), facing)
@@ -497,7 +500,7 @@ interface LegLayout {
   footLength: number
 }
 
-function addLegs(rig: Rig, l: LegLayout): Wearable['leg'] {
+function addLegs(rig: Rig, look: Avatar3DLook, l: LegLayout): Wearable['leg'] {
   for (const { s, tag } of SIDES) {
     const hip = sided(l.hip, s)
     const knee = sided(l.knee, s)
@@ -508,6 +511,7 @@ function addLegs(rig: Rig, l: LegLayout): Wearable['leg'] {
     rig.addBone(`shin${tag}`, `thigh${tag}`, knee, { aim: ankle })
     rig.add(`shin${tag}`, 'shell', merge([jointBall(r * 0.8), limbSegment(knee.distanceTo(ankle), r * 1.02, r * 0.92, { plate: 'shin', cuff: true })]))
     addSleeve(rig, `thigh${tag}`, `shin${tag}`, r)
+    growPlate(rig, look, `shin${tag}`, 'shin', knee.clone().lerp(ankle, 0.5), v(s * 0.3, 0.1, 1), r)
     const footQ = lookQuaternion(v(s * 0.3, 0, 1))
     rig.addBone(`foot${tag}`, `shin${tag}`, ankle, { quaternion: footQ })
     rig.add(`foot${tag}`, 'shell', merge([jointBall(r * 1.05), foot(l.footWidth, l.footLength, ankle.y)]))
@@ -561,20 +565,26 @@ const LOBSTER_HEAD: LoftKey[] = [
 /** A head shape at the member's chosen head size. */
 function sizedHead(look: Avatar3DLook) {
   const shape = HEAD_SHAPES[look.headShape]
-  const size = look.headScale ?? 1
+  const size = (look.headScale ?? 1) * growthOf(look).head
   return { top: shape.top * size, bottom: shape.bottom * size, tall: shape.tall * size, n: shape.n }
+}
+
+function grownBuild(look: Avatar3DLook) {
+  const { torso, limbs } = growthOf(look)
+  const b = BUILDS[look.build]
+  return { top: b.top * torso, bottom: b.bottom * torso, arm: b.arm * limbs, leg: b.leg * limbs }
 }
 
 /** Move an arm's joints out with a wider head, so the shoulders stay on its surface. */
 function reachOut(joints: Pick<ArmLayout, 'shoulder' | 'elbow' | 'wrist' | 'tip'>, look: Avatar3DLook): void {
-  const out = ((look.headScale ?? 1) - 1) * joints.shoulder.x * 0.8
+  const out = ((look.headScale ?? 1) * growthOf(look).head - 1) * joints.shoulder.x * 0.8
   for (const p of [joints.shoulder, joints.elbow, joints.wrist, joints.tip]) p.x += out
 }
 
 /** Sculpt the rear shell in the loft itself, so plates and fittings follow its relief.
  * A broad central shield parts into two cheeks, with a turned lip above the abdomen.
  * The front stays smooth through the whole range of face shapes. */
-function carapaceRelief(base: number, height: number, crab: boolean) {
+function carapaceRelief(base: number, height: number, crab: boolean, depth: number) {
   const groove = (x: number) => Math.exp(-x * x)
   const seams = (k: LoftKey, theta: number) => {
     const t = (k.d - base) / height
@@ -584,7 +594,7 @@ function carapaceRelief(base: number, height: number, crab: boolean) {
     const arch = t - (crab ? 0.32 : 0.25) + 0.14 * back
     const split = flank - (crab ? 0.47 : 0.36) * Math.sin(Math.PI * (t + 0.04))
     const fade = Math.min(1, (back + 0.3) * 2.5, t * 6, (1 - t) * 5)
-    return fade * (groove(arch / 0.044) + Math.max(0, back) * Math.min(1, Math.max(0, arch * 6)) * groove(split / 0.11))
+    return depth * fade * (groove(arch / 0.044) + Math.max(0, back) * Math.min(1, Math.max(0, arch * 6)) * groove(split / 0.11))
   }
   return {
     shape: (k: LoftKey, theta: number): [number, number] => {
@@ -606,7 +616,7 @@ function tailSeam(k: LoftKey, theta: number): number {
 
 export function buildLobster(rig: Rig, look: Avatar3DLook): SpeciesBuild {
   const head = sizedHead(look)
-  const build = BUILDS[look.build]
+  const build = grownBuild(look)
   rig.addBone('pelvis', 'root', v(0, 0.78, -0.05))
   rig.addBone('chest', 'pelvis', v(0, 1.1, -0.02))
 
@@ -622,7 +632,7 @@ export function buildLobster(rig: Rig, look: Avatar3DLook): SpeciesBuild {
     frame: uprightFrame,
     rows: 56,
     radial: 56,
-    ...carapaceRelief(1.03, 0.74 * head.tall, false),
+    ...carapaceRelief(1.03, 0.74 * head.tall, false, growthOf(look).relief),
   })
   rig.addWorld('chest', 'shell', carapace.geometry)
 
@@ -677,6 +687,7 @@ export function buildLobster(rig: Rig, look: Avatar3DLook): SpeciesBuild {
   }
 
   const fit = headFit(LOBSTER_HEAD, head)
+  growShell(rig, look, carapace, fit.y)
   const face = addFace(rig, look, { shell: carapace, bone: 'chest', eyeY: fit.y(1.525), eyeSpread: 0.47, headWidth: fit.width(1.525), eyeRadius: 0.105, browY: fit.y(1.688), browSpan: 0.46 / fit.width(1.688), browArch: 0.22, mouthY: fit.y(1.35), mouthHalf: 0.44 / fit.width(1.35), chin: fit.y(1.14) })
 
   // The antennae root on the crown, wherever the head shape puts it.
@@ -716,7 +727,7 @@ export function buildLobster(rig: Rig, look: Avatar3DLook): SpeciesBuild {
     0.042,
   )
 
-  const leg = addLegs(rig, {
+  const leg = addLegs(rig, look, {
     parent: 'pelvis',
     hip: v(0.13, 0.62, -0.05),
     knee: v(0.3, 0.46, 0.0),
@@ -764,7 +775,7 @@ const CRAB_BELLY_TOP = 1
 
 export function buildCrab(rig: Rig, look: Avatar3DLook): SpeciesBuild {
   const head = sizedHead(look)
-  const build = BUILDS[look.build]
+  const build = grownBuild(look)
   rig.addBone('pelvis', 'root', v(0, 0.85, 0))
   rig.addBone('chest', 'pelvis', v(0, 1.0, 0))
 
@@ -780,7 +791,7 @@ export function buildCrab(rig: Rig, look: Avatar3DLook): SpeciesBuild {
     frame: uprightFrame,
     rows: 56,
     radial: 64,
-    ...carapaceRelief(0.8, 0.73 * head.tall, true),
+    ...carapaceRelief(0.8, 0.73 * head.tall, true, growthOf(look).relief),
   })
   rig.addWorld('chest', 'shell', shell.geometry)
 
@@ -816,6 +827,8 @@ export function buildCrab(rig: Rig, look: Avatar3DLook): SpeciesBuild {
     [1.36, -36, 0.13],
     [1.2, -42, 0.12],
   ]
+  const big = growthOf(look).spikes
+  growShell(rig, look, shell, fit.y)
   const faceGear = getEquipmentVisual(look.equipment?.face?.visualKey ?? '')?.faceGear
   const hat = getEquipmentVisual(look.equipment?.head?.visualKey ?? '')?.hat
   const broadBrim = hat === 'sun_hat' || hat === 'bucket_hat' || hat === 'pilgrim_hat' || hat === 'top_hat' || hat === 'sweatband'
@@ -830,7 +843,7 @@ export function buildCrab(rig: Rig, look: Avatar3DLook): SpeciesBuild {
       const at = shell.point(sp, theta)
       const n = shell.normal(sp, theta)
       n.y += 0.2
-      rig.addWorld('chest', 'shell', placed(shellSpine(h, 0.074), at, alongY(n)))
+      if (big > 0) rig.addWorld('chest', 'shell', placed(spine(look, h * big, 0.074 * Math.sqrt(big)), at, alongY(n)))
     }
   }
 
@@ -872,7 +885,7 @@ export function buildCrab(rig: Rig, look: Avatar3DLook): SpeciesBuild {
     0.054,
   )
 
-  const leg = addLegs(rig, {
+  const leg = addLegs(rig, look, {
     parent: 'pelvis',
     hip: v(0.17, 0.76, -0.02),
     knee: v(0.37, 0.57, 0.02),

@@ -68,7 +68,7 @@ export function OnboardingFlow({ userName, onDismiss, initialStepId }: Onboardin
   const steps = stepsFor(isGuest)
   const [stepId, setStepId] = useState(() => initialStepId ?? steps[0].id)
   const [draft, setDraft] = useState<OnboardingDraft>(() => ({
-    config: readStoredConfig(userId || 'guest') ?? { style: LOBSTER_AVATAR_STYLE, seed: randomLobsterSeed() },
+    config: { ...(readStoredConfig(userId || 'guest') ?? { style: LOBSTER_AVATAR_STYLE, seed: randomLobsterSeed() }), stage: 1 },
     handle: '',
   }))
   const [savedHandle, setSavedHandle] = useState<string | null>(null)
@@ -101,7 +101,7 @@ export function OnboardingFlow({ userName, onDismiss, initialStepId }: Onboardin
         setHandleChangedAt(profile.value.handleChangedAt ?? null)
         const saved = parseLobsterAvatarConfig(profile.value.avatarConfig)
         setDraft((d) => ({
-          config: touched.current.config ? d.config : saved ?? readStoredConfig('guest') ?? d.config,
+          config: { ...(touched.current.config ? d.config : saved ?? readStoredConfig('guest') ?? d.config), stage: saved?.stage ?? 1 },
           handle: touched.current.handle ? d.handle : handle,
         }))
       }

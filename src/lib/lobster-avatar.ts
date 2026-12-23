@@ -193,10 +193,24 @@ export function resolveHeightScale(height?: LobsterHeight | string | number): nu
   return 1.0
 }
 
+/** The four stages a character grows through. */
+export type CharacterStage = 1 | 2 | 3 | 4
+
+/** A stored stage number as the stage a character is drawn at. */
+export function characterStage(stage: number | null | undefined): CharacterStage {
+  return Math.min(4, Math.max(1, Math.floor(stage || 1))) as CharacterStage
+}
+
 export interface LobsterAvatarConfig {
   style: typeof LOBSTER_AVATAR_STYLE
   /** Read-only snapshot derived from owned equipment by the server. */
   equipment?: EquippedAppearance
+  /**
+   * Read-only: the member's stage, which decides how grown the character looks. The server adds it
+   * from their XP, like gear, and it is never saved with the character. Unset (the cast, stand-ins)
+   * draws the original full-grown character.
+   */
+  stage?: CharacterStage
   seed: string
   race?: AvatarRace
   shellColor?: string
@@ -368,6 +382,7 @@ export function parseLobsterAvatarConfig(raw: unknown): LobsterAvatarConfig | nu
     config.backgroundMotion = obj.backgroundMotion.trim() as BackgroundMotionMode
   }
   if (typeof obj.transparentBackground === 'boolean') config.transparentBackground = obj.transparentBackground
+  if (typeof obj.stage === 'number' && [1, 2, 3, 4].includes(obj.stage)) config.stage = obj.stage as CharacterStage
   if (typeof obj.still === 'string' && /^[a-z0-9]{4,16}$/.test(obj.still)) config.still = obj.still
   if (obj.equipment && typeof obj.equipment === 'object') {
     config.equipment = {}
@@ -634,8 +649,8 @@ export function lockAvatarConfig(config: LobsterAvatarConfig): LobsterAvatarConf
   return { ...config, ...resolveAvatarTraits(config), style: LOBSTER_AVATAR_STYLE }
 }
 
-/** A fresh random character that keeps the chosen race. */
-export function rerollAvatarConfig(config: Pick<LobsterAvatarConfig, 'race'>): LobsterAvatarConfig {
+/** A fresh random character that keeps the chosen race, at the same stage. */
+export function rerollAvatarConfig(config: Pick<LobsterAvatarConfig, 'race' | 'stage'>): LobsterAvatarConfig {
   const seed = randomLobsterSeed()
   const rng = seededRandom(`${seed}:shape`)
   // New looks roll a shape too; unset shapes stay on the original body for saved members.
@@ -656,5 +671,6 @@ export function rerollAvatarConfig(config: Pick<LobsterAvatarConfig, 'race'>): L
   out.eyeVariant = pickFrom(paint, LOBSTER_EYE_VARIANTS)
   if (paint() < 0.15) out.tipColor = pickFrom(paint, SHELL_PALETTES.filter((p) => p.id !== out.shellColor)).id
   if (paint() < 0.2) out.blush = true
+  if (config.stage) out.stage = config.stage
   return out
 }
