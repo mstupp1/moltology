@@ -18,7 +18,7 @@ import { blendMouth, MOUTH_PARAMS, mouthParams, type MouthParams, type MouthShap
 import { POSES, poseExtras, poseTargets } from './poses'
 import { aimQuaternion, Rig, type MaterialSlot } from './rig'
 import { clearShell, growMaterials, grownPaint, growthOf } from './growth'
-import { buildCrab, buildLobster, EYE_STRETCH, SWIMMERETS, TAIL_FAN, type FaceRig } from './species'
+import { buildCrab, buildLobster, EYE_STRETCH, ownLids, SWIMMERETS, TAIL_FAN, type FaceRig } from './species'
 
 import { captureSurface } from './parts'
 import { bindSpeechMouth } from './speech-mouth'
@@ -300,7 +300,7 @@ function portraitFrame(rig: Rig, scale: number, lift: number): Character3D['port
  * scale carries the rest. Returns the overall scale and how far the body was raised, in the
  * character's own units.
  */
-function applyStature(rig: Rig, heightScale: number, bodyHeight: number): { scale: number; lift: number } {
+function applyStature(rig: Rig, heightScale: number, bodyHeight: number, shortest = 0.75): { scale: number; lift: number } {
   const thigh = rig.bones.get('thighL')
   const shin = rig.bones.get('shinL')
   const foot = rig.bones.get('footL')
@@ -312,7 +312,7 @@ function applyStature(rig: Rig, heightScale: number, bodyHeight: number): { scal
   const ankleY = rig.restWorldOf('footL').position.y
   const span = hipY - ankleY
   // Legs take part of the change, within limits that still look like legs.
-  const stretch = Math.min(1.35, Math.max(0.75, 1 + (heightScale - 1) * 0.8))
+  const stretch = Math.min(1.35, Math.max(shortest, 1 + (heightScale - 1) * (shortest < 0.75 ? 1.3 : 0.8)))
   // Longer legs get thicker in step, so a tall character stands on legs, not poles.
   const thick = stretch > 1 ? 1 + (stretch - 1) * 0.5 : 1
   const lift = span * (stretch - 1)
@@ -374,7 +374,7 @@ export function buildCharacter(look: Avatar3DLook, castIndex = 0): Character3D {
     markingColor: of.markingColor,
     markingScale: of.markingScale,
     tipColor: of.tipColor,
-    blush: of.blush,
+    blush: of.blush || of.stage === 1,
   })
   const materials: Record<MaterialSlot, Material> = buildMaterials(paint(look))
   growMaterials(materials, look.stage)
@@ -410,7 +410,7 @@ export function buildCharacter(look: Avatar3DLook, castIndex = 0): Character3D {
     return [{ ...grip, centre: box.getCenter(new Vector3()), span }]
   })
   const closeUps = new Map<string, ReturnType<typeof gearFrame>>()
-  const stature = applyStature(rig, look.heightScale * growthOf(look).height, built.height)
+  const stature = applyStature(rig, look.heightScale * growthOf(look).height, built.height, growthOf(look).stubby)
   // The bendy parts are built once the legs have their final length.
   rig.finalizeSkinned(materials)
   const dropDepth = look.stage === 1 ? clearShell(rig) : null
@@ -552,7 +552,12 @@ export function buildCharacter(look: Avatar3DLook, castIndex = 0): Character3D {
   let mood: Mood = MOODS[look.temperament ?? 'calm']
   // The face it is pulling (faces.ts): the lids and brows it was built with, where they are now and
   // where they are heading. Lid bones are rebuilt from their base turn so a lid can roll as well as open.
-  const ownFace = faceSpec('own', look.expression)
+  const faceOf = (name: FaceName): FaceSpec => {
+    const spec = faceSpec(name, look.expression)
+    // A larva is all pupil.
+    return name === 'own' && look.stage === 1 ? { ...spec, lids: ownLids(look), pupil: 1.16 } : spec
+  }
+  const ownFace = faceOf('own')
   const twirlAirFace: FaceSpec = {
     lids: { up: 58, lo: 38, roll: 0, browTilt: 0, browLift: 0.02 },
     antennae: -0.18,
@@ -2047,7 +2052,7 @@ export function buildCharacter(look: Avatar3DLook, castIndex = 0): Character3D {
       gait.tumbleQueued = true
     },
     setFace(name, immediate = false) {
-      baseFace = faceSpec(name, look.expression)
+      baseFace = faceOf(name)
       faceWant = baseFace
       if (immediate) blendFace(1)
     },

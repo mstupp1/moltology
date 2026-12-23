@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { STARTER_CHARACTER_EQUIPMENT } from '../avatar/starter-equipment'
 import { buildCharacter } from './character'
 import { baselineLook } from './look'
-import { createMolt, huskLook, MOLT_BEATS, MOLT_HEAVES, MOLT_STEP_ASIDE, moltFrame, SHAKE_FLICKS } from './molt'
+import { createMolt, huskLook, MOLT_BEATS, MOLT_HEAVES, MOLT_STEP_ASIDE, moltFrame, SHAKE_FLICKS, stepAside } from './molt'
 import { HUSK_ENDINGS, pickEnding } from './molt-endings'
 
 describe('molt', () => {
@@ -23,6 +23,20 @@ describe('molt', () => {
     expect(end.y).toBe(0)
     expect(end.yaw).toBeCloseTo(0)
     expect(Object.values(end.ending).some((v) => Math.abs(v) > 0.9)).toBe(true)
+  })
+
+  it.each((['crab', 'lobster'] as const).flatMap((race) => ([2, 3, 4] as const).map((stage) => [race, stage] as const)))('lands clear of the shell it left (%s into stage %s)', (race, stage) => {
+    const half = (look: ReturnType<typeof baselineLook>) => {
+      const who = buildCharacter(look)
+      who.setPose(look.pose, true)
+      who.update(0, 0, false)
+      const box = new Box3().setFromObject(who.root, true)
+      who.dispose()
+      return Math.max(-box.min.x, box.max.x)
+    }
+    const now = { ...baselineLook(race), pose: 'rest' as const, stage }
+    const shell = huskLook({ ...now, stage: (stage - 1) as 1 | 2 | 3 })
+    expect(stepAside(now)).toBeGreaterThan(half(now) + half(shell))
   })
 
   it('heaves twice and shakes slowly', () => {

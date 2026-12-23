@@ -103,6 +103,11 @@ export const moltSounds = (ending: HuskEnding): { at: number; sound: MoltSound; 
 /** How far to the side the character lands, and how wide a view takes in both. */
 export const MOLT_STEP_ASIDE = 1.78
 export const MOLT_SPAN = 4.25
+/** The later stages are broader, and land further off so a claw does not end up in the empty shell. */
+export function stepAside({ race, stage }: Pick<Avatar3DLook, 'race' | 'stage'>): number {
+  if (stage === 4) return race === 'crab' ? 2.6 : 2.2
+  return stage === 3 && race === 'crab' ? 2 : MOLT_STEP_ASIDE
+}
 
 const smooth = (x: number) => {
   const c = clamp01(x)
@@ -153,7 +158,7 @@ const AXIS_X = new Vector3(1, 0, 0)
 const AXIS_Z = new Vector3(0, 0, 1)
 
 /** The whole performance at `t` seconds. */
-export function moltFrame(t: number, ending: HuskEnding = 'claw'): MoltFrame {
+export function moltFrame(t: number, ending: HuskEnding = 'claw', aside = MOLT_STEP_ASIDE): MoltFrame {
   const b = MOLT_BEATS
   const effort = t < b.hush ? smooth(between(t, b.strain, b.hush - 0.4)) * (1 - smooth(between(t, b.hush - 0.12, b.hush))) : 0
   const pulse = MOLT_HEAVES.reduce((sum, at, i) => sum + heave(t - at) * (0.8 + i * 0.5), 0)
@@ -169,7 +174,7 @@ export function moltFrame(t: number, ending: HuskEnding = 'claw'): MoltFrame {
   const ring = since > 0 ? Math.exp(-since * 2.4) : 0
   const landed = t - b.land
   return {
-    x: MOLT_STEP_ASIDE * (flight * 0.65 + smooth(flight) * 0.35) + Math.sin(t * 71) * 0.018 * effort * effort + 0.05 * wriggle,
+    x: aside * (flight * 0.65 + smooth(flight) * 0.35) + Math.sin(t * 71) * 0.018 * effort * effort + 0.05 * wriggle,
     y: 4 * 0.46 * flight * (1 - flight) + 0.13 * held,
     z: 0.34 * held + 0.3 * Math.sin(flight * Math.PI) + 0.1 * flight,
     yaw: -0.85 * facing + 0.36 * swing,
@@ -357,7 +362,8 @@ const crackRelief = (kind: ShellKind) => /* glsl */ `
   float moltEdge = 1.0 - abs(dot(normal, normalize(vViewPosition)));
   diffuseColor.a = gl_FrontFacing ? mix(0.66, 0.98, smoothstep(0.1, 0.85, moltEdge)) : 1.0;
   // The soles, shown when it sits or falls, are several flat pads on one plane: solid, or they flicker.
-  if (vRest.y < 0.012) diffuseColor.a = 1.0;
+  // Being solid, they would outshine the rest of the shell, which lets the dark through.
+  if (vRest.y < 0.012) { diffuseColor.a = 1.0; diffuseColor.rgb *= 0.42; }
   diffuseColor.a = max(diffuseColor.a, moltIn * 0.92);` : ''}`
 
 /** Teach a character's shell to crack. Returns a way to put its materials back. */
@@ -380,7 +386,7 @@ function crackShell(rig: Pick<Rig, 'meshes'>, uniforms: Break, kindOf: (mesh: Me
         .replace('float a3Under =', `${crackRelief(kind)}\nfloat a3Under =`)
       if (kind !== 'member') shader.fragmentShader = shader.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${openGlsl(kind)}`)
     }
-    material.customProgramCacheKey = () => `avatar3d-molt-${kind}-5`
+    material.customProgramCacheKey = () => `avatar3d-molt-${kind}-6`
     material.needsUpdate = true
     undo.push(() => {
       Object.assign(material, { onBeforeCompile, customProgramCacheKey })
@@ -569,6 +575,8 @@ export interface Molt {
   grown?: Character3D
   /** Chips, slime and puddles. */
   mess: Group
+  /** How far to the side the character lands. */
+  aside: number
   /** Hidden, to be compiled with the rest of the scene before `begin`. */
   warmUp: Group
   /** Take the stance, while anything still compiling finishes. */
@@ -594,6 +602,7 @@ export function createMolt(member: Character3D, grown?: Character3D): Molt {
   const { look } = member
   /** Whoever is out of the shell, or still in it: the same character unless it has grown. */
   const free = grown ?? member
+  const aside = stepAside(free.look)
   const { rig, root } = free
   const husk = buildHusk(look)
   const shed = huskLook(look).palette
@@ -710,7 +719,7 @@ export function createMolt(member: Character3D, grown?: Character3D): Molt {
         for (const foot of ['footL', 'footR']) fx.spray(9, on(foot), 1, 0.02)
       },
     },
-    { at: b.land, still: true, play: () => fx.spill(MOLT_STEP_ASIDE, 0.14, 0.6) },
+    { at: b.land, still: true, play: () => fx.spill(aside, 0.14, 0.6) },
     { at: b.shake - 0.08, play: () => free.setFace('cheerful_squint') },
     // Slime leaves from whichever side is being thrown forward, a little less each time.
     ...SHAKE_FLICKS.map(({ at, side, force }, i) => ({
@@ -773,6 +782,7 @@ export function createMolt(member: Character3D, grown?: Character3D): Molt {
     husk: husk.character,
     grown,
     mess: fx.group,
+    aside,
     warmUp: warm.group,
     brace() {
       braced = true
@@ -791,7 +801,7 @@ export function createMolt(member: Character3D, grown?: Character3D): Molt {
       // With motion reduced there is no performance, only its result.
       t = reducedMotion ? b.end : t + dt
       jolt = 0
-      const frame = moltFrame(t, ending)
+      const frame = moltFrame(t, ending, aside)
       if (t < b.rip) uniforms.uCrack.value = frame.crack
       while (next < cues.length && cues[next].at <= t) {
         const cue = cues[next++]

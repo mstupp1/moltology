@@ -162,7 +162,7 @@ export function StageReachedCard({ stageNum, config, portrait, onClose, onSeePro
         ) : (
           <div className="relative mx-auto mt-6 flex h-32 w-32 shrink-0 items-center justify-center">
             <span aria-hidden="true" className="xp-stage-burst absolute inset-0 rounded-full border-2 border-emerald-300/50" />
-            <span aria-hidden="true" className="absolute inset-0 rounded-full p-[5px] bg-gradient-to-br from-cyan-glow to-emerald-300 shadow-[0_0_28px_rgba(0,255,204,0.45)]">
+            <span aria-hidden="true" className="absolute inset-0 rounded-full p-[5px] bg-gradient-to-br from-cyan-glow to-emerald-300">
               <span className="block w-full h-full rounded-full bg-surface-1" />
             </span>
             <span className="relative w-[104px] h-[104px] rounded-full overflow-hidden">{portrait}</span>

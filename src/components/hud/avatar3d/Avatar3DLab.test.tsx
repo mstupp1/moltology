@@ -24,4 +24,18 @@ describe('Avatar3DLab', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Put the shell away' }))
     expect(stage.clearMolt).toHaveBeenCalledOnce()
   })
+
+  it('shows any stage, and molts from it into the next', async () => {
+    stage.molt.mockClear()
+    render(<Avatar3DLab />)
+    await waitFor(() => expect(stage.setLook).toHaveBeenCalled())
+    fireEvent.click(screen.getByRole('button', { name: '3. Exoshell Born' }))
+    expect(stage.setLook.mock.lastCall![0].stage).toBe(3)
+    fireEvent.click(screen.getByRole('button', { name: 'Molt into Full Carcinization' }))
+    expect(stage.molt.mock.lastCall![1].into.stage).toBe(4)
+    fireEvent.click(screen.getByRole('button', { name: '4. Full Carcinization' }))
+    expect(screen.getByRole('button', { name: 'Molt' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Original' }))
+    expect(stage.setLook.mock.lastCall![0].stage).toBeUndefined()
+  })
 })

@@ -474,6 +474,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   /** The molt's own framing, on top of whatever zoom and pan the visitor chose. */
   let shotZoom = 1
   let shotPan = 0
+  let shotLift = 0
   const endMolt = () => {
     if (!molt) return
     molt.act.dispose()
@@ -488,11 +489,13 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       character.land()
     }
     shotZoom = 1
-    shotPan = 0
+    shotPan = shotLift = 0
   }
   /** A phone builds its live characters from slightly coarser meshes; stills choose their own detail. */
   const buildLive = (look: Avatar3DLook) => (low && !options.manual ? withLoftDetail(0.8, () => buildCharacter(look)) : buildCharacter(look))
   const bakeLive = (who: Character3D) => who.bake(renderer, options.bake ?? (low && !options.manual ? { directions: 24, size: 384 } : undefined))
+  /** How much more room the later stages need across than today's framing gives. */
+  const girth = (look?: Avatar3DLook) => (look?.stage === 4 || look?.stage === 3 ? 1 + (look.stage === 4 ? 0.3 : 0.04) * (look.race === 'crab' ? 1 : 0.6) : 1)
   const buildMolt = (member: Character3D, into?: Avatar3DLook): MoltRun => {
     const grown = into && buildLive(into)
     const act = createMolt(member, grown)
@@ -587,10 +590,16 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     if (!molt.done) yaw = at.shed ? at.yaw : yaw * Math.exp(-dt * 8)
     const over = done && !molt.done
     molt.done = done
-    const need = ((MOLT_SPAN / 2 / (Math.tan((camera.fov * Math.PI) / 360) * camera.aspect)) * 1.06) / home.dist
+    const span = MOLT_SPAN * girth(character.look) + 0.8 * (molt.act.aside - MOLT_STEP_ASIDE)
+    const need = ((span / 2 / (Math.tan((camera.fov * Math.PI) / 360) * camera.aspect)) * 1.06) / home.dist
     shotZoom = (1 + 0.16 * at.push) * (1 + (1 / Math.max(1.08, need) - 1) * at.wide)
     // Lead the jump, so the landing is already in the picture.
-    shotPan = (MOLT_STEP_ASIDE / 2) * at.wide - 0.16 * at.watch
+    shotPan = (molt.act.aside / 2) * at.wide - 0.16 * at.watch
+    // Closing in rises toward the face. Hold the floor in the picture, so the feet are not cut off.
+    const near = clamp((shotZoom - 1) / (ZOOM_MAX - 1), 0, 1)
+    const head = character.height * 0.8 + ((character.root.userData.seatY as number | undefined) ?? 0)
+    const bottom = home.lookY + (head - home.lookY) * near - (home.dist / shotZoom) * Math.tan((camera.fov * Math.PI) / 360)
+    shotLift = Math.min(0, -0.2 - bottom) * at.push
     if (over) molt.how?.onDone?.()
   }
   /** After the shell is put away, scuttle sideways back to the middle. */
@@ -637,7 +646,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     if (!close) {
       const on = subject > 0 ? (extras[subject - 1]?.character ?? character) : character
       const seatY = (on?.root.userData.seatY as number | undefined) ?? 0
-      frameShot(home, (on?.height ?? 1.8) * 0.8 + seatY, zoom * shotZoom, tilt, pan + shotPan, lift, wantPosition, wantLook)
+      frameShot(home, (on?.height ?? 1.8) * 0.8 + seatY, zoom * shotZoom, tilt, pan + shotPan, lift + shotLift, wantPosition, wantLook)
       return
     }
     const at = closeAt.copy(close.at).applyAxisAngle(UP, yaw)
@@ -698,8 +707,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     const aspect = options.interactive && camera.aspect < 1 ? camera.aspect * 0.93 : camera.aspect
     home = homeFraming(Math.max(character?.height ?? 1.8, molt?.act.grown?.height ?? 0), aspect, camera.fov)
     // The later stages grow wider faster than taller: step back until the claws fit.
-    const { stage: grownTo, race } = (molt?.act.grown ?? character)?.look ?? {}
-    if (grownTo === 3 || grownTo === 4) home.dist *= 1 + (grownTo === 4 ? 0.14 : 0.04) * (race === 'crab' ? 1 : 0.6)
+    home.dist *= girth((molt?.act.grown ?? character)?.look)
     camera.updateProjectionMatrix()
     if (!started) place(wantPosition.set(0, home.positionY, home.dist), wantLook.set(0, home.lookY, 0))
   }
@@ -1111,7 +1119,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
         character.land()
         molt.ready = molt.done = false
         shotZoom = 1
-        shotPan = 0
+        shotPan = shotLift = 0
       }
       primaryX = primaryZ = 0
       walkHome = false

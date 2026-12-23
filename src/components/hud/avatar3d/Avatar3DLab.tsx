@@ -61,6 +61,9 @@ const SLOT_OPTIONS = Object.fromEntries(
 
 const STARTER_PICKS: GearPicks = Object.fromEntries(Object.entries(STARTER_CHARACTER_EQUIPMENT).map(([slot, item]) => [slot, item.visualKey]))
 
+const STAGES = ['original', '1', '2', '3', '4'] as const
+const STAGE_NAMES = { original: 'Original', '1': '1. Larval', '2': '2. Soft-Shed', '3': '3. Exoshell Born', '4': '4. Full Carcinization' }
+
 function Chips<T extends string>({ label, options, value, onChange, labels }: { label: string; options: readonly T[]; value: T; onChange: (v: T) => void; labels: Readonly<Record<string, string>> }) {
   return (
     <fieldset className="min-w-0">
@@ -128,26 +131,37 @@ export function Avatar3DLab() {
   }, [look, gear, tier])
   const set = <K extends keyof Avatar3DLook>(key: K, value: Avatar3DLook[K]) => setLook((prev) => ({ ...prev, [key]: value }))
 
+  // From a stage, the molt goes on to the next one, as when a member reaches it.
+  const next = look.stage && look.stage < 4 ? ((look.stage + 1) as 2 | 3 | 4) : undefined
+
   return (
     <div className="flex min-h-0 w-full flex-1 flex-col gap-4 lg:flex-row lg:gap-6" data-testid="avatar-3d-lab">
-      <section className="relative h-[46vh] min-h-[300px] shrink-0 overflow-hidden rounded-card bg-surface-1 lg:h-auto lg:min-h-[520px] lg:flex-1">
+      {/* Stays in view while the long list of options scrolls past it. */}
+      <section className="sticky top-0 z-10 h-[40vh] min-h-[260px] shrink-0 overflow-hidden rounded-card bg-surface-1 lg:top-4 lg:h-[calc(100dvh-7rem)] lg:min-h-[420px] lg:flex-1 lg:self-start">
         <div aria-hidden className="absolute inset-0 bg-[radial-gradient(circle_at_50%_38%,rgba(34,211,238,0.14),transparent_62%)]" />
         <Avatar3DStage look={shown} spin={spin} stageOut={stage} molt className="relative" />
         <p className="pointer-events-none absolute left-3 top-3 text-xs text-ink-muted">Drag to turn</p>
       </section>
 
-      <section className="flex min-w-0 flex-col gap-4 overflow-y-auto rounded-card bg-surface-1 p-4 lg:w-[380px] lg:shrink-0">
+      <section className="flex min-w-0 flex-col gap-4 rounded-card bg-surface-1 p-4 lg:w-[380px] lg:shrink-0">
         <div>
           <h1 className="text-base font-semibold text-ink">3D character preview</h1>
           <p className="mt-1 text-sm leading-relaxed text-ink-muted">
             An early look at the 3D character builder. Nothing here is saved, and your current character does not change.
           </p>
         </div>
+        <Chips
+          label="Stage"
+          options={STAGES}
+          value={look.stage ? (`${look.stage}` as const) : 'original'}
+          onChange={(v) => set('stage', v === 'original' ? undefined : (Number(v) as 1 | 2 | 3 | 4))}
+          labels={STAGE_NAMES}
+        />
         <fieldset className="min-w-0">
-          <legend className="eyebrow mb-1.5">Molt prototype</legend>
+          <legend className="eyebrow mb-1.5">Molt</legend>
           <div className="flex flex-wrap gap-1.5">
-            <button type="button" onClick={() => stage.current?.molt()} className="inline-flex min-h-8 items-center rounded-control bg-surface-2 px-2.5 text-xs font-medium text-ink-muted transition-colors hover:bg-surface-3/60 hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow">
-              Molt
+            <button type="button" onClick={() => stage.current?.molt(undefined, next && { into: { ...shown, stage: next } })} className="inline-flex min-h-8 items-center rounded-control bg-surface-2 px-2.5 text-xs font-medium text-ink-muted transition-colors hover:bg-surface-3/60 hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow">
+              {next ? `Molt into ${STAGE_NAMES[next].slice(3)}` : 'Molt'}
             </button>
             <button type="button" onClick={() => stage.current?.clearMolt()} className="inline-flex min-h-8 items-center rounded-control bg-surface-2 px-2.5 text-xs font-medium text-ink-muted transition-colors hover:bg-surface-3/60 hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow">
               Put the shell away

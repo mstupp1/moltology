@@ -33,8 +33,10 @@ const file = path.join(out, 'stages.html')
 fs.writeFileSync(file, `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Stage looks mockup</title>
 <style>body{margin:0;height:100dvh;display:flex;flex-direction:column;background:radial-gradient(circle at 50% 38%,#123640,#0a1a20 62%);color:#e6f1f4;font:16px Inter,system-ui,sans-serif}
 canvas{flex:1;min-height:0;width:100%}#names{display:flex;padding:8px 0;text-align:center}#names span{flex:1}.bar{display:flex;flex-wrap:wrap;gap:12px;padding:12px;align-items:center;justify-content:center}
-select{min-height:44px;padding:0 12px;border:0;border-radius:8px;background:#1b333d;color:inherit;font:inherit}label{display:flex;gap:8px;align-items:center}</style>
+select,button{min-height:44px;padding:0 12px;border:0;border-radius:8px;background:#1b333d;color:inherit;font:inherit}#molt{background:#2dd4e6;color:#06222a}#molt:disabled{opacity:.6}label{display:flex;gap:8px;align-items:center}</style>
 <canvas></canvas><div id="names"></div><div class="bar">
+<button id="molt">Molt to next stage</button><button id="all" hidden>Show all stages</button>
+<label>Old shell <select id="ending"><option value="">surprise me</option><option value="claw">claw drops</option><option value="timber">falls over</option><option value="sit">sits down</option><option value="turn">turns its back</option><option value="wilt">wilts</option></select></label>
 <label>Species <select id="race"><option value="crab">Crab</option><option value="lobster">Lobster</option></select></label>
 <label>Colour <select id="colour">${options(SHELL_PALETTES.map((p) => [p.id, p.label] as const))}</select></label>
 <label>Finish <select id="finish">${options(SHELL_FINISHES.map((f) => [f, f] as const)).replace('value="satin"', 'value="satin" selected')}</select></label>
