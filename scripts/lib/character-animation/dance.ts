@@ -63,14 +63,33 @@ export function danceTimeline(spec: Dance, width: number): AnimationTimeline & {
     scenes.push({ beat: cut.beat, location: cut.location }, { beat: cut.beat + 4, location: 'club' })
   }
   // Hold the wide through the big moves. Cut from one face to the next on the answer beats.
-  function shot(count: number, subject: number, fromZoom: number, zoom: number, tilt: number, lift = 0) {
+  function shot(
+    count: number,
+    subject: number,
+    fromZoom: number,
+    zoom: number,
+    tilt: number,
+    lift = 0,
+    extra: { azimuth?: number; fov?: number; roll?: number } = {},
+  ) {
     cues.push({
       t: count * beat,
-      camera: { subject, zoom, tilt, lift, pan: cast[subject].x, cut: true, dolly: { fromZoom, seconds: beat * 1.8 } },
+      camera: {
+        subject,
+        zoom,
+        tilt,
+        lift,
+        pan: cast[subject].x,
+        azimuth: extra.azimuth ?? 0,
+        fov: extra.fov ?? 26,
+        roll: extra.roll ?? 0,
+        cut: true,
+        dolly: { fromZoom, seconds: beat * 1.8 },
+      },
     })
   }
   const reluctant = spec.routine === 'reluctant'
-  shot(0, 0, 1.16, 1.55, 0.03, 0.14)
+  shot(0, 0, 1.16, 1.55, 0.03, 0.14, { azimuth: -0.14, fov: 34 })
   shot(2, 1, 1.42, 1.85, 0.06, 0.07)
   shot(4, 2, 1.85, 1.48, 0.05, 0.07)
   shot(6, 0, 0.56, 0.48, 0.24)

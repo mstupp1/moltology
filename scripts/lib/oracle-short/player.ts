@@ -16,9 +16,19 @@ async function loadImage(src: string) {
   return img
 }
 
-export async function setup(stage: Stage, fps: number, font: string, logo: string, levels: number[], sticker: string) {
+export async function setup(
+  stage: Stage,
+  fps: number,
+  font: string,
+  logo: string,
+  levels: number[],
+  sticker: string,
+  openingCast?: string,
+  titlePosition: 'top' | 'upper' | 'lower' = 'top',
+) {
   document.fonts.add(await new FontFace('Space', 'url(' + font + ')').load())
   const hook = await loadImage(sticker)
+  const castImg = openingCast ? await loadImage(openingCast) : null
   const emblem = await loadImage(logo)
   const canvas = document.createElement('canvas')
   canvas.width = 1080
@@ -117,8 +127,10 @@ export async function setup(stage: Stage, fps: number, font: string, logo: strin
     c.restore()
   }
 
-  let y = 1300
-  let size = 660
+  const openerCoreY = titlePosition === 'lower' ? 740 : 1310
+  const openerCoreSize = titlePosition === 'lower' ? 1120 : 1020
+  let y = openerCoreY
+  let size = openerCoreSize
   let previous = -1
   let warmth = 0
   return async (index: number, asset?: string) => {
@@ -146,8 +158,8 @@ export async function setup(stage: Stage, fps: number, font: string, logo: strin
       streamVelocity: energy, synapseFlash: hit ? 1 : 0, colorShift: warmth,
       totalCharsStreamed: words.filter(w => w.startMs <= ms).length, lastChunkDelta: '',
     }, 1 / fps, false)
-    y = MathUtils.damp(y, opening ? 1300 : projected ? 498 : 764, 12, 1 / fps)
-    size = MathUtils.damp(size, opening ? 660 : projected ? 546 : 1040, 11, 1 / fps)
+    y = MathUtils.damp(y, !reading ? openerCoreY : opening ? 1300 : projected ? 498 : 764, 12, 1 / fps)
+    size = MathUtils.damp(size, !reading ? openerCoreSize : opening ? 660 : projected ? 546 : 1040, 11, 1 / fps)
     c.fillStyle = sky
     c.fillRect(0, 0, 1080, 1920)
     for (let j = 1; j <= 180; j++) {
@@ -192,8 +204,21 @@ export async function setup(stage: Stage, fps: number, font: string, logo: strin
       c.drawImage(img, -img.width / 2, -img.height / 2)
       c.restore()
     }
-    if (!reading) c.drawImage(hook, 0, 0)
-    else if (opening) {
+    if (!reading) {
+      if (castImg) {
+        const targetH = titlePosition === 'lower' ? 760 : 820
+        const scale = Math.min(targetH / castImg.height, 840 / castImg.width)
+        const drawW = castImg.width * scale
+        const drawH = castImg.height * scale
+        const drawY = titlePosition === 'lower' ? 360 : 960
+        c.save()
+        c.shadowBlur = 40
+        c.shadowColor = 'rgba(0,0,0,0.55)'
+        c.drawImage(castImg, 510 - drawW / 2, drawY, drawW, drawH)
+        c.restore()
+      }
+      c.drawImage(hook, 0, 0)
+    } else if (opening) {
       letter(ms)
       c.font = '34px Space'
       c.fillStyle = '#bde9fa'

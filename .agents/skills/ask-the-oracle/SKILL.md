@@ -24,7 +24,7 @@ This calls the app's default Oracle model with its system prompt, scripture look
 
 ## Open on the question
 
-Use the [portrait sticker rules](../animated-lessons/references/lesson-format.md#opening-sticker). Give the reader one three-to-six-word opening line, then the full question. Use plain words, no series or cast names, and a different hook from the letter. Generate a fresh transparent illustrated PNG with the exact text and one prop—and whenever the dilemma suits it, bring a **rotating 3D cast character** (rendered via `npm run cast:render` and checked via `npm run social:continuity` to avoid overused leads) into the opening sticker so frame zero pairs the text with a recognizable cast face. Keep the image and final prompt beside the draft. Measure the actual lowercase letter body in the source PNG for `minLetterHeightPx`. The renderer uses the shared sticker size check before Fish, speaks the two lines joined by a space, then reveals the letter on the next spoken word.
+Use the [opening title rules](../animated-lessons/references/lesson-format.md#opening-sticker). Give the reader one three-to-six-word opening line, then the full question. Default to deterministic **`hookTitle`** — **`editorial`** (`Space Grotesk` + `Instrument Serif Italic` gold punch word) or **`notification`** (dark-glass unread message card for chat/text dilemmas) — paired with the enlarged Frame 0 Core and optional **`openingCast`** (transparent 3D cast PNG rendered via `npm run cast:render` placed in front of the glowing Core on Frame 0). Custom `hookSticker` remains optional (~1 in 4). The renderer renders `checks/opening.png` before Fish, speaks the title lines joined by a space, then reveals the letter on the next spoken word.
 
 ## Feature 3D cast characters & illustrate the answer
 
@@ -50,7 +50,8 @@ Write `show.json` alongside the reply. The example needs the opening sticker and
 
 ```json
 {
-  "hookSticker": {"path":"hook.png","lines":["Can I","go yet?"],"minLetterHeightPx":350},
+  "hookTitle": {"style":"editorial","lines":["Can I","go yet?"],"highlight":"go yet?","kicker":"READER LETTER","accent":"gold","position":"top"},
+  "openingCast": "moss-door.png",
   "episode": 2, "source": "editorial", "loudness": 3,
   "cast": ["moss"],
   "title": "The forty-minute goodbye", "topic": "Leaving Christmas dinner",

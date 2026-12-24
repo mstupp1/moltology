@@ -4053,6 +4053,66 @@
         "graduationStrategy": "SS_PERFORMANCE"
       },
       "createdAt": "2026-12-22T19:18:43.441Z"
+    },
+    {
+      "id": "reel-1798053458093",
+      "topic": "Molt Pod Reacts Ep. 8: Juno and Vera react to The Vergecast pitching an always-recording $50 AI listening device to start and win arguments at holiday dinner",
+      "hookHeadline": "Wear a wire to dinner?",
+      "holidayOrEvent": "Christmas (strong)",
+      "relatedBlogSlug": null,
+      "characterArc": "juno, vera (animated 3D cast)",
+      "narrationScript": "Wear a wire to dinner? Hold on. Let him finish. I see the vision. Listen to what he plans to do with it. Genius! Start a fight, hit replay, end ten years of dinner lies. You are wiretapping Grandma! Pass the gravy and let people lie. Team Wiretap. Bring the receipts. Team No Tape. Pass the pie.",
+      "series": "Molt Pod Reacts",
+      "episode": 8,
+      "format": "molt-pod-reaction",
+      "cast": [
+        "juno",
+        "vera"
+      ],
+      "loudness": 4,
+      "seasonalTreatment": "strong",
+      "setVariant": "christmas",
+      "wardrobe": [
+        "cable-knit-sweater",
+        "elf-hat",
+        "evergreen-cape",
+        "holly-scarf",
+        "santa-hat",
+        "snowflake-sweater",
+        "tortoiseshell-glasses",
+        "wire-reading-glasses"
+      ],
+      "archivePath": "Social Archive/2026/12/reel-a34028d6fa5a772e21d97f4b",
+      "zernioMediaUrls": [
+        "https://media.zernio.com/temp/1798053462159_213e6b16427f5d3a_e29d0bcaf8bb12b1ee4725ca65cdee3f863fd93f1cd20b4b8d14f7d96620612d.mp4"
+      ],
+      "thumbnailUrl": "https://media.zernio.com/temp/1798053464805_648b6dd07673ea72_9ab4f241d818e7712a04cae6c65c97023fe950d71f299bc19ea592c399943788.jpeg",
+      "s3ThumbKey": null,
+      "durationSeconds": 34.5,
+      "status": "queued",
+      "scheduledFor": "2026-12-24T23:30:00.000Z",
+      "queueId": "6b0a417a494a7f556edd91b9",
+      "zernioInstagramPostId": "6b2c1e5ad1e620146f38dd00",
+      "zernioYouTubePostId": "6b2c1e5ad1e620146f38dd00",
+      "zernioTikTokPostId": "6b2c1e5ad1e620146f38dd00",
+      "zernioPostId": "6b2c1e5ad1e620146f38dd00",
+      "zernioCommentId": null,
+      "isAiGenerated": false,
+      "containsSyntheticMedia": false,
+      "firstComment": "More crustacean logic: https://moltology.org",
+      "caption": "Team Vera or Team Juno on wearing an always-recording device to holiday dinner: bring the receipts or pass the gravy?\n\nJuno and Vera react to The Vergecast pitching a $50 AI listening gadget for Christmas dinner debates. More crustacean logic at moltology.org.\n\n#MoltPod #HolidayDinner #Moltology",
+      "hashtags": [
+        "#MoltPod",
+        "#HolidayDinner",
+        "#Moltology"
+      ],
+      "ctaGoal": "homepage",
+      "commentTriggerKeyword": "INITIATE",
+      "commentTriggerUrl": "https://moltology.org",
+      "trialParams": {
+        "graduationStrategy": "SS_PERFORMANCE"
+      },
+      "createdAt": "2026-12-23T19:17:48.737Z"
     }
   ]
 }

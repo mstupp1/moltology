@@ -22,6 +22,7 @@ import { checkCachedFrames, renderFrames } from './lib/character-animation/rende
 import { defaultBackdrop, headlineOverlays, normaliseBackdrop, OUT_H, OUT_W, renderBrollPlaceholderCard, renderBrollSceneClip, renderForumMonitorCard, renderHeadlineCards, renderMonitorCard, renderMonitorImageCard, renderMonitorVideoScene, renderOutroText, renderSceneClip, renderSourceClipScene, renderStillSceneClip, setFrameSize } from './lib/character-animation/compose'
 import { tokenizeScriptText } from './lib/tts-engine'
 import { renderHookSticker, writeHookProofs } from './lib/character-animation/hook-sticker'
+import { renderHookTitle } from './lib/character-animation/hook-title'
 import { fileDataUrl, sampleBackdropLight, setArtFiles, textureUrls } from './lib/character-animation/set-art'
 import { SHOTS } from '../src/lib/avatar3d/scripted'
 import { finishMouthCheck, mouthCheckLabels, mouthCheckLesson } from './lib/character-animation/mouth-check'
@@ -185,8 +186,11 @@ async function main() {
   const outDir = path.resolve(args.outDir ?? path.join('tmp', `anim-${lesson.id}`))
   fs.mkdirSync(outDir, { recursive: true })
   const rel = (p: string) => path.resolve(path.dirname(lessonPath), p)
-  // Check the actual file and projected type size before spending anything on voice or frames.
-  const sticker = lesson.hookSticker
+  // Check the actual title/artwork before spending anything on voice or frames.
+  const titleRendered = lesson.hookTitle
+    ? await renderHookTitle(lesson.hookTitle, path.join(outDir, 'hook-title.png'))
+    : undefined
+  const sticker = !titleRendered && lesson.hookSticker
     ? await renderHookSticker(lesson.hookSticker, path.dirname(lessonPath), path.join(outDir, 'hook-sticker.png'))
     : undefined
 
@@ -294,6 +298,16 @@ async function main() {
     ...(hasCustomBackdrop && !lesson.floor ? { shadowOnlyFloor: true } : {}),
     ...(Object.keys(scenePlates).length ? { scenePlates } : {}),
   }
+  if (titleRendered && lesson.hookTitle?.behindCast) {
+    const hasFrontMark = castOf(lesson).some((c) => c.at.startsWith('front-'))
+    const hasBackMark = castOf(lesson).some((c) => c.at.startsWith('back-'))
+    timeline.behindCastOverlay = {
+      dataUrl: fileDataUrl(titleRendered.path),
+      from: 0,
+      to: hookEnd,
+      depthOffset: hasFrontMark ? 0.42 : hasBackMark ? 1.15 : 0.55,
+    }
+  }
   const lightPlate = art.plate ?? (lesson.scenes[0]?.backdrop ? rel(lesson.scenes[0].backdrop) : undefined)
   if (lightPlate && fs.existsSync(lightPlate)) {
     timeline.sceneLight = await sampleBackdropLight(lightPlate)
@@ -361,9 +375,10 @@ async function main() {
   const defaultSet = await setBackdrop()
   const isTitleCard = lesson.hookMode === 'title-card'
   const hookCount = !isTitleCard && lesson.hookHeadline ? tokenizeScriptText(lesson.hookHeadline).length : 0
-  const hookOverlays = sticker
-    ? [{ png: sticker, from: 0, to: hookEnd }]
-    : lesson.hookHeadline
+  const foregroundHook = titleRendered && !lesson.hookTitle?.behindCast ? titleRendered.path : sticker
+  const hookOverlays = foregroundHook
+    ? [{ png: foregroundHook, from: 0, to: hookEnd }]
+    : !titleRendered && lesson.hookHeadline
       ? isTitleCard
         ? (() => {
             const cards = renderHeadlineCards(lesson.hookHeadline, path.join(outDir, 'headline'))
@@ -622,7 +637,7 @@ async function main() {
     },
     result.durationSeconds,
   )
-  if (sticker) await writeHookProofs(path.join(outDir, 'checks'))
+  if (titleRendered || sticker) await writeHookProofs(path.join(outDir, 'checks'))
   fs.writeFileSync(path.join(outDir, 'draft.json'), JSON.stringify(reelDraftFrom(score ? { ...lesson, containsSyntheticMedia: true } : lesson), null, 2))
   console.log(`\n✅ ${final} (${result.durationSeconds.toFixed(1)}s)\n   checks: ${path.join(outDir, 'checks')}\n   draft:  ${path.join(outDir, 'draft.json')}`)
   if (args.scale < 1 || args.maxSeconds) {

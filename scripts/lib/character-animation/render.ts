@@ -31,7 +31,7 @@ export async function textureScript(): Promise<string> {
   return `window.__avatar3dTextures = ${JSON.stringify(files)};`
 }
 
-async function bundlePlayer(): Promise<string> {
+async function bundlePlayer(dance = false): Promise<string> {
   const result = await build({
     entryPoints: [path.resolve(path.dirname(new URL(import.meta.url).pathname), 'player-entry.ts')],
     bundle: true,
@@ -44,7 +44,10 @@ async function bundlePlayer(): Promise<string> {
     define: { 'process.env.NODE_ENV': '"production"' },
     logLevel: 'error',
   })
-  return `${await textureScript()}\n${result.outputFiles[0].text}`
+  const fontScript = dance
+    ? `window.__danceFont = "data:font/woff2;base64,${fs.readFileSync(path.resolve(process.cwd(), 'public/fonts/anton-latin.woff2')).toString('base64')}";\n`
+    : ''
+  return `${await textureScript()}\n${fontScript}${result.outputFiles[0].text}`
 }
 
 export interface RenderFramesOptions {
@@ -132,7 +135,7 @@ export async function renderStills(jobs: StillJob[], onDone?: (job: StillJob, se
 /** Renders every frame of the timeline into outDir as 00000.png, 00001.png, ... */
 export async function renderFrames(timeline: AnimationTimeline, options: RenderFramesOptions): Promise<{ frames: number; seconds: number }> {
   fs.mkdirSync(options.outDir, { recursive: true })
-  const bundle = await bundlePlayer()
+  const bundle = await bundlePlayer(Boolean((timeline as AnimationTimeline & { dance?: unknown }).dance))
   const browser = await launchChrome()
   const started = Date.now()
   try {

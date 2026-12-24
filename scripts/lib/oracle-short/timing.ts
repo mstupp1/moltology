@@ -1,12 +1,28 @@
 import { z } from 'zod'
 import { chunkWordsIntoPhrases, tokenizeScriptText, type WordBoundaryEvent } from '../tts-engine'
+import {
+  HOOK_TITLE_ACCENTS,
+  HOOK_TITLE_POSITIONS,
+  HOOK_TITLE_STYLES,
+  hookTitleProblems,
+} from '../character-animation/hook-title'
 
 export const invitation = 'Ask the Oracle at moltology.org.'
 export const fps = 30
 const text = z.string().trim().min(1)
+const hookTitleSchema = z.object({
+  style: z.enum(HOOK_TITLE_STYLES),
+  lines: z.array(text.max(18).regex(/^[^\r\n]+$/)).min(1).max(3),
+  highlight: text.optional(),
+  kicker: text.max(28).optional(),
+  accent: z.enum(HOOK_TITLE_ACCENTS).optional(),
+  position: z.enum(HOOK_TITLE_POSITIONS).optional(),
+  behindCast: z.boolean().optional(),
+})
 export const replySchema = z.object({ question: text, answer: text, model: text })
 export const showSchema = z.object({
   episode: z.number().int().positive(),
+  hookTitle: hookTitleSchema.optional(),
   hookSticker: z.object({
     path: text.regex(/\.png$/i),
     lines: z.array(text.max(16).regex(/^[^\r\n]+$/)).min(1).max(2).refine(lines => {
@@ -14,7 +30,9 @@ export const showSchema = z.object({
       return count >= 3 && count <= 6
     }, 'Use 3–6 everyday words for the opening sticker'),
     minLetterHeightPx: z.number().int().positive(),
-  }),
+  }).optional(),
+  /** Optional transparent 3D cast cutout PNG displayed on Frame 0 alongside the Core. */
+  openingCast: text.regex(/\.(png|webp)$/i).optional(),
   source: z.enum(['editorial', 'submission', 'forum']),
   title: text, topic: text, caption: text, youtubeTitle: text, youtubeDescription: text,
   hashtags: z.array(text).max(3), scenePrompts: z.array(text).length(6),
@@ -32,6 +50,19 @@ export const showSchema = z.object({
     mode: z.enum(['inset', 'full', 'prop']),
     on: text, seconds: z.number().min(0.5).max(15),
   })).default([]),
+}).superRefine((show, ctx) => {
+  if (Boolean(show.hookTitle) === Boolean(show.hookSticker)) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: 'Provide exactly one of hookTitle or hookSticker',
+    })
+    return
+  }
+  if (show.hookTitle) {
+    for (const message of hookTitleProblems(show.hookTitle, show.hookTitle.lines.join(' '))) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message })
+    }
+  }
 })
 export type Reply = z.infer<typeof replySchema>
 export type Show = z.infer<typeof showSchema>
@@ -40,6 +71,10 @@ export type Stage = {
   hook: WordBoundaryEvent[], question: WordBoundaryEvent[], phrases: WordBoundaryEvent[][],
   start: number, outro: number, frames: number, episode: number, source: Show['source'],
   exhibits: Exhibit[],
+}
+
+export function openingLinesOf(show: Pick<Show, 'hookTitle' | 'hookSticker'>): string[] {
+  return show.hookTitle?.lines ?? show.hookSticker!.lines
 }
 
 export function buildOracleDraft(show: Show, reply: Reply, hookHeadline: string, letter: string, queueId: string) {
@@ -79,9 +114,9 @@ export function plan(show: Show, question: WordBoundaryEvent[], answer: WordBoun
       throw Error('Exhibits must fit inside the answer without overlapping')
     }
   }
-  const hook = tokenizeScriptText(show.hookSticker.lines.join(' '))
+  const hook = tokenizeScriptText(openingLinesOf(show).join(' '))
   if (question.length <= hook.length || hook.some((token, i) => clean(token) !== clean(question[i].word))) {
-    throw Error('Fish timings do not match the sticker and letter')
+    throw Error('Fish timings do not match the opening title/sticker and letter')
   }
   return { hook: question.slice(0, hook.length), question: question.slice(hook.length), phrases: chunkWordsIntoPhrases(words), start: words[0].startMs, outro,
     frames: Math.ceil(end * fps / 1000), episode: show.episode, source: show.source, exhibits }

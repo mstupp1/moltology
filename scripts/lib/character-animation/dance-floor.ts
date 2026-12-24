@@ -247,23 +247,48 @@ export function danceFloor({ bpm, hue, scenes }: DanceFloor, pictures: Pictures 
 }
 
 // The title belongs to the screen. Everything else is rendered by the same camera as the cast.
-export function danceTitle({ bpm, headline }: DanceFloor, width: number, height: number) {
+// Kept safely below Instagram's top-right Play icon and inside the 3:4 profile grid crop.
+export function danceTitle({ bpm, headline }: DanceFloor, width: number, height: number, fontFamily = '"Anton", "Space Grotesk", sans-serif') {
   const canvas = document.createElement('canvas')
   canvas.width = width
   canvas.height = height
   const ctx = canvas.getContext('2d')!
   ctx.scale(width / 540, height / 960)
+  const words = headline.trim().split(/\s+/)
+  const lines = words.length > 2
+    ? [words.slice(0, Math.ceil(words.length / 2)).join(' '), words.slice(Math.ceil(words.length / 2)).join(' ')]
+    : [headline.trim()]
   return (seconds: number, cast: HTMLCanvasElement) => {
     if ((seconds * bpm) / 60 >= 8) return cast
     ctx.drawImage(cast, 0, 0, 540, 960)
+    const centerY = 268
+    const scrim = ctx.createRadialGradient(256, centerY, 20, 256, centerY, 230)
+    scrim.addColorStop(0, 'rgba(5, 5, 22, 0.72)')
+    scrim.addColorStop(0.65, 'rgba(5, 5, 22, 0.34)')
+    scrim.addColorStop(1, 'rgba(5, 5, 22, 0)')
+    ctx.fillStyle = scrim
+    ctx.fillRect(0, 140, 540, 270)
+    let size = lines.length === 1 ? 82 : 74
+    while (size > 48) {
+      ctx.font = `400 ${size}px ${fontFamily}`
+      if (lines.every((line) => ctx.measureText(line).width <= 420)) break
+      size -= 2
+    }
+    const lineH = size * 0.96
+    const startY = centerY - ((lines.length - 1) * lineH) / 2
     ctx.textAlign = 'center'
-    ctx.font = '900 55px Arial'
-    ctx.lineJoin = 'round'
-    ctx.strokeStyle = '#0a0524'
-    ctx.lineWidth = 11
-    ctx.fillStyle = '#fffbb7'
-    ctx.strokeText(headline, 270, 170, 468)
-    ctx.fillText(headline, 270, 170, 468)
+    ctx.textBaseline = 'middle'
+    ctx.font = `400 ${size}px ${fontFamily}`
+    lines.forEach((line, i) => {
+      const y = startY + i * lineH
+      ctx.save()
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.88)'
+      ctx.shadowBlur = 20
+      ctx.shadowOffsetY = 5
+      ctx.fillStyle = i === lines.length - 1 && lines.length > 1 ? '#ffe066' : '#fbfaf4'
+      ctx.fillText(line, 256, y, 420)
+      ctx.restore()
+    })
     return canvas
   }
 }

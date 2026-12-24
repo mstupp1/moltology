@@ -20,7 +20,7 @@ function opener(lines: string[]) {
 describe('portrait hook copy', () => {
   it.each(['short', 'sketch', 'reaction'] as const)('requires a sticker for finished %s videos only', format => {
     const lesson = { ...example, format }
-    expect(lessonProblems(lesson, { requireHookSticker: true }).join(' ')).toContain('Add a hookSticker')
+    expect(lessonProblems(lesson, { requireHookSticker: true }).join(' ')).toContain('Add a hookTitle (or hookSticker)')
     expect(lessonProblems(lesson).join(' ')).not.toContain('hookSticker')
     expect(lessonProblems({ ...lesson, aspect: '16:9' }, { requireHookSticker: true }).join(' ')).not.toContain('hookSticker')
   })
@@ -49,6 +49,16 @@ describe('portrait hook copy', () => {
     }
     expect(lessonProblems(decoupled, { requireHookSticker: true })).toEqual([])
     expect(lessonProblems({ ...decoupled, hookHeadline: 'Juno lied.', hookSticker: { ...sticker, lines: ['Juno lied.'] } }).join(' ')).toContain('cast member')
+  })
+
+  it('accepts hookTitle instead of hookSticker and rejects setting both', () => {
+    const lesson: Lesson = {
+      ...opener(sticker.lines),
+      hookSticker: undefined,
+      hookTitle: { style: 'poster', lines: sticker.lines, highlight: 'homework.', behindCast: true },
+    }
+    expect(lessonProblems(lesson, { requireHookSticker: true })).toEqual([])
+    expect(lessonProblems({ ...lesson, hookSticker: sticker }, { requireHookSticker: true }).join(' ')).toContain('not both')
   })
 })
 

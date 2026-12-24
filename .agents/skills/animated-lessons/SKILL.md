@@ -25,7 +25,7 @@ Read before writing:
 
 - `STYLE_GUIDE.md` (voice and bans) and `BRAND_BIBLE.md` (terms and characters).
 - The [writing playbook](../../../content/writing-playbook.md): hooks, pitch three, boredom check and the cut list.
-- **Required [opening sticker](../animated-lessons/references/lesson-format.md#opening-sticker).** Write 3–6 everyday words without cast names or lore. Generate one scenario-specific transparent `hookSticker` with oversized lettering, measure the smallest letters and inspect all `checks/hook-120x*.png` crops at actual size before queueing.
+- **Required [opening title](../animated-lessons/references/lesson-format.md#opening-sticker).** Write 3–6 everyday words without cast names or lore. Default to deterministic `hookTitle` (`editorial`, `podcast-chyron`, or `poster` with `behindCast: true`); reserve custom sculpted `hookSticker` lettering for occasional accents (~1 in 4). Inspect all `checks/hook-120x*.png` crops at actual size before queueing.
 - The [creative direction](../../../content/creative-direction.md) playbook: the Codex Lessons series, type scale and phone proof.
 - [references/lesson-format.md](references/lesson-format.md): every lesson field, shot, move, pose, reaction and gaze, with direction tips.
 - [The reels skill's production reference](../reels-and-shorts-creator/references/production.md) for the CTA, crop, caption and queue rules, which apply here unchanged.
