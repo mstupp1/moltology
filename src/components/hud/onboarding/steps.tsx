@@ -1,17 +1,25 @@
 import { STARTER_CHARACTER_EQUIPMENT } from '@/lib/avatar/starter-equipment'
-import React from 'react'
+import React, { useId, useState } from 'react'
 import { Atom, BookOpen, LayoutDashboard, MessagesSquare, Shell, Sparkles } from 'lucide-react'
 
 const LazyBrandIcon3D = React.lazy(() =>
   import('@/components/ui/BrandIcon3D').then((m) => ({ default: m.BrandIcon3D }))
 )
-import type { LobsterAvatarConfig } from '@/lib/lobster-avatar'
+import type { CharacterStage, LobsterAvatarConfig } from '@/lib/lobster-avatar'
 import { parseMemberHandle, type HandleChangeCooldown } from '@/lib/member-handle'
 import { LocalTime } from '@/components/ui/LocalTime'
 import { AvatarCreatorPanel } from '../avatar/AvatarCreatorPanel'
 import { AvatarCreatorPreview } from '../avatar/AvatarCreatorPreview'
+import { CharacterStill } from '../avatar3d/CharacterStill'
 import { DesignationField } from '../DesignationField'
-import { LobsterAvatarPortrait } from '../LobsterAvatarPortrait'
+import { stageAccent } from '../pipeline/shared'
+
+const STAGE_PREVIEW_OPTIONS: readonly { stage: CharacterStage; label: string }[] = [
+  { stage: 1, label: 'Larval' },
+  { stage: 2, label: 'Soft-Shed' },
+  { stage: 3, label: 'Exoshell Born' },
+  { stage: 4, label: 'Full Carcinization' },
+]
 
 /** What the member has picked so far. Every step reads and writes this one draft. */
 export interface OnboardingDraft {
@@ -96,7 +104,7 @@ const TOUR = [
     id: 'character',
     icon: Shell,
     title: 'Character',
-    body: 'Your lobster or crab, gear and stats.',
+    body: 'Your lobster or crab, gear and stats. Grows across 4 stages as you earn XP.',
   },
   {
     id: 'forum',
@@ -156,11 +164,57 @@ function TourStep({ isGuest, headingId }: OnboardingStepProps) {
 }
 
 function CharacterStep({ draft, update, busy, headingId }: OnboardingStepProps) {
+  const [previewStage, setPreviewStage] = useState<CharacterStage>(1)
+  const previewLabelId = useId()
+  const activeStage = STAGE_PREVIEW_OPTIONS[previewStage - 1]
   return (
     <div className="w-full space-y-4">
-      <StepHeading id={headingId} title="Make your character" />
+      <StepHeading id={headingId} title="Make your character">
+        Everyone starts at Stage 1 (Larval) and physically molts through 4 stages as you earn XP.
+      </StepHeading>
       <div className="grid grid-cols-1 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] gap-4 md:gap-6 items-start">
-        <AvatarCreatorPreview config={{...draft.config,equipment:STARTER_CHARACTER_EQUIPMENT}} className="max-w-[180px] md:max-w-none mx-auto md:sticky md:top-0" />
+        <div className="w-full max-w-[280px] md:max-w-none mx-auto md:sticky md:top-0 space-y-2.5">
+          <AvatarCreatorPreview
+            config={{ ...draft.config, stage: previewStage, equipment: STARTER_CHARACTER_EQUIPMENT }}
+            className="max-w-[180px] md:max-w-none mx-auto"
+          />
+          <div
+            data-testid="character-stage-preview"
+            role="group"
+            aria-labelledby={previewLabelId}
+            className="rounded-card border border-line-subtle bg-surface-2 p-2.5 space-y-2"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span id={previewLabelId} className="eyebrow">Stage preview</span>
+              <span className="text-2xs font-sans text-ink-muted">{activeStage.label}</span>
+            </div>
+            <div className="grid grid-cols-4 gap-1">
+              {STAGE_PREVIEW_OPTIONS.map((option) => {
+                const selected = previewStage === option.stage
+                return (
+                  <button
+                    key={option.stage}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => setPreviewStage(option.stage)}
+                    className={`min-h-8 whitespace-nowrap rounded-control border text-xs font-sans font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow ${
+                      selected
+                        ? 'border-cyan-glow bg-cyan-soft text-ink'
+                        : 'border-line-subtle bg-surface-1 text-ink-muted hover:border-line hover:text-ink'
+                    }`}
+                  >
+                    Stage {option.stage}
+                  </button>
+                )
+              })}
+            </div>
+            <p className="text-2xs font-sans text-ink-muted leading-snug">
+              {previewStage === 1
+                ? 'Preview only. Everyone starts at Stage 1.'
+                : `Previewing Stage ${previewStage} (${activeStage.label}). You still start at Stage 1.`}
+            </p>
+          </div>
+        </div>
         <AvatarCreatorPanel value={draft.config} onChange={(config) => update({ config })} disabled={busy} />
       </div>
     </div>
@@ -200,14 +254,52 @@ function UsernameStep({ draft, update, error, busy, headingId, handleCooldown }:
 
 function KeepStep({ draft, headingId }: OnboardingStepProps) {
   return (
-    <div className="max-w-md mx-auto w-full space-y-6 py-2">
+    <div className="max-w-xl mx-auto w-full space-y-5 py-2">
       <StepHeading id={headingId} title="Keep your character">
         You are looking around as a guest. Make a free account to keep this character, pick a username, and save your
         progress.
       </StepHeading>
-      <div className="rounded-card border border-line-subtle bg-surface-2 hud-sheen p-4 flex items-center gap-4">
-        <LobsterAvatarPortrait config={{...draft.config,equipment:STARTER_CHARACTER_EQUIPMENT}} size={128} alt="Your character" className="w-16 h-16 shrink-0" />
-        <p className="font-sans text-sm text-ink-body">Your character is saved on this device until you sign up.</p>
+      <div
+        data-testid="keep-stage-strip"
+        className="rounded-card border border-line-subtle bg-surface-2 hud-sheen p-3.5 sm:p-4 space-y-3"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          <span className="eyebrow">Your character across all 4 stages</span>
+          <span className="text-2xs font-sans text-ink-muted whitespace-nowrap shrink-0">Starts at Stage 1</span>
+        </div>
+        <ol className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-2.5">
+          {STAGE_PREVIEW_OPTIONS.map((option) => {
+            const accent = stageAccent(option.stage)
+            return (
+              <li
+                key={option.stage}
+                className="relative isolate flex flex-col overflow-hidden rounded-card border border-line-subtle bg-surface-1"
+              >
+                <div className="relative block w-full aspect-square overflow-hidden">
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0"
+                    style={{
+                      background: `radial-gradient(75% 65% at 50% 44%, rgba(${accent.rgb}, 0.14), transparent 72%)`,
+                    }}
+                  />
+                  <CharacterStill
+                    config={{ ...draft.config, equipment: STARTER_CHARACTER_EQUIPMENT, stage: option.stage }}
+                    px={256}
+                    shot="stage"
+                    alt={`Your character at Stage ${option.stage}: ${option.label}`}
+                    imgClassName="object-contain"
+                  />
+                </div>
+                <div className="border-t border-line-subtle px-2 py-1.5">
+                  <span className={`eyebrow block ${accent.text}`}>Stage {option.stage}</span>
+                  <span className="block font-sans text-xs font-medium text-ink leading-tight mt-0.5">{option.label}</span>
+                </div>
+              </li>
+            )
+          })}
+        </ol>
+        <p className="font-sans text-xs text-ink-muted">Your character is saved on this device until you sign up.</p>
       </div>
     </div>
   )

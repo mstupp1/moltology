@@ -1,5 +1,5 @@
 import React from 'react'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { OnboardingFlow, greetingName } from './OnboardingFlow'
 import { ToastProvider } from '@/components/ui/ToastProvider'
@@ -86,6 +86,9 @@ describe('OnboardingFlow', () => {
       expect(screen.getByRole('heading', { name: place })).toBeInTheDocument()
     }
     expect(screen.queryByText(/sidebar/i)).toBeNull()
+    expect(screen.getByRole('heading', { name: 'Character' }).parentElement).toHaveTextContent(
+      /Grows across 4 stages as you earn XP/,
+    )
     expect(screen.getByTestId('tour-daily-tasks')).toHaveTextContent(/around your picture/)
     next()
     expect(screen.getByRole('heading', { name: 'Pick a username' })).toBeInTheDocument()
@@ -179,13 +182,26 @@ describe('OnboardingFlow', () => {
     expect(screen.getByTestId('tour-daily-tasks')).toHaveTextContent('0/8')
     next()
     expect(screen.getByRole('heading', { name: 'Make your character' })).toBeInTheDocument()
+    const previewGroup = screen.getByTestId('character-stage-preview')
+    expect(within(previewGroup).getByRole('button', { name: 'Stage 1' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(within(previewGroup).getByRole('button', { name: 'Stage 4' }))
+    expect(within(previewGroup).getByRole('button', { name: 'Stage 4' })).toHaveAttribute('aria-pressed', 'true')
     next()
     expect(screen.getByRole('heading', { name: 'Keep your character' })).toBeInTheDocument()
+    const keepStrip = screen.getByTestId('keep-stage-strip')
+    for (const stage of ['Stage 1', 'Stage 2', 'Stage 3', 'Stage 4']) {
+      expect(within(keepStrip).getByText(stage)).toBeInTheDocument()
+    }
+    for (const label of ['Larval', 'Soft-Shed', 'Exoshell Born', 'Full Carcinization']) {
+      expect(within(keepStrip).getByText(label)).toBeInTheDocument()
+    }
+    expect(keepStrip.querySelectorAll('[data-renderer="3d"]')).toHaveLength(4)
     expect(screen.queryByLabelText(/Username/)).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Sign up free' }))
     expect(screen.getByRole('dialog', { name: 'Sign up' })).toBeInTheDocument()
-    expect(localStorage.getItem('moltology:avatar_config:guest')).toBeTruthy()
+    const guestDraft = JSON.parse(localStorage.getItem('moltology:avatar_config:guest')!)
+    expect(guestDraft.stage).toBe(1)
 
     fireEvent.click(screen.getByRole('button', { name: 'Close sign up' }))
     fireEvent.click(screen.getByRole('button', { name: 'Not now' }))
@@ -209,6 +225,28 @@ describe('OnboardingFlow', () => {
       </ToastProvider>,
     )
     expect(screen.getByRole('heading', { name: 'Pick a username' })).toBeInTheDocument()
+  })
+
+  it('previews all four stages on CharacterStep without changing the saved Stage 1 starting state', async () => {
+    const { onDismiss } = renderFlow({ initialStepId: 'character' })
+    expect(screen.getByText(/Everyone starts at Stage 1 \(Larval\)/)).toBeInTheDocument()
+
+    const preview = screen.getByTestId('character-stage-preview')
+    const stage1 = within(preview).getByRole('button', { name: 'Stage 1' })
+    const stage4 = within(preview).getByRole('button', { name: 'Stage 4' })
+    expect(stage1).toHaveAttribute('aria-pressed', 'true')
+    expect(preview).toHaveTextContent(/Preview only\. Everyone starts at Stage 1\./)
+
+    fireEvent.click(stage4)
+    expect(stage4).toHaveAttribute('aria-pressed', 'true')
+    expect(stage1).toHaveAttribute('aria-pressed', 'false')
+    expect(preview).toHaveTextContent(/Previewing Stage 4 \(Full Carcinization\)\. You still start at Stage 1\./)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Finish' }))
+    await waitFor(() => expect(onDismiss).toHaveBeenCalled())
+    expect(mockSaveAvatar).toHaveBeenCalledWith({
+      data: expect.objectContaining({ stage: 1, userId: 'user-1' }),
+    })
   })
 
   it('closes on Escape', async () => {

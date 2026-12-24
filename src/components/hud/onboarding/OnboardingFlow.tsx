@@ -155,7 +155,7 @@ export function OnboardingFlow({ userName, onDismiss, initialStepId }: Onboardin
   }, [onDismiss])
 
   const saveGuestDraft = () => {
-    writeLocal(avatarKey('guest'), JSON.stringify(lockAvatarConfig(draft.config)))
+    writeLocal(avatarKey('guest'), JSON.stringify(lockAvatarConfig({ ...draft.config, stage: 1 })))
   }
 
   /** Claims the username before the member moves on, so a taken name is caught on its own step. */

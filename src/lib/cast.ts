@@ -5,6 +5,7 @@
  */
 import castFile from '../../content/characters/cast.json'
 import { AVATAR_POSES, type AvatarPose } from './avatar/traits'
+import type { CharacterStage } from './lobster-avatar'
 
 export interface CastMember {
   key: string
@@ -19,6 +20,8 @@ export interface CastMember {
   voice: string
   /** Signature pose for the default still. */
   pose: AvatarPose
+  /** Growth stage (1 Larval, 2 Soft-Shed, 3 Exoshell Born, 4 Full Carcinization). */
+  stage: CharacterStage
   aliases: string[]
   /** A character-creator config (parseLobsterAvatarConfig), without `style` or `pose`. */
   config: Record<string, unknown>
@@ -26,12 +29,17 @@ export interface CastMember {
 
 interface CastFile {
   default: string
-  cast: Record<string, Omit<CastMember, 'key'>>
+  cast: Record<string, Omit<CastMember, 'key' | 'stage'>>
 }
 
 const file = castFile as unknown as CastFile
 
-export const CAST: CastMember[] = Object.entries(file.cast).map(([key, m]) => ({ key, ...m, pose: m.pose as AvatarPose }))
+export const CAST: CastMember[] = Object.entries(file.cast).map(([key, m]) => ({
+  key,
+  ...m,
+  pose: m.pose as AvatarPose,
+  stage: m.config.stage as CharacterStage,
+}))
 
 export const DEFAULT_CAST_KEY = file.default
 

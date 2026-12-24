@@ -45,9 +45,9 @@ const GROWTH: Record<GrowthStage, Growth> = {
   // A baby: mostly head and eyes, on short plump legs, with nothing claws.
   1: { ...AS_IS, height: 0.66, claws: 0.52, torso: 0.92, arms: 0.95, legs: 1.12, head: 0.96, tall: 1.17, spikes: 0, relief: 0.15, reach: 0.72, feet: 0.78, feelers: 0.55, stubby: 0.5, sideLegs: 0.7, eyes: 1.2, eyeDrop: 0.03, brows: 0.6 },
   2: { ...AS_IS, height: 0.94, claws: 0.9, torso: 0.96, arms: 0.94, legs: 0.94, head: 0.99, spikes: 0.55, relief: 0.7 },
-  3: { ...AS_IS, height: 1.02, claws: 1.12, torso: 1.07, arms: 1.12, legs: 1.12, head: 1.03, spikes: 1.2, relief: 1.25 },
+  3: { ...AS_IS, height: 1.02, claws: 1.12, torso: 1.07, arms: 1.12, legs: 1.12, head: 1.03, spikes: 1.05, relief: 1.25 },
   // Built like a door: muscle (growMuscle, and the belly plate in species.ts) on a wide, square frame.
-  4: { ...AS_IS, height: 1.12, sideLegs: 0.8, claws: 1.06, torso: 1.4, arms: 1.5, legs: 1.42, head: 1.1, square: 0.35, spikes: 1.3, relief: 1.35, reach: 1.7, shoulders: 0.05, feet: 1.16, eyes: 0.94, brows: 1.55 },
+  4: { ...AS_IS, height: 1.12, sideLegs: 0.8, claws: 1.06, torso: 1.4, arms: 1.5, legs: 1.42, head: 1.1, square: 0.35, spikes: 1.15, relief: 1.35, reach: 1.7, shoulders: 0.05, feet: 1.16, eyes: 0.94, brows: 1.55 },
 }
 export const growthOf = (look: Avatar3DLook): Growth => (look.stage ? GROWTH[look.stage] : AS_IS)
 
@@ -62,8 +62,8 @@ export function grownPaint(look: Avatar3DLook): Pick<Avatar3DLook, 'palette' | '
   const { r, b } = new Color(p.base)
   const milk = mix(mix(p.base, '#ffffff', 0.7), '#ffc9a8', Math.min(1, Math.max(0, (r - b) * 2)))
   if (stage === 1) return { palette: wash(milk, 0.45, { highlight: mix(p.highlight, '#ffffff', 0.4), shade: mix(p.base, milk, 0.25), belly: mix(p.belly, '#ffffff', 0.5) }), finish: plain ? 'glossy' : finish }
-  if (stage === 2) return { palette: wash('#fff1e8', 0.26), finish: plain ? 'pearl' : finish }
-  if (stage === 3) return { palette: wash(p.deep, 0.4, { highlight: mix(p.highlight, p.base, 0.35) }), finish }
+  if (stage === 2) return { palette: wash('#fff1e8', 0.09), finish: plain ? 'pearl' : finish }
+  if (stage === 3) return { palette: wash(p.deep, 0.2, { highlight: mix(p.highlight, p.base, 0.35) }), finish }
   if (stage === 4) return { palette: wash(p.deep, 0.26), finish }
   return { palette: p, finish }
 }
@@ -129,13 +129,13 @@ type Spot = [number, number, number]
 
 const MORE_SPIKES: Record<'crab' | 'lobster', Partial<Record<GrowthStage, Spot[]>>> = {
   crab: {
-    3: [[1.06, 4, 0.1], [1.42, -8, 0.12], [1.44, -48, 0.13], [1.28, -68, 0.12]],
-    4: [[1.06, 4, 0.11], [1.43, -8, 0.15], [1.45, -48, 0.15], [1.28, -68, 0.14], [1.05, -40, 0.11]],
+    3: [[1.06, 4, 0.072], [1.42, -8, 0.088], [1.44, -48, 0.094], [1.28, -68, 0.088]],
+    4: [[1.06, 4, 0.08], [1.43, -8, 0.108], [1.45, -48, 0.108], [1.28, -68, 0.1], [1.05, -40, 0.08]],
   },
   lobster: {
     2: [[1.6, -8, 0.055], [1.42, -10, 0.055]],
-    3: [[1.67, 0, 0.11], [1.53, -4, 0.13], [1.38, -8, 0.12], [1.64, -52, 0.12], [1.46, -56, 0.12]],
-    4: [[1.69, 8, 0.14], [1.57, 0, 0.17], [1.43, -5, 0.16], [1.29, -10, 0.13], [1.65, -50, 0.15], [1.47, -56, 0.15]],
+    3: [[1.67, 0, 0.08], [1.53, -4, 0.094], [1.38, -8, 0.088], [1.64, -52, 0.088], [1.46, -56, 0.088]],
+    4: [[1.69, 8, 0.1], [1.57, 0, 0.122], [1.43, -5, 0.115], [1.29, -10, 0.094], [1.65, -50, 0.108], [1.47, -56, 0.108]],
   },
 }
 
@@ -159,7 +159,7 @@ export function growShell(rig: Rig, look: Avatar3DLook, shell: Loft, y: (at: num
 
 /** Spikes down the outer edge of a claw, in the claw's own unit space. */
 export function growClaw(look: Avatar3DLook, palm: BufferGeometry, surface: Loft): BufferGeometry {
-  const spots: Record<GrowthStage, [number, number][]> = { 1: [], 2: [], 3: [[0.3, 0.13], [0.46, 0.14], [0.62, 0.1]], 4: [[0.24, 0.15], [0.38, 0.18], [0.52, 0.17], [0.66, 0.13]] }
+  const spots: Record<GrowthStage, [number, number][]> = { 1: [], 2: [], 3: [[0.3, 0.094], [0.46, 0.1], [0.62, 0.072]], 4: [[0.24, 0.108], [0.38, 0.13], [0.52, 0.122], [0.66, 0.094]] }
   const list = look.stage ? spots[look.stage] : []
   if (!list.length) return palm
   return merge([palm, ...list.map(([s, h]) => placed(spine(look, h, 0.058), surface.point(s, Math.PI), alongY(surface.normal(s, Math.PI))))])
