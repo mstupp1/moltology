@@ -3,18 +3,19 @@ import React, { useEffect, useRef } from 'react'
 import { cn } from '@/lib/utils'
 import { STAGE_PIPELINE_DATA } from '@/lib/codexStages'
 import { PIPELINE_CLEARANCES } from '@/lib/pipeline-explorer'
-import { getAssetUrl } from '@/lib/assets'
-import { STAGE_ART } from '@/lib/stage-art'
+import { characterStage, type LobsterAvatarConfig } from '@/lib/lobster-avatar'
+import { CharacterStill } from '../avatar3d/CharacterStill'
 import { stageAccent, stageName, xpRangeLabel } from './shared'
 
 interface StageStrataProps {
   currentIndex: number
   selectedStage: number
+  character?: LobsterAvatarConfig | null
   onSelectStage: (stageNum: number) => void
 }
 
-/** Stage illustrations with a shared detail section below. */
-export function StageStrata({ currentIndex, selectedStage, onSelectStage }: StageStrataProps) {
+/** Member's 3D character at each growth stage, with a shared detail section below. */
+export function StageStrata({ currentIndex, selectedStage, character, onSelectStage }: StageStrataProps) {
   const currentStage = PIPELINE_CLEARANCES[currentIndex].stageNum
   const rowRef = useRef<HTMLElement>(null)
   const selectedRef = useRef<HTMLButtonElement>(null)
@@ -38,6 +39,7 @@ export function StageStrata({ currentIndex, selectedStage, onSelectStage }: Stag
         const current = stage.stageNum === currentStage
         const selected = stage.stageNum === selectedStage
         const clearances = PIPELINE_CLEARANCES.filter((c) => c.stageNum === stage.stageNum)
+        const stageConfig = character ? { ...character, stage: characterStage(stage.stageNum) } : undefined
         return (
           <button
             key={stage.stageNum}
@@ -55,17 +57,32 @@ export function StageStrata({ currentIndex, selectedStage, onSelectStage }: Stag
                 : 'border-line-subtle hover:border-line'
             )}
           >
-            <img
-              src={getAssetUrl(STAGE_ART[stage.stageNum])}
-              alt=""
-              width={1254}
-              height={1254}
-              loading="lazy"
-              decoding="async"
-              className="absolute inset-x-0 top-[45%] -z-20 h-auto w-full -translate-y-1/2 [mask-image:linear-gradient(to_bottom,transparent,black_12%,black_82%,transparent)] motion-safe:transition-transform motion-safe:duration-500 motion-safe:group-hover:scale-105 motion-safe:group-focus-visible:scale-105"
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 -z-30"
+              style={{
+                background: `radial-gradient(75% 65% at 50% 44%, rgba(${accent.rgb}, 0.16), transparent 72%)`,
+              }}
             />
-            <span aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-t from-abyss via-abyss/85 via-25% to-transparent to-60%" />
-            <span className="absolute inset-x-0 top-0 h-20 -z-10 bg-gradient-to-b from-abyss/70 to-transparent" aria-hidden="true" />
+            {stageConfig ? (
+              <span className="pointer-events-none absolute inset-0 -z-20 block">
+                <CharacterStill
+                  config={stageConfig}
+                  px={512}
+                  shot="stage"
+                  alt=""
+                  imgClassName="object-contain motion-safe:transition-transform motion-safe:duration-500 motion-safe:group-hover:scale-105 motion-safe:group-focus-visible:scale-105"
+                />
+              </span>
+            ) : (
+              <span
+                aria-hidden="true"
+                data-testid="stage-character-loading"
+                className="pointer-events-none absolute inset-0 -z-20 animate-pulse bg-white/[0.05] motion-reduce:animate-none"
+              />
+            )}
+            <span aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-t from-abyss/95 via-abyss/65 via-22% to-transparent to-48%" />
+            <span className="absolute inset-x-0 top-0 h-20 -z-10 bg-gradient-to-b from-abyss/60 to-transparent" aria-hidden="true" />
             <span className={cn('eyebrow absolute left-4 right-4 top-4', accent.text)}>
               Stage {stage.stageNum}
               {current ? <span className="text-ink-muted"> · Yours</span> : null}

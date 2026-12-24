@@ -4,6 +4,7 @@ import { STAGE_PIPELINE_DATA } from '@/lib/codexStages'
 import { PIPELINE_CLEARANCES, clearanceIndexForXp } from '@/lib/pipeline-explorer'
 import { StageStrata } from './pipeline/StageStrata'
 import { StageSection } from './pipeline/StageSection'
+import { useProgressCharacter } from './pipeline/useProgressCharacter'
 import { READINGS } from './pipeline/shared'
 
 /**
@@ -11,6 +12,7 @@ import { READINGS } from './pipeline/shared'
  */
 export default function PipelineView() {
   const alignment = useDailyAlignment()
+  const character = useProgressCharacter()
   const xp = alignment.progression.xp
   const current = PIPELINE_CLEARANCES[clearanceIndexForXp(xp)]
   // Follow progression until the member explicitly chooses a stage to browse.
@@ -24,6 +26,7 @@ export default function PipelineView() {
       <StageStrata
         currentIndex={current.index}
         selectedStage={selectedStage}
+        character={character}
         onSelectStage={setChosenStage}
       />
 

@@ -2,7 +2,8 @@ import React from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import PipelineView from '@/components/hud/PipelineView'
-import { getAssetUrl } from '@/lib/assets'
+import { DEFAULT_STAGE_CHARACTER } from '@/components/hud/pipeline/useProgressCharacter'
+import { GUEST_CHARACTER_CONFIG_KEY, GUEST_CHARACTER_GEAR_KEY } from '@/lib/guest-character-key'
 import { calculateProgression } from '@/lib/progression'
 
 vi.mock('@tanstack/react-router', () => ({
@@ -19,9 +20,58 @@ vi.mock('@/hooks/useDailyAlignment', () => ({
   useDailyAlignment: () => alignment,
 }))
 
+const sessionState: { userId: string | null; isGuest: boolean; isPending: boolean } = {
+  userId: 'member-1',
+  isGuest: false,
+  isPending: false,
+}
+vi.mock('@/hooks/useAuthSession', () => ({
+  useAuthSession: () => sessionState,
+}))
+
+const profileState: { profile: { avatarConfig?: Record<string, unknown> | null } | null | undefined; isLoading: boolean; refetch: () => Promise<void> } = {
+  profile: {
+    avatarConfig: {
+      style: 'critters',
+      seed: 'member-seed',
+      race: 'crab',
+      shellColor: 'cobalt',
+      equipment: { head: { visualKey: 'creator-crown', rarity: 'rare' } },
+    },
+  },
+  isLoading: false,
+  refetch: async () => undefined,
+}
+vi.mock('@/hooks/useAccountProfile', () => ({
+  useAccountProfile: () => profileState,
+}))
+
+const renderedStills: Array<{ config: Record<string, unknown> | null | undefined; shot: string | undefined; px: number }> = []
+vi.mock('@/components/hud/avatar3d/CharacterStill', () => ({
+  CharacterStill: ({ config, shot, px }: { config: Record<string, unknown> | null | undefined; shot?: string; px: number }) => {
+    renderedStills.push({ config, shot, px })
+    return <span data-testid="character-still-mock" data-shot={shot} data-px={px} data-stage={String(config?.stage ?? '')} data-seed={String(config?.seed ?? '')} />
+  },
+}))
+
 describe('Moltology science pipeline', () => {
   beforeEach(() => {
     alignment.progression = calculateProgression(600)
+    sessionState.userId = 'member-1'
+    sessionState.isGuest = false
+    sessionState.isPending = false
+    profileState.isLoading = false
+    profileState.profile = {
+      avatarConfig: {
+        style: 'critters',
+        seed: 'member-seed',
+        race: 'crab',
+        shellColor: 'cobalt',
+        equipment: { head: { visualKey: 'creator-crown', rarity: 'rare' } },
+      },
+    }
+    renderedStills.length = 0
+    window.localStorage.clear()
   })
 
   it('lights the member’s own clearance', () => {
@@ -70,9 +120,17 @@ describe('Moltology science pipeline', () => {
     expect(cards).toHaveLength(4)
     expect(cards[0]).toHaveAttribute('aria-current', 'step')
     expect(cards[0]).toHaveAttribute('aria-expanded', 'true')
-    expect(Array.from(nav.querySelectorAll('img'), (img) => img.getAttribute('src'))).toEqual([
-      'larval', 'soft-shed', 'exoshell', 'ascendant',
-    ].map((name) => getAssetUrl(`images/science/stages/${name}-v1.png`)))
+    const stills = within(nav).getAllByTestId('character-still-mock')
+    expect(stills).toHaveLength(4)
+    expect(stills.map((el) => el.getAttribute('data-shot'))).toEqual(['stage', 'stage', 'stage', 'stage'])
+    expect(stills.map((el) => el.getAttribute('data-px'))).toEqual(['512', '512', '512', '512'])
+    expect(stills.map((el) => el.getAttribute('data-stage'))).toEqual(['1', '2', '3', '4'])
+    expect(stills.map((el) => el.getAttribute('data-seed'))).toEqual([
+      'member-seed', 'member-seed', 'member-seed', 'member-seed',
+    ])
+    expect(renderedStills.slice(0, 4).map((s) => s.config?.race)).toEqual(['crab', 'crab', 'crab', 'crab'])
+    expect(renderedStills.slice(0, 4).map((s) => s.config?.shellColor)).toEqual(['cobalt', 'cobalt', 'cobalt', 'cobalt'])
+    expect(renderedStills.slice(0, 4).every((s) => (s.config?.equipment as { head?: { visualKey?: string } } | undefined)?.head?.visualKey === 'creator-crown')).toBe(true)
 
     for (const index of [1, 3, 2, 0]) {
       fireEvent.click(cards[index])
@@ -117,5 +175,43 @@ describe('Moltology science pipeline', () => {
     expect(screen.getByText('This is the last clearance.')).toBeInTheDocument()
     expect(document.getElementById('clearance-C-3')).toHaveAttribute('aria-current', 'step')
     expect(screen.getByRole('button', { name: /Stage 4/ })).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('shows loading placeholders while a signed-in member profile is still unknown', () => {
+    profileState.profile = undefined
+    profileState.isLoading = true
+    render(<PipelineView />)
+
+    expect(screen.queryAllByTestId('character-still-mock')).toHaveLength(0)
+    expect(screen.getAllByTestId('stage-character-loading')).toHaveLength(4)
+  })
+
+  it('uses the stable fallback character for a guest with no draft', () => {
+    sessionState.userId = null
+    sessionState.isGuest = true
+    profileState.profile = null
+    render(<PipelineView />)
+
+    const stills = screen.getAllByTestId('character-still-mock')
+    expect(stills).toHaveLength(4)
+    expect(stills.map((el) => el.getAttribute('data-stage'))).toEqual(['1', '2', '3', '4'])
+    expect(stills.every((el) => el.getAttribute('data-seed') === DEFAULT_STAGE_CHARACTER.seed)).toBe(true)
+  })
+
+  it('uses a guest draft from localStorage when one exists', () => {
+    sessionState.userId = null
+    sessionState.isGuest = true
+    profileState.profile = null
+    window.localStorage.setItem(
+      GUEST_CHARACTER_CONFIG_KEY,
+      JSON.stringify({ style: 'critters', seed: 'guest-draft-seed', race: 'crab', shellColor: 'jade' }),
+    )
+    window.localStorage.setItem(GUEST_CHARACTER_GEAR_KEY, JSON.stringify([]))
+    render(<PipelineView />)
+
+    const stills = screen.getAllByTestId('character-still-mock')
+    expect(stills).toHaveLength(4)
+    expect(stills.every((el) => el.getAttribute('data-seed') === 'guest-draft-seed')).toBe(true)
+    expect(renderedStills.slice(0, 4).every((s) => s.config?.race === 'crab' && s.config?.shellColor === 'jade')).toBe(true)
   })
 })

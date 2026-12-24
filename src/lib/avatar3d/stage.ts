@@ -42,6 +42,10 @@ import { playSpinWhoosh, unlockSpinSound } from './spin-sound'
 
 export { homeFraming } from './camera'
 
+/** How much more room the later stages need across than today's framing gives. */
+export const stageGirth = (look?: Pick<Avatar3DLook, 'race' | 'stage'>) =>
+  look?.stage === 4 || look?.stage === 3 ? 1 + (look.stage === 4 ? 0.3 : 0.04) * (look.race === 'crab' ? 1 : 0.6) : 1
+
 export interface StageOptions {
   /** Hold still: no breathing, blinking or drift. */
   reducedMotion?: boolean
@@ -510,8 +514,6 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   /** A phone builds its live characters from slightly coarser meshes; stills choose their own detail. */
   const buildLive = (look: Avatar3DLook) => (low && !options.manual ? withLoftDetail(0.8, () => buildCharacter(look)) : buildCharacter(look))
   const bakeLive = (who: Character3D) => who.bake(renderer, options.bake ?? (low && !options.manual ? { directions: 24, size: 384 } : undefined))
-  /** How much more room the later stages need across than today's framing gives. */
-  const girth = (look?: Avatar3DLook) => (look?.stage === 4 || look?.stage === 3 ? 1 + (look.stage === 4 ? 0.3 : 0.04) * (look.race === 'crab' ? 1 : 0.6) : 1)
   const buildMolt = (member: Character3D, into?: Avatar3DLook): MoltRun => {
     const grown = into && buildLive(into)
     const act = createMolt(member, grown)
@@ -606,7 +608,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     if (!molt.done) yaw = at.shed ? at.yaw : yaw * Math.exp(-dt * 8)
     const over = done && !molt.done
     molt.done = done
-    const span = MOLT_SPAN * girth(character.look) + 0.8 * (molt.act.aside - MOLT_STEP_ASIDE)
+    const span = MOLT_SPAN * stageGirth(character.look) + 0.8 * (molt.act.aside - MOLT_STEP_ASIDE)
     const need = ((span / 2 / (Math.tan((camera.fov * Math.PI) / 360) * camera.aspect)) * 1.06) / home.dist
     shotZoom = (1 + 0.16 * at.push) * (1 + (1 / Math.max(1.08, need) - 1) * at.wide)
     // Lead the jump, so the landing is already in the picture.
@@ -733,7 +735,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     const aspect = options.interactive && camera.aspect < 1 ? camera.aspect * 0.93 : camera.aspect
     home = homeFraming(Math.max(character?.height ?? 1.8, molt?.act.grown?.height ?? 0), aspect, camera.fov)
     // The later stages grow wider faster than taller: step back until the claws fit.
-    home.dist *= girth((molt?.act.grown ?? character)?.look)
+    home.dist *= stageGirth((molt?.act.grown ?? character)?.look)
     camera.updateProjectionMatrix()
     if (!started) place(wantPosition.set(0, home.positionY, home.dist), wantLook.set(0, home.lookY, 0))
   }

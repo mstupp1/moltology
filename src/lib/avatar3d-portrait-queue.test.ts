@@ -41,6 +41,16 @@ describe('3D still queue', () => {
     expect(renderStill.mock.calls.map((call) => call[2])).toEqual(['portrait', 'full', 'gear:head'])
   })
 
+  it('caches stage stills per stage, ignores pose, and bypasses saved head portraits', async () => {
+    const withSavedPortrait = { ...config, still: 'saved-hash', stage: 1 as const, pose: 'flex' as const }
+    await requestStill3D(withSavedPortrait, 512, 'stage')
+    await requestStill3D({ ...withSavedPortrait, pose: 'cheer' as const }, 512, 'stage')
+    await requestStill3D({ ...withSavedPortrait, stage: 4 as const }, 512, 'stage')
+    expect(renderStill).toHaveBeenCalledTimes(2)
+    expect(renderStill.mock.calls.map((call) => call[2])).toEqual(['stage', 'stage'])
+    expect(renderStill.mock.calls.map((call) => (call[0] as { stage?: number }).stage)).toEqual([1, 4])
+  })
+
   it('skips a picture nobody wants any more instead of drawing it', async () => {
     const stop = new AbortController()
     const first = requestStill3D({ ...config, seed: 'busy' }, 128)
