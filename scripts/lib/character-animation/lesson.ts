@@ -16,6 +16,7 @@ import { frameShot, homeFraming, STAGE_FOV } from '../../../src/lib/avatar3d/cam
 import { parseLobsterAvatarConfig } from '../../../src/lib/lobster-avatar'
 import { tokenizeScriptText, type WordBoundaryEvent } from '../tts-engine'
 import { SFX_NAMES, type SfxCue, type SfxName } from './sfx'
+import { hookTitleProblems, type HookTitle } from './hook-title'
 
 /** How far a podcast-desk speaker shot aims below the default, in world units (see buildTimeline). */
 const DESK_SHOT_DROP = 0.16
@@ -119,13 +120,34 @@ export type LessonLook = (typeof LOOKS)[number]
 export const FRAMES = ['center', 'left', 'right'] as const
 export type LessonFrame = (typeof FRAMES)[number]
 export const MOVES: readonly CameraMove[] = ['cut', 'glide', 'push-in', 'pull-out', 'crash']
-export const MARKS = ['left', 'center', 'right', 'stool', 'podium-1', 'podium-2', 'podium-3', 'host'] as const
+export const MARKS = [
+  'left',
+  'center',
+  'right',
+  'front-left',
+  'front-center',
+  'front-right',
+  'back-left',
+  'back-center',
+  'back-right',
+  'stool',
+  'podium-1',
+  'podium-2',
+  'podium-3',
+  'host',
+] as const
 export type Mark = (typeof MARKS)[number]
 /** Where each mark stands on the floor, in world units. */
 const MARK_X: Record<Mark, number> = {
   left: -1.05,
   center: 0,
   right: 1.05,
+  'front-left': -0.62,
+  'front-center': 0,
+  'front-right': 0.62,
+  'back-left': -0.95,
+  'back-center': 0,
+  'back-right': 0.95,
   host: -4.85,
   stool: -2.55,
   'podium-1': 0.0,
@@ -133,6 +155,12 @@ const MARK_X: Record<Mark, number> = {
   'podium-3': 2.9,
 }
 const STAGE_MARK_Z: Partial<Record<Mark, number>> = {
+  'front-left': 0.85,
+  'front-center': 0.85,
+  'front-right': 0.85,
+  'back-left': -0.95,
+  'back-center': -0.95,
+  'back-right': -0.95,
   host: 0.15,
   stool: 0.2,
   'podium-1': 0,
@@ -237,6 +265,16 @@ export interface LessonScene {
   walk?: WalkDirection
   /** A crash zoom on a word: the camera rams in (1.45x by default) with a jolt, and holds there. */
   punch?: { word: number; zoom?: number }
+  /** Horizontal camera orbit angle in degrees (-32 to 32). */
+  angle?: number
+  /** Camera roll (Dutch tilt) in degrees (-11 to 11). */
+  roll?: number
+  /** Vertical field of view in degrees (20 to 54). */
+  fov?: number
+  /** Multiplier applied over the shot's default zoom (0.5 to 1.8). */
+  zoom?: number
+  /** Explicit vertical camera aim offset in world units (-1.0 to 1.5). */
+  lift?: number
   /** Reactions, each on a word of this scene's line (0-based), or at the start without one. */
   react?: { kind: Reaction; word?: number; side?: 1 | -1 }[]
   /** Hand-placed talking gestures on words of the line; any here replace the automatic ones. */
@@ -313,6 +351,8 @@ export interface Lesson {
   captionY?: number
   /** The exact first sentence of the first scene's line, or standalone opening title card copy when `hookMode === 'title-card'`. */
   hookHeadline: string
+  /** Deterministic high-converting portrait opening title rendered from curated typography styles. */
+  hookTitle?: HookTitle
   /** Reviewed portrait opener. Measure the smallest lowercase body in the source PNG, excluding outlines. */
   hookSticker?: { path: string; lines: string[]; minLetterHeightPx: number }
   /** Default backdrop image (1080x1920 or larger), relative to the lesson file. */
@@ -497,6 +537,24 @@ function createStageTracker(lesson: Pick<Lesson, 'host' | 'cast' | 'set' | 'aspe
   return { cast, ids, offStage, advanceWalks, validateLook }
 }
 
+function validateSceneCameraFields(problems: string[], at: string, scene: LessonScene) {
+  if (scene.angle !== undefined && (typeof scene.angle !== 'number' || !Number.isFinite(scene.angle) || scene.angle < -32 || scene.angle > 32)) {
+    problems.push(`${at} angle must be between -32 and 32 degrees`)
+  }
+  if (scene.roll !== undefined && (typeof scene.roll !== 'number' || !Number.isFinite(scene.roll) || scene.roll < -11 || scene.roll > 11)) {
+    problems.push(`${at} roll must be between -11 and 11 degrees`)
+  }
+  if (scene.fov !== undefined && (typeof scene.fov !== 'number' || !Number.isFinite(scene.fov) || scene.fov < 20 || scene.fov > 54)) {
+    problems.push(`${at} fov must be between 20 and 54 degrees`)
+  }
+  if (scene.zoom !== undefined && (typeof scene.zoom !== 'number' || !Number.isFinite(scene.zoom) || scene.zoom < 0.5 || scene.zoom > 1.8)) {
+    problems.push(`${at} zoom must be between 0.5 and 1.8`)
+  }
+  if (scene.lift !== undefined && (typeof scene.lift !== 'number' || !Number.isFinite(scene.lift) || scene.lift < -1.0 || scene.lift > 1.5)) {
+    problems.push(`${at} lift must be between -1.0 and 1.5`)
+  }
+}
+
 /**
  * A long-form clip is a run of scenes cut into a longer video by create-longform: it needs a cast
  * and scenes the renderer can direct, but no hook, platform copy or word budget of a short.
@@ -519,6 +577,7 @@ function clipProblems(lesson: Lesson): string[] {
     const at = `scene ${i + 1}`
     if (!scene.line?.trim()) problems.push(`${at} has no line`)
     if (!(scene.shot in SHOTS)) problems.push(`${at} shot "${scene.shot}" is not one of ${Object.keys(SHOTS).join(', ')}`)
+    validateSceneCameraFields(problems, at, scene)
     if (scene.speaker && scene.speaker !== NARRATOR && !ids.includes(scene.speaker)) problems.push(`${at} speaker "${scene.speaker}" is not in the cast`)
     const speaker = speakerOf(lesson, scene)
     const subject = speaker === NARRATOR ? lesson.host : speaker
@@ -547,30 +606,44 @@ function clipProblems(lesson: Lesson): string[] {
   return problems
 }
 
-/** Keep old scripts usable for silent blocking tests while requiring the new opener for finished shorts. */
+const HOOK_JARGON = /\b(?:moltology|moltmatch|moltmaxxing|meltmaxxing|benthic|codex|ecdysis|carcinization|molt(?:ed|ing|s)?|[a-fs]-tier)\b/i
+
+/** Keep old scripts usable for silent blocking tests while requiring an opening title or sticker for finished shorts. */
 function hookStickerProblems(lesson: Lesson, required: boolean): string[] {
   const sticker = lesson.hookSticker
+  const title = lesson.hookTitle
   if (lesson.aspect === '16:9' || lesson.format === 'clip') {
-    return sticker ? ['hookSticker is only for portrait shorts'] : []
+    const out: string[] = []
+    if (sticker) out.push('hookSticker is only for portrait shorts')
+    if (title) out.push('hookTitle is only for portrait shorts')
+    return out
   }
-  if (!sticker && !required) return []
+  if (sticker && title) return ['Use either hookTitle or hookSticker, not both']
+  if (!sticker && !title && !required) return []
   const problems: string[] = []
   const headline = typeof lesson.hookHeadline === 'string' ? lesson.hookHeadline.trim() : ''
   const count = headline.split(/\s+/).filter(Boolean).length
   const minWords = lesson.hookMode === 'title-card' ? 2 : 3
   if (count < minWords || count > 6) problems.push(`hookHeadline needs ${minWords}–6 everyday words. Move the setup into scene 2.`)
-  const names = new Set(Object.values(loadCast()).map(member => member.name?.split(' ')[0].toLowerCase()))
-  const named = headline.toLowerCase().split(/[^\p{L}\p{N}]+/u).find(word => names.has(word))
+  const names = new Set(Object.values(loadCast()).map((member) => member.name?.split(' ')[0].toLowerCase()).filter((n): n is string => Boolean(n)))
+  const named = headline.toLowerCase().split(/[^\p{L}\p{N}]+/u).find((word) => names.has(word))
   if (named) problems.push(`hookHeadline mentions cast member "${named}". Open on the situation instead.`)
-  if (/\b(?:moltology|moltmatch|moltmaxxing|meltmaxxing|benthic|codex|ecdysis|carcinization|molt(?:ed|ing|s)?|[a-fs]-tier)\b/i.test(headline)) {
+  if (HOOK_JARGON.test(headline)) {
     problems.push('hookHeadline needs plain language a first-time viewer understands')
   }
-  if (!sticker) return [...problems, 'Add a hookSticker for the opening line. See animated-lessons/references/lesson-format.md.']
+  if (title) {
+    for (const p of hookTitleProblems(title, headline, { hookMode: lesson.hookMode, castNames: names, jargonPattern: HOOK_JARGON })) {
+      if (!problems.includes(p)) problems.push(p)
+    }
+    if (lesson.scenes?.[0]?.overlay) problems.push('Scene 1 is reserved for the hookTitle. Move the overlay to a later scene.')
+    return problems
+  }
+  if (!sticker) return [...problems, 'Add a hookTitle (or hookSticker) for the opening line. See animated-lessons/references/lesson-format.md.']
   if (typeof sticker.path !== 'string' || !sticker.path.trim() || isDisallowedMediaPath(sticker.path)) {
     problems.push('hookSticker needs a transparent PNG path outside public/ and src/')
   }
   if (!Array.isArray(sticker.lines) || sticker.lines.length < 1 || sticker.lines.length > 2 ||
-      sticker.lines.some(line => typeof line !== 'string' || !line.trim() || /[\r\n]/.test(line) || line.length > 16) ||
+      sticker.lines.some((line) => typeof line !== 'string' || !line.trim() || /[\r\n]/.test(line) || line.length > 16) ||
       sticker.lines.join(' ') !== headline) {
     problems.push('hookSticker.lines must match hookHeadline exactly in 1–2 lines of at most 16 characters each')
   }
@@ -794,6 +867,7 @@ export function lessonProblems(lesson: Lesson, { requireHookSticker = false } = 
     }
     if (!scene.description?.trim()) problems.push(`${at} has no description`)
     if (!(scene.shot in SHOTS)) problems.push(`${at} shot "${scene.shot}" is not one of ${Object.keys(SHOTS).join(', ')}`)
+    validateSceneCameraFields(problems, at, scene)
     if (scene.move && !MOVES.includes(scene.move)) problems.push(`${at} move "${scene.move}" is not one of ${MOVES.join(', ')}`)
     if (scene.frame && !FRAMES.includes(scene.frame)) problems.push(`${at} frame "${scene.frame}" is not one of ${FRAMES.join(', ')}`)
     if (scene.speaker && scene.speaker !== NARRATOR && !ids.includes(scene.speaker)) problems.push(`${at} speaker "${scene.speaker}" is not in the cast`)
@@ -872,7 +946,7 @@ export function lessonProblems(lesson: Lesson, { requireHookSticker = false } = 
   const isTitleCard = lesson.hookMode === 'title-card'
   if (typeof lesson.hookHeadline === 'string' && lesson.hookHeadline) {
     if (!isTitleCard && first !== lesson.hookHeadline.trim()) problems.push('scene 1 must be exactly the hookHeadline (put the rest of the line in scene 2)')
-    if (!requireHookSticker && !lesson.hookSticker && wordsOf(lesson.hookHeadline).length >= 14) problems.push('hookHeadline must be under 14 words')
+    if (!requireHookSticker && !lesson.hookSticker && !lesson.hookTitle && wordsOf(lesson.hookHeadline).length >= 14) problems.push('hookHeadline must be under 14 words')
   }
   const words = wordsOf(narrationOf({ scenes })).length
   const maxShortWords = multiCast ? 105 : 80
@@ -1096,9 +1170,10 @@ export function buildTimeline(
     const monitorLayout = (isClipScene && scene.sourceClip?.layout !== 'inset-only') || hasMonitorOverlay
     const speaker = isClipScene ? NARRATOR : speakerOf(lesson, scene)
     const subject = speaker === NARRATOR ? lesson.host : speaker
+    const isTwoShot = scene.shot === 'two' || scene.shot === 'two-angled'
     // A two-shot takes in everyone; other shots go to whoever is talking.
-    const focus = scene.focus ?? (scene.shot === 'two' && !solo ? 'all' : speaker !== NARRATOR ? speaker : solo ? lesson.host : 'all')
-    const shot = SHOTS[scene.shot]
+    const focus = scene.focus ?? (isTwoShot && !solo ? 'all' : speaker !== NARRATOR ? speaker : solo ? lesson.host : 'all')
+    const shot: { zoom: number; tilt: number; azimuth?: number; fov?: number; roll?: number } = SHOTS[scene.shot]
     // Walks in this scene: everyone ends it where their walk takes them.
     here = after
     after = new Map(here)
@@ -1126,6 +1201,15 @@ export function buildTimeline(
           : Math.abs(after.get(focus)!.x) < offX - 0.5
             ? after.get(focus)!.x
             : xOf(focus)
+    const hasDepthMark = onStage.some((c) => c.at.startsWith('front-') || c.at.startsWith('back-'))
+    const targetZ =
+      focus === 'bachelors' || (focus === 'all' && !hasDepthMark)
+        ? 0
+        : focus === 'all'
+          ? stagePool.reduce((sum, c) => sum + after.get(c.id)!.z, 0) / Math.max(1, stagePool.length)
+          : Math.abs(after.get(focus)!.x) < offX - 0.5
+            ? after.get(focus)!.z
+            : 0
     const pan = centre + PAN[scene.frame ?? 'center']
     // The opening shot looks a little higher, so the characters stand lower in the frame and the
     // hook headline has room above them. It holds for the whole first scene and goes on the cut to
@@ -1137,29 +1221,44 @@ export function buildTimeline(
         : (scene.move ?? 'glide')
     // A two-shot is framed wider, so it needs less lift to clear the headline; more would strand the
     // pair high above an empty floor.
-    const isHookTwo = i === 0 && Boolean(options.hookLift) && scene.shot === 'two'
-    const hook = i === 0 && options.hookLift ? options.hookLift * (scene.shot === 'two' ? 0.8 : 1) : 0
+    const isHookTwo = i === 0 && Boolean(options.hookLift) && isTwoShot
+    let hook = 0
+    if (i === 0 && options.hookLift) {
+      if (lesson.hookTitle && scene.lift === undefined) {
+        const pos = lesson.hookTitle.position ?? (lesson.hookTitle.behindCast ? 'upper' : 'top')
+        if (pos === 'lower') hook = isTwoShot ? 0.35 : -0.1
+        else if (lesson.hookTitle.behindCast) hook = isTwoShot ? 0.68 : 0.58
+        else if (isTwoShot) hook = options.hookLift * 0.8
+        else if (scene.shot === 'wide') hook = options.hookLift
+        else hook = Math.round(options.hookLift * Math.min(1, 0.72 / Math.max(shot.zoom, 0.85)) * 100) / 100
+      } else {
+        hook = options.hookLift * (isTwoShot ? 0.8 : 1)
+      }
+    }
     // Leave a lane between the monitor (y 288..920) and the hosts' eyes
     // for subtitles at y 1180. Silent source clips can keep the desk in view.
     const monitorPairLift = hasMonitorOverlay && portrait ? 1.94 : 1.02
-    const monitorLift = monitorLayout ? (scene.shot === 'two' ? monitorPairLift : 1.05) : 0
+    const monitorLift = monitorLayout ? (isTwoShot ? monitorPairLift : 1.05) : 0
     const isBachelorsFocus = focus === 'bachelors'
-    const isMoltmatchAll = activeSet === 'moltmatch-stage' && focus === 'all' && (scene.shot === 'two' || scene.shot === 'wide')
-    const isPodcastTwo = activeSet === 'podcast-studio' && !monitorLayout && scene.shot === 'two' && !isHookTwo
-    const isPortraitTwo = portrait && !monitorLayout && !isBachelorsFocus && !isMoltmatchAll && scene.shot === 'two' && !isHookTwo
+    const isMoltmatchAll = activeSet === 'moltmatch-stage' && focus === 'all' && (isTwoShot || scene.shot === 'wide')
+    const isPodcastTwo = activeSet === 'podcast-studio' && !monitorLayout && isTwoShot && !isHookTwo
+    const isPortraitTwo = portrait && !monitorLayout && !isBachelorsFocus && !isMoltmatchAll && isTwoShot && !isHookTwo
     const twoLift = isPodcastTwo ? PODCAST_TWO_LIFT : isPortraitTwo ? TWO_LIFT : 0
     // Seated presenters and contestants stand lower behind their furniture.
     // Keep the mouth above the subtitle band at 61% of frame height.
-    const single = i > 0 && !monitorLayout && scene.shot !== 'two' && focus !== 'all'
+    const single = i > 0 && !monitorLayout && !isTwoShot && focus !== 'all'
     const podium = portrait && activeSet === 'moltmatch-stage' && cast.some((m) => m.id === focus && m.at.startsWith('podium-'))
     const deskDrop = single && activeSet === 'podcast-studio' ? DESK_SHOT_DROP : single && podium ? 0.3 : 0
-    const lift = isBachelorsFocus
-      ? hook + (portrait ? 0.38 : 0.08)
-      : isMoltmatchAll
-        ? hook + (portrait ? 0.44 : 0.1)
-        : hook + monitorLift + twoLift - deskDrop
+    const lift =
+      scene.lift !== undefined
+        ? scene.lift
+        : isBachelorsFocus
+          ? hook + (portrait ? 0.38 : 0.08)
+          : isMoltmatchAll
+            ? hook + (portrait ? 0.44 : 0.1)
+            : hook + monitorLift + twoLift - deskDrop
     // The hook's two-shot and portrait two-shots come in a step closer so feet anchor into the floor zone.
-    const zoom = isBachelorsFocus
+    const baseZoom = isBachelorsFocus
       ? portrait
         ? 0.45
         : 0.55
@@ -1167,13 +1266,27 @@ export function buildTimeline(
         ? portrait
           ? 0.33
           : 0.45
-        : isHookTwo || (monitorLayout && scene.shot === 'two') || isPodcastTwo || isPortraitTwo
+        : (isHookTwo && scene.shot === 'two') || (monitorLayout && isTwoShot) || (isPodcastTwo && scene.shot === 'two') || (isPortraitTwo && scene.shot === 'two')
           ? 0.56
           : shot.zoom
-    const camera = { zoom, tilt: shot.tilt, pan, lift, subject: focus === 'all' || focus === 'bachelors' ? 0 : index.get(focus)! }
+    const zoom = Math.max(0.25, Math.min(3, baseZoom * (scene.zoom ?? 1)))
+    const azimuth = scene.angle !== undefined ? deg(scene.angle) : (shot.azimuth ?? 0)
+    const roll = scene.roll !== undefined ? deg(scene.roll) : (shot.roll ?? 0)
+    const fov = scene.fov ?? shot.fov ?? STAGE_FOV
+    const camera = {
+      zoom,
+      tilt: shot.tilt,
+      pan,
+      lift,
+      azimuth,
+      roll,
+      fov,
+      targetZ,
+      subject: focus === 'all' || focus === 'bachelors' ? 0 : index.get(focus)!,
+    }
     if (move === 'push-in' || move === 'pull-out') {
       // A two-shot opens at its normal width so a pull never crops the outer claws.
-      const pullPair = move === 'pull-out' && scene.shot === 'two'
+      const pullPair = move === 'pull-out' && isTwoShot
       const fromZoom = move === 'push-in' ? zoom * 0.82 : pullPair ? zoom : zoom * 1.22
       const dolly = { fromZoom, seconds: Math.max(1 / fps, t1 - t0 - 1 / fps) }
       cues.push({ t: t0, camera: { ...camera, zoom: pullPair ? zoom * 0.9 : zoom, dolly, cut: true } })
@@ -1382,18 +1495,23 @@ export function groundingReport(
       const w = member.id === subject ? scene.walk : scene.act?.[member.id]?.walk
       if (w) after.set(member.id, spotPosition(w.to, cast.length, lesson.set, lesson.aspect))
     }
-    if (scene.brollVideo || lesson.set === 'moltmatch-stage' || (scene.shot !== 'two' && scene.shot !== 'wide')) return
+    if (scene.brollVideo || lesson.set === 'moltmatch-stage' || (scene.shot !== 'two' && scene.shot !== 'two-angled' && scene.shot !== 'wide')) return
     const { start: t0, end: t1 } = windows[i]
     const camCues = timeline.cues.filter((c) => c.camera && c.t >= t0 - 1e-6 && c.t <= Math.min(t1, t0 + 0.05) + 1e-6)
     const cam = (camCues[camCues.length - 1] ?? timeline.cues.find((c) => c.camera && c.t <= t0 + 1e-6))?.camera
     if (!cam) return
 
     const height = heights[cam.subject ?? 0] ?? heights[0]
-    const camera = new PerspectiveCamera(STAGE_FOV, aspect, 0.1, 50)
+    const camera = new PerspectiveCamera(cam.fov ?? STAGE_FOV, aspect, 0.1, 50)
     const camPos = camera.position
     const target = new Vector3()
-    frameShot(home, height * 0.8, cam.zoom, cam.tilt, cam.pan, cam.lift ?? 0, camPos, target)
+    frameShot(home, height * 0.8, cam.zoom, cam.tilt, cam.pan, cam.lift ?? 0, camPos, target, {
+      azimuth: cam.azimuth,
+      fov: cam.fov,
+      targetZ: cam.targetZ,
+    })
     camera.lookAt(target)
+    if (cam.roll) camera.rotateZ(cam.roll)
     camera.updateMatrixWorld(true)
     camera.updateProjectionMatrix()
 

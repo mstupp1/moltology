@@ -135,3 +135,29 @@ it('covers the wide end of a moving shot without shifting the painted floor', ()
     expect(Math.abs(hit.y - frame.centreY)).toBeLessThan(frame.height / 2)
   }
 })
+
+it('covers all four frustum corners on angled, wide-FOV, Dutch-tilted shots', () => {
+  const shot = { pan: 0.25, tilt: 0.08, zoom: 1.5, azimuth: 0.45, fov: 46, roll: 0.12, targetZ: 0.4 }
+  const coverage = plateCoverage({
+    look: baselineLook('crab'), width: 1080, height: 1920, frames: 30, fps: 30, talk: [],
+    cues: [{ t: 0, camera: shot }],
+  }, [1.53])
+  const frame = plateFrame(9 / 16, coverage)
+  const camera = new PerspectiveCamera(shot.fov, 9 / 16, 0.1, 100)
+  const aim = new Vector3()
+  frameShot(homeFraming(1.53, camera.aspect), 1.53 * 0.8, shot.zoom, shot.tilt, shot.pan, 0, camera.position, aim, {
+    azimuth: shot.azimuth,
+    fov: shot.fov,
+    targetZ: shot.targetZ,
+  })
+  camera.lookAt(aim)
+  camera.rotateZ(shot.roll)
+  camera.updateMatrixWorld(true)
+  camera.updateProjectionMatrix()
+  for (const x of [-1, 1]) for (const y of [-1, 1]) {
+    const ray = new Vector3(x, y, 0).unproject(camera).sub(camera.position)
+    const hit = camera.position.clone().addScaledVector(ray, (PLATE.z - camera.position.z) / ray.z)
+    expect(Math.abs(hit.x)).toBeLessThan(frame.width / 2)
+    expect(Math.abs(hit.y - frame.centreY)).toBeLessThan(frame.height / 2)
+  }
+})

@@ -25,7 +25,8 @@ import {
 } from 'three'
 import type { Material, MeshStandardMaterial, Object3D, Texture } from 'three'
 import type { AvatarPose } from '../avatar/traits'
-import { frameShot, homeFraming, STAGE_FOV, TILT_MAX, TILT_MIN, ZOOM_MAX } from './camera'
+import { AZIMUTH_MAX, FOV_MAX, FOV_MIN, frameShot, homeFraming, ROLL_MAX, STAGE_FOV, TILT_MAX, TILT_MIN, ZOOM_MAX } from './camera'
+import { PLATE } from './sets'
 import { buildCharacter, type Character3D } from './character'
 import { bakedLightTexture, KEY_WITH_PANELS, type SceneLightHint, type StageLighting } from './stage-light'
 import type { BakeOptions } from './bake'
@@ -117,7 +118,19 @@ export interface Stage {
    * camera glides to the new place (`rate` sets how quickly: 6 is the usual snappy glide, 1 a slow
    * creep across a scene); `cut` jumps there in the next frame.
    */
-  setCamera: (camera: { zoom?: number; tilt?: number; pan?: number; lift?: number; rate?: number; cut?: boolean; subject?: number }) => void
+  setCamera: (camera: {
+    zoom?: number
+    tilt?: number
+    pan?: number
+    lift?: number
+    azimuth?: number
+    roll?: number
+    fov?: number
+    targetZ?: number
+    rate?: number
+    cut?: boolean
+    subject?: number
+  }) => void
   /**
    * Several characters on one stage, for scripted animation: the first is the stage's own
    * character (camera framing follows it), the rest stand beside it. `x` and `z` are world units
@@ -138,6 +151,8 @@ export interface Stage {
   setCameraLife: (life: { handheld?: number; shake?: number }) => void
   /** Set dressing for scripted animation: replaces the last props (which are freed). Null clears. */
   setProps: (props: Object3D | null) => void
+  /** Optional 3D plane aligned to the camera just behind the cast (e.g. poster hook titles). */
+  setBehindLayer?: (layer: { mesh: Mesh; depthOffset?: number } | null) => void
   /** Switch a manual stage between the whole figure and the head-and-shoulders framing. */
   setFraming: (framing: 'full' | 'portrait') => void
   /**
@@ -397,6 +412,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   let primaryZ = 0
   let extras: { character: Character3D; x: number; z: number; yaw: number; blob: Mesh; feet: [Mesh, Mesh] }[] = []
   let props: Object3D | null = null
+  let behindLayer: { mesh: Mesh; depthOffset?: number } | null = null
   const freeProps = (node: Object3D) => {
     node.removeFromParent()
     node.traverse((child) => {
@@ -454,7 +470,11 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     if (!close) {
       const on = subject > 0 ? (extras[subject - 1]?.character ?? character) : character
       const seatY = (on?.root.userData.seatY as number | undefined) ?? 0
-      frameShot(home, (on?.height ?? 1.8) * 0.8 + seatY, zoom, tilt, pan, lift, wantPosition, wantLook)
+      frameShot(home, (on?.height ?? 1.8) * 0.8 + seatY, zoom, tilt, pan, lift, wantPosition, wantLook, {
+        azimuth,
+        fov: curFov,
+        targetZ,
+      })
       return
     }
     const at = closeAt.copy(close.at).applyAxisAngle(UP, yaw)
@@ -470,6 +490,12 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   let tilt = 0
   let pan = 0
   let lift = 0
+  let azimuth = 0
+  let roll = 0
+  let fov = STAGE_FOV
+  let targetZ = 0
+  let curRoll = 0
+  let curFov = STAGE_FOV
   let glideRate = 6
   let handheld = 0
   let shake = 0
@@ -537,9 +563,15 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
 
   const draw = (dt: number, time: number, render = true) => {
     if (framing !== 'portrait') {
+      const k = options.reducedMotion || !started ? 1 : 1 - Math.exp(-dt * glideRate)
+      curFov += (fov - curFov) * k
+      curRoll += (roll - curRoll) * k
+      if (Math.abs(camera.fov - curFov) > 1e-4) {
+        camera.fov = curFov
+        camera.updateProjectionMatrix()
+      }
       target()
       // Ease in like a game camera; snap when motion is reduced or nothing has been drawn yet.
-      const k = options.reducedMotion || !started ? 1 : 1 - Math.exp(-dt * glideRate)
       eye.lerp(wantPosition, k)
       aim.lerp(wantLook, k)
       camera.position.copy(eye)
@@ -557,6 +589,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
         lookShift.set(d * (0.002 * handheld * driftY + 0.008 * shake * jolt(41, 59)), d * 0.0015 * handheld * driftX, 0)
         camera.lookAt(lookShift.add(aim))
       } else camera.lookAt(aim)
+      if (Math.abs(curRoll) > 1e-5) camera.rotateZ(curRoll)
       started = true
     }
     const primarySeatY = (character?.root.userData.seatY as number | undefined) ?? 0
@@ -585,6 +618,19 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     // A close portrait would be all halo, so only the whole figure wears it.
     halo.visible = glowing && framing === 'full'
     if (!render) return
+    if (behindLayer && behindLayer.mesh.visible) {
+      camera.updateMatrixWorld(true)
+      const camToAim = camera.position.distanceTo(aim)
+      const maxBeforePlate = Math.max(0.5, camera.position.z - PLATE.z - 0.25)
+      const d = Math.min(camToAim + (behindLayer.depthOffset ?? 0.55), maxBeforePlate)
+      const vfov = (camera.fov * Math.PI) / 180
+      const planeH = 2 * d * Math.tan(vfov / 2)
+      const planeW = planeH * camera.aspect
+      behindLayer.mesh.position.copy(camera.position)
+      behindLayer.mesh.quaternion.copy(camera.quaternion)
+      behindLayer.mesh.translateZ(-d)
+      behindLayer.mesh.scale.set(planeW, planeH, 1)
+    }
     renderer.render(scene, camera)
     retired?.dispose()
     retired = null
@@ -903,6 +949,16 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       tilt = 0
       pan = 0
       lift = 0
+      azimuth = 0
+      roll = 0
+      fov = STAGE_FOV
+      targetZ = 0
+      curRoll = 0
+      curFov = STAGE_FOV
+      if (camera.fov !== STAGE_FOV) {
+        camera.fov = STAGE_FOV
+        camera.updateProjectionMatrix()
+      }
       wake()
     },
     setCamera(next) {
@@ -910,6 +966,10 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       if (next.tilt !== undefined) tilt = clamp(next.tilt, TILT_MIN, TILT_MAX)
       if (next.pan !== undefined) pan = next.pan
       if (next.lift !== undefined) lift = next.lift
+      if (next.azimuth !== undefined) azimuth = clamp(next.azimuth, -AZIMUTH_MAX, AZIMUTH_MAX)
+      if (next.roll !== undefined) roll = clamp(next.roll, -ROLL_MAX, ROLL_MAX)
+      if (next.fov !== undefined) fov = clamp(next.fov, FOV_MIN, FOV_MAX)
+      if (next.targetZ !== undefined) targetZ = next.targetZ
       if (next.subject !== undefined) subject = next.subject
       glideRate = next.rate ?? 6
       // A cut lands on the next frame drawn, as the very first frame does.
@@ -1007,6 +1067,18 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       if (pool) pool.visible = !props
       wake()
     },
+    setBehindLayer(layer) {
+      if (behindLayer) {
+        freeProps(behindLayer.mesh)
+        behindLayer = null
+      }
+      behindLayer = layer
+      if (behindLayer) {
+        behindLayer.mesh.frustumCulled = false
+        scene.add(behindLayer.mesh)
+      }
+      wake()
+    },
     // WebP where the browser can write it (much smaller, keeps transparency); PNG elsewhere.
     snapshot: () => canvas.toDataURL('image/webp', 0.9),
     dispose() {
@@ -1024,6 +1096,10 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       character?.dispose()
       clearExtras()
       if (props) freeProps(props)
+      if (behindLayer) {
+        freeProps(behindLayer.mesh)
+        behindLayer = null
+      }
       spinFx?.dispose()
       env.dispose()
       blobTexture.dispose()

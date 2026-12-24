@@ -11,7 +11,7 @@ A lesson is one JSON file. `npm run anim:create` checks it before rendering and 
 | `series`, `episode` | `Codex Lessons` and the next episode number |
 | `format` | `short`, `sketch`, `reaction`, or `clip` (`clip` is 16:9 blocks for `longform:create`) |
 | `host` | Cast key, first name or alias from `content/characters/cast.json` (`juno`); speaks any line without a `speaker` |
-| `cast` | Optional `[{ "id", "at", "from", "equipment" }]` for two or more characters; `at` is a mark: `left`, `center`, `right`, or (on `moltmatch-stage`) `stool`, `podium-1`, `podium-2`, `podium-3`, `host`. Must include the host. Leave `from` unset by default so characters start already in frame on their marks; `from` (`off-left` or `off-right`) is reserved for intentional narrative or comedy arrivals, and an entering character cannot speak until on stage (see [Walking](#walking)). `equipment` dresses that character for this lesson only, slot by slot over their own gear, with gear keys from `src/lib/gear/pieces.ts`: `{ "head": { "visualKey": "santa-hat", "rarity": "uncommon" }, "face": { "visualKey": "wire-reading-glasses", "rarity": "uncommon" } }` (slots `head` for hats/helmets, `face` for eyewear/visors/headsets, `carapace`, `belt`, `legs`, `antennae`, `claws-1`, `claws-2`). `head` and `face` stack simultaneously, and `podcast-studio` routes studio headphones behind the head when wearing a hat (or defers to `face` headsets) |
+| `cast` | Optional `[{ "id", "at", "from", "equipment" }]` for two or more characters; `at` is a mark: `left`, `center`, `right`, depth-staggered `front-left`/`front-center`/`front-right` (`z: +0.85`) and `back-left`/`back-center`/`back-right` (`z: -0.95`), or (on `moltmatch-stage`) `stool`, `podium-1`, `podium-2`, `podium-3`, `host`. Must include the host. Leave `from` unset by default so characters start already in frame on their marks; `from` (`off-left` or `off-right`) is reserved for intentional narrative or comedy arrivals, and an entering character cannot speak until on stage (see [Walking](#walking)). `equipment` dresses that character for this lesson only, slot by slot over their own gear, with gear keys from `src/lib/gear/pieces.ts`: `{ "head": { "visualKey": "santa-hat", "rarity": "uncommon" }, "face": { "visualKey": "wire-reading-glasses", "rarity": "uncommon" } }` (slots `head` for hats/helmets, `face` for eyewear/visors/headsets, `carapace`, `belt`, `legs`, `antennae`, `claws-1`, `claws-2`). `head` and `face` stack simultaneously, and `podcast-studio` routes studio headphones behind the head when wearing a hat (or defers to `face` headsets) |
 | `acting` | Optional `auto` (default), `calm` or `none`: how much the cast acts on their own while talking and listening (see [Acting](#acting)) |
 | `set` | Optional 3D set: `codex-study`, `reef-office`, `open-water`, `podcast-studio`, `reef-breakroom`, `surface-window`, `abyssal-court` or `moltmatch-stage` (pieces stay behind and beside the marks, except the podcast desk and MoltMatch podiums/divider, which stand in front of the cast on purpose). Its art kit from `content/animation/sets/` is used automatically |
 | `setVariant` | Optional seasonal set variant slug (e.g. `"christmas"`, `"winter"`, `"newyear"`, `"autumn"`, `"halloween"`). Loads `<set>@<setVariant>`'s plate from `content/animation/sets/manifest.json` (falling back gracefully to the base set if not cached yet) |
@@ -23,7 +23,8 @@ A lesson is one JSON file. `npm run anim:create` checks it before rendering and 
 | `hookMode` | Optional `"spoken"` (default) or `"title-card"` (decouples opening title card / `hookSticker` from `scenes[0].line` so frame zero & thumbnails can carry a standalone visual hook) |
 | `hookDuration` | Optional seconds (`0.8..3.0`, default `1.6`) to keep a `"title-card"` opener on screen (clamped to end of scene 1) |
 | `captionY` | Optional integer (`800..1520`) overriding automatic body subtitle center Y (`1420` standard / `1060` on monitor scenes) |
-| `hookSticker` | Required for finished portrait shorts. See [Opening sticker](#opening-sticker) for the PNG, line breaks and measurement. |
+| `hookTitle` | **Default for finished portrait shorts.** Deterministic high-converting display typography (`poster`, `highlight-bars`, `editorial`, `podcast-chyron`, `notification`, `stamp`), optional `position` (`top`/`upper`/`lower`), `accent`, `kicker`, `highlight`, and `behindCast`. See [Opening title & first-frame variety](#opening-sticker). |
+| `hookSticker` | Optional custom-art alternative to `hookTitle` (use at most ~1 in 4 posts; never combine both). See [Optional custom illustrated lettering](#opening-sticker). |
 | `backdrop` | Optional 9:16 image, relative to the lesson file; overrides the set's painted plate. When set without `floor`, `anim:create` uses a transparent shadow-catcher floor and samples `'scene'` lighting from the plate |
 | `floor` | Optional square floor tile, relative to the lesson file; replaces the set's floor so the ground matches a custom backdrop (snow under a winter plate) |
 | `scenes` | Six to ten scenes (`6–12` for multi-cast `short`, `4–10` for `sketch`, `5–12` for `reaction`; below) |
@@ -31,12 +32,48 @@ A lesson is one JSON file. `npm run anim:create` checks it before rendering and 
 | `isAiGenerated`, `containsSyntheticMedia` | Optional booleans forwarded to `draft.json`; deterministic 3D renders default both to `false` (opt in explicitly only if an episode includes photorealistic synthetic visuals that could be mistaken for real; `containsSyntheticMedia` falls back to `isAiGenerated` when omitted) |
 | `outro` | Optional finished outro image; without it the host waves under "Read the full passage at moltology.org" |
 
-## Opening sticker
+## Opening title & first-frame variety {#opening-sticker}
 
-Use one custom illustrated sticker for every portrait 3D short, sketch and reaction, including game shows and narrator openings. It replaces the word-by-word headline from frame zero through the last spoken hook word. Regular subtitles begin with the first body word. Long-form clips have no sticker.
+Use deterministic **`hookTitle`** typography (default) for every portrait 3D short, sketch and reaction, including game shows and narrator openings. It replaces the word-by-word headline from frame zero through the last spoken hook word. Regular subtitles begin with the first body word. Long-form clips have no opening title.
+
+### Curated `hookTitle` styles (default)
+
+All six styles render deterministically from `public/fonts/*.woff2` at `1080×1920` with auto-fit >= `88px`, clearing Instagram's top-right Play icon and bottom Reels chrome:
+
+| Style | Look & best fit | Supports `behindCast` |
+| --- | --- | --- |
+| `poster` | Massive condensed `Anton` type + single accent word + soft atmospheric scrim. **Crab Logic**, **Claw Club** | Yes (default `upper`) |
+| `highlight-bars` | Tight per-line `Space Grotesk Bold` cream/accent pills tilted `-1.6°`. **Crab Logic**, **Molt Pod Reacts** | No |
+| `editorial` | `Space Grotesk Bold` paired with oversized `Instrument Serif Italic` punch word. **Ask the Oracle**, **Codex Lessons**, **Costumed Ad Parody** | Yes |
+| `podcast-chyron` | Live-dot pill `kicker` + huge `Anton` headline + slanted accent bar. **Molt Pod Reacts**, **Molt Pod Forum**, **Shell Check 3D** | No |
+| `notification` | Sleek dark-glass message card with unread badge or `now` timestamp. **Ask the Oracle**, **Molt Pod Forum** | No |
+| `stamp` | Brutalist vertical accent bar + mono `kicker` + `Anton` headline. **Abyssal Court**, **3D Field Notes**, **Shell Check 3D** | Yes |
+
+Fields: `{ style, lines (1–3 lines, <=18 chars each, joining to hookHeadline), highlight?, kicker? (<=28 chars), accent? ("amber"|"crimson"|"cyan"|"lime"|"gold"|"ivory"), position? ("top"|"upper"|"lower"), behindCast? }`. Vary `position` across consecutive grid posts so titles never form a repetitive horizontal stripe.
+
+```json
+{
+  "hookHeadline": "Gift cards are homework.",
+  "hookTitle": {
+    "style": "poster",
+    "lines": ["Gift cards are", "homework."],
+    "highlight": "homework.",
+    "accent": "amber",
+    "position": "upper",
+    "behindCast": true
+  }
+}
+```
+
+### First-frame variety (stop opening on flat `two` lineups)
+
+- Do **not** open every video on a frontal `two` shot with `hookLift: 0.9`. Rotate tight hero close-ups (`hero-low`, `wide-close`, `dutch`), 3/4 orbits (`angle-left`, `angle-right`, `two-angled`), high-angle `security`, and foreground/background depth stagger (`front-left` + `back-right`). Cut to `two` or `two-angled` on Scene 2 for context.
+- Pair `behindCast: true` with tight or depth-staggered openers so hats, antennae, and claws cross in front of the bottom of giant letters.
+
+### Optional custom illustrated lettering (`hookSticker`, max ~1 in 4 posts)
 
 1. **Write for a stranger.** Aim for 3–4 words, six at most (2–6 when using `hookMode: "title-card"`). Name an everyday object or action and give it a twist. Skip cast names, show titles, ranks, community terms, unexplained references and jargon. Move context into scene 2. Use sentence case and one or two lines, at most 16 characters each including spaces and punctuation. When `hookMode` is default `"spoken"`, the entire first line of dialogue must match the sticker; when `hookMode` is `"title-card"`, `scenes[0].line` speaks naturally under the title card and subtitles begin cleanly after frame zero. “Gift cards are homework.” works without knowing who ranked them.
-2. **Make a new cutout for the scene.** Follow the [native image provider order](../../../../docs/assets-and-media.md#native-image-provider). Generate a single transparent PNG beside the lesson, ideally 1536×768 with a tight margin. Keep the lettering and white die-cut rim consistent across the feed. Vary the silhouette, color and one recognizable prop with the joke. Keep the prompt and export with the draft. Example prompt:
+2. **Make pure sculpted/irregular lettering (no rounded-rect card).** Only use `hookSticker` as an occasional visual accent (~1 in 4 posts). **Ban generic rounded-rectangle bumper stickers with a tiny corner icon.** Generate pure sculpted/die-cut lettering (frosting, neon tube, embossed tin lid, carved wood) or an irregular object silhouette via the [native image provider order](../../../../docs/assets-and-media.md#native-image-provider), ideally 1536×768 with a tight margin. Keep the prompt and export with the draft. Example prompt:
 
    > One wide 2:1 die-cut vinyl sticker on true transparency. A red gift card with a small bow at one end. Print exactly “Gift cards are” above “homework.” Make both lines huge, thick and equally readable, simple open letterforms in warm ivory against deep red. Let lettering fill almost the entire face. Clear word spacing, strong dark keyline, clean white cut edge. Keep the bow small and outside the letters. No other text, logos, characters, busy patterns or background.
 
@@ -65,7 +102,7 @@ Use one custom illustrated sticker for every portrait 3D short, sketch and react
 | `focus` | Cast id, `all`, or `bachelors` | Who the camera frames. Default: everyone in a `two` shot, otherwise the speaker. `bachelors` frames all `podium-*` marks together |
 | `act` | `{ "<cast id>": { pose, face, react, gesture, acting, look, turn } }` | Direction for other characters in this scene. The scene's own `pose`, `face`, `react`, `gesture`, `acting`, `look` and `turn` go to the speaker (or the host when the narrator speaks). Face, reaction and gesture words still count words of this scene's line |
 | `description` | One sentence | What the scene shows; stored as the reel's scene prompt |
-| `shot` | `wide`, `two`, `medium`, `close`, `extreme`, `low`, `high` | Two fits the whole cast; wide shows the whole body; medium is the everyday talking shot; close is head and shoulders; extreme fills the frame with the face (one punchline only); low makes the host look sure of itself; high makes it look small or thoughtful |
+| `shot` | `wide`, `two`, `two-angled`, `medium`, `close`, `extreme`, `low`, `high`, `hero-low`, `wide-close`, `angle-left`, `angle-right`, `dutch`, `security` | Original 7 framing presets plus 7 angled/wide-lens comedy shots: `hero-low` (low 3/4, FOV 38°, subtle roll), `wide-close` (FOV 44° confession close-up), `angle-left`/`angle-right` (3/4 orbit ±19°), `dutch` (FOV 40° + 5° tilt), `security` (high FOV 44° cam), `two-angled` (3/4 ensemble/desk opener). Optional per-scene overrides: `angle` (-32..32°), `roll` (-11..11°), `fov` (20..54°), `zoom` (0.5..1.8× multiplier), `lift` (-1.0..1.5) |
 | `move` | `cut` (default for a new idea), `glide`, `push-in`, `pull-out`, `crash` | Scene 1 always opens on its shot. Crash opens wide and rams into the shot in a fifth of a second with a jolt: for the scene that is the reaction to a bombshell. Glide eases there in half a second; push-in and pull-out creep across the whole scene. On a two-shot, a pull-out opens on the plain two-shot and eases wider, so outer claws never start cropped |
 | `punch` | `{ "word", "zoom" }` | A crash zoom on one word of the line: the camera rams in (`zoom` 1.1 to 2.2, default 1.45) with a jolt and holds there. One per short, on the word the joke turns on |
 | `walk` | `{ "to", "word", "seconds", "style" }` | The subject walks to a mark (`left`, `center`, `right`) or off stage (`off-left`, `off-right`), starting on `word` (or as the scene starts). `style` is `forward` (default) or `sideways`. Also in `act` for other characters. See [Walking](#walking) |
@@ -195,7 +232,7 @@ Before any frame is drawn, `anim:create` rehearses the whole timeline in Node (a
 - Output is 1080x1920 at 30 fps (or 1920x1080 for 16:9 long-form clips).
 - Portrait `two` shots (`zoom: 0.56`, `lift: 0.52` on standing sets, `0.65` in `podcast-studio`) and `two`/`wide` camera tilts (`0.10–0.11` rad) anchor cast feet in the lower floor zone (`~71%` down) so characters stand on the painted floor rather than floating over walls; `anim:create` writes projected foot/plate metrics to `grounding.json` and per-scene stills to `checks/scene-NN.jpg`.
 - Scripted clips render with `'scene'` lighting (backdrop-sampled upper sky/rim, floor bounce, key warmth, and exposure, with per-foot contact AO decals and baked AO for every cast member) instead of neon portrait studio rims.
-- The [opening sticker](#opening-sticker) occupies the hook safe box. The opening shot aims higher so the cast stands below the headline; that framing holds for all of scene 1 and changes on the cut to scene 2 (scene 2 always cuts in), so the frame never slides. Keep scene 1 short after the hook.
+- The [opening title](#opening-sticker) (`hookTitle`, default) or optional `hookSticker` clears Instagram's top-right Play icon and bottom Reels bar; `position: "lower"` sits inside the 3:4 & 1:1 grid crops above bottom chrome, while `behindCast: true` renders on a WebGL depth plane behind the cast. Smart Scene 1 lift scales automatically for tight shots (`hero-low`, `wide-close`, `dutch`), `lower`, and `behindCast` so heroes stay big. Scene 2 always cuts cleanly into its shot.
 - Body subtitles use scene-aware safe lanes (`760px` max width to clear right-side IG/YT/TT action icons): `y=1420` (`DEFAULT_CAPTION_Y`, below faces/chests and above the `y=1500+` bottom chrome/watermark zone) on standard shots, automatically shifting to `y=1060` (`MONITOR_CAPTION_Y`) in the clean gap between the monitor (`y=288..920`) and seated hosts' heads on monitor/clip scenes (override per lesson with `captionY`).
 - With a cast, everyone shares one key light; a set's lamp adds a warm pool. Marks stand at ±1.05 so two characters' claws have room to gesture without crowding each other; the two shot fits them, and a three-character cast fits too, but tightly.
 - On a cut, a character whose pose changes opens the new shot already in it (no blend), so a limb never sweeps across the frame or through a neighbour at the cut. A glide still blends.

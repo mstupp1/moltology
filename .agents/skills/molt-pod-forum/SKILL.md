@@ -20,7 +20,7 @@ Read before writing:
 - `STYLE_GUIDE.md` (especially Rule 6: roast the habit, never the person; BAN 6: never break the bit).
 - `BRAND_BIBLE.md` (Soft-Shell Covenant §1.4 & §2.1, cast voices, ≤ 2 Moltology terms per short).
 - The [writing playbook](../../../content/writing-playbook.md): loudness 3–4, concrete hooks, boredom check, cut list.
-- **Required [opening sticker](../animated-lessons/references/lesson-format.md#opening-sticker).** Write 3–6 everyday words without cast names or lore. Generate one scenario-specific transparent `hookSticker` with oversized lettering, measure the smallest letters and inspect all `checks/hook-120x*.png` crops at actual size before queueing.
+- **Required [opening title](../animated-lessons/references/lesson-format.md#opening-sticker).** Default to deterministic `hookTitle` using **`notification`**, **`podcast-chyron`**, or **`editorial`** (rotate styles and `top`/`lower` placement across weeks). Inspect all `checks/hook-120x*.png` crops at actual size before queueing.
 - The [creative direction](../../../content/creative-direction.md) playbook: Molt Pod rules, stoppers, phone readability.
 - [Lesson format](../../animated-lessons/references/lesson-format.md): exact JSON fields (`forumCard`, `brollVideo`, `monitorVideo`, shots, faces, reactions, clipping checks).
 - [Reels production reference](../../reels-and-shorts-creator/references/production.md): Gemini Omni 1.2 (`~$0.07/s`), captions, AI disclosure, Drive archive, and Zernio queueing.
@@ -67,7 +67,7 @@ Check **privacy, voice, and clarity**:
 3. Author `tmp/anim-next/lesson.json` (see `content/animation/examples/molt-pod-forum-mailbag.json` for a complete schema-valid example):
    - `"format": "short"`, `"series": "Molt Pod Forum"`, `"set": "podcast-studio"`, `"outro": "none"` (recommended hard cut on punchline), `"turnGap": 0.2`, `"tail": 0.35`, `"bgVolume": 0`.
    - Record `"forumThread": { "url", "slug", "board", "title" }`, `"ctaGoal": "forum"`, and put the direct thread URL in `firstComment` (`"Join the thread and drop your take: https://moltology.org/forum/<board>/<slug>"`).
-   - **Scene 1 (Hook):** `shot: "two"`, `line === hookHeadline` (3–6 everyday words about the dilemma). Never put `forumCard` or `monitorVideo` on Scene 1 (`brollVideo` is allowed if the opening gag demands it, though opening on the hosts at the desk usually anchors the show identity best).
+   - **Scene 1 (Hook):** Rotate `shot: "two-angled"`, `"angle-left"`, or `"angle-right"` instead of flat dead-center `two`; `line === hookHeadline` (3–6 everyday words about the dilemma). Never put `forumCard` or `monitorVideo` on Scene 1 (`brollVideo` is allowed if the opening gag demands it, though opening on the hosts at the desk usually anchors the show identity best).
    - **Monitor cards (`scene.forumCard`):** Keep `excerpt` tight (`<= 240` chars on `post`/`reply`, `<= 165` chars per side on `versus`). Preview any custom card visually before rendering:
      ```bash
      npm run anim:forum -- card --json tmp/anim-next/card.json --out tmp/anim-next/card-preview.png

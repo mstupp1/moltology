@@ -25,7 +25,7 @@ Pitch a calendar joke, a challenge inspired by recent clips and a current-event 
 
 Write a short opening that the dance answers. A holiday party gives Dad a reason to break his promise. “Who missed the beat?” invites a replay when the trio jumps in sequence. Match the cast, props and movement to the premise. Check the solo close-ups, footwork insert, landing shadows and final reaction at phone size.
 
-Skip Fish voice and the lesson sticker. The renderer draws its own opening line. Check that it reads at phone size.
+Skip Fish voice and the lesson title. The renderer draws a condensed `Anton` poster headline with a soft scrim centered safely below Instagram's top-right Play icon and inside the 3:4 grid crop. Check that it reads at phone size.
 
 1. Copy [the bass house example](../../../content/animation/examples/claw-club-dad.json) or [the drum and bass example](../../../content/animation/examples/claw-club-lag.json) to `tmp/anim-next/dance.json`. Assign a fresh id and episode. Replace or remove the example’s `holidayOrEvent` and `themeSource` (original URL) for the new brief. Use three cast IDs in lead, left, right order. Optional head and face gear use catalog keys. Write six shot descriptions for the archive. The `reluctant` lead joins on beat 17. In `copycat`, each dancer follows two beats late.
    Use `cutaways` for four-beat breaks starting at count 12 or 28 (count 0 is the opening). Choose a `location` of `rooftop`, `marquee` or `club`. Choose `action` from `cover` (album-cover poses), `paparazzi` (flex, then victory pose) or `strut` (walk out and back). Use at least one contrasting location in the weekly video. Return to the club on the beat. The camera moves the whole set. The headline and shared Moltology emblem stay fixed on screen.

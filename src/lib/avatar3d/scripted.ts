@@ -3,7 +3,7 @@
  * plays frame by frame. Content tooling renders it headlessly into video (scripts/animate-character.ts);
  * nothing in the app plays timelines. Framework free and DOM free apart from the stage it drives.
  */
-import { Vector3 } from 'three'
+import { PerspectiveCamera, Vector3 } from 'three'
 import type { AvatarPose } from '../avatar/traits'
 import type { Avatar3DLook } from './look'
 import type { FaceName } from './faces'
@@ -13,6 +13,14 @@ import { buildSet, PLATE, type PlateCoverage, type SetArt, type SetName } from '
 import { frameShot, homeFraming, STAGE_FOV } from './camera'
 import type { Stage } from './stage'
 import type { SceneLightHint, StageLighting } from './stage-light'
+
+export interface ShotSpec {
+  zoom: number
+  tilt: number
+  azimuth?: number
+  fov?: number
+  roll?: number
+}
 
 /** Named camera setups, so scripts say "close" rather than numbers. */
 export const SHOTS = {
@@ -30,7 +38,21 @@ export const SHOTS = {
   low: { zoom: 1.25, tilt: -0.1 },
   /** From above: the character looks small, or the viewer looks down at a problem. */
   high: { zoom: 1.3, tilt: 0.42 },
-} as const
+  /** Dynamic low-angle 3/4 hero framing for openers and verdicts. */
+  'hero-low': { zoom: 1.48, tilt: -0.09, azimuth: 0.24, fov: 38, roll: -0.05 },
+  /** Close wide-angle comedy lens for direct-to-camera confessions. */
+  'wide-close': { zoom: 2.05, tilt: 0.04, azimuth: 0, fov: 44, roll: 0 },
+  /** Three-quarter angle orbiting from viewer-left. */
+  'angle-left': { zoom: 1.5, tilt: 0.05, azimuth: -0.34, fov: 32, roll: 0 },
+  /** Three-quarter angle orbiting from viewer-right. */
+  'angle-right': { zoom: 1.5, tilt: 0.05, azimuth: 0.34, fov: 32, roll: 0 },
+  /** Slight Dutch tilt wide-close shot for chaotic takes and twists. */
+  dutch: { zoom: 1.85, tilt: 0.02, azimuth: -0.16, fov: 40, roll: 0.09 },
+  /** High-angle security/field-cam perspective. */
+  security: { zoom: 1.45, tilt: 0.48, azimuth: 0.26, fov: 44, roll: -0.06 },
+  /** Angled 3/4 two-shot for dynamic ensemble and desk openers. */
+  'two-angled': { zoom: 0.64, tilt: 0.09, azimuth: 0.3, fov: 32, roll: 0 },
+} satisfies Record<string, ShotSpec>
 export type ShotName = keyof typeof SHOTS
 
 /** How the camera gets to the shot: a cut, a slow glide, or a push in or pull out across the scene. */
@@ -43,6 +65,14 @@ export interface CameraCue {
   pan: number
   /** Vertical aim offset in world units: positive puts the character lower in the frame. */
   lift?: number
+  /** Horizontal orbit around aim in radians (positive orbits toward viewer-right). */
+  azimuth?: number
+  /** Camera roll (Dutch tilt) in radians. */
+  roll?: number
+  /** Vertical field of view in degrees (default STAGE_FOV = 26). */
+  fov?: number
+  /** Depth aim coordinate in world units (default 0). */
+  targetZ?: number
   /** How quickly the camera glides there (6 snappy, 1 a slow creep). */
   rate?: number
   /** Ease from this framing to zoom over the shot. Another camera cue interrupts the move. */
@@ -135,6 +165,8 @@ export interface AnimationTimeline {
   set?: SetName
   /** Painted textures and the cut-out layer for the set (see sets.ts). */
   setArt?: SetArt
+  /** Optional transparent PNG rendered in 3D behind the cast during the opening hook. */
+  behindCastOverlay?: { dataUrl: string; from: number; to: number; depthOffset?: number }
 }
 
 /**
@@ -144,26 +176,37 @@ export interface AnimationTimeline {
 export function plateCoverage(timeline: AnimationTimeline, heights: readonly number[]): PlateCoverage {
   const aspect = timeline.width / timeline.height
   const home = homeFraming(heights[0] ?? 1.8, aspect)
-  const slope = Math.tan(STAGE_FOV * Math.PI / 360)
-  const eye = new Vector3()
   const aim = new Vector3()
+  const corner = new Vector3()
   const coverage = { width: 0, top: PLATE.centreY, bottom: PLATE.centreY }
   const shots = timeline.cues.flatMap(({ camera }) => camera ? [camera] : [])
   if (!shots.length || !timeline.cues.some(c => c.t === 0 && c.camera)) shots.push({ zoom: 1, tilt: 0, pan: 0 })
   for (const shot of shots) {
     const height = heights[shot.subject ?? 0] ?? heights[0] ?? 1.8
     const zoom = Math.min(shot.zoom, shot.dolly?.fromZoom ?? shot.zoom)
-    frameShot(home, height * 0.8, zoom, shot.tilt, shot.pan, shot.lift ?? 0, eye, aim)
-    const pitch = Math.atan2(eye.y - aim.y, eye.z)
-    const up = Math.cos(pitch)
-    const down = Math.sin(pitch)
-    for (const v of [-slope, slope]) {
-      const depth = (eye.z - PLATE.z) / (up + v * down)
-      const y = eye.y + (v * up - down) * depth
-      const pad = depth * 0.023
-      coverage.width = Math.max(coverage.width, 2 * (Math.abs(eye.x) + depth * aspect * slope + pad))
-      coverage.top = Math.max(coverage.top, y + pad)
-      coverage.bottom = Math.min(coverage.bottom, y - pad)
+    const fov = shot.fov ?? STAGE_FOV
+    const camera = new PerspectiveCamera(fov, aspect, 0.1, 50)
+    frameShot(home, height * 0.8, zoom, shot.tilt, shot.pan, shot.lift ?? 0, camera.position, aim, {
+      azimuth: shot.azimuth,
+      fov,
+      targetZ: shot.targetZ,
+    })
+    camera.lookAt(aim)
+    if (shot.roll) camera.rotateZ(shot.roll)
+    camera.updateMatrixWorld(true)
+    camera.updateProjectionMatrix()
+    for (const x of [-1, 1]) {
+      for (const y of [-1, 1]) {
+        corner.set(x, y, 0).unproject(camera).sub(camera.position)
+        if (corner.z >= -1e-4) continue
+        const t = (PLATE.z - camera.position.z) / corner.z
+        const hitX = camera.position.x + corner.x * t
+        const hitY = camera.position.y + corner.y * t
+        const pad = Math.abs(t * corner.z) * 0.03
+        coverage.width = Math.max(coverage.width, 2 * (Math.abs(hitX) + pad))
+        coverage.top = Math.max(coverage.top, hitY + pad)
+        coverage.bottom = Math.min(coverage.bottom, hitY - pad)
+      }
     }
   }
   return coverage
