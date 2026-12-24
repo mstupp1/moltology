@@ -1095,4 +1095,61 @@ describe('animated lessons', () => {
     expect(sol3Look.look!.x).toBeGreaterThan(0)
     expect(cueAt(3, 1).find((c) => c.yaw !== undefined)!.yaw).toBeGreaterThan(0)
   })
+
+  it('supports new angled/wide-lens shots, depth-staggered marks, smart hookTitle lift, and camera overrides', () => {
+    const staggered: Lesson = {
+      ...dialogue,
+      hookTitle: { style: 'poster', lines: dialogue.hookHeadline.split(/\s+/).length <= 3 ? [dialogue.hookHeadline] : [dialogue.hookHeadline.split(/\s+/).slice(0, 2).join(' '), dialogue.hookHeadline.split(/\s+/).slice(2).join(' ')], behindCast: true },
+      cast: [
+        { id: dialogue.cast![0].id, at: 'front-left' },
+        { id: dialogue.cast![1].id, at: 'back-right' },
+      ],
+      scenes: dialogue.scenes.map((s, i) =>
+        i === 0
+          ? { ...s, shot: 'hero-low' }
+          : i === 1
+            ? { ...s, shot: 'two-angled', angle: 20, roll: 5, fov: 40, zoom: 1.1, lift: 0.42 }
+            : i === 2
+              ? { ...s, shot: 'dutch' }
+              : s,
+      ),
+    }
+    const looks = Object.fromEntries(castOf(staggered).map((c) => [c.id, castLook(c.id)]))
+    const words = estimateWords(narrationOf(staggered))
+    const { timeline, windows } = buildTimeline(staggered, looks, words, [[], []], {
+      width: 1080,
+      height: 1920,
+      fps: 30,
+      hookLift: 0.9,
+    })
+    expect(timeline.cast!.find((c) => c.mark === 'front-left')).toMatchObject({ x: -0.62, z: 0.85 })
+    expect(timeline.cast!.find((c) => c.mark === 'back-right')).toMatchObject({ x: 0.95, z: -0.95 })
+    const cam0 = timeline.cues.find((c) => c.t === windows[0].start && c.camera)!.camera!
+    expect(cam0.azimuth).toBeCloseTo(0.24)
+    expect(cam0.fov).toBe(38)
+    expect(cam0.roll).toBeCloseTo(-0.05)
+    expect(cam0.lift).toBeCloseTo(0.58)
+    const cam1 = timeline.cues.find((c) => c.t === windows[1].start && c.camera)!.camera!
+    expect(cam1.azimuth).toBeCloseTo((20 * Math.PI) / 180)
+    expect(cam1.roll).toBeCloseTo((5 * Math.PI) / 180)
+    expect(cam1.fov).toBe(40)
+    expect(cam1.lift).toBe(0.42)
+    expect(cam1.zoom).toBeCloseTo(0.64 * 1.1)
+    expect(cam1.targetZ).toBeCloseTo(-0.05)
+    const cam2 = timeline.cues.find((c) => c.t === windows[2].start && c.camera)!.camera!
+    expect(cam2.fov).toBe(40)
+    expect(cam2.roll).toBeCloseTo(0.09)
+
+    // Validation catches out-of-range camera overrides.
+    const bad: Lesson = {
+      ...staggered,
+      scenes: staggered.scenes.map((s, i) => (i === 0 ? { ...s, angle: 60, roll: -20, fov: 80, zoom: 3, lift: 2.5 } : s)),
+    }
+    const probs = lessonProblems(bad).join(' ')
+    expect(probs).toContain('angle must be')
+    expect(probs).toContain('roll must be')
+    expect(probs).toContain('fov must be')
+    expect(probs).toContain('zoom must be')
+    expect(probs).toContain('lift must be')
+  })
 })

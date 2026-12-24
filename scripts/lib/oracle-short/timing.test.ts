@@ -35,7 +35,10 @@ describe('Ask the Oracle', () => {
 
   it('requires the short illustrated first line before the question', () => {
     expect(() => showSchema.parse({ ...sample, hookSticker: undefined })).toThrow()
-    expect(() => plan(sample, words.slice(1), words, 1020, 3500, 6450)).toThrow('sticker')
+    expect(() => showSchema.parse({ ...sample, hookTitle: { style: 'editorial', lines: ['Set the', 'clock,'] } })).toThrow('exactly one')
+    const withTitle = showSchema.parse({ ...sample, hookSticker: undefined, openingCast: 'moss.png', hookTitle: { style: 'editorial', lines: ['Set the', 'clock,'], highlight: 'clock,', kicker: 'Reader letter', accent: 'gold', position: 'top' } })
+    expect(plan(withTitle, words.slice(0, 5), words, 1020, 3500, 6450).hook.map(w => w.word)).toEqual(['Set', 'the', 'clock,'])
+    expect(() => plan(sample, words.slice(1), words, 1020, 3500, 6450)).toThrow('opening title/sticker')
   })
 
   it('accepts a clean Core take, full cuts, transparent and vector art', () => {

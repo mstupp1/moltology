@@ -20,7 +20,7 @@ Read before writing:
 - `STYLE_GUIDE.md` (Rule 6: roast habits/bad takes, never people; BAN 6: deadpan sincere, never wink).
 - `BRAND_BIBLE.md` (cast voices, ≤ 2 Moltology terms per short).
 - The [writing playbook](../../../content/writing-playbook.md): loudness 4, concrete hooks, boredom check.
-- **Required [opening sticker](../animated-lessons/references/lesson-format.md#opening-sticker).** Write 3–6 everyday words without cast names or lore. Generate one scenario-specific transparent `hookSticker` with oversized lettering, measure the smallest letters and inspect all `checks/hook-120x*.png` crops at actual size before queueing.
+- **Required [opening title](../animated-lessons/references/lesson-format.md#opening-sticker).** Default to deterministic `hookTitle` (`poster` with `crimson`/`gold` accent and `behindCast: true`, or `highlight-bars`), opening on a tight `hero-low` or `angle-left` on the contestant before cutting to `podium-1..3`. Inspect all `checks/hook-120x*.png` crops at actual size before queueing.
 - The [creative direction](../../../content/creative-direction.md) playbook: MoltMatch series row and phone readability.
 - [Lesson format](../../animated-lessons/references/lesson-format.md): `moltmatch-stage`, marks (`stool`, `podium-1..3`, `host`), `focus: "bachelors"`, and `scene.sfx`.
 - [Annual content calendar](../../../content/annual-content-calendar.md#3d-character-video-adaptations-3-dial-system) + `npm run social:continuity`: check recent casts, hooks, and active seasonal wardrobe.

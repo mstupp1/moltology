@@ -2,6 +2,7 @@
  * Browser side of the animation renderer: bundled by render.ts and run in headless Chrome. It
  * builds one manual stage the size of the video and hands back each frame as a PNG.
  */
+import { Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace, Texture } from 'three'
 import { danceFloor, danceTitle, decodeDanceArt, type DanceFloor } from './dance-floor'
 import { createStage } from '../../../src/lib/avatar3d/stage'
 import { withLoftDetail } from '../../../src/lib/avatar3d/loft'
@@ -10,6 +11,7 @@ import { preloadTextures, TEXTURE_MARKINGS } from '../../../src/lib/avatar3d/tex
 
 declare global {
   interface Window {
+    __danceFont?: string
     __anim: {
       setup: (timeline: AnimationTimeline & { dance?: DanceFloor }, options?: { shadows?: boolean; master?: boolean }) => Promise<void>
       frame: (index: number) => Promise<string>
@@ -24,6 +26,7 @@ let contextLost = false
 let fps = 30
 let floor: ReturnType<typeof danceFloor> | undefined
 let composite: ((frame: number, cast: HTMLCanvasElement) => HTMLCanvasElement) | undefined
+let behindState: { mesh: Mesh; from: number; to: number } | null = null
 
 window.__anim = {
   async setup(timeline, options) {
@@ -33,12 +36,19 @@ window.__anim = {
     // Keep the film sampling rate. Cap the new still supersampling path
     // at a 4096 px drawing buffer for large reference sheets.
     const oversample = master && (!options?.master || Math.max(timeline.width, timeline.height) <= 2048)
-    const title = timeline.dance && danceTitle(timeline.dance, timeline.width, timeline.height)
+    let danceFontFamily: string | undefined
+    if (timeline.dance && window.__danceFont) {
+      const face = await new FontFace('MoltDanceDisplay', `url(${window.__danceFont})`).load()
+      document.fonts.add(face)
+      danceFontFamily = 'MoltDanceDisplay'
+    }
+    const title = timeline.dance && danceTitle(timeline.dance, timeline.width, timeline.height, danceFontFamily)
     floor = timeline.dance && danceFloor(timeline.dance, await decodeDanceArt(timeline.dance.art))
     composite = title && ((frame, cast) => title(frame / timeline.fps, cast))
     fps = timeline.fps
     contextLost = false
     resolveFrame = null
+    behindState = null
     if (oversample) {
       const output = document.createElement('canvas')
       output.width = timeline.width
@@ -69,11 +79,32 @@ window.__anim = {
     })
     player = withLoftDetail(master ? 1.4 : 1, () => timelinePlayer(stage, timeline))
     if (floor) stage.setProps(floor.root)
+    if (timeline.behindCastOverlay) {
+      const ov = timeline.behindCastOverlay
+      const img = new Image()
+      img.src = ov.dataUrl
+      await img.decode()
+      const tex = new Texture(img)
+      tex.colorSpace = SRGBColorSpace
+      tex.needsUpdate = true
+      const mesh = new Mesh(
+        new PlaneGeometry(1, 1),
+        new MeshBasicMaterial({ map: tex, transparent: true, depthTest: true, depthWrite: false, toneMapped: false }),
+      )
+      mesh.renderOrder = -0.5
+      mesh.frustumCulled = false
+      stage.setBehindLayer?.({ mesh, depthOffset: ov.depthOffset })
+      behindState = { mesh, from: ov.from, to: ov.to }
+    }
     await player.ready
   },
   async frame(index) {
     if (!player || !canvas) throw new Error('setup() first')
     if (contextLost) throw new Error(`WebGL context lost before frame ${index}`)
+    if (behindState) {
+      const t = index / fps
+      behindState.mesh.visible = t >= behindState.from - 1e-6 && t <= behindState.to + 1e-6
+    }
     if (floor) await floor.update(index / fps)
     player.seek(index)
     if (resolveFrame) {

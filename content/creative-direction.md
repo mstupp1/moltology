@@ -165,7 +165,7 @@ about a third. Sizes are CSS pixels on the 1x 1080-wide canvas the composite ren
 - **Shorten, don't shrink.** When a line doesn't fit, cut words. Set `minSize` on every
   text layer that can auto-fit so the renderer can't shrink it below these minimums. The
   renderer warns when a layer can fall under them.
-- **Portrait 3D video openings.** Use the [illustrated hook sticker](../.agents/skills/animated-lessons/references/lesson-format.md#opening-sticker) in place of the usual cover headline and highlight.
+- **Portrait 3D video openings.** Default to the deterministic 6-style [`hookTitle` system](../.agents/skills/animated-lessons/references/lesson-format.md#opening-sticker) (`poster` with optional `behindCast: true` depth layering, `highlight-bars`, `editorial`, `podcast-chyron`, `notification`, `stamp`) paired with varied Scene 1 camera angles (`hero-low`, `wide-close`, `dutch`, `two-angled`, `security`, and `front-*`/`back-*` depth stagger). Keep custom sculpted `hookSticker` lettering optional (~1 in 4 posts) and ban rounded-rectangle bumper stickers with tiny corner icons.
 - **For other formats, exact text goes through the renderer.** Headlines, lists, scripts and numbers are drawn
   by the composite renderer. The image generator may draw text that's part of the scene (a sticky note,
   a sign), and that text is decoration, never the message. Check it for gibberish.

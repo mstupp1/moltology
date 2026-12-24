@@ -18,6 +18,16 @@ export function homeFraming(characterHeight: number, aspect: number, fovDeg = ST
 export const ZOOM_MAX = 2.4
 export const TILT_MIN = -0.12
 export const TILT_MAX = 0.6
+export const FOV_MIN = 20
+export const FOV_MAX = 54
+export const AZIMUTH_MAX = 0.56
+export const ROLL_MAX = 0.2
+
+export interface FrameShotOptions {
+  azimuth?: number
+  fov?: number
+  targetZ?: number
+}
 
 /** Move from the full figure to the selected actor's head as the lens
  * closes in. Write into the stage's scratch vectors on the render path. */
@@ -30,12 +40,22 @@ export function frameShot(
   lift: number,
   position: Vector3,
   aim: Vector3,
+  options?: FrameShotOptions,
 ) {
   zoom = Math.max(0.25, Math.min(3, zoom))
   tilt = Math.max(TILT_MIN, Math.min(TILT_MAX, tilt))
+  const azimuth = Math.max(-AZIMUTH_MAX, Math.min(AZIMUTH_MAX, options?.azimuth ?? 0))
+  const fov = Math.max(FOV_MIN, Math.min(FOV_MAX, options?.fov ?? STAGE_FOV))
+  const targetZ = options?.targetZ ?? 0
   const near = Math.min(1, Math.max(0, (zoom - 1) / (ZOOM_MAX - 1)))
-  const dist = home.dist / zoom
+  const fovScale = Math.tan((STAGE_FOV * Math.PI) / 360) / Math.tan((fov * Math.PI) / 360)
+  const dist = (home.dist / zoom) * fovScale
   const rise = (home.positionY - home.lookY) / zoom
-  aim.set(pan, home.lookY + (headY - home.lookY) * near + lift, 0)
-  position.set(pan, aim.y + rise + dist * Math.sin(tilt), dist * Math.cos(tilt))
+  aim.set(pan, home.lookY + (headY - home.lookY) * near + lift, targetZ)
+  const horiz = dist * Math.cos(tilt)
+  position.set(
+    pan + horiz * Math.sin(azimuth),
+    aim.y + rise + dist * Math.sin(tilt),
+    targetZ + horiz * Math.cos(azimuth),
+  )
 }

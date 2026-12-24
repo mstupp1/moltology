@@ -19,7 +19,12 @@ Read before writing:
 
 - `STYLE_GUIDE.md` (voice and bans, especially BAN 6: commit to the bit, never wink) and `BRAND_BIBLE.md` (world rules and cast).
 - The [writing playbook](../../../content/writing-playbook.md): loudness 4–5, concrete hooks, boredom check, cut list.
-- **Spoken formats require an [opening sticker](../animated-lessons/references/lesson-format.md#opening-sticker).** Write 3–6 everyday words without cast names or lore. Generate one scenario-specific transparent `hookSticker` with oversized lettering, measure the smallest letters and inspect all `checks/hook-120x*.png` crops at actual size before queueing.
+- **Spoken formats require an [opening title](../animated-lessons/references/lesson-format.md#opening-sticker).** Default to each Lab format's signature `hookTitle` style and Scene 1 angle:
+  - **Abyssal Court:** `stamp` (`crimson`, `kicker: "VERDICT"` or `"ON TRIAL"`, optional `behindCast: true`) + `hero-low`
+  - **Shell Check 3D:** `podcast-chyron` or `stamp` (`crimson`/`amber`) + `two-angled` or `dutch`
+  - **3D Field Notes:** `stamp` (`amber`, `kicker: "FIELD NOTE"`) + `security` or `angle-right`
+  - **Costumed Ad Parody:** `editorial` or `poster` (`behindCast: true`) + `hero-low`
+  Inspect all `checks/hook-120x*.png` crops at actual size before queueing.
 - The [creative direction](../../../content/creative-direction.md) playbook: series voice, cast jobs, phone readability.
 - [Lesson format](../../animated-lessons/references/lesson-format.md): exact JSON fields (`monitorImage`, `overlay`, `backdrop`, `speaker: "narrator"`, shots, reactions, clipping checks).
 - [Reels production reference](../../reels-and-shorts-creator/references/production.md) for caption/disclosure/archive/queue guardrails.
