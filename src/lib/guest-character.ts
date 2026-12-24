@@ -75,7 +75,7 @@ export function readGuestCharacter(): GuestCharacter {
 }
 
 export function saveGuestCharacter(config: LobsterAvatarConfig, items: GearItemState[]) {
-  const { equipment: _, accessory: __, claws: ___, ...body } = config
+  const { equipment: _, accessory: __, claws: ___, stage: ____, ...body } = config
   write(GUEST_CHARACTER_CONFIG_KEY, lockAvatarConfig(body))
   write(
     GUEST_CHARACTER_GEAR_KEY,

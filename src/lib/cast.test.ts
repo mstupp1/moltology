@@ -12,6 +12,8 @@ describe('content cast', () => {
       expect(m.key).toMatch(/^(lobster|crab)_[a-z]+_[a-z]+$/)
       expect(m.key.startsWith(`${m.config.race}_`)).toBe(true)
       expect(parseLobsterAvatarConfig({ style: 'critters', ...m.config })).not.toBeNull()
+      expect([1, 2, 3, 4]).toContain(m.stage)
+      expect(m.config.stage).toBe(m.stage)
       expect(isPose(m.pose)).toBe(true)
       expect(Object.keys(FISH_VOICE_CATALOG)).toContain(m.voice)
       expect(m.description.length).toBeGreaterThan(40)
@@ -29,6 +31,7 @@ describe('content cast', () => {
     expect(castStillFilename(juno)).toBe(`char_juno_marsh_3d_wave_${lookHash(juno)}.webp`)
     expect(castStillFilename(juno, 'point')).toMatch(/^char_juno_marsh_3d_point_/)
     expect(lookHash({ config: { ...juno.config, shellColor: 'jade' } })).not.toBe(lookHash(juno))
+    expect(lookHash({ config: { ...juno.config, stage: 3 } })).not.toBe(lookHash(juno))
     expect(lookHash({ config: { b: 1, a: { y: 2, x: 1 } } })).toBe(lookHash({ config: { a: { x: 1, y: 2 }, b: 1 } }))
   })
 

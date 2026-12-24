@@ -37,11 +37,11 @@ describe('moltmatch-stage set', () => {
     // Stool contestant is elevated cleanly above floor level
     expect(members[1].character.root.userData.seatY).toBeGreaterThan(0.25)
 
-    // Podium deck stays below shortest bachelor's (Bo) mouth height
+    // Bo's own podium (podiums[2]) stays below Bo's mouth height
     const bo = members[4].character
     bo.root.updateMatrixWorld(true)
     const boMouthY = bo.rig.bones.get('mouthOpen')!.getWorldPosition(new Vector3()).y
-    const podiumBox = new Box3().setFromObject(podiums[0])
+    const podiumBox = new Box3().setFromObject(podiums[2])
     expect(podiumBox.max.y).toBeLessThan(boMouthY + 0.06)
 
     for (const m of members) m.character.dispose()

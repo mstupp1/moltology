@@ -17,13 +17,17 @@ export interface Avatar3DStageProps {
   paused?: boolean
   /** Called once the first frame of the character is on screen. */
   onReady?: () => void
+  /** Filled with the live stage once it is up, for pages that direct it. */
+  stageOut?: React.RefObject<Stage | null>
+  /** The page can play the molt: keep one ready in the background so it starts at once. */
+  molt?: boolean
 }
 
 /**
  * Live 3D character. The renderer loads only in the browser and only when this mounts, so pages
  * that never show a 3D character never download it.
  */
-export function Avatar3DStage({ look, spin = false, className, label, focus = null, paused = false, onReady }: Avatar3DStageProps) {
+export function Avatar3DStage({ look, spin = false, className, label, focus = null, paused = false, onReady, stageOut, molt = false }: Avatar3DStageProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const stageRef = useRef<Stage | null>(null)
   const lookRef = useRef(look)
@@ -51,11 +55,12 @@ export function Avatar3DStage({ look, spin = false, className, label, focus = nu
         // If the browser takes 3D away, the page shows the plain placeholder instead.
         // Phones and small machines get the lighter setup; the stage also adapts if frames run slow.
         const quality = window.matchMedia('(pointer: coarse)').matches || (navigator.hardwareConcurrency ?? 8) <= 4 ? 'low' : 'high'
-        const stage = createStage(canvas, { interactive: true, reducedMotion, lighting: 'cinematic', quality, onContextLost: mark3DUnavailable })
+        const stage = createStage(canvas, { interactive: true, reducedMotion, lighting: 'cinematic', quality, molt, onContextLost: mark3DUnavailable })
         stage.setLook(lookRef.current)
         stage.setSpin(spinRef.current && !reducedMotion ? 0.5 : 0)
         if (focusRef.current) stage.focus(focusRef.current)
         stageRef.current = stage
+        if (stageOut) stageOut.current = stage
         observer = new ResizeObserver(() => stage.resize())
         observer.observe(canvas)
         watcher = new IntersectionObserver(([entry]) => {
@@ -77,8 +82,9 @@ export function Avatar3DStage({ look, spin = false, className, label, focus = nu
       stopReactions?.()
       stageRef.current?.dispose()
       stageRef.current = null
+      if (stageOut) stageOut.current = null
     }
-  }, [])
+  }, [stageOut, molt])
 
   useEffect(() => {
     pausedRef.current = paused

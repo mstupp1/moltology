@@ -2,6 +2,7 @@ import { DAILY_ALIGNMENT_HUB_ID, type CanonicalAlignmentTask } from './alignment
 import { forumPostAnchorId } from './forum-mentions'
 import { resolveMemberPublicName, resolveMemberPublicParam } from './member-handle'
 import { getStageLabel } from './connections'
+import { characterStage, type CharacterStage } from './lobster-avatar'
 
 export const ACTIVITY_EVENT_KIND_ROUTINE_COMPLETED = 'routine_completed' as const
 export const ACTIVITY_EVENT_KIND_DAY_ALIGNED = 'day_aligned' as const
@@ -224,7 +225,7 @@ export interface ActivityActorView {
   handle: string | null
   larvaId: string
   stage: number
-  avatarConfig: { style: string; seed: string } | null
+  avatarConfig: { style: string; seed: string; stage?: CharacterStage } | null
 }
 
 export interface ActivityEventStat {
@@ -566,7 +567,7 @@ export function toActivityActorView(row: {
     handle,
     larvaId,
     stage: row.actorStage ?? 1,
-    avatarConfig: row.actorAvatarConfig ?? null,
+    avatarConfig: row.actorAvatarConfig ? { ...row.actorAvatarConfig, stage: characterStage(row.actorStage) } : null,
   }
 }
 

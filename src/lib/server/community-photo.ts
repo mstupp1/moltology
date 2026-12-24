@@ -24,7 +24,7 @@ import {
   type CommunityPhotoSpot,
   type CommunityPhotoState,
 } from '../community-photo'
-import { parseLobsterAvatarConfig } from '../lobster-avatar'
+import { characterStage, parseLobsterAvatarConfig } from '../lobster-avatar'
 import { resolveMemberPublicName, resolveMemberPublicParam } from '../member-handle'
 import { resolveWriteAuth, type WriteAuthContext } from './write-auth'
 
@@ -40,6 +40,7 @@ export async function loadCast(db: Db): Promise<CastMember[]> {
       avatarConfig: profiles.avatarConfig,
       equipmentVersion: profiles.equipmentVersion,
       equippedAppearance: profiles.equippedAppearance,
+      stage: profiles.stage,
     })
     .from(profiles)
     .where(isNotNull(profiles.avatarConfig))
@@ -58,6 +59,7 @@ export async function loadCast(db: Db): Promise<CastMember[]> {
         ...look,
         accessory: undefined,
         claws: undefined,
+        stage: characterStage(row.stage),
         equipment: row.equipmentVersion === 1 ? ((row.equippedAppearance ?? {}) as EquippedAppearance) : {},
       },
     })

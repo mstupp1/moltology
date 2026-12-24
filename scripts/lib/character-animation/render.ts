@@ -15,7 +15,7 @@ import { GEAR_SURFACES, TEXTURE_MARKINGS, TEXTURE_PREFIX, TEXTURE_VERSION } from
  * The shell textures as data URLs, for a page with no site to fetch them from (see textures.ts):
  * the packed files in tmp/avatar-textures/out when there are any, otherwise the published ones.
  */
-async function textureScript(): Promise<string> {
+export async function textureScript(): Promise<string> {
   const dir = path.resolve(process.cwd(), `tmp/avatar-textures/out/v${TEXTURE_VERSION}`)
   const names = ['shell-detail', ...TEXTURE_MARKINGS.map((m) => `marking-${m}`), ...GEAR_SURFACES.map((g) => `gear-${g}`), 'gear-engraving']
   const files: Record<string, string> = {}

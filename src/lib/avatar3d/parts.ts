@@ -561,6 +561,8 @@ export function ridge(points: Vector3[], out: Vector3, width: number, height: nu
 }
 
 export interface BellyOptions {
+  /** Paired blocks either side of a groove, instead of scales right across. */
+  abs?: boolean
   /** Height range on the host loft (its `d`), top first. */
   top: number
   bottom: number
@@ -590,7 +592,7 @@ export function bellyPlates(host: Loft, o: BellyOptions): BufferGeometry {
   for (let i = 0; i < rows; i++) {
     const t = i / (rows - 1)
     // The seams dip at the centre and turn up at either side.
-    const dip = (s1 - s0) * 0.56 * Math.sin(t * Math.PI) / o.plates
+    const dip = o.abs ? 0 : (s1 - s0) * 0.56 * Math.sin(t * Math.PI) / o.plates
     // The panel closes to a rounded point at both ends.
     const close = Math.pow(Math.sin(Math.PI * Math.min(t * 3.2, 0.5)), 0.6) * Math.pow(Math.sin(Math.PI * Math.min((1 - t) * 2.2, 0.5)), 0.7)
     const spread = (o.spreadTop + (o.spreadBottom - o.spreadTop) * t) * close
@@ -608,11 +610,11 @@ export function bellyPlates(host: Loft, o: BellyOptions): BufferGeometry {
       // The rim rests just on the shell rather than sinking into it: a panel that dives under the
       // shell meets it wherever their triangles cross, a jagged stair-step edge. Lying on top, its
       // own smooth outline is the edge.
-      const roll = edge * close * (0.14 + plate * (0.58 + 0.2 * keel))
+      const roll = edge * close * (0.14 + plate * (0.58 + 0.2 * keel)) * (o.abs ? 1 - 0.9 * Math.exp(-70 * a * a) : 1)
       const h = o.lift * (0.13 + roll)
       p.addScaledVector(n, h)
       positions.set([p.x, p.y, p.z], vi * 3)
-      const ao = 0.39 + 0.61 * smooth(0, 0.46, f) * (0.45 + 0.55 * edge)
+      const ao = 0.39 + 0.61 * smooth(0, 0.46, f) * (0.45 + 0.55 * edge) * (o.abs ? 1 - 0.5 * Math.exp(-90 * a * a) : 1)
       colors.set([ao, 1, 0], vi * 3)
       uvs.set([j / cols, t], vi * 2)
       vi++

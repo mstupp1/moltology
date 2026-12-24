@@ -5,9 +5,9 @@ import { parseLobsterAvatarConfig } from '../lobster-avatar'
 import { pickProfileForRouteKey } from '../member-handle'
 import { shownLookHash } from './avatar-still'
 
-type ShareLook = { avatarConfig: unknown; equipmentVersion: number | null; equippedAppearance: unknown }
+type ShareLook = { avatarConfig: unknown; equipmentVersion: number | null; equippedAppearance: unknown; stage: number | null }
 
-/** The member's saved portrait name, when it still shows their current look (and worn gear). */
+/** The member's saved portrait name, when it still shows their current look (with worn gear and stage). */
 export function currentStillOf(row: ShareLook): string | null {
   const saved = parseLobsterAvatarConfig(row.avatarConfig)
   if (!saved?.still) return null
@@ -28,6 +28,7 @@ export async function getMemberShareIdentity(profileId: string) {
       avatarConfig: profiles.avatarConfig,
       equipmentVersion: profiles.equipmentVersion,
       equippedAppearance: profiles.equippedAppearance,
+      stage: profiles.stage,
     })
     .from(profiles)
     .where(or(eq(profiles.id, key), sql`lower(${profiles.handle}) = ${key.toLowerCase()}`))

@@ -35,7 +35,7 @@ let writes = 0
 /** Same character, same picture: the key ignores field order and anything a still cannot show. */
 function stillKeyOf(config: LobsterAvatarConfig, px: number, shot: StillShot): string {
   const { backgroundTheme: _t, backgroundPattern: _p, backgroundTexture: _x, temperament: _i, still: _s, ...rest } = config as LobsterAvatarConfig & Record<string, unknown>
-  const look = shot === 'portrait' ? { ...rest, pose: undefined } : rest
+  const look = shot === 'portrait' || shot === 'stage' ? { ...rest, pose: undefined } : rest
   return `${shot}|${px}|${canonical(look)}`
 }
 

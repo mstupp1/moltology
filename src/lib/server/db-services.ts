@@ -1,6 +1,6 @@
 import { validateCharacterPlacements, type CharacterPlacement } from '../character-appearance'
 import { getEquipmentVisual } from '../avatar/equipment'
-import { parseLobsterAvatarConfig, type LobsterAvatarConfig } from '../lobster-avatar'
+import { characterStage, parseLobsterAvatarConfig, type LobsterAvatarConfig } from '../lobster-avatar'
 import { z } from 'zod'
 import type { JWTPayload } from 'jose'
 import {
@@ -177,9 +177,9 @@ import {
 } from '../forum-replies'
 
 /** Public render data contains visuals only, never inventory instances or vault contents. */
-export const publicAvatarConfig = sql<LobsterAvatarConfig | null>`CASE WHEN ${profiles.avatarConfig} IS NULL THEN NULL ELSE (${profiles.avatarConfig} - 'accessory' - 'claws' - 'equipment') || jsonb_build_object('equipment', CASE WHEN ${profiles.equipmentVersion} = 1 THEN ${profiles.equippedAppearance} ELSE '{}'::jsonb END) END`
+export const publicAvatarConfig = sql<LobsterAvatarConfig | null>`CASE WHEN ${profiles.avatarConfig} IS NULL THEN NULL ELSE (${profiles.avatarConfig} - 'accessory' - 'claws' - 'equipment') || jsonb_build_object('equipment', CASE WHEN ${profiles.equipmentVersion} = 1 THEN ${profiles.equippedAppearance} ELSE '{}'::jsonb END, 'stage', LEAST(4, GREATEST(1, ${profiles.stage}))) END`
 function withCharacterAppearance<
-  T extends { avatarConfig?: unknown; equipmentVersion?: number; equippedAppearance?: unknown },
+  T extends { avatarConfig?: unknown; equipmentVersion?: number; equippedAppearance?: unknown; stage?: number | null },
 >(profile: T) {
   const config = parseLobsterAvatarConfig(profile.avatarConfig)
   return {
@@ -189,6 +189,7 @@ function withCharacterAppearance<
           ...config,
           accessory: undefined,
           claws: undefined,
+          stage: characterStage(profile.stage),
           equipment:
             profile.equipmentVersion === 1
               ? ((profile.equippedAppearance ??

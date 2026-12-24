@@ -25,6 +25,7 @@ describe('saved portraits', () => {
     // Anything on the face or body does.
     expect(avatarStillHash({ ...base, shellColor: 'gold' })).not.toBe(hash)
     expect(avatarStillHash({ ...base, headScale: 1.1 })).not.toBe(hash)
+    expect(new Set([undefined, 1, 2, 3, 4].map((stage) => avatarStillHash({ ...base, stage: stage as 1 }))).size).toBe(5)
     expect(avatarStillHash({ ...base, equipment: STARTER_CHARACTER_EQUIPMENT })).not.toBe(hash)
   })
 
@@ -41,15 +42,19 @@ describe('saved portraits', () => {
   })
 })
 
+/** The name a browser gives the look it was sent: the saved character plus worn gear and stage. */
+const lookNow = (row: Record<string, unknown> | undefined) =>
+  row?.avatarConfig ? avatarStillHash({ ...(row.avatarConfig as LobsterAvatarConfig), equipment: (row.equipmentVersion === 1 ? row.equippedAppearance : {}) as never, stage: (row.stage ?? 1) as 1 }) ?? undefined : undefined
+
 describe('saveAvatarStillHandler', () => {
-  async function run(image: string, row: Record<string, unknown> | undefined, upload = vi.fn(async () => {}), large?: string) {
+  async function run(image: string, row: Record<string, unknown> | undefined, upload = vi.fn(async () => {}), large?: string, drawn: string | undefined = lookNow(row)) {
     const set = vi.fn(() => ({ where: vi.fn(async () => {}) }))
     const db = {
       select: () => ({ from: () => ({ where: () => ({ limit: async () => (row ? [row] : []) }) }) }),
       update: () => ({ set }),
     }
     const { saveAvatarStillHandler } = await import('./server/avatar-still')
-    const result = await saveAvatarStillHandler({ data: { image, large }, context: { user: { sub: 'u1' }, db: db as never } }, upload)
+    const result = await saveAvatarStillHandler({ data: { image, large, drawn }, context: { user: { sub: 'u1' }, db: db as never } }, upload)
     return { result, upload, set }
   }
 
@@ -57,11 +62,20 @@ describe('saveAvatarStillHandler', () => {
     const worn = STARTER_CHARACTER_EQUIPMENT
     const { result, upload, set } = await run(dataUrl(webp(STORED_STILL_PX, STORED_STILL_PX)), { avatarConfig: base, equipmentVersion: 1, equippedAppearance: worn })
     // What a list is sent for this member: the saved character plus the gear they wear.
-    const sent = { ...base, equipment: worn } as LobsterAvatarConfig
+    const sent = { ...base, equipment: worn, stage: 1 } as LobsterAvatarConfig
     expect(result.still).toBe(avatarStillHash(sent))
     expect(upload).toHaveBeenCalledWith(expect.objectContaining({ key: storedStillKey(result.still!), contentType: 'image/webp' }))
     expect(set).toHaveBeenCalled()
     expect(storedStillUrl({ ...sent, still: result.still! })).not.toBeNull()
+  })
+
+  it('refuses a picture of the character from before it grew', async () => {
+    const image = dataUrl(webp(STORED_STILL_PX, STORED_STILL_PX))
+    const row = { avatarConfig: base, equipmentVersion: 0, equippedAppearance: {}, stage: 2 }
+    const late = await run(image, row, undefined, undefined, avatarStillHash({ ...base, stage: 1 })!)
+    expect(late.result).toEqual({ still: null, reason: 'look-changed' })
+    expect(late.upload).not.toHaveBeenCalled()
+    expect((await run(image, row)).result.still).toBe(avatarStillHash({ ...base, stage: 2 }))
   })
 
   it('keeps a sharp 512px copy for share cards when one is sent, and skips a bad one', async () => {
@@ -89,7 +103,7 @@ describe('saveAvatarStillHandler', () => {
     const down = await run(dataUrl(webp(256, 256)), { avatarConfig: base, equipmentVersion: 0, equippedAppearance: {} }, failing)
     expect(down.result).toEqual({ still: null, reason: 'storage-unavailable' })
     expect(down.set).not.toHaveBeenCalled()
-    const still = avatarStillHash(base)!
+    const still = avatarStillHash({ ...base, stage: 1 })!
     const same = await run(dataUrl(webp(256, 256)), { avatarConfig: { ...base, still }, equipmentVersion: 0, equippedAppearance: {} })
     expect(same.result.still).toBe(still)
     expect(same.upload).not.toHaveBeenCalled()
