@@ -9,33 +9,47 @@ import { danceArtBrief, danceArtFiles } from './lib/character-animation/dance-ar
 import { danceDraft, danceSpec, danceTimeline } from './lib/character-animation/dance'
 import { renderHudWatermarkCard } from './lib/reel-compositor'
 import { instrumental } from './lib/character-animation/lyria'
-import { renderFrames, checkCachedFrames } from './lib/character-animation/render'
+import { renderFrames, checkCachedFrames, FILM_SAMPLES } from './lib/character-animation/render'
 import { ANIMATION_YUV, SCENE_ENCODE, checkAnimationMaster } from './lib/character-animation/encode'
+
+/** A kick on every beat and a tick on the first of each eight. */
+function clickTrack(dir: string, bpm: number, seconds: number) {
+  const file = path.join(dir, 'click.wav')
+  const beat = 60 / bpm
+  const kick = `0.6*sin(2*PI*(55+90*exp(-mod(t,${beat})*40))*mod(t,${beat}))*exp(-mod(t,${beat})*18)`
+  const tick = `0.25*sin(2*PI*1600*t)*exp(-mod(t,${beat * 8})*60)`
+  execFileSync('ffmpeg', ['-y', '-v', 'error', '-f', 'lavfi', '-i', `aevalsrc='${kick}+${tick}':d=${seconds}:s=44100`, file])
+  return file
+}
 
 async function main() {
   const { values } = parseArgs({
     options: {
       episode: { type: 'string' },
       preview: { type: 'boolean' },
+      /** A preview to a metronome, before any music is made. */
+      click: { type: 'boolean' },
       'reuse-frames': { type: 'boolean' },
       'art-brief': { type: 'boolean' },
       'music-only': { type: 'boolean' },
     },
   })
   if (!values.episode) throw Error('Pass --episode content/animation/examples/claw-club-dad.json')
+  if (values.click) values.preview = true
   const spec = danceSpec.parse(JSON.parse(fs.readFileSync(values.episode, 'utf8')))
   if (values['art-brief']) {
     console.log(JSON.stringify(danceArtBrief(spec), null, 2))
     return
   }
   const timeline = danceTimeline(spec, values.preview ? 360 : 1080)
+  timeline.samples = values.preview ? 1 : FILM_SAMPLES
   timeline.dance.art = await danceArtFiles(spec, values.episode)
   const clips = rehearse(timeline)
   if (clips.length) throw Error('Dance clipping at ' + JSON.stringify(clips.slice(0, 3)))
   const dir = path.resolve('tmp', 'anim-' + spec.id)
   fs.mkdirSync(dir, { recursive: true })
   const duration = timeline.frames / timeline.fps
-  const music = await instrumental(dir, spec.prompt, duration + spec.offset)
+  const music = values.click ? clickTrack(dir, spec.bpm, duration) : await instrumental(dir, spec.prompt, duration + spec.offset)
   console.log(music)
   if (values['music-only']) return
   // The shared reel helper permits a blank fallback. Claw Club requires the real emblem.
@@ -55,7 +69,7 @@ async function main() {
     await renderFrames(timeline, { outDir: frames, onProgress: (n, total, ms) => console.log(n, total, ms.toFixed(0)) })
     fs.writeFileSync(stamp, fingerprint)
   }
-  const file = path.join(dir, values.preview ? 'preview.mp4' : 'final.mp4')
+  const file = path.join(dir, values.click ? 'click.mp4' : values.preview ? 'preview.mp4' : 'final.mp4')
   execFileSync('ffmpeg', [
     '-y',
     '-v',
@@ -65,7 +79,7 @@ async function main() {
     '-i',
     path.join(frames, '%05d.png'),
     '-ss',
-    String(spec.offset),
+    String(values.click ? 0 : spec.offset),
     '-i',
     music,
     '-i',

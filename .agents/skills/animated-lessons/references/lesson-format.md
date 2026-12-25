@@ -13,6 +13,8 @@ A lesson is one JSON file. `npm run anim:create` checks it before rendering and 
 | `host` | Cast key, first name or alias from `content/characters/cast.json` (`juno`); speaks any line without a `speaker` |
 | `cast` | Optional `[{ "id", "at", "from", "equipment" }]` for two or more characters; `at` is a mark: `left`, `center`, `right`, depth-staggered `front-left`/`front-center`/`front-right` (`z: +0.85`) and `back-left`/`back-center`/`back-right` (`z: -0.95`), or (on `moltmatch-stage`) `stool`, `podium-1`, `podium-2`, `podium-3`, `host`. Must include the host. Leave `from` unset by default so characters start already in frame on their marks; `from` (`off-left` or `off-right`) is reserved for intentional narrative or comedy arrivals, and an entering character cannot speak until on stage (see [Walking](#walking)). `equipment` dresses that character for this lesson only, slot by slot over their own gear, with gear keys from `src/lib/gear/pieces.ts`: `{ "head": { "visualKey": "santa-hat", "rarity": "uncommon" }, "face": { "visualKey": "wire-reading-glasses", "rarity": "uncommon" } }` (slots `head` for hats/helmets, `face` for eyewear/visors/headsets, `carapace`, `belt`, `legs`, `antennae`, `claws-1`, `claws-2`). `head` and `face` stack simultaneously, and `podcast-studio` routes studio headphones behind the head when wearing a hat (or defers to `face` headsets) |
 | `acting` | Optional `auto` (default), `calm` or `none`: how much the cast acts on their own while talking and listening (see [Acting](#acting)) |
+| `coverage` | Optional `auto` (default) or `none`. `auto` covers long lines as an editor would: a tighter angle at a pause, or a glimpse of the listener. See [Covering a line](#covering-a-line) |
+| `style` | Optional picture style: `natural` (default), `stop-motion`, `storybook`, `comic`, `noir` or `vhs`. See [Picture styles](#picture-styles) |
 | `set` | Optional 3D set: `codex-study`, `reef-office`, `open-water`, `podcast-studio`, `reef-breakroom`, `surface-window`, `abyssal-court` or `moltmatch-stage` (pieces stay behind and beside the marks, except the podcast desk and MoltMatch podiums/divider, which stand in front of the cast on purpose). Its art kit from `content/animation/sets/` is used automatically |
 | `setVariant` | Optional seasonal set variant slug (e.g. `"christmas"`, `"winter"`, `"newyear"`, `"autumn"`, `"halloween"`). Loads `<set>@<setVariant>`'s plate from `content/animation/sets/manifest.json` (falling back gracefully to the base set if not cached yet) |
 | `holidayOrEvent`, `seasonalTreatment` | Optional calendar anchor label (e.g. `"Christmas (restrained)"`) and intensity (`"evergreen"`, `"season-only"`, `"restrained"`, `"strong"`), forwarded to `draft.json` and the continuity ledger alongside auto-derived `wardrobe` |
@@ -102,9 +104,10 @@ Fields: `{ style, lines (1–3 lines, <=18 chars each, joining to hookHeadline),
 | `focus` | Cast id, `all`, or `bachelors` | Who the camera frames. Default: everyone in a `two` shot, otherwise the speaker. `bachelors` frames all `podium-*` marks together |
 | `act` | `{ "<cast id>": { pose, face, react, gesture, acting, look, turn } }` | Direction for other characters in this scene. The scene's own `pose`, `face`, `react`, `gesture`, `acting`, `look` and `turn` go to the speaker (or the host when the narrator speaks). Face, reaction and gesture words still count words of this scene's line |
 | `description` | One sentence | What the scene shows; stored as the reel's scene prompt |
-| `shot` | `wide`, `two`, `two-angled`, `medium`, `close`, `extreme`, `low`, `high`, `hero-low`, `wide-close`, `angle-left`, `angle-right`, `dutch`, `security` | Original 7 framing presets plus 7 angled/wide-lens comedy shots: `hero-low` (low 3/4, FOV 38°, subtle roll), `wide-close` (FOV 44° confession close-up), `angle-left`/`angle-right` (3/4 orbit ±19°), `dutch` (FOV 40° + 5° tilt), `security` (high FOV 44° cam), `two-angled` (3/4 ensemble/desk opener). Optional per-scene overrides: `angle` (-32..32°), `roll` (-11..11°), `fov` (20..54°), `zoom` (0.5..1.8× multiplier), `lift` (-1.0..1.5) |
-| `move` | `cut` (default for a new idea), `glide`, `push-in`, `pull-out`, `crash` | Scene 1 always opens on its shot. Crash opens wide and rams into the shot in a fifth of a second with a jolt: for the scene that is the reaction to a bombshell. Glide eases there in half a second; push-in and pull-out creep across the whole scene. On a two-shot, a pull-out opens on the plain two-shot and eases wider, so outer claws never start cropped |
+| `shot` | `wide`, `two`, `two-angled`, `medium`, `close`, `extreme`, `low`, `high`, `hero-low`, `wide-close`, `angle-left`, `angle-right`, `dutch`, `security`, `over-shoulder`, `worm`, `eyes` | Original 7 framing presets, 7 angled/wide-lens comedy shots and 3 story shots: `over-shoulder` (on the speaker past the listener; picks its own side), `worm` (floor level, FOV 48°: small characters look enormous), `eyes` (just the eyes, for one beat of a stare). The angled ones: `hero-low` (low 3/4, FOV 38°, subtle roll), `wide-close` (FOV 44° confession close-up), `angle-left`/`angle-right` (3/4 orbit ±19°), `dutch` (FOV 40° + 5° tilt), `security` (high FOV 44° cam), `two-angled` (3/4 ensemble/desk opener). Optional per-scene overrides: `angle` (-32..32°), `roll` (-11..11°), `fov` (20..54°), `zoom` (0.5..1.8× multiplier), `lift` (-1.0..1.5) |
+| `move` | `cut` (default for a new idea), `glide`, `push-in`, `pull-out`, `crash`, `orbit`, `crane`, `drift`, `whip`, `dolly-zoom` | Scene 1 always opens on its shot. What each one says is in [Camera moves](#camera-moves). Crash opens wide and rams into the shot in a fifth of a second with a jolt: for the scene that is the reaction to a bombshell. Glide eases there in half a second; push-in and pull-out creep across the whole scene. On a two-shot, a pull-out opens on the plain two-shot and eases wider, so outer claws never start cropped |
 | `punch` | `{ "word", "zoom" }` | A crash zoom on one word of the line: the camera rams in (`zoom` 1.1 to 2.2, default 1.45) with a jolt and holds there. One per short, on the word the joke turns on |
+| `cuts` | `[{ "word", "shot", "focus", "move" }]` | New shots during the line, each on a word (1 or later, in order). `focus` can be a listener, for their reaction. With neither `shot` nor `focus` it comes in tighter on the same person. `move` is `cut` (default), `drift`, `push-in` or `crash`. An empty list holds the one shot. Not with `punch`, monitors, clips, B-roll or an `overlay` |
 | `walk` | `{ "to", "word", "seconds", "style" }` | The subject walks to a mark (`left`, `center`, `right`) or off stage (`off-left`, `off-right`), starting on `word` (or as the scene starts). `style` is `forward` (default) or `sideways`. Also in `act` for other characters. See [Walking](#walking) |
 | `frame` | `center`, `left`, `right` | Where the subject sits in frame; left or right leaves room for the eye to rest |
 | `pose` | `rest`, `wave`, `cheer`, `flex`, `think`, `point`, `shrug`, `victory`, `ready`, `strut` | The host blends into it over about half a second. `think` holds a claw over the mouth, so it is for listeners only (the check rejects it on a speaker) |
@@ -131,12 +134,15 @@ Word indexes count words as the voice does: hyphenated words split ("check-in" i
 Characters act on their own unless told not to, so nobody stands frozen through a line. The automatic pass (`actingCues` in `scripts/lib/character-animation/lesson.ts`) works from the voice's word timings, and the same lesson always acts the same way:
 
 - **The speaker** gestures on stressed words (long words, numbers, anything said with "!"), at most one every 1.25 seconds (2.4 when `calm`): a `beat` of a claw, `open` (both claws out: "here is the whole idea"), `offer` (a claw held out to the other character), or a `shift` of weight. A sentence ending in "?" gets a head `tilt`. Close shots use smaller gestures, mostly head moves.
-- **Listeners** `nod` at the end of most sentences, `tilt` at a question and now and then shift their weight.
+- **Some words have their own gesture**: a claw to the chest on "I" or "my" (`me`), a `shrug` on "maybe" or "whatever", a `dismiss` on "fine" or "anyway", a `whisper` on "secret", a `pump` on "finally" or "yes", a flat `stop` on "wait".
+- **Listeners** `nod` at the end of most sentences, `tilt` at a question and now and then shift their weight or bring a claw to the `chin`. When the camera cuts to a listener they react, and sometimes catch the viewer's eye.
+- **Eyes leave and come back.** At a breath inside a line the speaker glances away to find the next words, then looks back as they arrive.
+- **The body talks too**: a breath in before each line, weight settling on one leg and then the other, and the head finding a new angle on each stressed word.
 - Nothing automatic lands within about a second of a hand-written reaction, gesture or pose change, so direction always wins.
 
 - **"No" and "you".** A speaker usually shakes its head on a word that says no ("no", "not", "never", "can't", ...), and now and then points a claw on "you": at the other character in a dialogue, at the viewer otherwise.
 
-Hand-placed `gesture` kinds: `beat` (emphasis on a word), `open` (a big idea or a list), `offer` (giving the other character something: an answer, a turn to speak), `tilt` (a question, doubt), `nod` (agreeing), `shift` (a change of thought), `point` (a claw straight out at someone on that side), `jab` (a claw at the viewer: "you"), `headshake` ("no"), `stop` (claw up, flat: "stop right there"), `clap` (claws clack together twice: a win, "perfect"), `wave` (hello or goodbye; pair it with an exit). `side` 1 is the character's own left claw (the viewer's right when it faces the camera). Use a reaction instead for anything bigger than a gesture (surprise, a win).
+Hand-placed `gesture` kinds: `beat` (emphasis on a word), `open` (a big idea or a list), `offer` (giving the other character something: an answer, a turn to speak), `tilt` (a question, doubt), `nod` (agreeing), `shift` (a change of thought), `point` (a claw straight out at someone on that side), `jab` (a claw at the viewer: "you"), `headshake` ("no"), `stop` (claw up, flat: "stop right there"), `clap` (claws clack together twice: a win, "perfect"), `wave` (hello or goodbye; pair it with an exit), `shrug` (both claws up: "who knows"), `me` (a claw to the chest), `chin` (a claw to the chin, thinking; for listeners, it sits by the mouth), `dismiss` (waves it away), `whisper` (a claw beside the mouth, leaning in), `pump` (a quick win). `side` 1 is the character's own left claw (the viewer's right when it faces the camera). Use a reaction instead for anything bigger than a gesture (surprise, a win).
 
 Pose changes roll out from the body to the claws (shoulder first, pincers last), and every gesture winds up slightly the other way before it hits, which is what makes the motion read as drawn rather than stiff.
 
@@ -154,6 +160,11 @@ Every character is built wearing its own expression from the creator. A `face` s
 | `angry`, `focused` | Brows down, lids lowered | Indignation, determination |
 | `smug`, `wink` | One brow cocked / one eye shut | Being right; letting the viewer in on it |
 | `open`, `relaxed`, `chill`, `cheerful_squint` | The creator's everyday looks | Resetting to a mood |
+| `furious` | Brows slammed down, eyes hard | Rage out of all proportion to the problem |
+| `scared` | Eyes huge, brows high, antennae back | Real fear of something small |
+| `disgusted` | One eye pinched, mouth pulled aside | A smell, a bad snack, someone's opinion |
+| `pleading` | Big soft eyes, brows tipped up | Begging, puppy eyes |
+| `sly` | Half lids, a sideways smile | A plan nobody asked for |
 | `own` | The character's own expression | Back to normal |
 
 A face's mouth only shows while the character is quiet, so speech is never held open. Faces are the cheapest acting there is: give every listener in a two-shot a face, and change the speaker's face on the word that turns the line.
@@ -172,6 +183,11 @@ A face's mouth only shows while the character is quiet, so speech is never held 
 | `laugh` | Head bobs on each "ha", squeezed eyes, wide grin, body bouncing | A listener cracking up (keep it on a listener: it holds the mouth open) |
 | `recoil` | Leans and slides away, claws up between, wince | Disgust, a bad smell, a terrible idea. `side` is where the thing is |
 | `facepalm` | One claw up to the eyes, head drops into it, slow shake | Second-hand embarrassment. Best on a listener: the claw covers the face |
+| `eyeroll` | The eyes go up and all the way round, the head lolling after them, then a flat look back | Having heard this before |
+| `gasp` | A sharp breath in, claw to the shell, everything held, then let out | Scandal |
+| `sideeye` | The head stays, the eyes slide over and hold | Judging someone beside them. `side` is where they are |
+| `leanin` | Leans toward the viewer, eyes wide | Looking closer, or sharing something it shouldn't |
+| `cringe` | Claws drawn in, teeth set, eyes screwed up, head turning away | Watching someone else get it wrong |
 | `stare` | Head comes round to the camera, lids heavy, still, one slow blink | The deadpan look to the viewer before a hard cut |
 
 Reactions are written by hand, never added by the automatic acting, because comic timing is the writer's call. One big reaction per scene reads; two on one character fight. A reaction on the last word of a sketch, followed by the hard cut, is the strongest button.
@@ -188,6 +204,49 @@ By default a character walks like a person: it turns to face where it is going a
 
 The clipping check rehearses walks like everything else.
 
+## Camera moves
+
+Pick the move for what it says, and leave most scenes on `cut`.
+
+| Move | What it does | Use it for |
+| --- | --- | --- |
+| `cut` | A new shot at once | The default for a new idea or a new speaker |
+| `glide` | Eases over from the last shot in half a second | Staying in the same thought |
+| `push-in`, `pull-out` | Creeps closer, or wider, across the whole scene | An idea landing; an ending. A two-shot pull-out never crops the outer claws |
+| `drift` | Slides slowly past and never stops | A long line that would feel locked off |
+| `orbit` | Swings about 20° round the subject | Someone sure of themselves; a small thing treated as grand |
+| `crane` | Comes down from above and settles | Arriving somewhere; an opening after the hook |
+| `whip` | Flicks over from the last shot in a fifth of a second, all blur | A comeback. The two shots join, so nobody's pose snaps |
+| `dolly-zoom` | The subject holds still while the room falls away behind them | The moment of dread. Once in a video at most |
+| `crash` | Opens wide and rams in with a jolt | The reaction to a bombshell |
+
+Two loud moves in a short (`crash`, `whip`, `dolly-zoom`, or a `punch`) is plenty.
+
+The painted background is sized for each shot and only changes on a cut, so a wide or angled shot never crops the scenery out of the others.
+
+## Covering a line
+
+A line over about 3.4 seconds gets a second shot on its own: at the best pause near the middle the camera comes in tighter, or, with someone listening and time for it, cuts to them for a beat and comes back closer. It leaves alone the first scene, walks, `punch`, monitor, clip and B-roll scenes, and any scene with a bigger `move`. Write `cuts` to choose the words yourself (put a listener's face on the word that hurts), `"cuts": []` to hold one shot because the stillness is the joke, or `"coverage": "none"` for the whole lesson.
+
+## Picture styles
+
+`"style"` finishes the whole 3D picture in one look. Titles, subtitles and monitor cards stay clean.
+
+| Style | Look | Suits |
+| --- | --- | --- |
+| `natural` | The plain render: soft background on close shots, motion blur | Everything, by default |
+| `stop-motion` | Moves on twos with no blur, a lamp that flickers slightly | Holiday specials, small domestic stories |
+| `storybook` | Painted dabs and paper | Fables, Codex tales |
+| `comic` | Ink lines, flat colour, printed dots | Hero poses, arguments, tier lists |
+| `noir` | Hard black and white, grain | Interrogations, confessions, trivial crimes |
+| `vhs` | Colour bleed, scan lines, a torn band now and then | Fake adverts, training tapes, "found" footage |
+
+A style is a joke about the format, so give the script a reason for it and use one per video. Check that a costume's colour isn't the point before choosing `noir`. `--style <name>` tries one without editing the lesson.
+
+## Direction report
+
+Every run, `--check` included, prints the shot list and what looks flat (`🎥 Direction`), and saves it to `direction.json`: still shots over 4 seconds, two scenes cutting to the same framing, too few shot sizes, too many loud moves, speakers who keep one face, listeners nobody directed, and an ending with nothing on it. It is advice and never stops a render. Fix what is a weakness and leave what is a choice.
+
 ## Camera life
 
 Held shots drift slightly, like a handheld camera (`handheld`, default on). `crash` moves and `punch` zooms jolt the camera on arrival and the jolt dies away in about half a second. Use them sparingly: one crash or punch in a short, on the turn of the joke, does more than three.
@@ -198,9 +257,11 @@ Eyes move like real eyes on their own: they dart to a new target in a couple of 
 
 ## Lip sync
 
-Speaking characters use the classic animator's mouth chart (Preston Blair, the Hanna-Barbera set) in the nine-letter form Rhubarb Lip Sync writes, drawn in the character's own style (`src/lib/avatar3d/mouth-shapes.ts`): X rest (the character's own drawn mouth), A lips pressed (M, B, P), B teeth together (most consonants), C open (EH), D wide open (AA), E round (OH), F pucker (OO, W), G top teeth on the lip (F, V), H tongue up (L).
+Speaking characters use the classic animator's mouth chart (Preston Blair, the Hanna-Barbera set) in the nine-letter form Rhubarb Lip Sync writes plus four of our own, drawn in the character's own style (`src/lib/avatar3d/mouth-shapes.ts`): X rest (the character's own drawn mouth), A lips pressed (M, B, P), B teeth together (most consonants), C open (EH), D wide open (AA), E round (OH), F pucker (OO, W), G top teeth on the lip (F, V), H tongue up (L), and I wide and narrow (EE), J pushed forward (SH, CH), R half round, T tongue at the teeth (TH).
 
-Shapes come from [Rhubarb Lip Sync](https://github.com/DanielSWolf/rhubarb-lip-sync) (free, offline), which listens to each voice take with its script. The renderer fetches it once into `tmp/tools/` (or set `RHUBARB_PATH`) and caches its answer next to each take (`voice/take-*.mouth-*.json`). Without it, and on silent renders, shapes are guessed from the spelling of each word over its timing. The render log says which was used (`👄 Mouth shapes from ...`).
+The words are looked up sound by sound (`phonemes.ts`: an offline dictionary, our own list for in-world names, spelling for the rest), then lined up with the recording itself (`align.ts`), so each shape sits on its own sound. That also gives the true time of every word. The voice service only times whole phrases, so captions, gestures and faces used to land up to a third of a second out; they now follow the true times. Add a name to `OWN` in `phonemes.ts` if its mouth looks wrong.
+
+If the audio doesn't fit the script well enough, the older route takes over. Its shapes come from [Rhubarb Lip Sync](https://github.com/DanielSWolf/rhubarb-lip-sync) (free, offline), which listens to each voice take with its script. The renderer fetches it once into `tmp/tools/` (or set `RHUBARB_PATH`) and caches its answer next to each take (`voice/take-*.mouth-*.json`). Without it, and on silent renders, shapes are guessed from the spelling of each word over its timing. The render log says which was used (`👄 Mouth shapes from ...`).
 
 The shapes then get an animator's pass, so each frame reads at phone size and speed:
 
@@ -240,6 +301,7 @@ Before any frame is drawn, `anim:create` rehearses the whole timeline in Node (a
 
 ## Rendering
 
+- Finished renders average 8 drawings per frame for motion blur, smooth edges and a soft background; below 0.75 scale it is 1. `--samples <n>` changes it.
 - On the Mac, Chrome draws the 3D on the GPU. Expect well under a second per frame.
 - On Linux (the cloud) it falls back to software WebGL at about 1.5 s per frame at half size, so use `--silent --scale 0.5` and `--max-seconds` for tests there.
 - `ANIM_CHROME_ARGS` passes extra Chrome flags; `COMPOSITE_CHROME_PATH` picks the Chrome binary.

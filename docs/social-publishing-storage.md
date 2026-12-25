@@ -59,6 +59,12 @@ have their media replaced or be deleted through the normal post API. Ask Zernio
 support about migrating or removing historical dashboard references while
 preserving live platform posts.
 
+To swap the video of one scheduled reel, run
+`npm run reel:replace -- --post <postId> --custom-video <final.mp4> --content-json <draft.json>`
+(`--dry-run` first). It archives the new file, replaces the video and cover on every
+platform of that post, keeps the captions, accounts and time, checks the saved post and
+updates the ledger. The script and caption must match the scheduled ones.
+
 Do not clear the whole queue to reduce preview traffic. The `unpublish` endpoint
 removes live platform content, including permanently deleting YouTube videos;
 it is not a dashboard-only cleanup operation. Until historical references are

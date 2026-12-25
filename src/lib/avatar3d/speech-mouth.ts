@@ -112,13 +112,13 @@ export function bindSpeechMouth(rig: Rig, bend: MouthBend) {
     Object.assign(lastLips, lips)
     const posed = lips.weight > 0.015
     const open = m.open > 0.06 || posed
-    const big = 1 + 0.3 * m.speech
+    const big = 1 + 0.38 * m.speech
     // Only the corners carry the emotion during speech. Release them
     // for puckers, a reaction's open grin and consonant lip closures.
     // The animator holds the speech flag as the final sound eases
     // shut. Ease the expression back in during that release.
     const hold = posed ? Math.max(0, 1 - m.open / 0.075) * (1 - m.press) : 0
-    const shape = hold + (1 - hold) * 0.32 * lips.weight * (1 - m.press) * m.speech *
+    const shape = hold + (1 - hold) * 0.46 * lips.weight * (1 - m.press) * m.speech *
       Math.min(1, Math.max(0, (m.width - 0.62) / 0.34))
     const base = W * m.width * 1.2 * big * (1 + 0.16 * m.grin)
     const w = base + hold * (0.144 * lips.width - base)

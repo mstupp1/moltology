@@ -12,7 +12,7 @@ import { promisify } from 'node:util'
 import type { WordBoundaryEvent } from '../tts-engine'
 import { castOf, estimateWords, loadCast, NARRATOR, speakerOf, talkFromWords, type ClipWindowMap, type Lesson, type SourceClip } from './lesson'
 import { talkFromAudio } from './talk'
-import { emphasisFrames, LEAD_FRAMES, mouthForTake } from './lipsync'
+import { emphasisFrames, LEAD_FRAMES, speechForTake, type TakeSpeech } from './lipsync'
 import { silentAudio } from './compose'
 
 const execFileAsync = promisify(execFile)
@@ -79,6 +79,12 @@ async function joinTakes(files: string[], outPath: string, gaps: number[]): Prom
   const chain = files.map((_, i) => `[${i}:a]aresample=44100,aformat=sample_fmts=fltp:channel_layouts=mono${i < files.length - 1 && (gaps[i] ?? 0) > 0 ? `,apad=pad_dur=${gaps[i]}` : ''}[a${i}]`)
   const filter = `${chain.join(';')};${files.map((_, i) => `[a${i}]`).join('')}concat=n=${files.length}:v=0:a=1[out]`
   await execFileAsync('ffmpeg', ['-v', 'error', '-y', ...inputs, '-filter_complex', filter, '-map', '[out]', '-c:a', 'libmp3lame', '-q:a', '2', outPath])
+}
+
+const SOURCES: Record<string, string> = {
+  aligned: 'the script lined up with the voice',
+  rhubarb: 'Rhubarb Lip Sync (the take does not match its script closely; check it)',
+  words: 'the words (guessed)',
 }
 
 export interface LessonVoice {
@@ -162,6 +168,17 @@ export async function voiceLesson(
     takes.push({ file, words: JSON.parse(fs.readFileSync(wordsFile, 'utf8')).words, seconds: await duration(file) })
   }
 
+  // Hear each take: when every word is really said, and the mouth shape for every frame of it.
+  const spoken = await Promise.all(
+    takes.map(async (take, k): Promise<TakeSpeech | null> => {
+      const seg = segments[k]
+      if (seg.kind === 'clip') return null
+      const speech = await speechForTake({ file: take.file, text: seg.text, words: take.words }, options.fps, Math.ceil(take.seconds * options.fps), { lead: 0 })
+      take.words = speech.words
+      return speech
+    }),
+  )
+
   const clipGap = Math.min(turnGap, 0.16)
   const gaps = takes.slice(0, -1).map((_, k) =>
     segments[k].kind === 'clip' || segments[k + 1].kind === 'clip' ? clipGap : turnGap
@@ -202,7 +219,7 @@ export async function voiceLesson(
     // The mouth leads the voice by LEAD_FRAMES (lipsync.ts), so each take is laid that much early
     // on the shared clock: its first shapes may land in the gap before its own slot.
     const span = Math.ceil(take.seconds * options.fps)
-    const mouth = await mouthForTake({ file: take.file, text: seg.text, words: take.words }, options.fps, span, { lead: 0 })
+    const mouth = spoken[k]!
     sources.add(mouth.source)
     const said = emphasisFrames(take.words, level, options.fps, span, { lead: 0 })
     for (let f = 0; f < span; f++) {
@@ -214,7 +231,7 @@ export async function voiceLesson(
       accentBy[who][g] = Math.max(accentBy[who][g], said.accent[f])
     }
   }
-  if (sources.size) console.log(`👄 Mouth shapes from ${[...sources].map((s) => (s === 'rhubarb' ? 'Rhubarb Lip Sync' : 'the words (guessed)')).join(' and ')}`)
+  if (sources.size) console.log(`👄 Mouth shapes from ${[...sources].map((s) => SOURCES[s]).join(' and ')}`)
 
   const audio = path.join(outDir, options.silent ? 'voice-silent.mp3' : 'voice.mp3')
   if (options.silent) await silentAudio(total + 0.1, audio)

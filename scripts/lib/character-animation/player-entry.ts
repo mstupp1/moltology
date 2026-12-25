@@ -7,6 +7,7 @@ import { danceFloor, danceTitle, decodeDanceArt, type DanceFloor } from './dance
 import { createStage } from '../../../src/lib/avatar3d/stage'
 import { withLoftDetail } from '../../../src/lib/avatar3d/loft'
 import { timelinePlayer, type AnimationTimeline } from '../../../src/lib/avatar3d/scripted'
+import { accumulator, lensPoint, scatter, type Accumulator } from './accumulate'
 import { preloadTextures, TEXTURE_MARKINGS } from '../../../src/lib/avatar3d/textures'
 
 declare global {
@@ -24,6 +25,8 @@ let canvas: HTMLCanvasElement | null = null
 let resolveFrame: CanvasRenderingContext2D | null = null
 let contextLost = false
 let fps = 30
+let film: Accumulator | null = null
+let shoot: ((index: number) => boolean) | null = null
 let floor: ReturnType<typeof danceFloor> | undefined
 let composite: ((frame: number, cast: HTMLCanvasElement) => HTMLCanvasElement) | undefined
 let behindState: { mesh: Mesh; from: number; to: number } | null = null
@@ -35,6 +38,9 @@ window.__anim = {
     const master = options?.master ?? (timeline.lighting === 'scene' && Math.min(timeline.width, timeline.height) >= 1080)
     // Keep the film sampling rate. Cap the new still supersampling path
     // at a 4096 px drawing buffer for large reference sheets.
+    const samples = Math.max(1, Math.round(timeline.samples ?? 1))
+    const averaged = samples > 1 || (timeline.style ?? 'natural') !== 'natural'
+    // Drawn at twice the size even when averaged: cloth weave and shell grain fade out at plain size.
     const oversample = master && (!options?.master || Math.max(timeline.width, timeline.height) <= 2048)
     let danceFontFamily: string | undefined
     if (timeline.dance && window.__danceFont) {
@@ -48,8 +54,10 @@ window.__anim = {
     fps = timeline.fps
     contextLost = false
     resolveFrame = null
+    film = averaged ? accumulator(timeline.width, timeline.height) : null
+    shoot = null
     behindState = null
-    if (oversample) {
+    if (oversample && !averaged) {
       const output = document.createElement('canvas')
       output.width = timeline.width
       output.height = timeline.height
@@ -79,6 +87,36 @@ window.__anim = {
     })
     player = withLoftDetail(master ? 1.4 : 1, () => timelinePlayer(stage, timeline))
     if (floor) stage.setProps(floor.root)
+    if (film) {
+      const exposed = film
+      const play = player
+      const stopMotion = timeline.style === 'stop-motion'
+      const ratio = oversample ? 2 : 1
+      const scale = (ratio * Math.min(timeline.width, timeline.height)) / 1080
+      const cuts = new Set(timeline.cues.filter((c) => c.camera?.cut).map((c) => Math.ceil(c.t * timeline.fps - 1e-4)))
+      let held = -9
+      shoot = (index) => {
+        // Puppets are moved every other frame, but a cut is a cut.
+        if (stopMotion && index - held < 2 && !cuts.has(index)) return false
+        held = index
+        exposed.begin(samples)
+        play.seek(index, {
+          samples,
+          // Dancing gets a faster shutter, or the blur swallows the hits.
+          shutter: stopMotion ? 0.001 : timeline.dance ? 0.25 : 0.5,
+          before: (k) => {
+            const pixel = scatter(k)
+            const lens = lensPoint(k, samples)
+            // Close shots go soft behind the subject; wide ones stay sharp all the way back.
+            const soft = samples < 4 ? 0 : Math.max(0, Math.min(4.2, (play.zoom() - 0.95) * 3)) * scale
+            stage.setLens({ x: (pixel.x - 0.5) * ratio, y: (pixel.y - 0.5) * ratio, right: lens.x * soft, up: lens.y * soft })
+          },
+          after: () => exposed.add(canvas!),
+        })
+        exposed.finish(timeline.style, index / timeline.fps)
+        return true
+      }
+    }
     if (timeline.behindCastOverlay) {
       const ov = timeline.behindCastOverlay
       const img = new Image()
@@ -106,6 +144,10 @@ window.__anim = {
       behindState.mesh.visible = t >= behindState.from - 1e-6 && t <= behindState.to + 1e-6
     }
     if (floor) await floor.update(index / fps)
+    if (shoot && film) {
+      shoot(index)
+      return (composite?.(index, film.canvas) ?? film.canvas).toDataURL('image/png')
+    }
     player.seek(index)
     if (resolveFrame) {
       const output = resolveFrame.canvas

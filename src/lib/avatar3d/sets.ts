@@ -56,6 +56,8 @@ export interface BuiltSet {
   dress?: (members: DressMember[]) => void
   /** Switch the back plate texture to a preloaded `scenePlates` key, or null for the default plate. */
   setPlate: (key: string | null) => void
+  /** Size the back plate to cover the shots from here to the next cut. */
+  framePlate: (coverage: PlateCoverage) => void
 }
 
 /** The base 9:16 composition, also used by the grounding check. */
@@ -189,7 +191,7 @@ function backdropMaterial() {
 }
 
 /** The painted background as a card at the back of the scene. */
-function plateCard(paint: ReturnType<typeof artLoader>, art: SetArt, coverage?: PlateCoverage): { mesh: Mesh; setPlate: (key: string | null) => void } | null {
+function plateCard(paint: ReturnType<typeof artLoader>, art: SetArt, coverage?: PlateCoverage): { mesh: Mesh; setPlate: (key: string | null) => void; framePlate: (next: PlateCoverage) => void } | null {
   const sceneEntries = Object.entries(art.scenePlates ?? {}).filter(([, url]) => Boolean(url))
   if (!art.plate && !sceneEntries.length) return null
   const material = backdropMaterial()
@@ -237,6 +239,10 @@ function plateCard(paint: ReturnType<typeof artLoader>, art: SetArt, coverage?: 
   }
   return {
     mesh,
+    framePlate: (next) => {
+      coverage = next
+      if (material.map) fit(material.map)
+    },
     setPlate: (key) => show(key ? (plateTextures.get(key) ?? defaultTexture) : defaultTexture),
   }
 }
@@ -277,6 +283,7 @@ export function buildSet(name: SetName, art: SetArt = {}, coverage?: PlateCovera
           ? (members) => root.add(dressMoltmatch(members))
           : undefined,
     setPlate: (key) => card?.setPlate(key),
+    framePlate: (next) => card?.framePlate(next),
     update(t) {
       if (flicker) flicker.intensity = 2.2 + Math.sin(t * 7.3) * 0.05 + Math.sin(t * 2.1) * 0.05
     },

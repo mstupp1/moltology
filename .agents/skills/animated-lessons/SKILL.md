@@ -74,13 +74,15 @@ A short is five to eight scenes (six for a solo Academy lesson; social dialogue 
 - **Ending.** For automated social shorts (`outro: "none"`), hard cut on the 1-sentence takeaway or punchline and carry the Codex passage link in `firstComment` / caption; open caption line 1 with a relatable binary or opinion question (no keyword/DM asks). For Academy-only lessons with the 2.5s outro, end on one matched website invitation ("Read the full passage at moltology.org"). No save, share, keyword or DM asks.
 - **Acting.** Characters gesture, nod and shift on their own from the voice timing ([Acting](references/lesson-format.md#acting)); don't script every beat. Hand-place a `gesture` only where a specific word needs a specific move, and set `acting: "none"` for a deliberate still moment. Poses and reactions stay hand-written.
 - **Start in frame.** Characters start **already in frame on their marks** by default (omit `from` on `cast[]`). Reserve off-stage `from` / `walk` entrances strictly for beats where an arrival itself has a clear narrative or comedic reason, and have any arriving character enter silently before speaking—never walk in while already talking.
+- **Direct the listener.** The laugh is usually on whoever is hearing it. Give them a face or a reaction in `act` on the word that causes it, and let the camera find them (`cuts` with a `focus`).
+- **Give each speaker two faces.** Change the expression on the word where the thought turns, not at the start of the scene.
 - **Direction & eye gaze.** Use at least four different shots across the six scenes, put a reaction on the word that carries a joke or the payoff, and cut (`"move": "cut"`) on a change of idea. A push-in suits the reveal of the idea; a pull-out suits the ending. Keep eye direction intentional (`"camera"`, `"other"`, or `<cast id>`, avoiding `"wander"`): the host looks at the camera unless reacting to something else; in a dialogue, characters look at each other (`"other"` or `<cast id>`) and turn to camera for the line meant for the viewer. Remember `"left"` and `"right"` are viewer-relative.
 
 Save the lesson as `tmp/anim-next/lesson.json` (format in the reference; `content/animation/examples/daily-shedding-routine.json` is a complete solo example and `nightly-molt-audit.json` a complete dialogue). Captions, first comment and YouTube copy follow the reels skill (STYLE_GUIDE section 4.3, at most three hashtags, a direct URL in the first comment).
 
 ## 5. Boredom check, clipping check, then a silent render
 
-Run the playbook's boredom check on the script. Then rehearse the direction (a few seconds, no frames) and fix every clipping moment it lists ([Clipping check](references/lesson-format.md#clipping-check)):
+Run the playbook's boredom check on the script. Then rehearse the direction (a few seconds, no frames) and fix every clipping moment it lists ([Clipping check](references/lesson-format.md#clipping-check)). The same run prints the shot list and what looks flat ([Direction report](references/lesson-format.md#direction-report)); work through those notes before spending on voice:
 
 ```bash
 npm run anim:create -- --lesson tmp/anim-next/lesson.json --silent --check

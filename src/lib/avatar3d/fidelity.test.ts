@@ -5,7 +5,7 @@ import { frameShot, homeFraming, STAGE_FOV } from './camera'
 import { buildCharacter } from './character'
 import { baselineLook } from './look'
 import { captureSurface } from './parts'
-import { plateCoverage } from './scripted'
+import { plateCoverage, plateRuns } from './scripted'
 import { PLATE, plateFrame } from './sets'
 
 describe.each(AVATAR_RACES)('%s character rendering', (race) => {
@@ -133,6 +133,24 @@ it('covers the wide end of a moving shot without shifting the painted floor', ()
     const hit = camera.position.clone().addScaledVector(ray, (PLATE.z - camera.position.z) / ray.z)
     expect(Math.abs(hit.x)).toBeLessThan(frame.width / 2)
     expect(Math.abs(hit.y - frame.centreY)).toBeLessThan(frame.height / 2)
+  }
+})
+
+it('sizes the painting per run of shots, so one wide angle does not crop it everywhere', () => {
+  const pair = { pan: 0, tilt: 0.1, zoom: 0.6, cut: true }
+  const angled = { pan: 1.9, tilt: 0.1, zoom: 0.6, azimuth: 0.45, cut: true }
+  const whip = { ...pair, dolly: { fromZoom: angled.zoom, seconds: 0.2, from: { pan: angled.pan, tilt: angled.tilt, azimuth: angled.azimuth } } }
+  const timeline = (cues: { t: number; camera: object }[]) => ({ look: baselineLook('crab'), width: 1080, height: 1920, frames: 90, fps: 30, talk: [], cues }) as unknown as Parameters<typeof plateRuns>[0]
+  const cut = plateRuns(timeline([{ t: 0, camera: pair }, { t: 1, camera: angled }, { t: 2, camera: pair }]), [1.53])
+  expect(cut.map((r) => r.cue.t)).toEqual([0, 1, 2])
+  expect(cut[0].coverage).toEqual(plateCoverage(timeline([{ t: 0, camera: pair }]), [1.53]))
+  expect(cut[1].coverage.width).toBeGreaterThan(cut[0].coverage.width * 1.2)
+  expect(cut[2].coverage).toEqual(cut[0].coverage)
+  // Moves that are seen travelling from the last shot keep its painting.
+  for (const camera of [{ ...pair, cut: false }, whip]) {
+    const runs = plateRuns(timeline([{ t: 0, camera: angled }, { t: 1, camera }]), [1.53])
+    expect(runs).toHaveLength(1)
+    expect(runs[0].coverage.width).toBeCloseTo(cut[1].coverage.width)
   }
 })
 

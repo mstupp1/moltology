@@ -131,6 +131,13 @@ shot across a deck or reel.
 | **Wide establishing at depth** | Once per piece at most, to set the world; never the cover |
 | **Split frame** | This or that, expectation vs reality, before and after |
 
+For 3D video, [the lesson format](../.agents/skills/animated-lessons/references/lesson-format.md#camera-moves) has the camera moves, picture styles and direction report. In short:
+
+- **Change the picture every 2 to 4 seconds,** with a new size, angle or person. Go wide to close as the pressure rises, and save the closest shot for the turn.
+- **Cut to whoever the line lands on.** The listener's face usually holds the laugh.
+- **One loud camera move for one loud moment.** A whip or a crash zoom on every line is the same as none.
+- **A picture style needs a reason in the script:** noir for an interrogation over a missing snack, VHS for a fake training tape. One per video, and rare enough to be noticed.
+
 ### Light and grade
 
 Each series has its look (section 1). Inside a piece, keep one light direction and one

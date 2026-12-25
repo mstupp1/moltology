@@ -24,25 +24,46 @@
       "id": "juno",
       "at": "left",
       "equipment": {
-        "head": { "visualKey": "elf-hat", "rarity": "common" },
-        "carapace": { "visualKey": "elf-tunic", "rarity": "epic" }
+        "head": {
+          "visualKey": "elf-hat",
+          "rarity": "common"
+        },
+        "carapace": {
+          "visualKey": "elf-tunic",
+          "rarity": "epic"
+        }
       }
     },
     {
       "id": "bo",
       "at": "right",
       "equipment": {
-        "head": { "visualKey": "santa-hat", "rarity": "uncommon" },
-        "carapace": { "visualKey": "santa-suit", "rarity": "legendary" },
-        "belt": { "visualKey": "santa-belt", "rarity": "rare" },
-        "legs": { "visualKey": "santa-boots", "rarity": "rare" }
+        "head": {
+          "visualKey": "santa-hat",
+          "rarity": "uncommon"
+        },
+        "carapace": {
+          "visualKey": "santa-suit",
+          "rarity": "legendary"
+        },
+        "belt": {
+          "visualKey": "santa-belt",
+          "rarity": "rare"
+        },
+        "legs": {
+          "visualKey": "santa-boots",
+          "rarity": "rare"
+        }
       }
     }
   ],
   "hookHeadline": "Who are you supposed to be?",
   "hookSticker": {
     "path": "./hook-sticker.png",
-    "lines": ["Who are you", "supposed to be?"],
+    "lines": [
+      "Who are you",
+      "supposed to be?"
+    ],
     "minLetterHeightPx": 256
   },
   "scenes": [
@@ -54,40 +75,82 @@
       "look": "bo",
       "face": "skeptical",
       "act": {
-        "bo": { "pose": "strut", "look": "camera", "face": "smug" }
+        "bo": {
+          "pose": "strut",
+          "look": "camera",
+          "face": "smug"
+        }
       },
       "description": "Two-shot on a snowy moonlit sea floor: Juno in an elf tunic and pointed elf hat points at Bo, who struts in a full Santa suit, hat, belt and boots."
     },
     {
       "speaker": "bo",
       "line": "Isn't it obvious? Sandy Claws.",
-      "shot": "close",
+      "shot": "hero-low",
       "move": "cut",
       "pose": "flex",
       "look": "camera",
-      "face": "smug",
-      "react": [{ "kind": "snap", "word": 4, "side": -1 }],
-      "description": "Close on Bo, proud, snapping a claw on 'Claws'."
+      "face": "sly",
+      "react": [
+        {
+          "kind": "snap",
+          "word": 4,
+          "side": -1
+        }
+      ],
+      "description": "Low hero angle on Bo flexing, then the camera rams in to a close-up as he snaps a claw on 'Claws'.",
+      "cuts": [
+        {
+          "word": 3,
+          "shot": "close",
+          "move": "crash"
+        }
+      ],
+      "act": {
+        "juno": {
+          "look": "bo",
+          "face": "skeptical"
+        }
+      }
     },
     {
       "speaker": "juno",
       "line": "You can't even fit down a chimney.",
-      "shot": "medium",
+      "shot": "over-shoulder",
       "move": "cut",
       "pose": "ready",
       "look": "bo",
       "face": "skeptical",
-      "description": "Medium on Juno, doubtful, looking across at Bo."
+      "react": [
+        {
+          "kind": "sideeye",
+          "side": 1
+        }
+      ],
+      "act": {
+        "bo": {
+          "face": "smug"
+        }
+      },
+      "description": "Over Bo's Santa shoulder to Juno, who side-eyes him, sizing up the width of him."
     },
     {
       "speaker": "bo",
       "line": "Don't need to. I go down sideways.",
-      "shot": "extreme",
-      "move": "cut",
+      "shot": "wide-close",
+      "move": "dolly-zoom",
       "pose": "rest",
       "look": "camera",
-      "face": "deadpan",
-      "description": "Extreme close-up on Bo, completely serious."
+      "face": [
+        {
+          "face": "deadpan"
+        },
+        {
+          "face": "sly",
+          "word": 3
+        }
+      ],
+      "description": "Close on Bo, completely serious, as the reef falls away behind him, then a sly smile on 'I go down sideways'."
     },
     {
       "speaker": "juno",
@@ -98,8 +161,13 @@
       "look": "camera",
       "face": "deadpan",
       "acting": "calm",
-      "react": [{ "kind": "stare", "word": 0 }],
-      "description": "Slow push-in on Juno, unimpressed, elf hat bell catching the light."
+      "react": [
+        {
+          "kind": "eyeroll",
+          "word": 3
+        }
+      ],
+      "description": "Slow push-in on Juno, unimpressed, who rolls their eyes at 'how chimneys work'."
     },
     {
       "speaker": "bo",
@@ -110,18 +178,36 @@
       "look": "camera",
       "face": "delighted",
       "overlay": "./merry-christmas.png",
-      "react": [{ "kind": "celebrate", "word": 1 }],
+      "react": [
+        {
+          "kind": "celebrate",
+          "word": 1
+        }
+      ],
       "act": {
-        "juno": { "pose": "wave", "look": "camera", "face": "delighted" }
+        "juno": {
+          "pose": "wave",
+          "look": "camera",
+          "face": "delighted"
+        }
       },
       "description": "Both wave at the camera under a red and cream 'Merry Christmas' title, marine snow drifting down."
     }
   ],
   "caption": "Would you trust Sandy Claws coming down your chimney sideways?\n\nMerry Christmas from the whole reef.\n\n#Christmas #CrabLogic #Moltology",
-  "hashtags": ["#Christmas", "#CrabLogic", "#Moltology"],
+  "hashtags": [
+    "#Christmas",
+    "#CrabLogic",
+    "#Moltology"
+  ],
   "firstComment": "The Santa's Workshop gear is in the shop: https://moltology.org",
   "youtubeTitle": "The crab who came as Sandy Claws #shorts",
   "youtubeDescription": "Bo dressed up as Santa. Sandy Claws, technically. He plans to go down the chimney sideways. Merry Christmas from the reef.\n\nhttps://moltology.org",
-  "youtubeTags": ["christmas", "crab logic", "3d animation", "moltology"],
+  "youtubeTags": [
+    "christmas",
+    "crab logic",
+    "3d animation",
+    "moltology"
+  ],
   "ctaGoal": "homepage"
 }

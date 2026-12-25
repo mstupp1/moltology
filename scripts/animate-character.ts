@@ -14,17 +14,18 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { buildTimeline, castLook, castOf, groundingReport, lessonProblems, reelDraftFrom, resolveLessonSfxCues, softenClippingGestures, type Lesson } from './lib/character-animation/lesson'
+import { directionReport } from './lib/character-animation/direction'
 import { rehearse, type FrameClip } from '../src/lib/avatar3d/rehearse'
 import { lessonScore } from './lib/character-animation/lyria'
 import { voiceLesson } from './lib/character-animation/voices'
 import { mixSfxIntoAudio } from './lib/character-animation/sfx'
-import { checkCachedFrames, renderFrames } from './lib/character-animation/render'
+import { checkCachedFrames, FILM_SAMPLES, renderFrames } from './lib/character-animation/render'
 import { defaultBackdrop, headlineOverlays, normaliseBackdrop, OUT_H, OUT_W, renderBrollPlaceholderCard, renderBrollSceneClip, renderForumMonitorCard, renderHeadlineCards, renderMonitorCard, renderMonitorImageCard, renderMonitorVideoScene, renderOutroText, renderSceneClip, renderSourceClipScene, renderStillSceneClip, setFrameSize } from './lib/character-animation/compose'
 import { tokenizeScriptText } from './lib/tts-engine'
 import { renderHookSticker, writeHookProofs } from './lib/character-animation/hook-sticker'
 import { renderHookTitle } from './lib/character-animation/hook-title'
 import { fileDataUrl, sampleBackdropLight, setArtFiles, textureUrls } from './lib/character-animation/set-art'
-import { SHOTS } from '../src/lib/avatar3d/scripted'
+import { PICTURE_STYLES, SHOTS, type PictureStyle } from '../src/lib/avatar3d/scripted'
 import { finishMouthCheck, mouthCheckLabels, mouthCheckLesson } from './lib/character-animation/mouth-check'
 
 /** Same narrator as the reels (scripts/create-reel.ts REEL_NARRATOR_VOICE). */
@@ -47,6 +48,8 @@ interface Args {
   allowClipping: boolean
   check: boolean
   mouthCheck: boolean
+  samples?: number
+  style?: PictureStyle
 }
 
 function parseArgs(argv: string[]): Args {
@@ -67,6 +70,8 @@ function parseArgs(argv: string[]): Args {
     else if (a === '--allow-clipping') args.allowClipping = true
     else if (a === '--check') args.check = true
     else if (a === '--mouth-check') args.mouthCheck = true
+    else if (a === '--samples') args.samples = Number(argv[++i])
+    else if (a === '--style') args.style = argv[++i] as PictureStyle
     else if (a === '--help' || a === '-h') {
       console.log(`Usage: npm run anim:create -- --lesson <lesson.json> [options]
 
@@ -76,6 +81,8 @@ function parseArgs(argv: string[]): Args {
   --scale <0..1>    Render the 3D at a fraction of 1080x1920 (0.5 for quick tests)
   --max-seconds <n> Only render the first n seconds (motion tests)
   --frames-only     Stop after rendering frames
+  --style <name>    Picture style in place of the lesson's (${PICTURE_STYLES.join(', ')})
+  --samples <n>     Drawings averaged per frame for motion blur and soft focus (default 8, or 1 below 0.75 scale)
   --reuse-frames    Skip the 3D render and reuse frames/ from the last run
   --out-dir <dir>   Default tmp/anim-<lesson id>
   --no-art          Ignore the set's painted art kit (plain colours, drawn backdrop)
@@ -89,6 +96,8 @@ function parseArgs(argv: string[]): Args {
   }
   if (!args.lesson) throw new Error('Pass --lesson <lesson.json>')
   if (!(args.scale > 0 && args.scale <= 1)) throw new Error('--scale must be between 0 and 1')
+  if (args.samples !== undefined && !(args.samples >= 1 && args.samples <= 32)) throw new Error('--samples must be between 1 and 32')
+  if (args.style && !PICTURE_STYLES.includes(args.style)) throw new Error(`--style must be one of ${PICTURE_STYLES.join(', ')}`)
   return args
 }
 
@@ -243,6 +252,8 @@ async function main() {
     clipWindows,
   })
   if (args.maxSeconds) timeline.frames = Math.min(timeline.frames, Math.ceil(args.maxSeconds * FPS))
+  timeline.style = args.style ?? lesson.style ?? 'natural'
+  timeline.samples = args.samples ?? (args.scale >= 0.75 ? FILM_SAMPLES : 1)
   const gestures = timeline.cues.filter((c) => c.gesture)
   console.log(`🎭 Acting: ${gestures.length} gestures (${gestures.filter((c) => c.auto).length} automatic)`)
   checkClipping(timeline, castOf(lesson).map((c) => c.id), outDir, args.allowClipping || args.check)
@@ -253,6 +264,10 @@ async function main() {
     console.log(`📐 Grounding: ${summary}${grounding.warnings.length ? ` (${grounding.warnings.length} warning${grounding.warnings.length === 1 ? '' : 's'})` : ' (clean)'}`)
     for (const w of grounding.warnings) console.log(`⚠️  Grounding: ${w}`)
   }
+  const direction = directionReport(lesson, timeline, windows)
+  fs.writeFileSync(path.join(outDir, 'direction.json'), `${JSON.stringify(direction, null, 2)}\n`)
+  console.log(`🎥 Direction: ${direction.shots.length} shots, ${direction.averageSeconds.toFixed(1)}s each (${direction.shots.map((s) => `${s.on} ${s.size}`).join(' · ')})`)
+  for (const note of direction.notes) console.log(`   • ${note}`)
   const cutawayDurations = lesson.scenes.flatMap((scene, i) => {
     const w = windows[i]
     if (!w || (!scene.brollVideo && !scene.monitorVideo)) return []

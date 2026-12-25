@@ -17,22 +17,28 @@ const execFileAsync = promisify(execFile)
 export const SHAPE_SOUNDS: Record<string, string> = {
   X: 'rest',
   A: 'M B P',
-  B: 'K S T EE',
+  B: 'K S T N',
   C: 'EH AE',
   D: 'AA',
   E: 'AO ER',
   F: 'OO W',
   G: 'F V',
   H: 'L',
+  I: 'EE IH Y',
+  J: 'SH CH J',
+  R: 'R ER',
+  T: 'TH',
 }
 
 /** The same lesson with every scene a cut to a face close-up on its speaker (the host for the narrator). */
 export function mouthCheckLesson(lesson: Lesson): Lesson {
   return {
     ...lesson,
+    coverage: 'none',
+    style: 'natural',
     scenes: lesson.scenes.map((scene) => {
       const speaker = scene.speaker ?? lesson.host
-      return { ...scene, shot: 'extreme' as const, move: 'cut' as const, focus: speaker === NARRATOR ? lesson.host : speaker }
+      return { ...scene, cuts: undefined, shot: 'extreme' as const, move: 'cut' as const, focus: speaker === NARRATOR ? lesson.host : speaker }
     }),
   }
 }
