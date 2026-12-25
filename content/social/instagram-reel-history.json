@@ -4113,6 +4113,66 @@
         "graduationStrategy": "SS_PERFORMANCE"
       },
       "createdAt": "2026-12-23T19:17:48.737Z"
+    },
+    {
+      "id": "reel-1798225858389",
+      "topic": "Crab Logic Ep. 9: Sol boasts he fixed his whole life for the new year with four AI apps, two timers, and a morning dashboard; Otto asks for task number one and learns it is syncing the fourth app",
+      "hookHeadline": "I fixed my whole life.",
+      "holidayOrEvent": "Post-Christmas reset → New Year",
+      "relatedBlogSlug": null,
+      "characterArc": "sol, otto (animated 3D cast)",
+      "narrationScript": "I fixed my whole life. With a spreadsheet again? No. Four AI apps, two timers, and a morning dashboard. What's task number one? Sync the fourth app to the dashboard. You invented unpaid tech support.",
+      "series": "Crab Logic",
+      "episode": 9,
+      "format": "animated-sketch",
+      "cast": [
+        "sol",
+        "otto"
+      ],
+      "stopper": "Low hero close-up of the tangerine lobster in a striped sweater and glasses in front of massive behind-cast Anton poster lettering reading 'I fixed my whole life.'",
+      "callback": "Returns Crab Logic to Bucket 3 (Reef Breakroom Drama) and core-pillar productivity comedy after December's holiday arc (Ep. 4–8), pairing Sol and Otto in their first two-hander inside reef-breakroom@newyear",
+      "loudness": 4,
+      "seasonalTreatment": "season-only",
+      "setVariant": "newyear",
+      "wardrobe": [
+        "berry-scarf",
+        "cocoa-mug",
+        "fleece-boots",
+        "navy-pom-beanie",
+        "striped-sweater",
+        "wire-reading-glasses"
+      ],
+      "archivePath": "Social Archive/2026/12/reel-1faf4ab06ab9be5d1c795e35",
+      "zernioMediaUrls": [
+        "https://media.zernio.com/temp/1798225861577_ea8e3a7b72df5e6f_ac4bdf38b2100a73c3a4569cad0a34a6742bde31f0140f699653410276cb2851.mp4"
+      ],
+      "thumbnailUrl": "https://media.zernio.com/temp/1798225863460_6323f237c195d553_f99360d24b006c806f8e9f9ab8fd15cf622595593959fbdd162a3347bb69943c.jpeg",
+      "s3ThumbKey": null,
+      "durationSeconds": 14.733333,
+      "status": "queued",
+      "scheduledFor": "2026-12-26T23:30:00.000Z",
+      "queueId": "6b00c2052c18af30956c81c9",
+      "zernioInstagramPostId": "6b2ebfc82372ebf491e72b44",
+      "zernioYouTubePostId": "6b2ebfc82372ebf491e72b44",
+      "zernioTikTokPostId": "6b2ebfc82372ebf491e72b44",
+      "zernioPostId": "6b2ebfc82372ebf491e72b44",
+      "zernioCommentId": null,
+      "isAiGenerated": false,
+      "containsSyntheticMedia": false,
+      "firstComment": null,
+      "caption": "Over-engineering a new-year app stack: productive or just unpaid tech support?\n\nFour AI apps, two timers, and zero tasks actually finished. More crustacean logic at moltology.org.\n\n#CrabLogic #ProductivityHumor #Moltology",
+      "hashtags": [
+        "#CrabLogic",
+        "#ProductivityHumor",
+        "#Moltology"
+      ],
+      "ctaGoal": "homepage",
+      "commentTriggerKeyword": "INITIATE",
+      "commentTriggerUrl": "https://moltology.org",
+      "trialParams": {
+        "graduationStrategy": "SS_PERFORMANCE"
+      },
+      "createdAt": "2026-12-25T19:11:07.248Z"
     }
   ]
 }
