@@ -8,7 +8,7 @@
  * - Spin: the footer's animated WebP and the matching reduced-motion still.
  */
 /** Bump after re-baking: /images/* is cached for a year. */
-const BAKE_VERSION = 6
+const BAKE_VERSION = 7
 
 export const EMBLEM_MATCAP = {
   cap: `/images/emblem/matcap-cap.webp?v=${BAKE_VERSION}`,
@@ -28,9 +28,11 @@ export const EMBLEM_TURNTABLE = {
 export const EMBLEM_SPIN = {
   src: `/images/emblem/spin.webp?v=${BAKE_VERSION}`,
   still: `/images/emblem/spin-still.webp?v=${BAKE_VERSION}`,
-  frameSize: 156,
+  /** Close to 2x the footer mark's 108px box. */
+  frameSize: 200,
+  /** Top rate, through the quick edge-on pass. Slower stretches hold frames longer. */
   fps: 60,
-  seconds: 4,
+  seconds: 5,
 } as const
 
 /** The emblem's pose at `t` (0..1) through one loop: a gentle rock that shows the bevels. */
@@ -43,6 +45,9 @@ export function emblemTurntablePose(t: number): { x: number; y: number; z: numbe
   }
 }
 
+/** One full turn that lingers on each face and passes quickly through edge-on. */
 export function emblemSpinPose(t: number): { x: number; y: number; z: number } {
-  return { x: 0.12, y: t * Math.PI * 2 - 0.32, z: 0 }
+  // The offset opens the loop (and the still) at three-quarter view, y = -0.32.
+  const a = t * Math.PI * 2 - 0.54
+  return { x: 0.12, y: a - 0.25 * Math.sin(2 * a), z: 0 }
 }
