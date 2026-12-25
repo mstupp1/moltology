@@ -11,8 +11,8 @@ import { lookFromConfig, type Avatar3DLook } from '../../../src/lib/avatar3d/loo
 import { FACES, isFace, type FaceName } from '../../../src/lib/avatar3d/faces'
 import { GESTURES, GESTURE_SECONDS, jitter, REACTIONS as ALL_REACTIONS, type Gesture, type Reaction } from '../../../src/lib/avatar3d/motion'
 import { PLATE, plateFrame, SET_NAMES, type SetName } from '../../../src/lib/avatar3d/sets'
-import { plateCoverage, SHOTS, type AnimationTimeline, type CameraMove, type ShotName, type TimelineCue } from '../../../src/lib/avatar3d/scripted'
-import { frameShot, homeFraming, STAGE_FOV } from '../../../src/lib/avatar3d/camera'
+import { CAMERA_MOVES, PICTURE_STYLES, plateCoverage, plateRuns, SHOTS, type AnimationTimeline, type CameraCue, type CameraMove, type ShotSpec, type PictureStyle, type ShotName, type TimelineCue } from '../../../src/lib/avatar3d/scripted'
+import { AZIMUTH_MAX, FOV_MAX, FOV_MIN, frameShot, homeFraming, STAGE_FOV, TILT_MAX } from '../../../src/lib/avatar3d/camera'
 import { parseLobsterAvatarConfig } from '../../../src/lib/lobster-avatar'
 import { tokenizeScriptText, type WordBoundaryEvent } from '../tts-engine'
 import { SFX_NAMES, type SfxCue, type SfxName } from './sfx'
@@ -119,7 +119,7 @@ export const LOOKS = ['camera', 'wander', 'left', 'right', 'down', 'up'] as cons
 export type LessonLook = (typeof LOOKS)[number]
 export const FRAMES = ['center', 'left', 'right'] as const
 export type LessonFrame = (typeof FRAMES)[number]
-export const MOVES: readonly CameraMove[] = ['cut', 'glide', 'push-in', 'pull-out', 'crash']
+export const MOVES: readonly CameraMove[] = CAMERA_MOVES
 export const MARKS = [
   'left',
   'center',
@@ -201,6 +201,18 @@ export function spotPosition(spot: Mark | OffStage, castCount: number, set?: Set
 /** How fast a character walks between marks, in world units a second. */
 const WALK_SPEED = 1.5
 
+/** A new shot part way through a line, on a word of it. */
+export interface CoverageCut {
+  word: number
+  /** Default: the scene's shot, a step tighter. */
+  shot?: ShotName
+  /** Who the camera goes to (a cast id, usually a listener for their reaction). Default: the scene's own subject. */
+  focus?: string
+  /** `cut` (default), `drift`, `push-in` or `crash`. */
+  move?: (typeof CUT_MOVES)[number]
+}
+export const CUT_MOVES = ['cut', 'drift', 'push-in', 'crash'] as const
+
 /** A walk to a mark, or off stage, starting on a word of the line (or as the scene starts). */
 export interface WalkDirection {
   to: Mark | OffStage
@@ -265,6 +277,11 @@ export interface LessonScene {
   walk?: WalkDirection
   /** A crash zoom on a word: the camera rams in (1.45x by default) with a jolt, and holds there. */
   punch?: { word: number; zoom?: number }
+  /**
+   * New shots during the line, each on a word. Without them a long line is covered on its own
+   * (see `coverage`); an empty list holds the one shot.
+   */
+  cuts?: CoverageCut[]
   /** Horizontal camera orbit angle in degrees (-32 to 32). */
   angle?: number
   /** Camera roll (Dutch tilt) in degrees (-11 to 11). */
@@ -331,6 +348,8 @@ export interface Lesson {
    * built around the host's size.
    */
   cast?: CastSpot[]
+  /** Look of the finished picture (default natural): stop-motion, storybook, comic, noir or vhs. */
+  style?: PictureStyle
   /** Set dressing in front of the backdrop: codex-study, reef-office, open-water or podcast-studio. */
   set?: SetName
   /** Optional seasonal variant of the set (e.g. "christmas", "winter", "autumn"). */
@@ -339,6 +358,11 @@ export interface Lesson {
   holidayOrEvent?: string
   /** Calendar band intensity applied to this piece. */
   seasonalTreatment?: 'evergreen' | 'season-only' | 'restrained' | 'strong'
+  /**
+   * `auto` (default): long lines are covered as an editor would, with a tighter angle at a pause or
+   * a glimpse of whoever is listening. `none`: one shot a scene unless it lists `cuts`.
+   */
+  coverage?: 'auto' | 'none'
   /** How much the cast acts on their own while talking and listening. Default auto. */
   acting?: Acting
   /** The Codex passage taught, when there is one. */
@@ -875,6 +899,17 @@ export function lessonProblems(lesson: Lesson, { requireHookSticker = false } = 
     if (scene.punch && (typeof scene.punch.word !== 'number' || scene.punch.word < 0 || scene.punch.word >= wordsOf(scene.line ?? '').length)) problems.push(`${at} punch word ${scene.punch.word} is outside its line`)
     if (scene.punch?.zoom !== undefined && !(scene.punch.zoom >= 1.1 && scene.punch.zoom <= 2.2)) problems.push(`${at} punch zoom should be 1.1 to 2.2`)
     const count = wordsOf(scene.line ?? '').length
+    let lastCut = 0
+    for (const cut of scene.cuts ?? []) {
+      if (!Number.isInteger(cut.word) || cut.word < 1 || cut.word >= count) problems.push(`${at} cut word ${cut.word} must be 1 to ${count - 1}`)
+      else if (cut.word <= lastCut) problems.push(`${at} cuts must be in word order`)
+      else lastCut = cut.word
+      if (cut.shot && !(cut.shot in SHOTS)) problems.push(`${at} cut shot "${cut.shot}" is not one of ${Object.keys(SHOTS).join(', ')}`)
+      if (cut.focus && !ids.includes(cut.focus)) problems.push(`${at} cut focus "${cut.focus}" is not in the cast`)
+      if (cut.move && !CUT_MOVES.includes(cut.move)) problems.push(`${at} cut move "${cut.move}" is not one of ${CUT_MOVES.join(', ')}`)
+    }
+    if (scene.cuts?.length && (scene.sourceClip || scene.monitorImage || scene.forumCard || scene.monitorVideo || scene.brollVideo || scene.overlay)) problems.push(`${at} can't cut inside a monitor, clip, B-roll or overlay scene`)
+    if (scene.cuts?.length && scene.punch) problems.push(`${at} use either cuts or a punch, not both`)
     for (const fx of scene.sfx ?? []) {
       if (!SFX_NAMES.includes(fx.sound)) {
         problems.push(`${at} sfx "${fx.sound}" is not one of ${SFX_NAMES.join(', ')}`)
@@ -1083,6 +1118,75 @@ function pickSpeakerPartner(
   return cast.find((c) => c.id !== subject && isOnStage(c.id))?.id ?? cast.find((c) => c.id !== subject)?.id ?? null
 }
 
+/** A settled framing, with every part of it filled in. */
+type Framing = Required<Pick<CameraCue, 'zoom' | 'tilt' | 'pan' | 'lift' | 'azimuth' | 'roll' | 'fov' | 'targetZ' | 'subject'>>
+
+/** How long a whip pan takes. */
+const WHIP_SECONDS = 0.22
+/** A cut on a word comes a few frames before it, as the eye needs a moment to find the new subject. */
+const CUT_LEAD = 0.1
+
+/** A crash zoom: open well wide, ram into the shot in a fifth of a second and jolt on arrival. */
+const crashCues = (t: number, camera: Framing): TimelineCue[] => [
+  { t, camera: { ...camera, zoom: camera.zoom * 0.62, cut: true } },
+  { t: t + 0.02, camera: { ...camera, rate: 16 } },
+  { t: t + 0.16, shake: 1.2 },
+]
+
+/** A slow slide past the subject that never quite stops. */
+const driftCue = (t: number, camera: Framing, seconds: number, way: number): TimelineCue => {
+  const slide = (0.09 / Math.max(0.6, camera.zoom)) * way
+  return { t, camera: { ...camera, pan: camera.pan + slide, zoom: camera.zoom * 1.03, dolly: { fromZoom: camera.zoom * 0.97, seconds, ease: 'steady', from: { pan: camera.pan - slide } }, cut: true } }
+}
+
+/** A shot has to last this long to be read; a glimpse of a listener can be a little shorter. */
+const SHORTEST_SHOT = 1.35
+const GLIMPSE = 1.05
+
+/**
+ * How an editor covers one long line: hold the first shot to a pause near the middle, then come in
+ * closer. On a longer line with someone listening, the second shot is a glimpse of them taking it
+ * in, and the talker comes back closer after it. Short lines are left alone.
+ */
+export function coverLine(
+  words: readonly WordBoundaryEvent[],
+  start: number,
+  end: number,
+  scene: number,
+  listener: string | undefined,
+  zoom: number,
+): { t: number; cut: Omit<CoverageCut, 'word'>; tighter: number }[] {
+  const length = end - start
+  if (length < 3.4 || words.length < 7) return []
+  // Places to cut: the start of a word after a breath, best at the end of a sentence.
+  const places = words.slice(1).map((w, k) => {
+    const before = words[k]
+    const gap = (w.startMs - before.endMs) / 1000
+    const stop = /[.!?…]["')\]]?$/.test(before.word) ? 1 : /[,;:—-]["')\]]?$/.test(before.word) ? 0.6 : 0
+    return { t: w.startMs / 1000 - CUT_LEAD, worth: stop + Math.min(0.5, gap * 1.5) }
+  })
+  const best = (target: number, from: number, to: number) =>
+    places
+      .filter((p) => p.t >= from && p.t <= to)
+      .map((p) => ({ ...p, worth: p.worth - Math.abs(p.t - target) / length }))
+      .sort((a, b) => b.worth - a.worth)[0]
+  // Nothing closer than a face: a tight scene covers itself by easing back instead.
+  const tighter = zoom < 1.75 ? 1.3 : 0.78
+  const glimpse = listener && length >= 4.8 && jitter(scene * 17 + words.length) < 0.75
+  if (glimpse) {
+    const away = best(start + length * 0.42, start + SHORTEST_SHOT, end - SHORTEST_SHOT - GLIMPSE)
+    const back = away && best(away.t + 1.3, away.t + GLIMPSE, Math.min(away.t + 2, end - SHORTEST_SHOT))
+    if (away && back) return [{ t: away.t, cut: { shot: 'close', focus: listener }, tighter: 0.92 }, { t: back.t, cut: {}, tighter }]
+  }
+  const first = best(start + length * 0.5, start + SHORTEST_SHOT, end - SHORTEST_SHOT)
+  if (!first) return []
+  const out: ReturnType<typeof coverLine> = [{ t: first.t, cut: {}, tighter }]
+  // A very long line comes back out again.
+  const second = length > 7.5 ? best(first.t + (end - first.t) * 0.55, first.t + 2, end - SHORTEST_SHOT) : undefined
+  if (second) out.push({ t: second.t, cut: {}, tighter: 1 })
+  return out
+}
+
 export interface TimelineOptions {
   width: number
   height: number
@@ -1150,6 +1254,7 @@ export function buildTimeline(
     const subject0 = speakerOf(lesson, s0) === NARRATOR ? lesson.host : speakerOf(lesson, s0)
     return (id === subject0 ? s0.pose : s0.act?.[id]?.pose) ?? looks[id].pose
   }
+  let lastCamera: Framing | null = null
   const hasSceneBackdrops = lesson.scenes.some((s) => Boolean(s.backdrop))
   const hasAnyMonitor = lesson.scenes.some((s) => Boolean(s.sourceClip || s.monitorImage || s.forumCard || s.monitorVideo))
 
@@ -1182,6 +1287,13 @@ export function buildTimeline(
       const w = walkOf(member.id)
       if (w) after.set(member.id, spotPosition(w.to, cast.length, activeSet, lesson.aspect))
     }
+    // Where the camera finds someone at `t`. In a scene with cuts, a shot before their walk starts is
+    // taken where they still stand; a scene held in one shot waits for them where they end up.
+    const standing = (id: string, t: number) => {
+      const w = walkOf(id)
+      const waits = scene.cuts?.length && w?.word !== undefined && words[firstWord + w.word] && t + CUT_LEAD + 1e-3 < words[firstWord + w.word].startMs / 1000
+      return waits && Math.abs(here.get(id)!.x) < offX - 0.5 ? here.get(id)! : after.get(id)!
+    }
     // Centre the camera on its subject (or between everyone on stage / bachelors), then nudge for the frame
     // setting. It frames where people end up, so an entrance walks into a shot that waits for it.
     const onStage = cast.filter((c) => Math.abs(after.get(c.id)!.x) < offX - 0.5)
@@ -1198,8 +1310,8 @@ export function buildTimeline(
           ? activeSet === 'moltmatch-stage'
             ? stageMid
             : stagePool.reduce((sum, c) => sum + after.get(c.id)!.x, 0) / Math.max(1, stagePool.length)
-          : Math.abs(after.get(focus)!.x) < offX - 0.5
-            ? after.get(focus)!.x
+          : Math.abs(standing(focus, t0).x) < offX - 0.5
+            ? standing(focus, t0).x
             : xOf(focus)
     const hasDepthMark = onStage.some((c) => c.at.startsWith('front-') || c.at.startsWith('back-'))
     const targetZ =
@@ -1207,8 +1319,8 @@ export function buildTimeline(
         ? 0
         : focus === 'all'
           ? stagePool.reduce((sum, c) => sum + after.get(c.id)!.z, 0) / Math.max(1, stagePool.length)
-          : Math.abs(after.get(focus)!.x) < offX - 0.5
-            ? after.get(focus)!.z
+          : Math.abs(standing(focus, t0).x) < offX - 0.5
+            ? standing(focus, t0).z
             : 0
     const pan = centre + PAN[scene.frame ?? 'center']
     // The opening shot looks a little higher, so the characters stand lower in the frame and the
@@ -1219,6 +1331,8 @@ export function buildTimeline(
       i === 0 || isClipScene || hasMonitorOverlay || hasBroll || afterMonitorScene || (i === 1 && options.hookLift && (scene.move ?? 'glide') === 'glide')
         ? 'cut'
         : (scene.move ?? 'glide')
+    // Every move but these opens on a new shot, so nobody is seen getting into position for it.
+    const cuts = move !== 'glide' && move !== 'whip'
     // A two-shot is framed wider, so it needs less lift to clear the headline; more would strand the
     // pair high above an empty floor.
     const isHookTwo = i === 0 && Boolean(options.hookLift) && isTwoShot
@@ -1273,7 +1387,7 @@ export function buildTimeline(
     const azimuth = scene.angle !== undefined ? deg(scene.angle) : (shot.azimuth ?? 0)
     const roll = scene.roll !== undefined ? deg(scene.roll) : (shot.roll ?? 0)
     const fov = scene.fov ?? shot.fov ?? STAGE_FOV
-    const camera = {
+    const camera: Framing = {
       zoom,
       tilt: shot.tilt,
       pan,
@@ -1284,23 +1398,90 @@ export function buildTimeline(
       targetZ,
       subject: focus === 'all' || focus === 'bachelors' ? 0 : index.get(focus)!,
     }
+    if (scene.shot === 'over-shoulder' && scene.angle === undefined && focus !== 'all' && focus !== 'bachelors') {
+      // Swing round behind whoever is listening, and let their shoulder into the picture.
+      const near = onStage.filter((c) => c.id !== focus).sort((a, b) => Math.abs(after.get(a.id)!.x - pan) - Math.abs(after.get(b.id)!.x - pan))[0]
+      if (near) {
+        const side = after.get(near.id)!.x >= pan ? 1 : -1
+        camera.azimuth = side * azimuth
+        camera.pan += side * 0.72
+      }
+    }
+    const length = Math.max(1 / fps, t1 - t0 - 1 / fps)
+    // Moves with a side to them go the other way next time.
+    const way = i % 2 ? 1 : -1
     if (move === 'push-in' || move === 'pull-out') {
       // A two-shot opens at its normal width so a pull never crops the outer claws.
       const pullPair = move === 'pull-out' && isTwoShot
       const fromZoom = move === 'push-in' ? zoom * 0.82 : pullPair ? zoom : zoom * 1.22
-      const dolly = { fromZoom, seconds: Math.max(1 / fps, t1 - t0 - 1 / fps) }
-      cues.push({ t: t0, camera: { ...camera, zoom: pullPair ? zoom * 0.9 : zoom, dolly, cut: true } })
-    } else if (move === 'crash') {
-      // A crash zoom: open well wide, ram into the shot in a fifth of a second and jolt on arrival.
-      cues.push({ t: t0, camera: { ...camera, zoom: zoom * 0.62, cut: true } })
-      cues.push({ t: t0 + 0.02, camera: { ...camera, rate: 16 } })
-      cues.push({ t: t0 + 0.16, shake: 1.2 })
+      cues.push({ t: t0, camera: { ...camera, zoom: pullPair ? zoom * 0.9 : zoom, dolly: { fromZoom, seconds: length }, cut: true } })
+    } else if (move === 'crash') cues.push(...crashCues(t0, camera))
+    else if (move === 'orbit') {
+      const swing = 0.17 * way
+      const arc = (a: number) => Math.max(-AZIMUTH_MAX, Math.min(AZIMUTH_MAX, camera.azimuth + a))
+      cues.push({ t: t0, camera: { ...camera, azimuth: arc(swing), dolly: { fromZoom: zoom * 0.95, seconds: length, ease: 'steady', from: { azimuth: arc(-swing) } }, cut: true } })
+    } else if (move === 'crane') {
+      const high = Math.min(TILT_MAX, camera.tilt + 0.42)
+      cues.push({ t: t0, camera: { ...camera, dolly: { fromZoom: zoom * 0.72, seconds: Math.min(length, 2.2), from: { tilt: high } }, cut: true } })
+    } else if (move === 'drift') cues.push(driftCue(t0, camera, length, way))
+    else if (move === 'whip') {
+      // Flicks over from wherever the last shot was looking, too fast to see anything but blur.
+      const from = lastCamera ?? camera
+      const { zoom: fromZoom, tilt, pan: fromPan, lift: fromLift, azimuth: fromAzimuth, roll: fromRoll, fov: fromFov, targetZ: fromZ } = from
+      cues.push({ t: t0, camera: { ...camera, dolly: { fromZoom, seconds: WHIP_SECONDS, from: { tilt, pan: fromPan, lift: fromLift, azimuth: fromAzimuth, roll: fromRoll, fov: fromFov, targetZ: fromZ } }, cut: true } })
+    } else if (move === 'dolly-zoom') {
+      cues.push({ t: t0, camera: { ...camera, fov: Math.min(FOV_MAX, Math.max(46, fov)), dolly: { fromZoom: zoom * 0.94, seconds: Math.min(length, 2.4), from: { fov: FOV_MIN } }, cut: true } })
     } else cues.push({ t: t0, camera: { ...camera, cut: move === 'cut' } })
+    lastCamera = camera
     if (scene.punch && !isClipScene) {
       const at = Math.max(t0, words[firstWord + scene.punch.word].startMs / 1000 - 0.08)
       cues.push({ t: at, camera: { ...camera, zoom: zoom * (scene.punch.zoom ?? 1.45), rate: 18 } })
       cues.push({ t: at + 0.12, shake: 0.9 })
     }
+    // More than one shot in a scene: the ones asked for, or an editor's usual cover of a long line.
+    const count = wordsOf(scene.line).length
+    const coverable = !isClipScene && !hasMonitorOverlay && !hasBroll && !scene.overlay
+    const auto =
+      scene.cuts === undefined && (lesson.coverage ?? 'auto') === 'auto' && coverable && i > 0 && !scene.punch && !scene.walk && !scene.spin &&
+      ['cut', 'glide', 'drift'].includes(move) && focus !== 'bachelors' &&
+      // A long two-shot goes in to whoever is talking, unless it is the closing picture.
+      (focus !== 'all' || (speaker !== NARRATOR && activeSet !== 'moltmatch-stage' && t1 - t0 > 4 && i < lesson.scenes.length - 1))
+    const listener = onStage.find((c) => c.id !== focus && !walkOf(c.id) )
+    const covers: { t: number; cut: Omit<CoverageCut, 'word'>; tighter: number }[] = auto
+      ? focus === 'all'
+        ? coverLine(words.slice(firstWord, firstWord + count), t0, t1, i, undefined, 1).slice(0, 1).map((c) => ({ ...c, cut: { shot: 'medium' as const, focus: speaker }, tighter: 1.15 }))
+        : coverLine(words.slice(firstWord, firstWord + count), t0, t1, i, listener?.id, SHOTS[scene.shot].zoom)
+      : coverable
+        ? (scene.cuts ?? []).map((cut) => ({ t: Math.max(t0 + 2 / fps, words[firstWord + cut.word].startMs / 1000 - CUT_LEAD), cut, tighter: cut.shot || cut.focus ? 1 : 1.3 }))
+        : []
+    covers.sort((a, b) => a.t - b.t)
+    covers.forEach(({ t, cut, tighter }, k) => {
+      const on = cut.focus && index.has(cut.focus) ? cut.focus : focus
+      const spec: ShotSpec = SHOTS[cut.shot ?? scene.shot]
+      const spot = index.has(on) ? standing(on, t) : { x: centre, z: targetZ }
+      const wideNow = cut.shot === 'two' || cut.shot === 'two-angled' || cut.shot === 'wide'
+      const seat = activeSet === 'podcast-studio' ? DESK_SHOT_DROP : portrait && cast.some((m) => m.id === on && m.at.startsWith('podium-')) ? 0.3 : 0
+      const next: Framing = {
+        ...camera,
+        zoom: Math.min(3, (cut.shot ? spec.zoom : zoom) * tighter),
+        tilt: spec.tilt,
+        pan: wideNow ? stageMid : index.has(on) ? spot.x + PAN[scene.frame ?? 'center'] : pan,
+        lift: wideNow ? (portrait ? TWO_LIFT : 0) : scene.lift !== undefined && on === focus ? scene.lift : -seat,
+        // The cutaway is taken from the talker's side, so eyelines still meet across the cut.
+        azimuth: cut.shot ? (spec.azimuth ?? 0) : on === focus ? -camera.azimuth * 0.6 : Math.sign(centre - spot.x) * 0.2,
+        fov: cut.shot ? (spec.fov ?? STAGE_FOV) : fov,
+        roll: cut.shot ? (spec.roll ?? 0) : 0,
+        targetZ: wideNow ? 0 : spot.z,
+        subject: index.get(on) ?? 0,
+      }
+      const until = covers[k + 1]?.t ?? t1
+      const kind = cut.move ?? 'cut'
+      if (kind === 'crash') cues.push(...crashCues(t, next))
+      else if (kind === 'drift') cues.push(driftCue(t, next, until - t, way))
+      else if (kind === 'push-in') cues.push({ t, camera: { ...next, dolly: { fromZoom: next.zoom * 0.86, seconds: until - t }, cut: true } })
+      else cues.push({ t, camera: { ...next, cut: true } })
+      lastCamera = next
+    })
 
     const isOnStageNow = (id: string) => Math.abs(after.get(id)!.x) < offX - 0.5
     for (const member of cast) {
@@ -1340,13 +1521,13 @@ export function buildTimeline(
             : 0
       // On a cut the new shot opens already in its pose: a blend there only shows as a limb sweeping
       // across the frame (and through whoever stands beside it).
-      if (own.pose && i > 0) cues.push({ t: t0, who, pose: own.pose, ...(move === 'cut' ? { snap: true } : {}) })
+      if (own.pose && i > 0) cues.push({ t: t0, who, pose: own.pose, ...(cuts ? { snap: true } : {}) })
       for (const f of facesOf(own.face)) {
         const at = f.word === undefined || isClipScene ? t0 : words[firstWord + f.word].startMs / 1000 - FACE_LEAD
         // On a cut the new shot opens already wearing its face.
-        cues.push({ t: Math.max(t0, Math.min(at, t1)), who, face: f.face, ...(f.word === undefined && move === 'cut' ? { snap: true } : {}) })
+        cues.push({ t: Math.max(t0, Math.min(at, t1)), who, face: f.face, ...(f.word === undefined && cuts ? { snap: true } : {}) })
       }
-      cues.push({ t: t0, who, look: lookCue, ...(i === 0 || move === 'cut' ? { snap: true } : {}) })
+      cues.push({ t: t0, who, look: lookCue, ...(i === 0 || cuts ? { snap: true } : {}) })
       const walk = walkOf(member.id)
       if (walk) {
         const from = here.get(member.id)!
@@ -1364,7 +1545,7 @@ export function buildTimeline(
         const seconds = walk.seconds ?? Math.min(4.5, Math.max(0.6, (Math.hypot(to.x - from.x, to.z - from.z) + (blocked ? 1.2 : 0)) / WALK_SPEED))
         cues.push({ t: Math.max(t0, at), who, walk: { x: to.x, z: to.z, seconds, ...(arc ? { arc } : {}), ...(walk.style === 'sideways' ? { sideways: true } : {}) } })
       }
-      cues.push({ t: t0, who, yaw: deg(own.turn ?? facing) })
+      cues.push({ t: t0, who, yaw: deg(own.turn ?? facing), ...(i === 0 || cuts ? { snap: true } : {}) })
       if (!isClipScene) {
         for (const r of own.react ?? []) {
           const at = r.word === undefined ? t0 : words[firstWord + r.word].startMs / 1000
@@ -1473,11 +1654,9 @@ export function groundingReport(
   const portrait = timeline.height > timeline.width
   const heights = cast.map(({ id }) => (looks[id]?.race === 'crab' ? 1.53 : 1.77) * (looks[id]?.heightScale ?? 1))
   const home = homeFraming(heights[0], aspect)
-  // Use the library's portrait artwork dimensions for this preflight.
+  // Use the library's portrait artwork dimensions for this preflight, sized shot by shot as the player does.
   // The live stage reads the exact aspect when it decodes the image.
-  const plate = plateFrame(9 / 16, plateCoverage(timeline, heights))
-  const plateH = plate.height
-  const plateTop = plate.centreY + plateH / 2
+  const runs = plateRuns(timeline, heights)
   const speakerOfScene = (s: LessonScene) => (s.sourceClip ? NARRATOR : speakerOf(lesson, s))
 
   const offX = offStageX(lesson.set, lesson.aspect)
@@ -1500,6 +1679,9 @@ export function groundingReport(
     const camCues = timeline.cues.filter((c) => c.camera && c.t >= t0 - 1e-6 && c.t <= Math.min(t1, t0 + 0.05) + 1e-6)
     const cam = (camCues[camCues.length - 1] ?? timeline.cues.find((c) => c.camera && c.t <= t0 + 1e-6))?.camera
     if (!cam) return
+    const plate = plateFrame(9 / 16, runs.filter((r) => r.cue.t <= t0 + 0.05 + 1e-6).at(-1)?.coverage)
+    const plateH = plate.height
+    const plateTop = plate.centreY + plateH / 2
 
     const height = heights[cam.subject ?? 0] ?? heights[0]
     const camera = new PerspectiveCamera(cam.fov ?? STAGE_FOV, aspect, 0.1, 50)
@@ -1561,6 +1743,15 @@ const strip = (word: string) => word.replace(/[^a-z0-9']/gi, '')
 const stressed = (word: string) => strip(word).length >= 5 || /\d/.test(word) || /!$/.test(word)
 /** Words that say no, which a speaker shakes the head on. */
 const NEGATIONS = new Set(['no', 'not', 'never', 'nope', 'nothing', 'nobody', "don't", "can't", "won't", "isn't", "doesn't", "didn't", "aren't", 'cannot'])
+/** Words with a gesture of their own. The claw goes to the chest on the first, up in a shrug on the second... */
+const SAYS: [Gesture, RegExp, number][] = [
+  ['me', /^(?:i|i'm|i've|i'll|me|my|mine|myself)$/, 0.3],
+  ['shrug', /^(?:whatever|maybe|guess|dunno|somehow|apparently|supposedly|probably)$/, 0.75],
+  ['dismiss', /^(?:fine|forget|anyway|boring|ridiculous|nonsense|please)$/, 0.6],
+  ['whisper', /^(?:secret|secretly|quietly|whisper|psst)$/, 0.85],
+  ['pump', /^(?:yes|finally|won|win|victory|champion)$/, 0.6],
+  ['stop', /^(?:stop|wait|hold|enough)$/, 0.65],
+]
 /** Tiny function words never carry a beat, however they are spelled. */
 const LIGHT = new Set(['because', 'through', 'without', 'another', 'something', 'anything', 'everything', 'really', 'should', 'would', 'could'])
 
@@ -1644,6 +1835,12 @@ export function actingCues(
             beats++
             return
           }
+          const own_ = SAYS.find(([, match]) => match.test(plain))
+          if (own_ && !close && free(t) && jitter(i * 67 + k * 11 + who) < own_[2]) {
+            add(who, t, own_[0], partner ? (-near as 1 | -1) : beats % 2 ? -1 : 1, scale * (own_[0] === 'me' ? 0.8 : 0.95))
+            beats++
+            return
+          }
           if (!stressed(w.word) || LIGHT.has(plain) || !free(t)) return
           const roll = jitter(i * 97 + k * 13 + who)
           let kind: Gesture
@@ -1659,7 +1856,29 @@ export function actingCues(
           add(who, t, kind, side, scale * (kind === 'beat' ? 0.8 + 0.3 * jitter(k + i) : 1))
           beats++
         })
+        // Nobody holds eye contact through a whole thought: at a breath inside a line the eyes go off
+        // to find the next words, and come back as they arrive.
+        const home = [...written].reverse().find((c) => (c.who ?? 0) === who && c.look !== undefined && c.t <= t0 + 1e-6)?.look
+        let glanced = t0
+        if (home && !own.look)
+          sceneWords.slice(1).forEach((w, k) => {
+            const before = sceneWords[k]
+            const gap = (w.startMs - before.endMs) / 1000
+            const at = before.endMs / 1000 - 0.05
+            if ((gap < 0.09 && !/[,;:…]$/.test(before.word)) || at - glanced < 1.8 || at > t1 - 0.8 || busy(who, at, 0.3, 0.6)) return
+            if (jitter(i * 43 + k * 19 + who) > (calm ? 0.3 : 0.6)) return
+            const away = (home.x || 0) > 0.1 ? -0.35 : (home.x || 0) < -0.1 ? 0.35 : jitter(k + i * 5) > 0.5 ? 0.85 : -0.85
+            out.push({ t: at, who, look: { x: away, y: jitter(k * 3 + i) > 0.35 ? 0.62 : -0.5 }, auto: true }, { t: Math.max(at + 0.34, w.startMs / 1000 + 0.12), who, look: home, auto: true })
+            glanced = at
+          })
         return
+      }
+      // A glimpse of a listener is about them: they take it in, then catch the viewer's eye.
+      const seen = written.find((c) => c.camera?.cut && c.camera.subject === who && c.t > t0 + 0.5 && c.t < t1)
+      if (seen && !own.look && !own.react?.length) {
+        const home = [...written].reverse().find((c) => (c.who ?? 0) === who && c.look !== undefined && c.t <= t0 + 1e-6)?.look
+        if (free(seen.t + 0.25)) add(who, seen.t + 0.25, jitter(i * 7 + who) > 0.5 ? 'tilt' : 'nod', near, scale * 0.9)
+        if (home && jitter(i * 23 + who) < 0.5) out.push({ t: seen.t + 0.5, who, look: { x: 0, y: 0 }, auto: true }, { t: Math.min(t1, seen.t + 1.5), who, look: home, auto: true })
       }
       // Listening: a nod at the end of most sentences, a tilt at a question, and a shift of weight
       // now and then on a long line, all a beat after the words that prompt them.
@@ -1671,6 +1890,7 @@ export function actingCues(
         if (/\?/.test(w.word)) add(who, t, 'tilt', near, scale * 0.8)
         else if (roll < 0.6) add(who, t, 'nod', 1, scale * (/!/.test(w.word) ? 1 : 0.7))
         else if (roll < 0.8) add(who, t, 'shift', jitter(k) > 0.5 ? 1 : -1, scale * 0.8)
+        else if (roll < 0.9 && !close) add(who, t, 'chin', -near as 1 | -1, scale * 0.9)
       })
     })
   })

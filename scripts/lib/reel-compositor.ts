@@ -918,6 +918,9 @@ export async function compositeReel(options: CompositeReelOptions): Promise<Comp
   const totalVideoDuration = await getMediaDuration(baseVideoPath)
   console.log(`   • Total video timeline length: ${totalVideoDuration.toFixed(2)}s`)
 
+  // Animation is counted in frames: a time limit in seconds can round up to one frame too many.
+  const length = animation ? ['-frames:v', String(Math.round(totalVideoDuration * 30))] : ['-t', totalVideoDuration.toString()]
+
   // 5. Render Brand Watermark Overlay Frame (Bottom Right)
   const watermarkPngPath = path.join(tempDir, 'hud-watermark.png')
   await renderHudWatermarkCard(watermarkPngPath, {
@@ -998,8 +1001,7 @@ export async function compositeReel(options: CompositeReelOptions): Promise<Comp
       `${watermark}[out]`,
       '-map',
       '[out]',
-      '-t',
-      totalVideoDuration.toString(),
+      ...length,
       '-c:v',
       'libx264',
       ...deliveryEncode,
@@ -1062,8 +1064,7 @@ export async function compositeReel(options: CompositeReelOptions): Promise<Comp
       `${watermark}[v1];[2:v]${overlayColor}[captions];[v1][captions]overlay=0:0:shortest=1:enable='${CAPTION_ENABLE_EXPRESSION}'[out]`,
       '-map',
       '[out]',
-      '-t',
-      totalVideoDuration.toString(),
+      ...length,
       '-c:v',
       'libx264',
       ...deliveryEncode,

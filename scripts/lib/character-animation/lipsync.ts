@@ -1,10 +1,10 @@
 /**
  * Cartoon mouth shapes for a voice take (src/lib/avatar3d/mouth-shapes.ts), one letter per video
- * frame. Rhubarb Lip Sync (free, offline, MIT; github.com/DanielSWolf/rhubarb-lip-sync) listens to
- * the take with its script and picks the classic animator's shape for every sound. It is fetched
- * once into tmp/tools on first use. Without it (no network, unsupported machine, or a silent test)
- * the shapes are guessed from the words' spelling and timings instead, which still beats a mouth
- * that only opens and shuts.
+ * frame. The script's sounds (phonemes.ts) are lined up with the audio (align.ts), helped by what
+ * Rhubarb Lip Sync hears (free, offline, MIT; github.com/DanielSWolf/rhubarb-lip-sync), and each
+ * sound is drawn with its own shape. Rhubarb is fetched once into tmp/tools on first use. When a
+ * take does not match its script Rhubarb's own shapes are used; a silent test has no audio, so its
+ * sounds are spread over the guessed words.
  */
 import fs from 'node:fs'
 import os from 'node:os'
@@ -13,6 +13,8 @@ import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import type { WordBoundaryEvent } from '../tts-engine'
 import type { MouthShape } from '../../../src/lib/avatar3d/mouth-shapes'
+import { alignPhones, COST_LIMIT, featuresOf, retimeWords, samplesOf, type TimedPhone } from './align'
+import { PHONES, phonesOf, type Phone } from './phonemes'
 
 const execFileAsync = promisify(execFile)
 export const RHUBARB_VERSION = '1.14.0'
@@ -35,7 +37,7 @@ export const LEAD_FRAMES = 2
  * lip (F, V) and the pucker (OO, W). They always get a frame, two when the sounds around them can
  * spare it, however short the sound itself is.
  */
-const KEY_SHAPES: Partial<Record<string, number>> = { A: 2, G: 2, F: 2 }
+const KEY_SHAPES: Partial<Record<string, number>> = { A: 2, G: 2, F: 2, J: 2 }
 
 interface Run {
   shape: string
@@ -160,52 +162,53 @@ export function emphasisFrames(words: WordBoundaryEvent[], level: number[], fps:
   return { size, accent }
 }
 
-/**
- * Letter groups to mouth shapes, longest first, for guessing from spelling. Close enough for a
- * silent test or a fallback: the vowels carry the look, the lip and teeth consonants punctuate it.
- */
-const SPELLING: [RegExp, MouthShape][] = [
-  [/^(oo|ew|ue|wh|w|qu)/, 'F'],
-  [/^(ou|ow|oa|oe|or|aw|au|o)/, 'E'],
-  [/^(ph|f|v)/, 'G'],
-  [/^(th|sh|ch|ee|ea|ie|s|z|t|d|k|c|g|j|n|r|y|x|h|e|i)/, 'B'],
-  [/^(m|b|p)/, 'A'],
-  [/^(l)/, 'H'],
-  [/^(ai|ay|ei|ey|a)/, 'D'],
-  [/^(u)/, 'C'],
-]
-const VOWEL = /[aeiouy]/
+/** Consonants made at the back of the mouth: nothing shows, so the lips already wear the next vowel. */
+const HIDDEN = new Set(['HH', 'K', 'G'])
 
-/** Mouth shapes guessed from word spellings spread over each word's timing. */
-export function cuesFromWords(words: WordBoundaryEvent[]): MouthCue[] {
+/** Mouth shapes for timed sounds: each one's own shape, gliding vowels ending on their second. */
+export function cuesFromPhones(phones: (Phone & { start: number; end: number })[]): MouthCue[] {
   const cues: MouthCue[] = []
-  for (const w of words) {
-    const letters = w.word.toLowerCase().replace(/[^a-z]/g, '')
-    const units: { shape: MouthShape; weight: number }[] = []
-    for (let i = 0; i < letters.length; ) {
-      const rest = letters.slice(i)
-      const hit = SPELLING.find(([re]) => re.test(rest))
-      const len = hit ? rest.match(hit[0])![0].length : 1
-      const unit = rest.slice(0, len)
-      const shape = hit?.[1] ?? 'B'
-      // Vowels hold longer than consonants; a silent final e is skipped.
-      if (!(unit === 'e' && i + 1 === letters.length && letters.length > 2)) units.push({ shape, weight: VOWEL.test(unit) ? 2 : 1 })
-      i += len
-    }
-    if (!units.length) continue
-    const total = units.reduce((s, u) => s + u.weight, 0)
-    const span = Math.max(0.05, (w.endMs - w.startMs) / 1000)
-    let t = w.startMs / 1000
-    for (const u of units) {
-      const d = (u.weight / total) * span
-      const last = cues[cues.length - 1]
-      if (last && last.value === u.shape && Math.abs(last.end - t) < 1e-3) last.end = t + d
-      else cues.push({ start: t, end: t + d, value: u.shape })
-      t += d
-    }
+  const add = (value: MouthShape, start: number, end: number) => {
+    if (end <= start) return
+    const last = cues[cues.length - 1]
+    if (last && last.value === value && Math.abs(last.end - start) < 1e-3) last.end = end
+    else cues.push({ start, end, value })
   }
+  phones.forEach((p, i) => {
+    const spec = PHONES[p.name]
+    const next = phones[i + 1]
+    const joined = next && next.start - p.end < 0.02 ? PHONES[next.name] : undefined
+    if (HIDDEN.has(p.name) && joined?.kind === 'vowel') {
+      // An H is all vowel. A K or G still shows teeth for a moment before the lips open.
+      const at = p.name === 'HH' ? p.start : p.start + (p.end - p.start) * 0.55
+      add('B', p.start, at)
+      add(joined.shape, at, p.end)
+    } else if (spec.into) {
+      const turn = p.start + (p.end - p.start) * 0.58
+      add(spec.shape, p.start, turn)
+      add(spec.into, turn, p.end)
+    } else add(spec.shape, p.start, p.end)
+  })
   return cues
 }
+
+/** The sounds of some words spread over each word's own timing, for when there is no audio to hear. */
+export function phonesFromWords(words: WordBoundaryEvent[]): TimedPhone[] {
+  return words.flatMap((w, word) => {
+    const phones = phonesOf(w.word)
+    const total = phones.reduce((s, p) => s + PHONES[p.name].seconds, 0)
+    let at = w.startMs / 1000
+    const span = Math.max(0.05, (w.endMs - w.startMs) / 1000)
+    return phones.map((p) => {
+      const start = at
+      at += (PHONES[p.name].seconds / total) * span
+      return { ...p, word, start, end: at }
+    })
+  })
+}
+
+/** Mouth shapes guessed from the words and their timing alone. */
+export const cuesFromWords = (words: WordBoundaryEvent[]): MouthCue[] => cuesFromPhones(phonesFromWords(words))
 
 /** How each key shape is spelled: lips meeting (M, B, P) and teeth on the lip (F, V, PH). */
 const SPELT: Partial<Record<MouthShape, RegExp>> = { A: /[mbp]/, G: /f|v|ph/ }
@@ -284,24 +287,36 @@ export async function rhubarbCues(audioPath: string, text: string): Promise<Mout
   }
 }
 
+export interface TakeSpeech {
+  /** One mouth shape letter per frame. */
+  frames: string
+  /** The take's words at the times they are really said (as given, when there is no audio to hear). */
+  words: WordBoundaryEvent[]
+  source: 'aligned' | 'rhubarb' | 'words'
+}
+
 /**
- * Mouth shapes per frame for one take: Rhubarb on the audio when there is audio and it runs,
- * otherwise a guess from the words. Rhubarb's answer is cached beside the take.
+ * Mouth shapes per frame and true word times for one take. Rhubarb's answer is cached beside the
+ * take; the line-up is quick enough to do every time.
  */
-export async function mouthForTake(
+export async function speechForTake(
   take: { file?: string; text: string; words: WordBoundaryEvent[] },
   fps: number,
   frames: number,
   options: { lead?: number } = {},
-): Promise<{ frames: string; source: 'rhubarb' | 'words' }> {
-  if (take.file) {
+): Promise<TakeSpeech> {
+  if (take.file && take.words.length) {
     const cache = take.file.replace(/\.[a-z0-9]+$/i, `.mouth-${RHUBARB_VERSION}.json`)
     let cues: MouthCue[] | null = fs.existsSync(cache) ? JSON.parse(fs.readFileSync(cache, 'utf8')) : null
     if (!cues) {
       cues = await rhubarbCues(take.file, take.text)
       if (cues) fs.writeFileSync(cache, JSON.stringify(cues))
     }
-    if (cues) return { frames: framesFromCues(trustKeyShapes(cues, take.words), fps, frames, options), source: 'rhubarb' }
+    const found = alignPhones(take.words.map((w) => w.word), featuresOf(await samplesOf(take.file)), cues ?? [], take.words)
+    if (found && found.cost < COST_LIMIT) {
+      return { frames: framesFromCues(cuesFromPhones(found.phones), fps, frames, options), words: retimeWords(take.words, found), source: 'aligned' }
+    }
+    if (cues) return { frames: framesFromCues(trustKeyShapes(cues, take.words), fps, frames, options), words: take.words, source: 'rhubarb' }
   }
-  return { frames: framesFromCues(cuesFromWords(take.words), fps, frames, options), source: 'words' }
+  return { frames: framesFromCues(cuesFromWords(take.words), fps, frames, options), words: take.words, source: 'words' }
 }

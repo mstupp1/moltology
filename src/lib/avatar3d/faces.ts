@@ -1,6 +1,6 @@
 /**
  * Faces a character can pull while it moves, for scripted animation: every expression the
- * creator offers plus a few made for comedy (deadpan, skeptical, delighted). A character is built
+ * creator offers plus a few made for acting (deadpan, skeptical, delighted, furious, scared...). A character is built
  * wearing its own expression; a face blends the lids, brows and antennae (and, while it is not
  * talking, the mouth) to another one and back, in about a quarter of a second.
  */
@@ -8,7 +8,7 @@ import type { Expression } from '../avatar/parts'
 import { EXPRESSIONS, type LidPose } from './species'
 
 /** Faces made for acting rather than for the creator. */
-export const ACTING_FACES = ['deadpan', 'skeptical', 'delighted'] as const
+export const ACTING_FACES = ['deadpan', 'skeptical', 'delighted', 'furious', 'scared', 'disgusted', 'pleading', 'sly'] as const
 
 /** Every face a cue can ask for; `own` goes back to the character's own expression. */
 export const FACES = ['own', ...(Object.keys(EXPRESSIONS) as Expression[]), ...ACTING_FACES] as const
@@ -44,6 +44,16 @@ const ACTING: Record<(typeof ACTING_FACES)[number], LidPose & { right?: Partial<
   skeptical: { up: 18, lo: 50, roll: 4, browTilt: 6, browLift: -0.004, right: { up: 30, roll: -4, browTilt: -12, browLift: 0.026 } },
   // Happy eyes: lids up, cheeks pushing the lower lids into a smile.
   delighted: { up: 46, lo: 34, browLift: 0.014 },
+  // Brows slammed down over narrowed eyes: a step past angry.
+  furious: { up: 16, lo: 40, roll: 24, browTilt: 30, browLift: -0.014 },
+  // Eyes stretched open under brows pulled up in the middle.
+  scared: { up: 74, lo: 82, roll: -12, browTilt: -22, browLift: 0.026 },
+  // One eye screwed up more than the other, brows down: something smells.
+  disgusted: { up: 10, lo: 26, roll: 10, browTilt: 14, browLift: -0.008, right: { up: 22, lo: 40, browTilt: -4, browLift: 0.012 } },
+  // Big wet eyes and worried brows: "please?"
+  pleading: { up: 58, lo: 78, roll: -14, browTilt: -26, browLift: 0.02 },
+  // Half shut, one brow hitched: a plan is forming.
+  sly: { up: 6, lo: 38, browTilt: 10, browLift: -0.006, right: { up: 14, browTilt: -10, browLift: 0.022 } },
 }
 
 /** What else a face does beyond the lids, by face. Faces not listed keep the antennae and mouth as they are. */
@@ -60,6 +70,11 @@ const EXTRAS: Partial<Record<FaceName, Partial<Omit<FaceSpec, 'lids'>>>> = {
   deadpan: { antennae: 0.06, lips: { width: 0.84, rise: 0, skew: 0 } },
   skeptical: { antennae: 0.04, lips: { width: 0.75, rise: -0.003, skew: -0.018 } },
   delighted: { antennae: -0.18, mouth: 0.52, round: 0, bright: 0.6, pupil: 1.12 },
+  furious: { antennae: -0.2, pupil: 0.8, lips: { width: 1.02, rise: -0.036, skew: 0 } },
+  scared: { antennae: 0.24, mouth: 0.2, round: 0.35, pupil: 0.55, lips: { width: 0.8, rise: -0.03, skew: 0.006 } },
+  disgusted: { antennae: 0.2, lips: { width: 0.8, rise: -0.03, skew: -0.026 } },
+  pleading: { antennae: 0.12, pupil: 1.24, lips: { width: 0.62, rise: -0.018, skew: 0 } },
+  sly: { antennae: -0.04, lips: { width: 0.92, rise: 0.028, skew: -0.024 } },
 }
 
 /** The full face for a name; `own` is the character's built expression. */

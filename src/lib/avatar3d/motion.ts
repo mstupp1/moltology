@@ -54,9 +54,10 @@ export const MOODS: Record<AvatarTemperament, Mood> = {
 /**
  * Short reactions played over the pose. The first four are the app's (tapping the character,
  * gear, saving); the rest are acting beats for scripted animation: a double take, a jaw drop, a
- * deflating sigh, a laugh, a recoil, a claw to the face and a flat stare into the camera.
+ * deflating sigh, a laugh, a recoil, a claw to the face, a flat stare into the camera, an eye roll,
+ * a gasp, a slow side eye, a nosy lean toward the lens and a full-body cringe.
  */
-export const REACTIONS = ['poke', 'snap', 'equip', 'celebrate', 'twirl', 'doubletake', 'jawdrop', 'sigh', 'laugh', 'recoil', 'facepalm', 'stare'] as const
+export const REACTIONS = ['poke', 'snap', 'equip', 'celebrate', 'twirl', 'doubletake', 'jawdrop', 'sigh', 'laugh', 'recoil', 'facepalm', 'stare', 'eyeroll', 'gasp', 'sideeye', 'leanin', 'cringe'] as const
 export type Reaction = (typeof REACTIONS)[number]
 
 /** How long each reaction runs, in seconds. */
@@ -73,6 +74,11 @@ export const REACTION_SECONDS: Record<Reaction, number> = {
   recoil: 0.95,
   facepalm: 1.9,
   stare: 2.2,
+  eyeroll: 1.3,
+  gasp: 1.4,
+  sideeye: 2,
+  leanin: 1.8,
+  cringe: 1.6,
 }
 
 /**
@@ -88,7 +94,7 @@ export function holdCurve(p: number, rise: number, fall: number): number {
 }
 
 /** Talking gestures for scripted animation (character.ts plays them over the pose). */
-export const GESTURES = ['beat', 'open', 'offer', 'tilt', 'nod', 'shift', 'point', 'jab', 'headshake', 'stop', 'clap', 'wave'] as const
+export const GESTURES = ['beat', 'open', 'offer', 'tilt', 'nod', 'shift', 'point', 'jab', 'headshake', 'stop', 'clap', 'wave', 'shrug', 'me', 'chin', 'dismiss', 'whisper', 'pump'] as const
 export type Gesture = (typeof GESTURES)[number]
 
 /** How long each gesture runs, in seconds. */
@@ -105,7 +111,16 @@ export const GESTURE_SECONDS: Record<Gesture, number> = {
   stop: 1.2,
   clap: 0.9,
   wave: 1.5,
+  shrug: 1.2,
+  me: 1.1,
+  chin: 1.8,
+  dismiss: 0.9,
+  whisper: 1.9,
+  pump: 0.8,
 }
+
+/** How far into a gesture it reaches full stretch, as a share of its length. */
+export const GESTURE_HIT = 0.32
 
 /**
  * The shape of a gesture over p in 0..1: a slight pull back the other way, a quick rise to the
@@ -142,6 +157,46 @@ export function legTap(p: number): number {
   if (p < 0.47) return ease(1, 0.12, 0.35, 0.47)
   if (p < 0.62) return ease(0.12, 0.45, 0.47, 0.62)
   return ease(0.45, 0, 0.62, 1)
+}
+
+/**
+ * Arm shapes for choreography: which way the upper arm and the forearm point, for an arm on side
+ * +1 (x out from the body, y up, z toward the viewer). The other arm mirrors it.
+ */
+export const ARMS = {
+  low: { upper: [0.45, -0.88, 0.1], lower: [0.3, -0.85, 0.4] },
+  hip: { upper: [0.86, -0.5, 0.05], lower: [-0.1, -0.75, 0.65] },
+  chest: { upper: [0.66, -0.6, 0.45], lower: [-0.35, 0.3, 0.88] },
+  clap: { upper: [0.55, -0.4, 0.75], lower: [-0.16, 0.24, 1] },
+  punch: { upper: [0.42, -0.12, 0.92], lower: [0.12, 0.08, 1] },
+  guard: { upper: [0.78, -0.55, 0.35], lower: [0.2, 0.82, 0.55] },
+  box: { upper: [0.98, -0.06, 0.25], lower: [0.12, 1, 0.2] },
+  hang: { upper: [0.98, -0.02, 0.25], lower: [0.1, -0.96, 0.3] },
+  wing: { upper: [0.98, 0.04, 0.25], lower: [0.95, 0.05, 0.32] },
+  vee: { upper: [0.82, 0.55, 0.15], lower: [0.55, 0.85, 0.12] },
+  up: { upper: [0.62, 0.78, 0.15], lower: [0.2, 1, 0.12] },
+  // The disco pair: one points at the ceiling out to the side, the other across to the opposite hip.
+  sky: { upper: [0.78, 0.55, 0.25], lower: [0.72, 0.72, 0.2] },
+  across: { upper: [0.4, -0.62, 0.72], lower: [-0.66, -0.42, 0.62] },
+  // Both arms thrown to one side, straight, at hip height: the floss.
+  swingOut: { upper: [0.88, -0.5, 0.05], lower: [0.86, -0.48, 0.15] },
+  swingIn: { upper: [0.1, -0.76, 0.68], lower: [-0.62, -0.52, 0.62] },
+} as const satisfies Record<string, { upper: [number, number, number]; lower: [number, number, number] }>
+export type ArmShape = keyof typeof ARMS
+
+/** A dancer's pulse (character.ts plays it under every pose while music is on). */
+export const GROOVES = ['bounce', 'sway', 'stomp'] as const
+export type Groove = (typeof GROOVES)[number]
+
+/**
+ * Where the body is in its groove at a point in the beat (whole numbers are beats): how far it has
+ * sunk (1 lowest, on the beat) and which hip is out (-1..1, changing over between beats and held on
+ * them, so the weight arrives with the music instead of sliding past it).
+ */
+export function groovePulse(beat: number): { down: number; hip: number } {
+  const down = (0.5 + 0.5 * Math.cos(beat * 2 * Math.PI)) ** 1.5
+  const hip = Math.tanh(1.9 * Math.cos(beat * Math.PI)) / Math.tanh(1.9)
+  return { down, hip }
 }
 
 /** 0 → 1 → 0 over p in 0..1. */

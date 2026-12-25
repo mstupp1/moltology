@@ -50,6 +50,9 @@ async function bundlePlayer(dance = false): Promise<string> {
   return `${await textureScript()}\n${fontScript}${result.outputFiles[0].text}`
 }
 
+/** Drawings averaged into each finished frame: enough for smooth motion blur and a soft background. */
+export const FILM_SAMPLES = 8
+
 export interface RenderFramesOptions {
   outDir: string
   /** Called every so often with frames done and total. */
@@ -91,6 +94,13 @@ async function launchChrome() {
   })
 }
 
+/** The frames are on disk by now, so a Chrome that is slow to shut down (a busy machine) never holds up the rest. */
+async function closeChrome(browser: Awaited<ReturnType<typeof launchChrome>>) {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  await Promise.race([browser.close().catch(() => undefined), new Promise((done) => { timer = setTimeout(done, 8000) })])
+  clearTimeout(timer)
+}
+
 export interface StillJob {
   timeline: AnimationTimeline
   /** Where to write the PNG. */
@@ -128,7 +138,7 @@ export async function renderStills(jobs: StillJob[], onDone?: (job: StillJob, se
       onDone?.(job, (Date.now() - started) / 1000)
     }
   } finally {
-    await browser.close().catch(() => undefined)
+    await closeChrome(browser)
   }
 }
 
@@ -158,7 +168,7 @@ export async function renderFrames(timeline: AnimationTimeline, options: RenderF
     }
     if (errors.length) throw new Error(`3D stage failed: ${errors.join('; ')}`)
   } finally {
-    await browser.close().catch(() => undefined)
+    await closeChrome(browser)
   }
   return { frames: timeline.frames, seconds: (Date.now() - started) / 1000 }
 }

@@ -187,6 +187,13 @@ export interface Stage {
    * `render = false` to move everything on without drawing (skipping ahead to a later frame).
    */
   step: (dt: number, render?: boolean) => void
+  /**
+   * For renders that average several drawings into a frame: shift the next drawing by part of a
+   * pixel (`x`, `y`) and move the camera across its lens while it stays pointed at its subject, so
+   * whatever stands nearer or further goes soft. `right` and `up` are how many pixels that shifts
+   * the back wall. Null puts it back.
+   */
+  setLens: (lens: { x: number; y: number; right: number; up: number } | null) => void
   resize: () => void
   /** Stop drawing while the character is off screen, and pick up again when it is back. */
   setActive: (active: boolean) => void
@@ -757,6 +764,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     frame()
   }
 
+  let lens: { x: number; y: number; right: number; up: number } | null = null
   const draw = (dt: number, time: number, render = true) => {
     playMolt(dt)
     stepHome(dt)
@@ -829,6 +837,19 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       behindLayer.mesh.quaternion.copy(camera.quaternion)
       behindLayer.mesh.translateZ(-d)
       behindLayer.mesh.scale.set(planeW, planeH, 1)
+    }
+    if (lens) {
+      const { width, height } = canvas
+      camera.setViewOffset(width, height, lens.x, lens.y, width, height)
+      if (lens.right || lens.up) {
+        const far = camera.position.distanceTo(aim)
+        const wall = Math.max(far + 0.5, camera.position.z - PLATE.z)
+        const unit = (far * wall * 2 * Math.tan((camera.fov * Math.PI) / 360)) / ((wall - far) * height)
+        camera.translateX(lens.right * unit)
+        camera.translateY(lens.up * unit)
+        camera.rotateY(Math.atan2(lens.right * unit, far))
+        camera.rotateX(-Math.atan2(lens.up * unit, far))
+      }
     }
     renderer.render(scene, camera)
     retired?.dispose()
@@ -1228,6 +1249,10 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       framing = next
       started = false
       frame()
+    },
+    setLens(next) {
+      lens = next
+      if (!next) camera.clearViewOffset()
     },
     step(dt, render = true) {
       clock += dt

@@ -80,7 +80,9 @@ describe('Claw Club', () => {
     const timeline = danceTimeline(spec, 1080)
     expect(danceDraft(spec)).toMatchObject({ holidayOrEvent: 'Christmas', wardrobe: ['dark-sunglasses', 'santa-hat'] })
     expect(timeline.frames).toBe(675)
-    expect(timeline.cues.find((c) => c.who === 0 && c.walk)?.t).toBe(7.5)
+    // Steps set off a little early so the feet land on the beat.
+    const lands = (who: number) => { const c = timeline.cues.find((q) => q.who === who && q.walk)!; return c.t + c.walk!.seconds }
+    expect(lands(0)).toBeCloseTo(7.5)
     expect(timeline.cues.find((c) => c.who === 1 && c.walk)?.t).toBe(0)
     expect(timeline.talk).toEqual([])
     expect(danceDraft(spec)).toMatchObject({ queueId: '6b220a2e375622287eccc272', containsSyntheticMedia: true })
@@ -117,7 +119,8 @@ describe('Claw Club', () => {
   it('staggers a copycat routine and recalculates timing for a faster track', () => {
     const timeline = danceTimeline({ ...spec, routine: 'copycat', bpm: 160 }, 360)
     expect(timeline.frames).toBe(540)
-    expect(timeline.cues.find((c) => c.who === 2 && c.walk)?.t).toBe(1.5)
+    const first = timeline.cues.find((c) => c.who === 2 && c.walk)!
+    expect(first.t + first.walk!.seconds).toBeCloseTo(1.5)
     expect(danceSpec.safeParse({ ...spec, bpm: 0 }).success).toBe(false)
   })
 })

@@ -13,7 +13,7 @@ import { BODY, bodySpheres, SWINGS, type BodySphere } from './collide'
 import { buildOccluders, buildSprings, type Spring } from './flex'
 import { bakeWorkPos, buildMaterials, disposeMaterials, repaintMaterials, setShellCore, shadeEye, shadeWith } from './materials'
 import { faceSpec, sideOf, type FaceName, type FaceSpec, type SideFace } from './faces'
-import { arc, GESTURE_SECONDS, gestureCurve, holdCurve, hops, jitter, jump, legTap, MOODS, REACTION_SECONDS, twirlJump, type Gesture, type Mood, type Reaction } from './motion'
+import { arc, GESTURE_SECONDS, gestureCurve, holdCurve, hops, jitter, jump, legTap, MOODS, REACTION_SECONDS, groovePulse, twirlJump, ARMS, type ArmShape, type Gesture, type Groove, type Mood, type Reaction } from './motion'
 import { blendMouth, MOUTH_PARAMS, mouthParams, type MouthParams, type MouthShape } from './mouth-shapes'
 import { POSES, poseExtras, poseTargets } from './poses'
 import { aimQuaternion, Rig, type MaterialSlot } from './rig'
@@ -61,6 +61,11 @@ const REACTION_KICK: Record<Reaction, number> = {
   recoil: 1.1,
   facepalm: 0.4,
   stare: 0.15,
+  eyeroll: 0.2,
+  gasp: 0.9,
+  sideeye: 0,
+  leanin: 0.3,
+  cringe: 0.8,
 }
 
 /**
@@ -101,7 +106,8 @@ export interface Character3D {
   height: number
   /** Where a head-and-shoulders portrait looks, and how much it takes in. */
   portrait: { y: number; size: number }
-  setPose: (pose: AvatarPose, immediate?: boolean) => void
+  /** Blend into a pose; `seconds` is how long the whole change takes, settle included (0.62 by default). */
+  setPose: (pose: AvatarPose, immediate?: boolean, seconds?: number) => void
   /** Recolour it in place for a look that differs only in palette, finish, marking or eyes. */
   repaint: (look: Avatar3DLook) => void
   /** Change how it idles without rebuilding it. */
@@ -181,15 +187,28 @@ export interface Character3D {
    * just opens with the level. The head nods a little on the louder syllables either way.
    * `mouth` is the exact drawn mouth for this frame (speechMouthTrack, with its sizes, in-betweens
    * and pauses), shown as given; `accent` (0..1) is a stressed word landing: the head dips and the
-   * brows lift with it.
+   * brows lift with it. `breath` (0..1) is the air drawn in just before a line starts.
    */
-  setTalk: (level: number, shape?: MouthShape | null, mouth?: MouthParams | null, accent?: number) => void
+  setTalk: (level: number, shape?: MouthShape | null, mouth?: MouthParams | null, accent?: number, breath?: number) => void
+  /**
+   * Turning on the spot (scripted animation): how much of the turn is still to come, in radians.
+   * The eyes and chest go first and the feet step round after them. The caller turns the character.
+   */
+  setTurn: (remaining: number) => void
+  /** Hold both arms in choreographed shapes over the pose (ARMS in motion.ts), or null to let go. */
+  setArms: (arms: { L: ArmShape; R: ArmShape } | null, seconds?: number) => void
+  /**
+   * Dancing (scripted animation): the beat the music is on, whole numbers landing on it. The knees
+   * give on every beat, the hips swap sides and the shoulders answer, under whatever pose or
+   * gesture is playing. `amount` 1 is a full groove. Null stops.
+   */
+  setGroove: (groove: { beat: number; amount?: number; style?: Groove } | null) => void
   /**
    * A talking gesture over the current pose (scripted animation): a beat of a claw, both claws
    * opening out, a claw offered to someone, a head tilt, a nod or a shift of weight. `side` is 1
-   * for the character's left claw; `amount` scales how big it is (1 full).
+   * for the character's left claw; `amount` scales how big it is (1 full) and `seconds` how long it takes.
    */
-  gesture: (kind: Gesture, side?: 1 | -1, amount?: number) => void
+  gesture: (kind: Gesture, side?: 1 | -1, amount?: number, seconds?: number) => void
   /**
    * Keep the claws out of the body and out of `obstacles` (other characters' contact spheres):
    * after posing, any forearm, claw or pincer inside something swings out at the shoulder until
@@ -533,7 +552,7 @@ export function buildCharacter(look: Avatar3DLook, castIndex = 0): Character3D {
   let extraTarget = poseExtras(POSES[pose])
   const extra = poseExtras(POSES[pose])
   /** A pose change in progress: where every bone started from. */
-  let transition: { from: Map<string, Quaternion>; extra: ReturnType<typeof poseExtras>; start: number | null } | null = null
+  let transition: { from: Map<string, Quaternion>; extra: ReturnType<typeof poseExtras>; start: number | null; seconds: number } | null = null
   const current = new Map<string, Quaternion>()
   for (const [name, q] of targets) current.set(name, q.clone())
   const q = new Quaternion()
@@ -644,8 +663,21 @@ export function buildCharacter(look: Avatar3DLook, castIndex = 0): Character3D {
   let talkShape: MouthShape | null = null
   let talkMouth: MouthParams | null = null
   let talkAccent = 0
+  let talkBreath = 0
+  /**
+   * Scripted performance: where the head is held (it moves to a new angle with each thought and
+   * springs there, instead of rocking on a wave), which leg the weight is on, the turn under way and
+   * the dance groove.
+   */
+  const head = { yaw: 0, pitch: 0, roll: 0, vYaw: 0, vPitch: 0, vRoll: 0, toYaw: 0, toPitch: 0, toRoll: 0, next: 0, n: 0, accent: 0 }
+  const weight = { side: 0, now: 0, next: 0, n: 0 }
+  const turning = { left: 0, phase: 0, w: 0 }
+  /** Choreographed arms: where each part points now, where it set off from and is going, and how much they rule. */
+  const armPart = () => ({ now: new Vector3(), from: new Vector3(), to: new Vector3() })
+  const arms = { L: { upper: armPart(), lower: armPart() }, R: { upper: armPart(), lower: armPart() }, on: false, w: 0, start: null as number | null, seconds: 0.3 }
+  const dance = { beat: 0, amount: 0, on: false, w: 0, style: 'bounce' as Groove }
   /** Talking gestures playing over the pose (scripted animation only). */
-  let gestures: { kind: Gesture; side: 1 | -1; amount: number; start: number | null }[] = []
+  let gestures: { kind: Gesture; side: 1 | -1; amount: number; seconds: number; start: number | null }[] = []
   /** Swimming: whether it is on, how far it has eased in (0..1), and when the last stroke began. */
   const swim = { on: false, weight: 0, strokeAt: null as number | null, strokeQueued: false }
   /**
@@ -690,14 +722,14 @@ export function buildCharacter(look: Avatar3DLook, castIndex = 0): Character3D {
     const bone = rig.bones.get(name)
     if (bone && angle) bone.quaternion.multiply(q.setFromAxisAngle(axis, angle))
   }
-  const aimPose = (next: AvatarPose, immediate = false) => {
+  const aimPose = (next: AvatarPose, immediate = false, seconds = POSE_SECONDS) => {
     targets = poseTargets(rig, POSES[next], grips)
     extraTarget = poseExtras(POSES[next])
     if (!immediate) {
       kickLater = 0.12
       const from = new Map<string, Quaternion>()
       for (const [name, c] of current) from.set(name, c.clone())
-      transition = { from, extra: { drop: extra.drop, shift: extra.shift, footL: extra.footL.clone(), footR: extra.footR.clone(), eyes: [...extra.eyes] }, start: null }
+      transition = { from, extra: { drop: extra.drop, shift: extra.shift, footL: extra.footL.clone(), footR: extra.footR.clone(), eyes: [...extra.eyes] }, start: null, seconds }
       return
     }
     transition = null
@@ -845,7 +877,7 @@ export function buildCharacter(look: Avatar3DLook, castIndex = 0): Character3D {
   const update: Character3D['update'] = (dt, time, idle = true) => {
     // A pose change runs on its own clock; held still (stills, reduced motion) it lands at once.
     if (transition && transition.start === null) transition.start = time
-    const progress = transition && idle ? (time - transition.start!) / POSE_SECONDS : 1
+    const progress = transition && idle ? (time - transition.start!) / transition.seconds : 1
     const e = poseEase(progress)
     // Extra lift of each foot, as a step during a pose change.
     let stepL = 0
@@ -943,7 +975,23 @@ export function buildCharacter(look: Avatar3DLook, castIndex = 0): Character3D {
       chest.scale.setScalar(1 + breath * 0.006 * m.breathDepth)
       dy += breath * 0.004 * m.breathDepth - m.sink * legLength
       // The weight drifts from one leg to the other, the hips roll with it and the head balances.
-      const sway = Math.sin(idleTime * m.swayRate)
+      let sway = Math.sin(idleTime * m.swayRate)
+      if (avoiding) {
+        // On stage nobody rocks like a metronome: the weight settles on one leg for a few seconds,
+        // then changes over.
+        if (time >= weight.next) {
+          weight.n++
+          weight.side = (weight.n + castIndex) % 2 ? 1 : -1
+          weight.side *= 0.55 + 0.45 * jitter(weight.n + castIndex * 7.3)
+          weight.next = time + 2.4 + 3.6 * jitter(weight.n * 1.7 + castIndex * 3.1)
+        }
+        weight.now += (weight.side - weight.now) * (1 - Math.exp(-dt * 2.6))
+        const settled = weight.now * (1 - dance.w)
+        sway = sway * 0.35
+        dx += settled * 0.03
+        overlay('pelvis', Zaxis, -settled * 0.045)
+        overlay('chest', Zaxis, settled * 0.05)
+      }
       dx += sway * m.sway
       overlay('pelvis', Zaxis, -sway * m.sway * 1.4)
       overlay('chest', Zaxis, sway * m.sway * 1.8 + Math.sin(idleTime * 0.7 + 1) * m.tilt)
@@ -1014,6 +1062,14 @@ export function buildCharacter(look: Avatar3DLook, castIndex = 0): Character3D {
         const facing = staring ? 1 : Math.max(0, 1 - Math.abs(turned) / 1.9)
         wantYaw = (target.x * 30 - (turned * 180) / Math.PI) * followStrength * facing
         wantPitch = -target.y * 18 * followStrength * facing
+        if (directed && !staring) {
+          // Eyes are never still: even fixed on a face they hop between its eyes and mouth, a degree
+          // or two at a time, a couple of times a second.
+          const hop = idleTime * 1.9 + 0.6 * Math.sin(idleTime * 0.83)
+          const n = Math.floor(hop)
+          wantYaw += (jitter(n + 0.13) - 0.5) * 4.4
+          wantPitch += (jitter(n + 0.71) - 0.4) * 2.6
+        }
       } else {
         const n = Math.floor(idleTime / m.glanceEvery)
         if (idleTime - n * m.glanceEvery < m.glanceHold) {
@@ -1615,6 +1671,84 @@ export function buildCharacter(look: Avatar3DLook, castIndex = 0): Character3D {
           closed = Math.max(closed * (1 - k), 0.42 * k, slow)
           browUp -= 0.004 * k
           dy -= 0.006 * k * legLength
+        } else if (reaction.kind === 'eyeroll') {
+          // The eyes go up and all the way round, the head lolling after them, then a flat look back.
+          const s = reaction.side
+          const k = holdCurve(p, 0.14, 0.2)
+          const round = Math.min(1, Math.max(0, (p - 0.08) / 0.66))
+          const at = Math.PI * (1 - round)
+          eyeYaw += s * Math.cos(at) * 26 * k
+          eyePitch -= 32 * Math.sin(at) * k
+          bright = Math.max(bright, 0.5 * Math.sin(at) * k)
+          overlay('chest', Zaxis, -s * Math.cos(at) * 0.07 * k)
+          overlay('chest', X, -0.08 * Math.sin(at) * k + 0.05 * holdCurve((p - 0.6) / 0.4, 0.3, 0.5))
+          closed = Math.max(closed * (1 - k), 0.16 * k)
+          browUp += 0.012 * Math.sin(at) * k
+          for (const tag of ['L', 'R'] as const) overlay(`antenna${tag}`, X, 0.22 * k)
+        } else if (reaction.kind === 'gasp') {
+          // A sharp breath in: chest up, claw to the shell, everything held, then let out.
+          const s = reaction.side
+          const t = s === 1 ? 'L' : 'R'
+          const k = holdCurve(p, 0.09, 0.32)
+          chest.scale.multiplyScalar(1 + 0.045 * k)
+          overlay('chest', X, -0.13 * k)
+          dy += 0.03 * k * legLength
+          toe = Math.max(toe, 0.1 * k)
+          wide = Math.max(wide, k)
+          closed *= 1 - k
+          browUp += 0.026 * k
+          mouthOpen = Math.max(mouthOpen, 0.78 * k)
+          mouthRound = Math.max(mouthRound, 0.9 * k)
+          aim(`arm${t}`, aimAt.set(s * 0.55, -0.5, 0.75), 0.75 * k)
+          aim(`forearm${t}`, aimAt.set(-s * 0.45, 0.3, 0.75), 0.85 * k)
+          for (const tag of ['L', 'R'] as const) overlay(`antenna${tag}`, X, -0.34 * k)
+          fanSpread += 0.1 * k
+        } else if (reaction.kind === 'sideeye') {
+          // Only the eyes move: the head stays turned a touch the other way, lids low, and holds it.
+          const s = reaction.side
+          const k = holdCurve(p, 0.13, 0.16)
+          eyeYaw += s * 27 * k
+          eyePitch += 2 * k
+          overlay('chest', Yaxis, -s * 0.1 * k)
+          overlay('chest', X, 0.03 * k)
+          closed = Math.max(closed * (1 - k), 0.3 * k)
+          browKnit = Math.max(browKnit, 0.05 * k)
+        } else if (reaction.kind === 'leanin') {
+          // Leaning toward the lens to see better, or to share something it should not.
+          const k = holdCurve(p, 0.2, 0.26)
+          overlay('pelvis', X, 0.12 * k)
+          overlay('chest', X, 0.17 * k)
+          dy -= 0.05 * k * legLength
+          eyePitch -= 7 * k
+          wide = Math.max(wide, 0.3 * k)
+          browUp += 0.012 * k
+          for (const [tag, sd] of [['L', 1], ['R', -1]] as const) {
+            overlay(`arm${tag}`, X, 0.12 * k)
+            overlay(`arm${tag}`, Zaxis, sd * 0.05 * k)
+            overlay(`antenna${tag}`, X, -0.2 * k)
+          }
+        } else if (reaction.kind === 'cringe') {
+          // Second-hand embarrassment: claws drawn in, teeth set, eyes screwed up, head turning away.
+          const s = reaction.side
+          const k = holdCurve(p, 0.16, 0.34)
+          const shudder = Math.sin(p * 46) * 0.014 * k * (1 - p)
+          overlay('chest', Yaxis, -s * 0.16 * k + shudder)
+          overlay('chest', Zaxis, s * 0.07 * k)
+          overlay('chest', X, -0.06 * k)
+          dy -= 0.05 * k * legLength
+          squint = Math.max(squint, 0.9 * k)
+          closed = Math.max(closed, 0.34 * k)
+          browKnit = Math.max(browKnit, 0.2 * k)
+          browUp += 0.006 * k
+          mouthOpen = Math.max(mouthOpen, 0.42 * k)
+          mouthGrit = Math.max(mouthGrit, k)
+          mouthRound = 0
+          for (const [tag, sd] of [['L', 1], ['R', -1]] as const) {
+            aim(`arm${tag}`, aimAt.set(sd * 0.6, -0.6, 0.55), 0.6 * k)
+            aim(`forearm${tag}`, aimAt.set(sd * 0.05, 0.6, 0.8), 0.65 * k)
+            overlay(`antenna${tag}`, X, 0.42 * k)
+          }
+          for (const leg of sideLegs) legPose(leg, 0, 0.22 * k, 0.3 * k, 0.12 * k)
         } else if (reaction.kind === 'twirl') {
           // Joyous fast-spin leap: quick crouch, spring high into the air, claws flung wide & pumping,
           // middle legs fluttering, happy feet kicking, beaming smile and bright smiling eyes.
@@ -1689,10 +1823,10 @@ export function buildCharacter(look: Avatar3DLook, castIndex = 0): Character3D {
       }
       // Talking gestures: each plays once on its own clock, over the pose and the idle motion.
       if (gestures.length) {
-        gestures = gestures.filter((g) => g.start === null || time - g.start < GESTURE_SECONDS[g.kind])
+        gestures = gestures.filter((g) => g.start === null || time - g.start < g.seconds)
         for (const g of gestures) {
           if (g.start === null) g.start = time
-          const p = (time - g.start) / GESTURE_SECONDS[g.kind]
+          const p = (time - g.start) / g.seconds
           const a = g.amount * (reaction ? 0.3 : 1)
           const tagOf = (s: number) => (s === 1 ? 'L' : 'R')
           // Most gestures wind up a touch the other way first, hit, and settle out slowly.
@@ -1781,6 +1915,71 @@ export function buildCharacter(look: Avatar3DLook, castIndex = 0): Character3D {
             overlay(`thumb${t}`, Zaxis, -g.side * 0.45 * a * k)
             overlay('chest', Zaxis, -g.side * 0.04 * a * k)
             bright = Math.max(bright, 0.3 * a * k)
+          } else if (g.kind === 'shrug') {
+            // "Who knows?": both claws turn up and out, the head tips over, brows up.
+            const k = holdCurve(p, 0.26, 0.4)
+            for (const s of [1, -1] as const) {
+              const t = tagOf(s)
+              aim(`arm${t}`, aimAt.set(s * 0.72, -0.5, 0.42), 0.6 * a * k)
+              aim(`forearm${t}`, aimAt.set(s * 0.72, 0.5, 0.5), 0.75 * a * k)
+              overlay(`thumb${t}`, Zaxis, -s * 0.5 * a * k)
+            }
+            overlay('chest', Zaxis, g.side * 0.09 * a * k)
+            overlay('chest', X, -0.04 * a * k)
+            dy += 0.014 * a * k * legLength
+            browUp += 0.018 * a * k
+          } else if (g.kind === 'me') {
+            // A claw to its own chest: "me?"
+            const t = tagOf(g.side)
+            const k = holdCurve(p, 0.26, 0.36)
+            aim(`arm${t}`, aimAt.set(g.side * 0.6, -0.55, 0.65), 0.7 * a * k)
+            aim(`forearm${t}`, aimAt.set(-g.side * 0.5, 0.18, 0.8), 0.85 * a * k)
+            overlay('chest', X, -0.05 * a * k)
+            overlay('chest', Yaxis, -g.side * 0.05 * a * k)
+            browUp += 0.01 * a * k
+          } else if (g.kind === 'chin') {
+            // Thinking: a claw comes up under the chin and the head settles onto it.
+            const t = tagOf(g.side)
+            const k = holdCurve(p, 0.2, 0.22)
+            aim(`arm${t}`, aimAt.set(g.side * 0.5, -0.55, 0.75), 0.75 * a * k)
+            aim(`forearm${t}`, aimAt.set(-g.side * 0.12, 0.7, 0.8), 0.85 * a * k)
+            overlay(`thumb${t}`, Zaxis, -g.side * (0.12 + 0.12 * Math.sin(p * 20)) * a * k)
+            overlay('chest', Zaxis, g.side * 0.07 * a * k)
+            eyePitch -= 9 * a * k
+            eyeYaw -= g.side * 8 * a * k
+            squint = Math.max(squint, 0.3 * a * k)
+          } else if (g.kind === 'dismiss') {
+            // "Whatever": the claw flips up and is thrown away to the side, the head turning off with it.
+            const t = tagOf(g.side)
+            const k = holdCurve(p, 0.2, 0.35)
+            const flick = Math.min(1, Math.max(0, (p - 0.18) / 0.22))
+            const out = flick * flick * (3 - 2 * flick)
+            aim(`arm${t}`, aimAt.set(g.side * (0.5 + 0.4 * out), -0.45, 0.65 - 0.3 * out), 0.65 * a * k)
+            aim(`forearm${t}`, aimAt.set(g.side * (0.1 + 0.85 * out), 0.75 - 0.7 * out, 0.7), 0.85 * a * k)
+            overlay(`thumb${t}`, Zaxis, -g.side * 0.35 * a * k * out)
+            overlay('chest', Yaxis, -g.side * 0.09 * a * k * out)
+            closed = Math.max(closed, 0.3 * a * k * out)
+          } else if (g.kind === 'whisper') {
+            // An aside: the body leans over to that side and a claw goes up beside the mouth.
+            const t = tagOf(g.side)
+            const k = holdCurve(p, 0.17, 0.2)
+            dx += g.side * 0.05 * a * k
+            overlay('pelvis', Zaxis, -g.side * 0.05 * a * k)
+            overlay('chest', Zaxis, -g.side * 0.12 * a * k)
+            overlay('chest', X, 0.07 * a * k)
+            aim(`arm${t}`, aimAt.set(g.side * 0.8, -0.25, 0.65), 0.75 * a * k)
+            aim(`forearm${t}`, aimAt.set(g.side * 0.1, 0.8, 0.75), 0.85 * a * k)
+            squint = Math.max(squint, 0.35 * a * k)
+          } else if (g.kind === 'pump') {
+            // "Yes!": the claw goes up and is yanked down, the knees giving with it.
+            const t = tagOf(g.side)
+            const k = holdCurve(p, 0.16, 0.36)
+            const pull = p < 0.18 ? 0 : arc(Math.min(1, (p - 0.18) / 0.5))
+            aim(`arm${t}`, aimAt.set(g.side * 0.75, -0.1 - 0.6 * pull, 0.55), 0.75 * a * k)
+            aim(`forearm${t}`, aimAt.set(g.side * 0.3, 1 - 0.35 * pull, 0.4 + 0.3 * pull), 0.85 * a * k)
+            dy -= 0.05 * a * pull * legLength
+            overlay('chest', X, 0.08 * a * pull)
+            bright = Math.max(bright, 0.4 * a * k)
           } else {
             // Weight onto one leg: hips slide over and roll, the chest leans back the other way.
             const w = arc(p) ** 0.7
@@ -1791,6 +1990,96 @@ export function buildCharacter(look: Avatar3DLook, castIndex = 0): Character3D {
           }
         }
       }
+      if (avoiding) {
+        // The head finds a new angle with every stressed word while it talks, and now and then while
+        // it listens, and springs over to it.
+        const speaking = talk > 0.02 || Boolean(talkMouth)
+        const landed = talkAccent > 0.6 && head.accent <= 0.6
+        head.accent = talkAccent
+        if (time >= head.next || (landed && time > head.next - 1.5)) {
+          const n = ++head.n + castIndex * 17
+          const size = (speaking ? 1 : 0.5) * (reaction ? 0.3 : 1) * (0.75 + 9 * m.tilt)
+          head.toYaw = (jitter(n + 0.11) - 0.5) * 0.15 * size
+          head.toPitch = (jitter(n + 0.37) - 0.55) * 0.09 * size
+          head.toRoll = (jitter(n + 0.59) - 0.5) * 0.14 * size
+          head.next = time + (speaking ? 0.7 + 0.9 * jitter(n + 0.83) : 1.6 + 2.2 * jitter(n + 0.83))
+        }
+        const steps = Math.max(1, Math.ceil(dt / 0.02))
+        for (let i = 0; i < steps; i++) {
+          const h = dt / steps
+          head.vYaw += ((head.toYaw - head.yaw) * 70 - head.vYaw * 11.5) * h
+          head.vPitch += ((head.toPitch - head.pitch) * 70 - head.vPitch * 11.5) * h
+          head.vRoll += ((head.toRoll - head.roll) * 70 - head.vRoll * 11.5) * h
+          head.yaw += head.vYaw * h
+          head.pitch += head.vPitch * h
+          head.roll += head.vRoll * h
+        }
+        const loose = 1 - dance.w
+        overlay('chest', Yaxis, head.yaw * loose)
+        overlay('chest', X, head.pitch * loose)
+        overlay('chest', Zaxis, head.roll * loose)
+        // A breath in before it speaks: the shell lifts and the brows with it.
+        if (talkBreath > 0) {
+          chest.scale.multiplyScalar(1 + 0.022 * talkBreath)
+          overlay('chest', X, -0.035 * talkBreath)
+          browUp += 0.005 * talkBreath
+        }
+        // Turning on the spot: the chest is already round there while the feet step after it.
+        turning.w += ((Math.abs(turning.left) > 0.06 ? 1 : 0) - turning.w) * (1 - Math.exp(-dt * 16))
+        if (turning.w > 0.01) {
+          overlay('chest', Yaxis, Math.max(-0.42, Math.min(0.42, turning.left * 0.42)))
+          turning.phase += dt * Math.PI * 2 * 2.4
+          const step = Math.sin(turning.phase)
+          strideLift.L = Math.max(strideLift.L, Math.max(0, step) * 0.09 * legLength * turning.w)
+          strideLift.R = Math.max(strideLift.R, Math.max(0, -step) * 0.09 * legLength * turning.w)
+          dy -= 0.018 * legLength * turning.w
+        } else turning.phase = 0
+      }
+      arms.w += ((arms.on ? 1 : 0) - arms.w) * (1 - Math.exp(-dt * 14))
+      if (arms.w > 0.005) {
+        arms.start ??= time
+        const p = (time - arms.start) / arms.seconds
+        for (const tag of ['L', 'R'] as const) {
+          for (const [name, late] of [['upper', 0], ['lower', 0.14]] as const) {
+            // The forearm trails the upper arm, so the claw whips through at the end of the move.
+            const part = arms[tag][name]
+            const k = poseEase(Math.min(1, Math.max(0, (p - late) / (1 - late))))
+            part.now.lerpVectors(part.from, part.to, k)
+            // Swinging between opposite directions passes round in front of the body, not through it.
+            part.now.z += 0.35 * arc(k) * Math.min(1, part.from.distanceTo(part.to) / 1.6)
+          }
+          const give = arms.w * (reaction ? 0.35 : 1)
+          aim(`arm${tag}`, aimAt.copy(arms[tag].upper.now), 0.94 * give)
+          aim(`forearm${tag}`, aimAt.copy(arms[tag].lower.now), 0.94 * give)
+          aim(`claw${tag}`, aimAt.copy(arms[tag].lower.now), 0.6 * give)
+        }
+      }
+      dance.w += ((dance.on ? dance.amount : 0) - dance.w) * (1 - Math.exp(-dt * 9))
+      if (dance.w > 0.005) {
+        // The groove under everything else: knees give on the beat, hips swap, shoulders answer.
+        const w = dance.w
+        const { down, hip } = groovePulse(dance.beat)
+        const sink = dance.style === 'stomp' ? 0.12 : dance.style === 'sway' ? 0.045 : 0.085
+        const swing = dance.style === 'sway' ? 1.5 : dance.style === 'stomp' ? 0.6 : 1
+        dy -= sink * down * legLength * w
+        dx += hip * 0.05 * swing * w
+        overlay('pelvis', Zaxis, -hip * 0.1 * swing * w)
+        overlay('pelvis', Yaxis, hip * 0.08 * swing * w)
+        overlay('chest', Zaxis, hip * 0.09 * swing * w)
+        overlay('chest', Yaxis, -hip * 0.1 * swing * w)
+        overlay('chest', X, (0.09 * down - 0.03) * w)
+        for (const [tag, sd] of [['L', 1], ['R', -1]] as const) {
+          // The shoulder on the standing side drops as the other lifts.
+          overlay(`arm${tag}`, Zaxis, sd * hip * sd * 0.07 * w)
+          overlay(`antenna${tag}`, X, 0.16 * down * w)
+          // The free heel peels off the floor between beats.
+          const free = Math.max(0, -hip * sd)
+          strideLift[tag] = Math.max(strideLift[tag], free * (1 - down) * 0.05 * legLength * w)
+        }
+        for (const leg of sideLegs) legPose(leg, hip * leg.s * 0.1 * w, 0.14 * down * w, 0.08 * down * w, 0)
+        overlay('tail', Yaxis, -hip * 0.14 * w)
+        fanSpread += 0.06 * down * w
+      }
       // The face's own antennae, mouth and bright eyes; its mouth only while the character is quiet,
       // so speech is never held open.
       if (faceNow.antennae) for (const tag of ['L', 'R'] as const) overlay(`antenna${tag}`, X, faceNow.antennae)
@@ -1799,9 +2088,10 @@ export function buildCharacter(look: Avatar3DLook, castIndex = 0): Character3D {
       // emphasis; the chest drifts as the sentence goes on, so a long line never freezes.
       if (talk > 0.02 || (talkShape && talkShape !== 'X') || talkMouth) {
         // A stressed word lands with a small dip of the head and a lift of the brows.
-        overlay('chest', X, -0.03 * talk + 0.035 * talkAccent)
-        overlay('chest', Yaxis, Math.sin(time * 1.7) * 0.03 * Math.min(1, talk * 2))
-        browUp += 0.006 * talk + 0.012 * talkAccent
+        overlay('chest', X, -0.03 * talk + (avoiding ? 0.06 : 0.035) * talkAccent)
+        if (avoiding) dy -= 0.012 * talkAccent * legLength
+        else overlay('chest', Yaxis, Math.sin(time * 1.7) * 0.03 * Math.min(1, talk * 2))
+        browUp += 0.006 * talk + 0.014 * talkAccent
         // A wide-open vowel pushes the cheeks up, so the eyes narrow a touch with it.
         if (talkMouth) squint = Math.max(squint, 0.25 * Math.max(0, talkMouth.open - 0.6) / 0.6)
       }
@@ -1974,14 +2264,14 @@ export function buildCharacter(look: Avatar3DLook, castIndex = 0): Character3D {
       sum.divideScalar(n)
       return { at: sum, size: spec.size * stature.scale, yaw: spec.yaw }
     },
-    setPose(next, immediate = false) {
+    setPose(next, immediate = false, seconds) {
       pose = next
       gait.dazed = false
       if (reaction && held && !immediate) held = next
       else {
         held = null
         if (immediate) reaction = null
-        aimPose(next, immediate)
+        aimPose(next, immediate, seconds)
       }
     },
     repaint(next) {
@@ -2065,7 +2355,33 @@ export function buildCharacter(look: Avatar3DLook, castIndex = 0): Character3D {
         aimPose('cheer')
       }
     },
-    setTalk(level, shape = null, mouth = null, accent = 0) {
+    setTurn(remaining) {
+      turning.left = remaining
+    },
+    setArms(next, seconds = 0.3) {
+      if (next) {
+        for (const [tag, s] of [['L', 1], ['R', -1]] as const) {
+          for (const name of ['upper', 'lower'] as const) {
+            const part = arms[tag][name]
+            const [x, y, z] = ARMS[next[tag]][name]
+            part.to.set(s * x, y, z)
+            part.from.copy(arms.w > 0.05 ? part.now : part.to)
+          }
+        }
+        arms.start = null
+        arms.seconds = Math.max(0.05, seconds)
+      }
+      arms.on = Boolean(next)
+    },
+    setGroove(groove) {
+      dance.on = Boolean(groove)
+      if (!groove) return
+      dance.beat = groove.beat
+      dance.amount = groove.amount ?? 1
+      dance.style = groove.style ?? 'bounce'
+    },
+    setTalk(level, shape = null, mouth = null, accent = 0, breath = 0) {
+      talkBreath = Math.min(1, Math.max(0, breath))
       talk = Math.min(1, Math.max(0, level))
       talkShape = shape
       talkMouth = mouth
@@ -2094,10 +2410,10 @@ export function buildCharacter(look: Avatar3DLook, castIndex = 0): Character3D {
       body.update()
       return body.spheres
     },
-    gesture(kind, side = 1, amount = 1) {
+    gesture(kind, side = 1, amount = 1, seconds = GESTURE_SECONDS[kind]) {
       // A new gesture of the same kind takes over from one still playing.
       gestures = gestures.filter((g) => g.kind !== kind)
-      gestures.push({ kind, side, amount, start: null })
+      gestures.push({ kind, side, amount, seconds, start: null })
     },
     boneOf(object) {
       // A skinned part (a bendy antenna, a joint's membrane) names the bone it belongs to.
