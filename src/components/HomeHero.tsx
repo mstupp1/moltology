@@ -12,7 +12,7 @@ import { HeroSea, HeroSky } from '@/components/home/HeroSeascape'
 export const HomeHero: React.FC<Omit<LandingAuthCtasProps, 'variant'>> = (props) => {
   const sectionRef = useRef<HTMLElement>(null)
   const shellRef = useRef<HTMLDivElement>(null)
-  const waterRef = useRef<HTMLCanvasElement>(null)
+  const copyRef = useRef<HTMLDivElement>(null)
 
   return (
     <section
@@ -23,13 +23,12 @@ export const HomeHero: React.FC<Omit<LandingAuthCtasProps, 'variant'>> = (props)
       <div className="relative pt-24 sm:pt-28 lg:pt-24">
         {/*
           A server-rendered night sky sits behind the shell and copy on first paint, and the sea
-          hangs from the shell's box below. The particle canvas loads after hydration, above the
+          hangs from the shell's box below. The scene's canvas loads after hydration, above the
           sea and below the copy; nothing between them forms a stacking context, so those z-index
-          values all share this section's. The stage ends above the device preview.
+          values all share this section's.
         */}
         <div className="home-hero-stage absolute inset-x-0 top-0 -bottom-16 pointer-events-none select-none" aria-hidden="true">
           <HeroSky />
-          <HeroParticleField anchorRef={shellRef} hostRef={sectionRef} waterRef={waterRef} className="absolute inset-0 z-[2] h-full w-full" />
         </div>
 
         <div className="relative mx-auto max-w-[1280px] px-4 sm:px-8 flex flex-col lg:grid lg:grid-cols-[minmax(0,1.12fr)_minmax(0,0.88fr)] lg:items-center lg:gap-6 lg:min-h-[min(64svh,680px)]">
@@ -41,7 +40,7 @@ export const HomeHero: React.FC<Omit<LandingAuthCtasProps, 'variant'>> = (props)
             <HeroSea />
           </div>
 
-          <div className="home-hero-copy relative z-[3] order-1 text-center lg:text-left">
+          <div ref={copyRef} className="home-hero-copy relative z-[3] order-1 text-center lg:text-left">
             <h1
               id="home-hero-title"
               className="home-hero-title font-grotesk font-semibold tracking-[-0.035em] text-white text-[clamp(3rem,13vw,4.5rem)] sm:text-[clamp(4.25rem,8vw,6.75rem)] lg:text-[clamp(4rem,5.6vw,6rem)] leading-[0.95] [text-shadow:0_10px_40px_rgba(0,0,0,0.85)]"
@@ -63,8 +62,8 @@ export const HomeHero: React.FC<Omit<LandingAuthCtasProps, 'variant'>> = (props)
         </div>
       </div>
 
-      {/* WebGL water, placed over the CSS sea's horizon once it loads (see hero-particles/water.ts). */}
-      <canvas ref={waterRef} className="home-hero-water absolute inset-x-0 top-0 z-[1] h-0 w-full pointer-events-none" aria-hidden="true" />
+      {/* The shell, its static and the water that reflects them (see hero-particles/engine.ts). */}
+      <HeroParticleField anchorRef={shellRef} hostRef={sectionRef} copyRef={copyRef} className="absolute inset-x-0 top-0 z-[2] h-0 w-full pointer-events-none" />
 
       {/* The device preview rises out of the deep and settles flat as it scrolls into view. */}
       <div className="relative z-10 mt-5 sm:mt-8 lg:mt-12 px-4 sm:px-8 [perspective:1800px]">

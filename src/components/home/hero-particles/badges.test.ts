@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { badgeFrame, introBadges, makeBadge, spawnAngle } from './badges'
-import { mulberry32 } from './shell'
-import { staticWeight } from './engine'
+import { mulberry32 } from './model'
 
 describe('hero alert badges', () => {
   it('spawns away from the copy: right of the shell on wide layouts, below it on phones', () => {
@@ -34,14 +33,5 @@ describe('hero alert badges', () => {
     expect(late.scale).toBeLessThan(0.35)
     expect(late.alpha).toBeLessThan(0.15)
     expect(Math.hypot(late.x - b.tx, late.y - b.ty)).toBeLessThan(0.1)
-  })
-})
-
-describe('staticWeight', () => {
-  it('keeps static near the shell and fades it out before it reaches the copy', () => {
-    expect(staticWeight(0, 0, 300)).toBe(1)
-    expect(staticWeight(300, 0, 300)).toBe(1)
-    expect(staticWeight(-560, 0, 300)).toBeLessThan(0.3)
-    expect(staticWeight(-600, 0, 300)).toBe(0)
   })
 })

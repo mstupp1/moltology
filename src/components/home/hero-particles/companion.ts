@@ -1,9 +1,12 @@
-import { buildShell } from './shell'
+import { compilePrograms } from './gl'
+import { buildLobsterMesh } from './model'
+import { ATTRIBUTES, SHELL_FRAGMENT, SHELL_VERTEX } from './shaders'
+import { createShellPass, MODE, rotation } from './shell-pass'
 
 /**
- * The small shell that keeps you company down the homepage once the hero has scrolled away.
- * Its plates calcify one section at a time, head first, so by the final call to action the
- * shell is whole. Plates not grown yet show as a faint outline of what is still to come.
+ * The small shell that keeps you company down the homepage once the hero has scrolled away. It
+ * is the hero's own model: its plates calcify one section at a time, head first, so by the final
+ * call to action the shell is whole. Plates not grown yet show as a faint glass outline.
  *
  * It only animates while it is shown, and section progress comes from IntersectionObservers,
  * so scrolling never triggers layout reads.
@@ -11,7 +14,7 @@ import { buildShell } from './shell'
 
 export interface ShellCompanionOptions {
   canvas: HTMLCanvasElement
-  /** Element shown and hidden with `data-visible`. */
+  /** Shown and hidden with `data-visible`; its `--grown` variable (0..1) drives the gauge. */
   frame: HTMLElement
   hero: Element | null
   sections: Element[]
@@ -19,43 +22,26 @@ export interface ShellCompanionOptions {
   reducedMotion?: boolean
 }
 
-const POINTS = 720
-const CAMERA = 3.4
-const LEVELS = 8
+const EXTENT = [1.3, 1.3] as const
 
-export function startShellCompanion(opts: ShellCompanionOptions): { destroy: () => void } | null {
+export async function startShellCompanion(opts: ShellCompanionOptions): Promise<{ destroy: () => void } | null> {
   const { canvas, frame } = opts
-  const ctx = canvas.getContext('2d')
-  if (!ctx) return null
+  const gl = canvas.getContext('webgl2', { alpha: true, antialias: true, powerPreference: 'low-power', failIfMajorPerformanceCaveat: true })
+  if (!gl) return null
+  const programs = await compilePrograms(gl, { shell: [SHELL_VERTEX, SHELL_FRAGMENT] }, ATTRIBUTES)
+  if (!programs) return null
+  const shell = createShellPass(gl, programs.shell, buildLobsterMesh())
+  gl.enable(gl.BLEND)
+  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
 
-  const shell = buildShell(POINTS, 11)
-  const bornAt = new Float32Array(POINTS).fill(-1)
-  const scatterX = new Float32Array(POINTS)
-  const scatterY = new Float32Array(POINTS)
-  for (let i = 0; i < POINTS; i++) {
-    const a = Math.random() * Math.PI * 2
-    const r = 0.4 + Math.random() * 0.8
-    scatterX[i] = Math.cos(a) * r
-    scatterY[i] = Math.sin(a) * r
-  }
-
-  const lit: string[] = []
-  const warm: string[] = []
-  for (let l = 0; l < LEVELS; l++) {
-    const a = ((l + 1) / LEVELS).toFixed(3)
-    lit.push(`rgba(70,225,255,${a})`)
-    warm.push(`rgba(255,178,120,${a})`)
-  }
-  const ghost = 'rgba(120,190,215,0.3)'
-
-  const size = 132
   const dpr = Math.min(window.devicePixelRatio || 1, 2)
-  canvas.width = size * dpr
-  canvas.height = size * dpr
+  canvas.width = Math.round(canvas.clientWidth * dpr)
+  canvas.height = Math.round(canvas.clientHeight * dpr)
+  gl.viewport(0, 0, canvas.width, canvas.height)
 
+  /** Share of the sections passed, and the growth drawn, which eases toward it. */
   let grown = 0
-  /** Growth as drawn on the ring, easing toward `grown`. */
-  let ring = 0
+  let front = 0
   let completedAt = -1
   let time = 0
   let last = 0
@@ -64,110 +50,43 @@ export function startShellCompanion(opts: ShellCompanionOptions): { destroy: () 
   let heroVisible = true
   let footerVisible = false
   let destroyed = false
-  const passed = new Set<Element>()
-
-  const buckets: number[][] = Array.from({ length: LEVELS * 2 + 1 }, () => [])
-  const xs = new Float32Array(POINTS)
-  const ys = new Float32Array(POINTS)
-  const ss = new Float32Array(POINTS)
+  let passed = 0
+  const turn = new Float32Array(9)
 
   function setGrowth(next: number) {
     if (next <= grown) return
-    for (let i = 0; i < POINTS; i++) {
-      if (shell.order[i] > grown && shell.order[i] <= next) bornAt[i] = time
-    }
     grown = next
-    if (grown >= 1 && completedAt < 0) completedAt = time
-    if (!raf) {
-      ring = grown
-      draw()
-    }
+    frame.style.setProperty('--grown', grown.toFixed(3))
+    if (opts.reducedMotion && shown) draw()
   }
 
   function draw() {
-    const yaw = -0.75 + (opts.reducedMotion ? 0 : Math.sin(time * 0.35) * 0.35)
-    const pitch = -0.5
-    const cyw = Math.cos(yaw), syw = Math.sin(yaw)
-    const cp = Math.cos(pitch), sp = Math.sin(pitch)
-    const m10 = sp * syw, m11 = cp, m12 = -sp * cyw
-    const m20 = -cp * syw, m21 = sp, m22 = cp * cyw
-    const scale = size * 0.4
-    const c = size / 2
-    const sweep = completedAt >= 0 ? (time - completedAt) * 0.6 - 0.2 : -9
-
-    ctx!.setTransform(dpr, 0, 0, dpr, 0, 0)
-    ctx!.clearRect(0, 0, size, size)
-    ctx!.globalCompositeOperation = 'lighter'
-
-    // Outline still to grow, then calcified plates by brightness level.
-    for (let b = 0; b < buckets.length; b++) buckets[b].length = 0
-    for (let i = 0; i < POINTS; i++) {
-      const x = shell.x[i], y = shell.y[i], z = shell.z[i]
-      const X = cyw * x + syw * z
-      const Y = m10 * x + m11 * y + m12 * z
-      const Z = m20 * x + m21 * y + m22 * z
-      const s = CAMERA / (CAMERA - Z)
-      let px = c + X * s * scale
-      let py = c + Y * s * scale
-      const near = (Z + 1) / 2
-      ss[i] = 0.8 + near * 0.9
-      if (bornAt[i] < 0) {
-        xs[i] = px
-        ys[i] = py
-        buckets[0].push(i)
-        continue
-      }
-      const age = time - bornAt[i]
-      const settle = Math.exp(-age * 3.2)
-      px += scatterX[i] * scale * settle
-      py += scatterY[i] * scale * settle
-      xs[i] = px
-      ys[i] = py
-      const fresh = Math.exp(-age * 1.6)
-      const glint = Math.exp(-((shell.along[i] - sweep) ** 2) / 0.01)
-      const lum = Math.min(1, (0.3 + 0.7 * shell.rim[i]) * (0.45 + 0.55 * near) * 1.3 + fresh * 0.5)
-      const level = Math.min(LEVELS - 1, Math.floor(lum * LEVELS))
-      const isWarm = fresh > 0.35 || glint * shell.rim[i] > 0.35
-      buckets[1 + (isWarm ? LEVELS : 0) + level].push(i)
-    }
-    for (let b = 0; b < buckets.length; b++) {
-      const list = buckets[b]
-      if (!list.length) continue
-      ctx!.fillStyle = b === 0 ? ghost : b <= LEVELS ? lit[b - 1] : warm[b - 1 - LEVELS]
-      ctx!.beginPath()
-      for (const i of list) {
-        const d = b === 0 ? 0.9 : ss[i]
-        ctx!.rect(xs[i] - d / 2, ys[i] - d / 2, d, d)
-      }
-      ctx!.fill()
-    }
-    ctx!.globalCompositeOperation = 'source-over'
-
-    // A depth gauge around the shell: how much of it has grown so far.
-    const r = size / 2 - 3
-    ctx!.lineWidth = 1.5
-    ctx!.lineCap = 'round'
-    ctx!.strokeStyle = 'rgba(120,190,215,0.14)'
-    ctx!.beginPath()
-    ctx!.arc(c, c, r, 0, Math.PI * 2)
-    ctx!.stroke()
-    if (ring > 0.002) {
-      const done = completedAt >= 0 ? Math.exp(-(time - completedAt) * 0.8) : 0
-      ctx!.strokeStyle = done > 0.2 ? `rgba(255,178,120,${0.5 + done * 0.5})` : 'rgba(70,225,255,0.75)'
-      ctx!.beginPath()
-      ctx!.arc(c, c, r, -Math.PI / 2, -Math.PI / 2 + ring * Math.PI * 2)
-      ctx!.stroke()
-    }
+    if (opts.reducedMotion) front = grown
+    rotation(0.5 + (opts.reducedMotion ? 0 : Math.sin(time * 0.35) * 0.35), 0.36, 0, turn)
+    // A little past 1, so the last ragged edge closes and the shell cools.
+    const look = { rotation: turn, extent: EXTENT, time, front: front >= 0.995 ? 1.4 : front * 1.06 }
+    gl!.clearColor(0, 0, 0, 0)
+    gl!.clear(gl!.COLOR_BUFFER_BIT | gl!.DEPTH_BUFFER_BIT)
+    if (front < 0.995) shell.draw(look, MODE.outline)
+    if (front > 0) shell.draw({ ...look, detail: false, sweep: completedAt >= 0 ? (time - completedAt) * 0.6 - 0.2 : -9 })
   }
 
   function loop(now: number) {
     raf = 0
-    if (destroyed || !shown || document.hidden) return
-    const dt = last ? Math.min(0.05, (now - last) / 1000) : 1 / 60
+    if (destroyed || !shown || document.hidden || gl!.isContextLost()) return
+    raf = requestAnimationFrame(loop)
+    const dt = last ? (now - last) / 1000 : 1 / 60
+    if (dt < 0.0098) return
     last = now
-    time += dt
-    ring += (grown - ring) * Math.min(1, dt * 3)
+    time += Math.min(0.05, dt)
+    front += (grown - front) * Math.min(1, dt * 1.8)
+    if (front > 0.995 && completedAt < 0) completedAt = time
     draw()
+  }
+
+  function play() {
+    if (opts.reducedMotion || raf || !shown || document.hidden) return
+    last = 0
     raf = requestAnimationFrame(loop)
   }
 
@@ -176,22 +95,19 @@ export function startShellCompanion(opts: ShellCompanionOptions): { destroy: () 
     if (next === shown) return
     shown = next
     frame.setAttribute('data-visible', shown ? 'true' : 'false')
-    if (shown && !opts.reducedMotion && !raf) {
-      last = 0
-      raf = requestAnimationFrame(loop)
-    } else if (shown) {
-      ring = grown
-      draw()
-    }
+    if (!shown) return
+    if (opts.reducedMotion) draw()
+    else play()
   }
 
-  // A section counts as passed once its top has risen past the middle of the screen.
+  // A section counts as passed once its top has risen past the middle of the screen, and so do
+  // the ones above it, which a jump down the page can skip without ever reporting.
   const sectionIo = new IntersectionObserver(
     (entries) => {
       for (const entry of entries) {
-        if (entry.isIntersecting || entry.boundingClientRect.top < 0) passed.add(entry.target)
+        if (entry.isIntersecting || entry.boundingClientRect.top < 0) passed = Math.max(passed, opts.sections.indexOf(entry.target) + 1)
       }
-      setGrowth(opts.sections.length ? passed.size / opts.sections.length : 1)
+      setGrowth(opts.sections.length ? passed / opts.sections.length : 1)
     },
     { rootMargin: '0px 0px -50% 0px' },
   )
@@ -210,15 +126,7 @@ export function startShellCompanion(opts: ShellCompanionOptions): { destroy: () 
   if (opts.hero) edgeIo.observe(opts.hero)
   else heroVisible = false
   if (opts.footer) edgeIo.observe(opts.footer)
-
-  const onVisibility = () => {
-    if (!document.hidden && shown && !opts.reducedMotion && !raf) {
-      last = 0
-      raf = requestAnimationFrame(loop)
-    }
-  }
-  document.addEventListener('visibilitychange', onVisibility)
-  draw()
+  document.addEventListener('visibilitychange', play)
 
   return {
     destroy() {
@@ -226,7 +134,8 @@ export function startShellCompanion(opts: ShellCompanionOptions): { destroy: () 
       if (raf) cancelAnimationFrame(raf)
       sectionIo.disconnect()
       edgeIo.disconnect()
-      document.removeEventListener('visibilitychange', onVisibility)
+      document.removeEventListener('visibilitychange', play)
+      if (!canvas.isConnected) gl.getExtension('WEBGL_lose_context')?.loseContext()
     },
   }
 }
