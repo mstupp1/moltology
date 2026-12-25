@@ -22,7 +22,8 @@ A lesson is one JSON file. `npm run anim:create` checks it before rendering and 
 | `codex` | `{ id, title, url }` when teaching a passage |
 | `forumThread` | Optional `{ url, slug?, board?, title? }` forwarded to `draft.json` when featuring a `/forum` thread |
 | `hookHeadline` | All of scene 1 when `hookMode` is `"spoken"` (default, 3–6 words), or an independent opening title when `hookMode` is `"title-card"` (2–6 words). Use everyday words with zero cast names or jargon |
-| `hookMode` | Optional `"spoken"` (default) or `"title-card"` (decouples opening title card / `hookSticker` from `scenes[0].line` so frame zero & thumbnails can carry a standalone visual hook) |
+| `hookMode` | Optional `"spoken"` (default — `scenes[0].line === hookHeadline`) or `"title-card"` (**default for `Molt Pod Reacts` and setup-heavy shorts**: decouples the 2–6 word opening title card from `scenes[0].line` so Scene 1 can speak a clear 1-sentence plain-English setup immediately) |
+| `allowCastNames` | Optional boolean (default `false`). Cast names (`Juno`, `Vera`, `Sol`, etc.) are internal casting IDs; on portrait shorts with `hookTitle`/`hookSticker` (or `requireHookSticker`), `lessonProblems` rejects cast names in spoken lines, captions, and YouTube titles unless `allowCastNames: true` is set for a gag that genuinely needs one |
 | `hookDuration` | Optional seconds (`0.8..3.0`, default `1.6`) to keep a `"title-card"` opener on screen (clamped to end of scene 1) |
 | `captionY` | Optional integer (`800..1520`) overriding automatic body subtitle center Y (`1420` standard / `1060` on monitor scenes) |
 | `hookTitle` | **Default for finished portrait shorts.** Deterministic high-converting display typography (`poster`, `highlight-bars`, `editorial`, `podcast-chyron`, `notification`, `stamp`), optional `position` (`top`/`upper`/`lower`), `accent`, `kicker`, `highlight`, and `behindCast`. See [Opening title & first-frame variety](#opening-sticker). |
@@ -245,7 +246,7 @@ A style is a joke about the format, so give the script a reason for it and use o
 
 ## Direction report
 
-Every run, `--check` included, prints the shot list and what looks flat (`🎥 Direction`), and saves it to `direction.json`: still shots over 4 seconds, two scenes cutting to the same framing, too few shot sizes, too many loud moves, speakers who keep one face, listeners nobody directed, and an ending with nothing on it. It is advice and never stops a render. Fix what is a weakness and leave what is a choice.
+Every run, `--check` included, prints the shot list and what looks flat (`🎥 Direction`), and saves it to `direction.json`: still shots over 4 seconds, two scenes cutting to the same framing, too few shot sizes, too many loud moves, speakers who keep one face, listeners nobody directed, and an ending with nothing on it. For non-`clip` scripts it also flags script-craft issues: cast names in drafts without `hookTitle`/`hookSticker`, empty clip bridges (`"Wait. Hear..."` / `"Hold on, let him finish"`), formulaic `"Team X / Team Y"` spoken poll closers, short spoken reaction openers jumping straight into clip 1 without `hookMode: "title-card"`, and overused `"Respect."` sketch closers. It is advice and never stops a render. Fix what is a weakness and leave what is a choice.
 
 ## Camera life
 

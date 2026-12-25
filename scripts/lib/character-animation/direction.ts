@@ -4,7 +4,7 @@
  * Advice, not a gate: `anim:create` prints it with and without `--check`.
  */
 import type { AnimationTimeline, CameraCue } from '../../../src/lib/avatar3d/scripted'
-import { castOf, facesOf, NARRATOR, speakerOf, type Lesson, type sceneWindows } from './lesson'
+import { castOf, facesOf, findCastNamesInText, NARRATOR, speakerOf, wordsOf, type Lesson, type sceneWindows } from './lesson'
 
 export interface ReportShot {
   start: number
@@ -83,5 +83,46 @@ export function directionReport(lesson: Lesson, timeline: AnimationTimeline, win
   }
   const last = lesson.scenes.at(-1)
   if (last && lesson.format !== 'clip' && !busyScene(lesson.scenes.length - 1) && !last.react?.length && !last.face && !last.punch && !Object.values(last.act ?? {}).some((a) => a.face || a.react?.length)) notes.push('the last scene has no face or reaction to end on')
+  if (lesson.format !== 'clip') {
+    if (!lesson.allowCastNames && !lesson.hookTitle && !lesson.hookSticker) {
+      const hits: string[] = []
+      lesson.scenes.forEach((s, i) => {
+        if (s.sourceClip || !s.line?.trim()) return
+        const found = findCastNamesInText(s.line)
+        if (found.length) hits.push(`scene ${i + 1} (${found.join(', ')})`)
+      })
+      const captionHits = findCastNamesInText(lesson.caption ?? '')
+      if (captionHits.length) hits.push(`caption (${captionHits.join(', ')})`)
+      const titleHits = findCastNamesInText(lesson.youtubeTitle ?? '')
+      if (titleHits.length) hits.push(`youtubeTitle (${titleHits.join(', ')})`)
+      if (hits.length) {
+        notes.push(`cast names appear in viewer-facing copy: ${hits.join(', ')}. Drop character names (or set allowCastNames: true if a gag genuinely requires one).`)
+      }
+    }
+    const emptyBridgeRe = /\b(?:wait(?:\.|,|!)?\s+(?:till\s+you\s+)?hear|hold\s+on(?:\.|,|!)?\s+let\s+(?:him|her|them)\s+finish|listen\s+to\s+what\s+(?:he|she|they))\b/i
+    lesson.scenes.forEach((s, i) => {
+      if (s.sourceClip || !s.line?.trim()) return
+      if (emptyBridgeRe.test(s.line)) {
+        notes.push(`scene ${i + 1}: empty clip bridge ("Wait. Hear..." / "Hold on..."). Cut filler and state the twist or escalation directly.`)
+      }
+    })
+    const spokenLines = lesson.scenes.filter((s) => !s.sourceClip && s.line?.trim()).map((s) => s.line.trim())
+    const tailText = spokenLines.slice(-2).join(' ')
+    if ((tailText.match(/\bteam\s+[a-z]/gi) ?? []).length >= 2) {
+      notes.push('ending uses a formulaic "Team X / Team Y" spoken poll sign-off. Let the hosts disagree naturally into the hard cut instead.')
+    }
+    if (
+      lesson.format === 'reaction' &&
+      lesson.hookMode !== 'title-card' &&
+      lesson.scenes[1]?.sourceClip &&
+      wordsOf(lesson.scenes[0]?.line ?? '').length <= 6
+    ) {
+      notes.push('reaction jumps from a short spoken hook straight into clip 1. Use hookMode: "title-card" so Scene 1 can speak a crisp 1-sentence plain-English setup under the 2–5 word title card.')
+    }
+    const lastSpoken = spokenLines.at(-1) ?? ''
+    if (lesson.format === 'sketch' && /(?:^|[.!?]\s*)respect[.!]?(?:\s|$)/i.test(lastSpoken)) {
+      notes.push('final sketch line uses the overused "Respect." closer. Write a fresher punchline.')
+    }
+  }
   return { shots, averageSeconds: shots.length ? end / shots.length : 0, notes }
 }

@@ -95,6 +95,57 @@ describe('covering a line', () => {
     expect(notes.join('\n')).toMatch(/to the same shot/)
     expect(notes.join('\n')).toMatch(/no directed face/)
   })
+
+  it('flags script-craft leaks: cast names on drafts, empty clip bridges, Team X/Y closers, short reaction openers, and Respect buttons', () => {
+    const draftWithNames = lessonOf([{ line: 'Relax, Vera, just pick one task.' }], {
+      caption: 'Juno talks habits.',
+      youtubeTitle: 'Sol tries focus #shorts',
+    })
+    const { timeline: t0, windows: w0 } = plan(draftWithNames)
+    const nameNotes = directionReport(draftWithNames, t0, w0).notes.join('\n')
+    expect(nameNotes).toContain('cast names appear in viewer-facing copy')
+    expect(nameNotes).toContain('scene 2 (vera)')
+    expect(nameNotes).toContain('caption (juno)')
+    expect(nameNotes).toContain('youtubeTitle (sol)')
+
+    const reaction: Lesson = {
+      ...dialogue,
+      format: 'reaction',
+      hookHeadline: 'Wear a wire to dinner?',
+      scenes: [
+        { speaker: a, line: 'Wear a wire to dinner?', shot: 'two', description: 'hook' },
+        {
+          line: '',
+          shot: 'two',
+          description: 'clip 1',
+          sourceClip: { path: 'tmp/clip.mp4', start: 0, duration: 4, attribution: 'Channel · Title' },
+        },
+        { speaker: b, line: 'Wait. Hear what he plans next.', shot: 'close', description: 'bridge' },
+        { speaker: a, line: 'Team Wiretap. Bring the receipts.', shot: 'close', description: 'side a' },
+        { speaker: b, line: 'Team No Tape. Pass the gravy.', shot: 'close', description: 'side b' },
+      ],
+    }
+    const looks = Object.fromEntries(castOf(reaction).map((c) => [c.id, castLook(c.id)]))
+    const words = estimateWords(narrationOf(reaction))
+    const built = buildTimeline(reaction, looks, words, [[], []], {
+      width: 1080,
+      height: 1920,
+      fps: 30,
+      clipWindows: { 1: { start: 2, end: 6 } },
+    })
+    const rxNotes = directionReport(reaction, built.timeline, built.windows).notes.join('\n')
+    expect(rxNotes).toContain('scene 3: empty clip bridge')
+    expect(rxNotes).toContain('formulaic "Team X / Team Y" spoken poll sign-off')
+    expect(rxNotes).toContain('Use hookMode: "title-card"')
+
+    const withTitleCard = { ...reaction, hookMode: 'title-card' as const }
+    const rxTitleNotes = directionReport(withTitleCard, built.timeline, built.windows).notes.join('\n')
+    expect(rxTitleNotes).not.toContain('Use hookMode: "title-card"')
+
+    const respectSketch = lessonOf([{ line: 'Wild move. Respect.' }], { format: 'sketch' })
+    const { timeline: t1, windows: w1 } = plan(respectSketch)
+    expect(directionReport(respectSketch, t1, w1).notes.join('\n')).toContain('overused "Respect." closer')
+  })
 })
 
 describe('film exposure', () => {

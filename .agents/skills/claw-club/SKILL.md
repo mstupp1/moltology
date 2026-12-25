@@ -23,7 +23,7 @@ Pitch three visual jokes. Rotate the lead, two backup dancers, wardrobe, lightin
 
 Pitch a calendar joke, a challenge inspired by recent clips and a current-event or evergreen alternative. For TikTok or news, check original public posts or reliable reporting and verify dates. Record sources, check date and expiry in the working brief. Recheck before scheduling. Use a seasonal or evergreen idea when research is unavailable or the joke will expire. Keep the score, choreography and wording original. No celebrity likenesses or recycled audio.
 
-Write a short opening that the dance answers. A holiday party gives Dad a reason to break his promise. “Who missed the beat?” invites a replay when the trio jumps in sequence. Match the cast, props and movement to the premise. Check the solo close-ups, footwork insert, landing shadows and final reaction at phone size.
+Write a short opening that the dance answers. A holiday party gives Dad a reason to break his promise. “Who missed the beat?” invites a replay when the trio jumps in sequence. **Zero cast names in viewer-facing copy:** never put internal cast names (`Maris`, `Kit`, `Moss`, etc.) in the headline, caption, or YouTube title/description — describe who does what plainly so a stranger gets the setup in seconds 0–4. Match the cast, props and movement to the premise. Check the solo close-ups, footwork insert, landing shadows and final reaction at phone size.
 
 Skip Fish voice and the lesson title. The renderer draws a condensed `Anton` poster headline with a soft scrim centered safely below Instagram's top-right Play icon and inside the 3:4 grid crop. Check that it reads at phone size.
 

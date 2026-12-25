@@ -413,6 +413,11 @@ export interface Lesson {
   containsSyntheticMedia?: boolean
   /** Optional metadata linking back to a featured /forum thread. */
   forumThread?: ForumThreadMeta
+  /**
+   * Default false: cast names are internal casting IDs and should stay out of viewer-facing
+   * dialogue, captions, and YouTube titles. Set true only when a gag genuinely requires a name.
+   */
+  allowCastNames?: boolean
 }
 
 /**
@@ -482,7 +487,7 @@ export function speakerOf(lesson: Pick<Lesson, 'host'>, scene: Pick<LessonScene,
 }
 
 /** Words as the voice step counts them (hyphenated words split, spoken domains joined). */
-const wordsOf = (text: string) => tokenizeScriptText(text.trim())
+export const wordsOf = (text: string) => tokenizeScriptText(text.trim())
 
 /** The full narration: every spoken scene's line, in order. */
 export function narrationOf(lesson: Pick<Lesson, 'scenes'>): string {
@@ -632,6 +637,83 @@ function clipProblems(lesson: Lesson): string[] {
 
 const HOOK_JARGON = /\b(?:moltology|moltmatch|moltmaxxing|meltmaxxing|benthic|codex|ecdysis|carcinization|molt(?:ed|ing|s)?|[a-fs]-tier)\b/i
 
+const COMMON_NOUN_CAST_NAMES = new Set(['kit', 'moss'])
+const COMMON_NOUN_MODIFIERS = new Set([
+  'a',
+  'an',
+  'the',
+  'starter',
+  'tool',
+  'first-aid',
+  'first aid',
+  'art',
+  'green',
+  'wet',
+  'sea',
+  'irish',
+  'spanish',
+  'repair',
+  'press',
+  'media',
+  'survival',
+  'travel',
+  'makeup',
+  'sewing',
+  'model',
+  'test',
+  'dev',
+  'sdk',
+  'ui',
+  'design',
+])
+
+function defaultCastFirstNames(): Set<string> {
+  return new Set(
+    Object.values(loadCast())
+      .map((member) => member.name?.split(' ')[0].toLowerCase())
+      .filter((n): n is string => Boolean(n)),
+  )
+}
+
+/**
+ * Returns deduplicated lowercased cast first names found in viewer-facing text.
+ * Strips URLs, @handles, and #hashtags first, and matches common-noun names (Kit, Moss)
+ * only when capitalized and not preceded by ordinary modifiers (e.g. "Starter Kit").
+ */
+export function findCastNamesInText(text: string, castNames?: Set<string>): string[] {
+  if (!text?.trim()) return []
+  const names = castNames ?? defaultCastFirstNames()
+  const cleaned = text
+    .replace(/https?:\/\/\S+/gi, ' ')
+    .replace(/@[\p{L}\p{N}_.-]+/gu, ' ')
+    .replace(/#[\p{L}\p{N}_-]+/gu, ' ')
+  const found: string[] = []
+  const seen = new Set<string>()
+  const wordRe = /(?<![\p{L}\p{N}])([\p{L}]+)(?![\p{L}\p{N}])/gu
+  for (const match of cleaned.matchAll(wordRe)) {
+    const raw = match[1]
+    const lower = raw.toLowerCase()
+    if (!names.has(lower) || seen.has(lower)) continue
+    if (COMMON_NOUN_CAST_NAMES.has(lower)) {
+      if (!/^\p{Lu}/u.test(raw)) continue
+      const idx = match.index ?? 0
+      const before = cleaned.slice(0, idx)
+      const prevMatch = before.match(/([\p{L}-]+(?:\s+[\p{L}-]+)?)\s+$/u)
+      if (prevMatch) {
+        const parts = prevMatch[1].toLowerCase().split(/\s+/)
+        const last1 = parts[parts.length - 1]
+        const last2 = parts.length >= 2 ? parts.slice(-2).join(' ') : ''
+        if (COMMON_NOUN_MODIFIERS.has(last1) || (last2 && COMMON_NOUN_MODIFIERS.has(last2))) {
+          continue
+        }
+      }
+    }
+    seen.add(lower)
+    found.push(lower)
+  }
+  return found
+}
+
 /** Keep old scripts usable for silent blocking tests while requiring an opening title or sticker for finished shorts. */
 function hookStickerProblems(lesson: Lesson, required: boolean): string[] {
   const sticker = lesson.hookSticker
@@ -649,11 +731,31 @@ function hookStickerProblems(lesson: Lesson, required: boolean): string[] {
   const count = headline.split(/\s+/).filter(Boolean).length
   const minWords = lesson.hookMode === 'title-card' ? 2 : 3
   if (count < minWords || count > 6) problems.push(`hookHeadline needs ${minWords}–6 everyday words. Move the setup into scene 2.`)
-  const names = new Set(Object.values(loadCast()).map((member) => member.name?.split(' ')[0].toLowerCase()).filter((n): n is string => Boolean(n)))
+  const names = defaultCastFirstNames()
   const named = headline.toLowerCase().split(/[^\p{L}\p{N}]+/u).find((word) => names.has(word))
   if (named) problems.push(`hookHeadline mentions cast member "${named}". Open on the situation instead.`)
   if (HOOK_JARGON.test(headline)) {
     problems.push('hookHeadline needs plain language a first-time viewer understands')
+  }
+  if (!lesson.allowCastNames) {
+    ;(lesson.scenes ?? []).forEach((scene, i) => {
+      if (scene.sourceClip || !scene.line?.trim()) return
+      for (const name of findCastNamesInText(scene.line, names)) {
+        problems.push(
+          `scene ${i + 1} line mentions cast member "${name}". Drop character names from spoken dialogue (or set allowCastNames: true if a gag genuinely requires it).`,
+        )
+      }
+    })
+    for (const name of findCastNamesInText(lesson.caption ?? '', names)) {
+      problems.push(
+        `caption mentions cast member "${name}". Write captions for strangers who do not know character names (use stances or plain descriptions instead, or set allowCastNames: true).`,
+      )
+    }
+    for (const name of findCastNamesInText(lesson.youtubeTitle ?? '', names)) {
+      problems.push(
+        `youtubeTitle mentions cast member "${name}". Keep titles plain for strangers who do not know character names (or set allowCastNames: true).`,
+      )
+    }
   }
   if (title) {
     for (const p of hookTitleProblems(title, headline, { hookMode: lesson.hookMode, castNames: names, jargonPattern: HOOK_JARGON })) {
@@ -681,6 +783,9 @@ function hookStickerProblems(lesson: Lesson, required: boolean): string[] {
 /** Problems that would make a bad render or a bad short. */
 export function lessonProblems(lesson: Lesson, { requireHookSticker = false } = {}): string[] {
   const problems = hookStickerProblems(lesson, requireHookSticker)
+  if (lesson.allowCastNames !== undefined && typeof lesson.allowCastNames !== 'boolean') {
+    problems.push('allowCastNames must be a boolean')
+  }
   if (lesson.hookMode !== undefined && lesson.hookMode !== 'spoken' && lesson.hookMode !== 'title-card') {
     problems.push('hookMode must be "spoken" or "title-card"')
   }

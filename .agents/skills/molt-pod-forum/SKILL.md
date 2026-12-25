@@ -56,7 +56,7 @@ Check **privacy, voice, and clarity**:
    - For **standout replies**, crediting `@handle` is encouraged when flattering; double-check the handle is clean and readable.
 2. **Translate insider lore:** Forum threads often mention *fathoms*, *Pincer Torque*, or *Shell Hardness*. Pick threads grounded in a recognizable everyday problem (procrastination, phone loops, sleep debt, over-planning), keep Moltology terms to **≤ 2** per short, and translate dense phrasing into plain spoken English in the script.
 3. **Never roast the member:** Punch at the *habit* (the 47 tabs, the six alarms), never at a struggling initiate.
-4. **Spoken names:** Use readable spoken names in `line` (e.g., `"Maris Slate"`) while keeping `@maris_slate` on `forumCard.author` so Fish Audio pronounces names cleanly.
+4. **Cast names stay off-camera; real community `@handles` stay on `forumCard`.** Keep host names (`Juno`, `Vera`, etc.) out of spoken lines, hooks, captions, and YouTube titles (use `"the hosts"` or address each other directly). For standout member replies, credit `@handle` on `forumCard.author` (and in captions as `@handle` — stripped from the cast-name check) while speaking naturally (`"the top reply says..."`) instead of reading full names aloud unless `allowCastNames: true` is needed.
 
 ---
 
@@ -67,7 +67,7 @@ Check **privacy, voice, and clarity**:
 3. Author `tmp/anim-next/lesson.json` (see `content/animation/examples/molt-pod-forum-mailbag.json` for a complete schema-valid example):
    - `"format": "short"`, `"series": "Molt Pod Forum"`, `"set": "podcast-studio"`, `"outro": "none"` (recommended hard cut on punchline), `"turnGap": 0.2`, `"tail": 0.35`, `"bgVolume": 0`.
    - Record `"forumThread": { "url", "slug", "board", "title" }`, `"ctaGoal": "forum"`, and put the direct thread URL in `firstComment` (`"Join the thread and drop your take: https://moltology.org/forum/<board>/<slug>"`).
-   - **Scene 1 (Hook):** Rotate `shot: "two-angled"`, `"angle-left"`, or `"angle-right"` instead of flat dead-center `two`; `line === hookHeadline` (3–6 everyday words about the dilemma). Never put `forumCard` or `monitorVideo` on Scene 1 (`brollVideo` is allowed if the opening gag demands it, though opening on the hosts at the desk usually anchors the show identity best).
+   - **Scene 1 (Hook & Seconds 0–4 Stranger Test):** Rotate `shot: "two-angled"`, `"angle-left"`, or `"angle-right"` instead of flat dead-center `two`; `line === hookHeadline` (or use `"hookMode": "title-card"` with `"hookDuration": 1.4..1.8` when a 2–5 word card needs a clearer 1-sentence plain-English dilemma setup). Never put `forumCard` or `monitorVideo` on Scene 1 (`brollVideo` is allowed if the opening gag demands it, though opening on the hosts at the desk usually anchors the show identity best).
    - **Monitor cards (`scene.forumCard`):** Keep `excerpt` tight (`<= 240` chars on `post`/`reply`, `<= 165` chars per side on `versus`). Preview any custom card visually before rendering:
      ```bash
      npm run anim:forum -- card --json tmp/anim-next/card.json --out tmp/anim-next/card-preview.png
