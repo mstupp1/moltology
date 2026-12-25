@@ -63,12 +63,12 @@ jobs:
           node-version: 24
           cache: 'npm'
 
-      # The video tests draw real captions, and check exact frame counts, which Ubuntu's
-      # older ffmpeg gets wrong.
-      - name: Install fonts and ffmpeg 8.1
+      # Captions ask for Roboto by name. Without it the runner's emoji font is used and they
+      # come out blank. Ubuntu's older ffmpeg gets the exact frame counts wrong.
+      - name: Install Roboto and ffmpeg 8.1
         if: matrix.ffmpeg
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq fonts-liberation fonts-dejavu-core
+          sudo apt-get update -qq && sudo apt-get install -y -qq fonts-roboto-unhinted
           curl -fsSL --retry 3 https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n8.1-latest-linux64-gpl-8.1.tar.xz \
             | sudo tar -xJ -C /usr/local --strip-components=1
           ffmpeg -version | head -1
