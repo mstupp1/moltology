@@ -98,7 +98,7 @@ export function vertexArray(gl: WebGL2RenderingContext, data: Float32Array, size
   return vao
 }
 
-/** A texture that can be drawn into, with an optional multisampled depth-tested twin. */
+/** A texture that can be drawn into, with an optional multisampled twin, depth-tested unless told otherwise. */
 export class Target {
   width = 0
   height = 0
@@ -109,7 +109,7 @@ export class Target {
   private readonly depth: WebGLRenderbuffer | null = null
   private readonly samples: number
 
-  constructor(private readonly gl: WebGL2RenderingContext, multisampled = false) {
+  constructor(private readonly gl: WebGL2RenderingContext, multisampled = false, private readonly deep = multisampled) {
     this.texture = gl.createTexture()
     gl.bindTexture(gl.TEXTURE_2D, this.texture)
     for (const p of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, p, gl.LINEAR)
@@ -119,7 +119,7 @@ export class Target {
     if (multisampled) {
       this.multi = gl.createFramebuffer()
       this.color = gl.createRenderbuffer()
-      this.depth = gl.createRenderbuffer()
+      if (deep) this.depth = gl.createRenderbuffer()
     }
   }
 
@@ -139,6 +139,7 @@ export class Target {
     gl.bindRenderbuffer(gl.RENDERBUFFER, this.color)
     gl.renderbufferStorageMultisample(gl.RENDERBUFFER, this.samples, gl.RGBA8, w, h)
     gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, this.color)
+    if (!this.deep) return
     gl.bindRenderbuffer(gl.RENDERBUFFER, this.depth)
     gl.renderbufferStorageMultisample(gl.RENDERBUFFER, this.samples, gl.DEPTH_COMPONENT24, w, h)
     gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, this.depth)
@@ -150,7 +151,7 @@ export class Target {
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.multi ?? this.resolved)
     gl.viewport(0, 0, this.width, this.height)
     gl.clearColor(0, 0, 0, 0)
-    gl.clear(this.multi ? gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT : gl.COLOR_BUFFER_BIT)
+    gl.clear(this.deep ? gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT : gl.COLOR_BUFFER_BIT)
   }
 
   /** Resolves the multisampled image into the texture. */
@@ -158,7 +159,7 @@ export class Target {
     const { gl } = this
     if (!this.multi) return
     // The depth is never read back, so tile-based phone GPUs can skip storing it.
-    gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH_ATTACHMENT])
+    if (this.deep) gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH_ATTACHMENT])
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.multi)
     gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.resolved)
     gl.blitFramebuffer(0, 0, this.width, this.height, 0, 0, this.width, this.height, gl.COLOR_BUFFER_BIT, gl.NEAREST)
