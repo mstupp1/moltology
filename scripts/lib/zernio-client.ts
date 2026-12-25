@@ -698,6 +698,8 @@ export async function queueInstagramCarousel(
 
 export type ShortVideoPlatform = 'instagram' | 'youtube' | 'tiktok'
 
+export type TikTokCommercialContentType = 'none' | 'brand_organic' | 'brand_content'
+
 export async function getConnectedTikTokAccountId(profileId = DEFAULT_PROFILE_ID): Promise<string> {
   const query = new URLSearchParams({ profileId, platform: 'tiktok', status: 'connected' })
   const { data, pagination } = await fetchZernio<{
@@ -714,11 +716,17 @@ export async function getConnectedTikTokAccountId(profileId = DEFAULT_PROFILE_ID
 
 interface TikTokPublishingLimits {
   platform: string
+  canPostMore?: boolean
   privacyLevels: Array<{ value: string }>
   postingLimits: {
     maxVideoDurationSec: number
-    interactionSettings: { allow_comment?: { enabled: boolean } }
+    interactionSettings: {
+      allow_comment?: { enabled: boolean }
+      allow_duet?: { enabled: boolean }
+      allow_stitch?: { enabled: boolean }
+    }
   }
+  commercialContentTypes?: Array<{ value: string }>
 }
 
 export interface QueueDualReelAndShortOptions {
@@ -733,6 +741,10 @@ export interface QueueDualReelAndShortOptions {
   youtubeTitle: string
   youtubeDescription: string
   youtubeTags?: string[]
+  youtubeMadeForKids?: boolean
+  youtubeCategoryId?: string
+  youtubeDefaultLanguage?: string
+  youtubeDefaultAudioLanguage?: string | null
   firstComment?: string
   queueId?: string
   profileId?: string
@@ -740,6 +752,12 @@ export interface QueueDualReelAndShortOptions {
   youtubeAccountId?: string
   tiktokAccountId?: string
   tiktokCaption?: string
+  tiktokThumbnailUrl?: string
+  tiktokThumbnailPath?: string
+  tiktokCoverTimestampMs?: number
+  tiktokCommercialContentType?: TikTokCommercialContentType
+  tiktokAllowDuet?: boolean
+  tiktokAllowStitch?: boolean
   /** @deprecated TikTok is included by default when platform is 'all' or 'tiktok'. */
   tiktokConfirmed?: boolean
   videoDurationSeconds?: number
@@ -771,6 +789,7 @@ export interface QueueDualReelAndShortResult {
   mediaUrls?: string[]
   thumbnailUrl?: string
   instagramThumbnailUrl?: string
+  tiktokThumbnailUrl?: string
 }
 
 /**
@@ -787,6 +806,16 @@ export async function queueDualReelAndShort(
   ) {
     throw new Error('Instagram thumbOffset must be a non-negative integer (milliseconds).')
   }
+  if (
+    options.tiktokCoverTimestampMs !== undefined &&
+    (!Number.isInteger(options.tiktokCoverTimestampMs) || options.tiktokCoverTimestampMs < 0)
+  ) {
+    throw new Error('TikTok videoCoverTimestampMs must be a non-negative integer (milliseconds).')
+  }
+  const tiktokCommercialContentType: TikTokCommercialContentType = options.tiktokCommercialContentType ?? 'none'
+  if (!['none', 'brand_organic', 'brand_content'].includes(tiktokCommercialContentType)) {
+    throw new Error('TikTok commercialContentType must be "none", "brand_organic", or "brand_content".')
+  }
   const queueId = options.queueId || QUEUE_IDS.REELS_AND_SHORTS
   const profileId = options.profileId || DEFAULT_PROFILE_ID
   const igAccountId = options.instagramAccountId || DEFAULT_INSTAGRAM_ACCOUNT_ID
@@ -796,6 +825,7 @@ export async function queueDualReelAndShort(
   const tiktokCaption = options.tiktokCaption?.trim() || options.instagramCaption.trim()
   const instagramAiLabel = options.isAiGenerated ?? true
   const youtubeSyntheticMedia = options.containsSyntheticMedia ?? options.isAiGenerated ?? true
+  const youtubeMadeForKids = options.youtubeMadeForKids ?? false
   const includeInstagram = platformTarget === 'all' || platformTarget === 'instagram'
   const includeYouTube = platformTarget === 'all' || platformTarget === 'youtube'
   if (includeTikTok && Array.from(tiktokCaption).length > 2200) {
@@ -821,13 +851,25 @@ export async function queueDualReelAndShort(
     if (includeYouTube) {
       console.log(`      • YouTube Account: ${ytAccountId}`)
       console.log(`      • YouTube Title: ${options.youtubeTitle}`)
+      console.log(`      • YouTube madeForKids: ${youtubeMadeForKids}`)
+      if (options.youtubeCategoryId) console.log(`      • YouTube Category ID: ${options.youtubeCategoryId}`)
+      if (options.youtubeDefaultLanguage || options.youtubeDefaultAudioLanguage) {
+        console.log(
+          `      • YouTube Language: default=${options.youtubeDefaultLanguage ?? 'unset'}, audio=${options.youtubeDefaultAudioLanguage ?? 'unset'}`,
+        )
+      }
       console.log(`      • YouTube synthetic media: ${youtubeSyntheticMedia}`)
       if (options.thumbnailPath || options.thumbnailUrl) {
         console.log(`      • YouTube Thumbnail: ${options.thumbnailPath || options.thumbnailUrl}`)
       }
     }
     if (includeTikTok) {
-      console.log(`      • TikTok: public video, AI disclosure: ${instagramAiLabel}`)
+      console.log(`      • TikTok: public video, commercial: ${tiktokCommercialContentType}, AI disclosure: ${instagramAiLabel}`)
+      if (options.tiktokThumbnailPath || options.tiktokThumbnailUrl) {
+        console.log(`      • TikTok Cover: ${options.tiktokThumbnailPath || options.tiktokThumbnailUrl}`)
+      } else if (options.tiktokCoverTimestampMs !== undefined) {
+        console.log(`      • TikTok Cover Offset: ${options.tiktokCoverTimestampMs}ms`)
+      }
     }
     console.log(`      • Instagram / YouTube first comment: ${platformTarget !== 'tiktok' && options.firstComment ? 'Yes' : 'No'}`)
     const dryRunId = `dry-run-reel-short-${Date.now()}`
@@ -849,26 +891,37 @@ export async function queueDualReelAndShort(
   else if (options.validateMediaWindow) await assertUploadWindow(queueId, profileId, !!options.publishNow)
 
   const localMediaPaths: Record<string, string> = {}
+  const localThumbUrls = new Map<string, string>()
+  const registerCover = (
+    remoteUrl: string | undefined,
+    localPath: string | undefined,
+    fallbackSlug: string,
+  ): string | undefined => {
+    if (!remoteUrl && !localPath) return undefined
+    if (localPath && !remoteUrl) {
+      const resolved = path.resolve(localPath)
+      const existing = localThumbUrls.get(resolved)
+      if (existing) return existing
+      const placeholder = `https://local.social.invalid/${fallbackSlug}${path.extname(localPath).toLowerCase() || '.jpg'}`
+      localThumbUrls.set(resolved, placeholder)
+      localMediaPaths[placeholder] = localPath
+      return placeholder
+    }
+    const url = remoteUrl!
+    if (localPath) localMediaPaths[url] = localPath
+    return url
+  }
   if (options.videoPath) localMediaPaths[videoUrl] = options.videoPath
 
-  let ytThumbUrl: string | undefined
-  if (includeYouTube && (options.thumbnailPath || options.thumbnailUrl)) {
-    ytThumbUrl = options.thumbnailUrl || `https://local.social.invalid/thumbnail${path.extname(options.thumbnailPath!).toLowerCase() || '.jpg'}`
-    if (options.thumbnailPath) localMediaPaths[ytThumbUrl] = options.thumbnailPath
-  }
-
-  let igThumbUrl: string | undefined
-  if (includeInstagram && (options.instagramThumbnailPath || options.instagramThumbnailUrl)) {
-    const sharesYtLocalFile =
-      Boolean(ytThumbUrl && options.thumbnailPath && options.instagramThumbnailPath && !options.instagramThumbnailUrl) &&
-      path.resolve(options.instagramThumbnailPath!) === path.resolve(options.thumbnailPath!)
-    if (sharesYtLocalFile) {
-      igThumbUrl = ytThumbUrl
-    } else {
-      igThumbUrl = options.instagramThumbnailUrl || `https://local.social.invalid/instagram-thumbnail${path.extname(options.instagramThumbnailPath!).toLowerCase() || '.jpg'}`
-      if (options.instagramThumbnailPath) localMediaPaths[igThumbUrl] = options.instagramThumbnailPath
-    }
-  }
+  const ytThumbUrl = includeYouTube
+    ? registerCover(options.thumbnailUrl, options.thumbnailPath, 'thumbnail')
+    : undefined
+  const igThumbUrl = includeInstagram
+    ? registerCover(options.instagramThumbnailUrl, options.instagramThumbnailPath, 'instagram-thumbnail')
+    : undefined
+  const tiktokThumbUrl = includeTikTok
+    ? registerCover(options.tiktokThumbnailUrl, options.tiktokThumbnailPath, 'tiktok-thumbnail')
+    : undefined
 
   // Build target platform configs
   const platforms: ZernioPlatformConfig[] = []
@@ -899,7 +952,11 @@ export async function queueDualReelAndShort(
       platformOptions: {
         title: options.youtubeTitle,
         visibility: 'public',
+        madeForKids: youtubeMadeForKids,
         containsSyntheticMedia: youtubeSyntheticMedia,
+        ...(options.youtubeCategoryId ? { categoryId: options.youtubeCategoryId } : {}),
+        ...(options.youtubeDefaultLanguage ? { defaultLanguage: options.youtubeDefaultLanguage } : {}),
+        ...(options.youtubeDefaultAudioLanguage ? { defaultAudioLanguage: options.youtubeDefaultAudioLanguage } : {}),
         ...(options.youtubeTags && options.youtubeTags.length > 0 ? { tags: options.youtubeTags } : {}),
         ...(options.firstComment ? { firstComment: options.firstComment } : {}),
       },
@@ -911,6 +968,9 @@ export async function queueDualReelAndShort(
     const limits = await fetchZernio<TikTokPublishingLimits>(
       `/accounts/${encodeURIComponent(accountId)}/publishing-limits?mediaType=video`,
     )
+    if (limits.canPostMore === false) {
+      throw new Error('The connected TikTok account is currently restricted from posting (canPostMore=false).')
+    }
     const privacyLevel = 'PUBLIC_TO_EVERYONE'
     if (limits.platform !== 'tiktok' || !limits.privacyLevels.some(({ value }) => value === privacyLevel)) {
       throw new Error('The connected TikTok account does not allow public video posts.')
@@ -920,19 +980,27 @@ export async function queueDualReelAndShort(
         (options.videoDurationSeconds < 3 || options.videoDurationSeconds > maxDuration)) {
       throw new Error(`TikTok videos for this account must be between 3 and ${maxDuration} seconds.`)
     }
+    const allowComment = limits.postingLimits.interactionSettings.allow_comment?.enabled === true
+    const allowDuet = options.tiktokAllowDuet ?? (limits.postingLimits.interactionSettings.allow_duet?.enabled === true)
+    const allowStitch = options.tiktokAllowStitch ?? (limits.postingLimits.interactionSettings.allow_stitch?.enabled === true)
     platforms.push({
       platform: 'tiktok',
       accountId,
       customContent: tiktokCaption,
       platformOptions: {
         privacyLevel,
-        allowComment: limits.postingLimits.interactionSettings.allow_comment?.enabled === true,
-        allowDuet: false,
-        allowStitch: false,
-        commercialContentType: 'brand_organic',
+        allowComment,
+        allowDuet,
+        allowStitch,
+        commercialContentType: tiktokCommercialContentType,
         contentPreviewConfirmed: true,
         expressConsentGiven: true,
         videoMadeWithAi: instagramAiLabel,
+        ...(tiktokThumbUrl
+          ? { thumbnailUrl: tiktokThumbUrl }
+          : options.tiktokCoverTimestampMs !== undefined
+            ? { videoCoverTimestampMs: options.tiktokCoverTimestampMs }
+            : {}),
       },
     })
   }
@@ -961,6 +1029,7 @@ export async function queueDualReelAndShort(
   }
 
   const stagedInstagramThumb = post.stagedPlatforms?.find(p => p.platform === 'instagram')?.platformOptions?.thumbnailUrl
+  const stagedTikTokThumb = post.stagedPlatforms?.find(p => p.platform === 'tiktok')?.platformOptions?.thumbnailUrl
   return {
     postId: post.id,
     instagramPostId: includeInstagram ? post.id : undefined,
@@ -974,5 +1043,6 @@ export async function queueDualReelAndShort(
     mediaUrls: post.mediaItems.map((item: ZernioMediaItem) => item.url),
     ...(post.mediaItems[0]?.thumbnail ? { thumbnailUrl: post.mediaItems[0].thumbnail } : {}),
     ...(typeof stagedInstagramThumb === 'string' ? { instagramThumbnailUrl: stagedInstagramThumb } : {}),
+    ...(typeof stagedTikTokThumb === 'string' ? { tiktokThumbnailUrl: stagedTikTokThumb } : {}),
   }
 }

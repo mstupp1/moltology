@@ -107,8 +107,16 @@ describe('Zernio hosted publishing media', () => {
     const spy = vi.spyOn(globalThis, 'fetch')
       .mockResolvedValueOnce(json({
         platform: 'tiktok',
+        canPostMore: true,
         privacyLevels: [{ value: 'PUBLIC_TO_EVERYONE' }],
-        postingLimits: { maxVideoDurationSec: 60, interactionSettings: { allow_comment: { enabled: true } } },
+        postingLimits: {
+          maxVideoDurationSec: 60,
+          interactionSettings: {
+            allow_comment: { enabled: true },
+            allow_duet: { enabled: true },
+            allow_stitch: { enabled: true },
+          },
+        },
       }))
       .mockResolvedValueOnce(startUpload(hostedVideo))
       .mockResolvedValueOnce(new Response(null))
@@ -128,15 +136,15 @@ describe('Zernio hosted publishing media', () => {
     expect(payload.platforms[2]).toEqual({
       platform: 'tiktok', accountId: 'tiktok-account', customContent: 'TikTok caption',
       platformOptions: {
-        privacyLevel: 'PUBLIC_TO_EVERYONE', allowComment: true, allowDuet: false, allowStitch: false,
-        commercialContentType: 'brand_organic', contentPreviewConfirmed: true,
+        privacyLevel: 'PUBLIC_TO_EVERYONE', allowComment: true, allowDuet: true, allowStitch: true,
+        commercialContentType: 'none', contentPreviewConfirmed: true,
         expressConsentGiven: true, videoMadeWithAi: true,
       },
     })
     expect(result.tiktokPostId).toBe('reel')
   })
 
-  it('stages a shared local cover image once for both YouTube thumbnail and Instagram Reel cover', async () => {
+  it('stages a shared local cover image once for YouTube, Instagram, and TikTok', async () => {
     const thumbPath = path.join(tempDir, 'frame-zero.jpg')
     fs.writeFileSync(thumbPath, new Uint8Array([9, 8, 7]))
     const hostedVideo = 'https://media.zernio.com/temp/reel.mp4'
@@ -144,8 +152,16 @@ describe('Zernio hosted publishing media', () => {
     const spy = vi.spyOn(globalThis, 'fetch')
       .mockResolvedValueOnce(json({
         platform: 'tiktok',
+        canPostMore: true,
         privacyLevels: [{ value: 'PUBLIC_TO_EVERYONE' }],
-        postingLimits: { maxVideoDurationSec: 60, interactionSettings: { allow_comment: { enabled: true } } },
+        postingLimits: {
+          maxVideoDurationSec: 60,
+          interactionSettings: {
+            allow_comment: { enabled: true },
+            allow_duet: { enabled: true },
+            allow_stitch: { enabled: true },
+          },
+        },
       }))
       .mockResolvedValueOnce(startUpload(hostedVideo, 'up-vid'))
       .mockResolvedValueOnce(new Response(null))
@@ -159,6 +175,7 @@ describe('Zernio hosted publishing media', () => {
       videoPath: path.join(tempDir, 'reel.mp4'),
       thumbnailPath: thumbPath,
       instagramThumbnailPath: thumbPath,
+      tiktokThumbnailPath: thumbPath,
       instagramCaption: 'Caption',
       youtubeTitle: 'Title',
       youtubeDescription: 'Description',
@@ -167,13 +184,17 @@ describe('Zernio hosted publishing media', () => {
       containsSyntheticMedia: false,
     })
 
+    const uploadCalls = spy.mock.calls.filter(([url]) => String(url).endsWith('/media/uploads'))
+    expect(uploadCalls).toHaveLength(2)
     expect(spy).toHaveBeenCalledTimes(8)
     const payload = JSON.parse(spy.mock.calls[7][1]!.body as string)
     expect(payload.mediaItems).toEqual([{ type: 'video', url: hostedVideo, thumbnail: hostedThumb }])
     expect(payload.platforms[0].platformOptions.thumbnailUrl).toBe(hostedThumb)
+    expect(payload.platforms[2].platformOptions.thumbnailUrl).toBe(hostedThumb)
     expect(payload.platforms.map((p: { platform: string }) => p.platform)).toEqual(['instagram', 'youtube', 'tiktok'])
     expect(result.thumbnailUrl).toBe(hostedThumb)
     expect(result.instagramThumbnailUrl).toBe(hostedThumb)
+    expect(result.tiktokThumbnailUrl).toBe(hostedThumb)
     expect(result.tiktokPostId).toBe('reel-with-thumb')
   })
 

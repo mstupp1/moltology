@@ -35,6 +35,7 @@ export const showSchema = z.object({
   openingCast: text.regex(/\.(png|webp)$/i).optional(),
   source: z.enum(['editorial', 'submission', 'forum']),
   title: text, topic: text, caption: text, youtubeTitle: text, youtubeDescription: text,
+  youtubeTags: z.array(text).optional(),
   hashtags: z.array(text).max(3), scenePrompts: z.array(text).length(6),
   loudness: z.number().int().min(1).max(5),
   /** Optional 3D cast character IDs featured alongside the Synaptic Oracle Core (e.g. ["moss"]). */
@@ -80,6 +81,25 @@ export function openingLinesOf(show: Pick<Show, 'hookTitle' | 'hookSticker'>): s
 export function buildOracleDraft(show: Show, reply: Reply, hookHeadline: string, letter: string, queueId: string) {
   const isAiGenerated = show.isAiGenerated ?? false
   const containsSyntheticMedia = show.containsSyntheticMedia ?? show.isAiGenerated ?? false
+  const youtubeTags = show.youtubeTags?.length
+    ? show.youtubeTags
+    : (() => {
+        const seen = new Set<string>()
+        const tags: string[] = []
+        for (const tag of [
+          'ask the oracle',
+          ...show.hashtags.map((h) => h.replace(/^#/, '').trim()),
+          'advice',
+          'moltology',
+        ]) {
+          if (!tag) continue
+          const key = tag.toLowerCase()
+          if (seen.has(key)) continue
+          seen.add(key)
+          tags.push(tag)
+        }
+        return tags
+      })()
   return {
     ...show,
     series: 'Ask the Oracle',
@@ -88,6 +108,8 @@ export function buildOracleDraft(show: Show, reply: Reply, hookHeadline: string,
     oracleModel: reply.model,
     hookHeadline,
     narrationScript: [letter, reply.answer, invitation].join(' '),
+    youtubeTags,
+    youtubeCategoryId: '27',
     ctaGoal: 'oracle',
     firstComment: 'Ask the Oracle at https://moltology.org/oracle',
     queueId,

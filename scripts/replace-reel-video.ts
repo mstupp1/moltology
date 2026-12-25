@@ -36,7 +36,12 @@ export function keptSettings(post: LivePost): string {
     status: post.status,
     scheduledFor: post.scheduledFor && Date.parse(post.scheduledFor),
     content: post.content,
-    platforms: post.platforms.map((p) => ({ platform: p.platform, accountId: p.accountId, copy: p.customContent, options: Object.entries(p.platformOptions ?? {}).sort(([a], [b]) => a.localeCompare(b)) })),
+    platforms: post.platforms.map((p) => {
+      const options = Object.entries((p.platformOptions ?? {}) as Record<string, unknown>)
+        .filter(([key]) => key !== 'thumbnailUrl')
+        .sort(([a], [b]) => a.localeCompare(b))
+      return { platform: p.platform, accountId: p.accountId, copy: p.customContent, options }
+    }),
   })
 }
 
@@ -73,7 +78,30 @@ export async function replaceReelVideo(o: { postId: string; video: string; draft
     async ([video, cover]) => {
       const late = replaceProblem(await readPost())
       if (late) throw new Error(late)
-      const post = await updateZernioPost(o.postId, { mediaItems: [{ type: 'video', url: VIDEO, thumbnail: THUMBNAIL }] }, { [VIDEO]: video, [THUMBNAIL]: cover })
+      const hasPlatformCover = before.platforms.some((p) => {
+        const opts = p.platformOptions as Record<string, unknown> | undefined
+        return (p.platform === 'instagram' || p.platform === 'tiktok') && typeof opts?.thumbnailUrl === 'string'
+      })
+      const updatedPlatforms = hasPlatformCover
+        ? before.platforms.map((p) => {
+            const opts = (p.platformOptions ?? {}) as Record<string, unknown>
+            const updateCover = (p.platform === 'instagram' || p.platform === 'tiktok') && typeof opts.thumbnailUrl === 'string'
+            return {
+              platform: String(p.platform),
+              accountId: String(p.accountId),
+              ...(p.customContent != null ? { customContent: String(p.customContent) } : {}),
+              platformOptions: updateCover ? { ...opts, thumbnailUrl: THUMBNAIL } : opts,
+            }
+          })
+        : undefined
+      const post = await updateZernioPost(
+        o.postId,
+        {
+          mediaItems: [{ type: 'video', url: VIDEO, thumbnail: THUMBNAIL }],
+          ...(updatedPlatforms ? { platforms: updatedPlatforms } : {}),
+        },
+        { [VIDEO]: video, [THUMBNAIL]: cover },
+      )
       return {
         ...old.publication,
         postId: post.id,
