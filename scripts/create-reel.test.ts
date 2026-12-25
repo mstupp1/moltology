@@ -18,6 +18,9 @@ import {
   reelQueue,
   resolveReelDisclosures,
   resolveReelFirstComment,
+  resolveYouTubeCategoryId,
+  resolveYouTubeDefaultAudioLanguage,
+  resolveYouTubeTags,
 } from './create-reel'
 import { getImageMimeType } from './generate-video'
 
@@ -70,6 +73,18 @@ describe('Reviewed reel production inputs', () => {
       expect(() => loadReviewedReelScript(file)).toThrow('isAiGenerated')
       fs.writeFileSync(file, JSON.stringify({ ...draft, containsSyntheticMedia: 1 }))
       expect(() => loadReviewedReelScript(file)).toThrow('containsSyntheticMedia')
+      fs.writeFileSync(file, JSON.stringify({ ...draft, tiktokCommercialContentType: 'sponsored' }))
+      expect(() => loadReviewedReelScript(file)).toThrow('tiktokCommercialContentType')
+      fs.writeFileSync(file, JSON.stringify({ ...draft, tiktokCoverTimestampMs: -10 }))
+      expect(() => loadReviewedReelScript(file)).toThrow('tiktokCoverTimestampMs')
+      fs.writeFileSync(file, JSON.stringify({ ...draft, youtubeCategoryId: 'comedy' }))
+      expect(() => loadReviewedReelScript(file)).toThrow('youtubeCategoryId')
+      fs.writeFileSync(file, JSON.stringify({ ...draft, tiktokCommercialContentType: 'none', tiktokCoverTimestampMs: 0, youtubeCategoryId: '23' }))
+      expect(loadReviewedReelScript(file)).toMatchObject({
+        tiktokCommercialContentType: 'none',
+        tiktokCoverTimestampMs: 0,
+        youtubeCategoryId: '23',
+      })
     } finally {
       fs.rmSync(directory, { recursive: true, force: true })
     }
@@ -122,7 +137,8 @@ describe('Reviewed reel production inputs', () => {
       expect(resolveReelThumbnailPath({ contentJsonPath: draftPath }, { format: 'animated-sketch' })).toBe(frameZero)
       expect(resolveReelThumbnailPath({ customVideo: videoPath }, { format: 'animated-sketch' })).toBe(frameZero)
       expect(resolveReelThumbnailPath({ contentJsonPath: draftPath, noThumbnail: true }, { format: 'animated-sketch' })).toBeUndefined()
-      expect(resolveReelThumbnailPath({ contentJsonPath: draftPath, platform: 'instagram' }, { format: 'animated-sketch' })).toBeUndefined()
+      expect(resolveReelThumbnailPath({ contentJsonPath: draftPath, platform: 'instagram' }, { format: 'animated-sketch' })).toBe(frameZero)
+      expect(resolveReelThumbnailPath({ contentJsonPath: draftPath, platform: 'tiktok' }, { format: 'animated-sketch' })).toBe(frameZero)
       expect(resolveReelThumbnailPath({ contentJsonPath: draftPath, thumbnailPath: customThumb }, {})).toBe(customThumb)
       expect(resolveReelThumbnailPath({ contentJsonPath: draftPath }, { thumbnail: './custom.png' })).toBe(customThumb)
       expect(() =>
@@ -134,13 +150,36 @@ describe('Reviewed reel production inputs', () => {
       expect(shouldExtractFrameZeroThumbnail({ platform: 'youtube' }, undefined, videoPath)).toBe(true)
       expect(shouldExtractFrameZeroThumbnail({ platform: 'all', noThumbnail: true }, undefined, videoPath)).toBe(false)
       expect(shouldExtractFrameZeroThumbnail({ platform: 'all' }, frameZero, videoPath)).toBe(false)
-      expect(shouldExtractFrameZeroThumbnail({ platform: 'instagram' }, undefined, videoPath)).toBe(false)
-      expect(shouldExtractFrameZeroThumbnail({ platform: 'tiktok' }, undefined, videoPath)).toBe(false)
+      expect(shouldExtractFrameZeroThumbnail({ platform: 'instagram' }, undefined, videoPath)).toBe(true)
+      expect(shouldExtractFrameZeroThumbnail({ platform: 'tiktok' }, undefined, videoPath)).toBe(true)
       expect(shouldExtractFrameZeroThumbnail({ platform: 'youtube' }, undefined, 'https://media.zernio.com/video.mp4')).toBe(false)
       expect(shouldExtractFrameZeroThumbnail({ platform: 'youtube' }, undefined, path.join(dir, 'missing.mp4'))).toBe(false)
     } finally {
       fs.rmSync(dir, { recursive: true, force: true })
     }
+  })
+
+  it('resolves YouTube category, audio language, and deduplicated fallback tags cleanly', () => {
+    expect(resolveYouTubeCategoryId({ format: 'instrumental-dance' })).toBe('10')
+    expect(resolveYouTubeCategoryId({ format: 'animated-lesson' })).toBe('27')
+    expect(resolveYouTubeCategoryId({ format: 'oracle-mailbag' })).toBe('27')
+    expect(resolveYouTubeCategoryId({ format: 'animated-sketch' })).toBe('23')
+    expect(resolveYouTubeCategoryId({ format: 'molt-pod-reaction' })).toBe('24')
+    expect(resolveYouTubeCategoryId({ format: 'animated-sketch', youtubeCategoryId: '24' })).toBe('24')
+    expect(resolveYouTubeCategoryId({ format: 'animated-sketch', youtubeCategoryId: '24' }, '27')).toBe('27')
+    expect(() => resolveYouTubeCategoryId({}, 'abc')).toThrow('Invalid YouTube categoryId')
+
+    expect(resolveYouTubeDefaultAudioLanguage({ format: 'instrumental-dance' })).toBeNull()
+    expect(resolveYouTubeDefaultAudioLanguage({ format: 'animated-sketch' })).toBe('en')
+    expect(resolveYouTubeDefaultAudioLanguage({})).toBe('en')
+
+    expect(resolveYouTubeTags({ youtubeTags: ['custom'], hashtags: ['#Ignored'] })).toEqual(['custom'])
+    expect(resolveYouTubeTags({ youtubeTags: [], hashtags: ['#CrabLogic', '#Moltology'], series: 'Crab Logic' })).toEqual([
+      'CrabLogic',
+      'Moltology',
+      'Crab Logic',
+      'shorts',
+    ])
   })
 })
 

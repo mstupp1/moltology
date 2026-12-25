@@ -29,6 +29,7 @@ import {
   queueDualReelAndShort,
   QueueDualReelAndShortResult,
   type ShortVideoPlatform,
+  type TikTokCommercialContentType,
   QUEUE_IDS,
   DEFAULT_PROFILE_ID as CANONICAL_PROFILE_ID,
   DEFAULT_INSTAGRAM_ACCOUNT_ID as CANONICAL_INSTAGRAM_ACCOUNT_ID,
@@ -389,6 +390,7 @@ export function resolveCtaGoalConfig(
 export interface DailyReelScript {
   title: string
   topic: string
+  series?: string
   format?: string
   holidayOrEvent?: string
   hookHeadline: string
@@ -396,11 +398,17 @@ export interface DailyReelScript {
   scenePrompts: string[]
   caption: string
   tiktokCaption?: string
+  tiktokThumbnail?: string
+  tiktokCoverTimestampMs?: number
+  tiktokCommercialContentType?: TikTokCommercialContentType
+  tiktokAllowDuet?: boolean
+  tiktokAllowStitch?: boolean
   hashtags: string[]
   firstComment?: string
   youtubeTitle?: string
   youtubeDescription?: string
   youtubeTags?: string[]
+  youtubeCategoryId?: string
   relatedBlogSlug?: string
   characterArc?: string
   ctaGoal?: CtaGoal
@@ -484,6 +492,18 @@ export interface CreateReelOptions {
   instagramThumbnailPath?: string
   /** Instagram Reel cover frame offset from video start in milliseconds (default 0). */
   instagramThumbOffset?: number
+  /** Override YouTube category ID (e.g. "23" Comedy, "24" Entertainment, "10" Music, "27" Education). */
+  youtubeCategoryId?: string
+  /** Local cover image path for TikTok (overrides tiktokCoverTimestampMs). */
+  tiktokThumbnailPath?: string
+  /** TikTok cover frame offset from video start in milliseconds (default 0 when no cover image). */
+  tiktokCoverTimestampMs?: number
+  /** TikTok commercial content disclosure ("none" by default for organic content). */
+  tiktokCommercialContentType?: TikTokCommercialContentType
+  /** Override TikTok duet permission (defaults to account publishing-limits setting). */
+  tiktokAllowDuet?: boolean
+  /** Override TikTok stitch permission (defaults to account publishing-limits setting). */
+  tiktokAllowStitch?: boolean
   /** Automatically commit updated continuity ledger to git (default: false, enabled via --commit). */
   commit?: boolean
 }
@@ -525,6 +545,63 @@ export function resolveReelFirstComment(
   return options.noFirstComment ? undefined : scriptData.firstComment
 }
 
+/** Resolve the YouTube categoryId from explicit override, draft field, or format mapping. */
+export function resolveYouTubeCategoryId(
+  scriptData: Pick<DailyReelScript, 'format' | 'youtubeCategoryId'>,
+  override?: string,
+): string {
+  const explicit = override ?? scriptData.youtubeCategoryId
+  if (explicit !== undefined) {
+    if (!/^\d+$/.test(explicit)) {
+      throw new Error(`Invalid YouTube categoryId "${explicit}": must be a numeric string.`)
+    }
+    return explicit
+  }
+  switch (scriptData.format) {
+    case 'instrumental-dance':
+      return '10' // Music
+    case 'animated-lesson':
+    case 'oracle-mailbag':
+      return '27' // Education
+    case 'animated-sketch':
+      return '23' // Comedy
+    case 'molt-pod-reaction':
+      return '24' // Entertainment
+    default:
+      return '24' // Entertainment
+  }
+}
+
+/** Omit defaultAudioLanguage for instrumental-only videos; default spoken Shorts to "en". */
+export function resolveYouTubeDefaultAudioLanguage(
+  scriptData: Pick<DailyReelScript, 'format'>,
+): string | null {
+  return scriptData.format === 'instrumental-dance' ? null : 'en'
+}
+
+/** Derive clean deduplicated YouTube tags when the draft omits or leaves youtubeTags empty. */
+export function resolveYouTubeTags(
+  scriptData: Pick<DailyReelScript, 'youtubeTags' | 'hashtags' | 'series'>,
+): string[] {
+  if (scriptData.youtubeTags && scriptData.youtubeTags.length > 0) return scriptData.youtubeTags
+  const candidates = [
+    ...(scriptData.hashtags || []).map((h) => h.replace(/^#/, '').trim()),
+    scriptData.series?.trim() ?? '',
+    'shorts',
+    'moltology',
+  ]
+  const seen = new Set<string>()
+  const tags: string[] = []
+  for (const tag of candidates) {
+    if (!tag) continue
+    const key = tag.toLowerCase()
+    if (seen.has(key)) continue
+    seen.add(key)
+    tags.push(tag)
+  }
+  return tags
+}
+
 // Older dance drafts carry the experimental Lab queue. Route them to their weekly home too.
 export function reelQueue(script: Pick<DailyReelScript, 'format' | 'queueId'>, override?: string) {
   if (script.format === 'instrumental-dance') {
@@ -564,6 +641,33 @@ export function loadReviewedReelScript(filePath: string): DailyReelScript {
   if (draft.tiktokCaption !== undefined && (typeof draft.tiktokCaption !== 'string' || !draft.tiktokCaption.trim())) {
     throw new Error('Reel draft tiktokCaption must be nonempty text.')
   }
+  if (draft.tiktokThumbnail !== undefined && typeof draft.tiktokThumbnail !== 'string') {
+    throw new Error('Reel draft tiktokThumbnail must be a string path.')
+  }
+  if (
+    draft.tiktokCoverTimestampMs !== undefined &&
+    (!Number.isInteger(draft.tiktokCoverTimestampMs) || draft.tiktokCoverTimestampMs < 0)
+  ) {
+    throw new Error('Reel draft tiktokCoverTimestampMs must be a non-negative integer.')
+  }
+  if (
+    draft.tiktokCommercialContentType !== undefined &&
+    !['none', 'brand_organic', 'brand_content'].includes(draft.tiktokCommercialContentType)
+  ) {
+    throw new Error('Reel draft tiktokCommercialContentType must be "none", "brand_organic", or "brand_content".')
+  }
+  if (draft.tiktokAllowDuet !== undefined && typeof draft.tiktokAllowDuet !== 'boolean') {
+    throw new Error('Reel draft tiktokAllowDuet must be a boolean.')
+  }
+  if (draft.tiktokAllowStitch !== undefined && typeof draft.tiktokAllowStitch !== 'boolean') {
+    throw new Error('Reel draft tiktokAllowStitch must be a boolean.')
+  }
+  if (
+    draft.youtubeCategoryId !== undefined &&
+    (typeof draft.youtubeCategoryId !== 'string' || !/^\d+$/.test(draft.youtubeCategoryId))
+  ) {
+    throw new Error('Reel draft youtubeCategoryId must be a numeric string.')
+  }
   // Keep old draft links usable without editing the source draft or publishing history.
   for (const key of ['caption', 'firstComment', 'youtubeDescription', 'tiktokCaption'] as const) {
     if (draft[key] === undefined) continue
@@ -585,14 +689,14 @@ export function resolveReelSceneFrames(directory: string, sceneCount = 6): (stri
 }
 
 /**
- * Resolve the YouTube Shorts custom thumbnail path: explicit CLI override, draft `thumbnail`,
- * or auto-discovered `checks/frame-zero.{jpg,png}` alongside the draft or custom video.
+ * Resolve the shared cover thumbnail path (auto-discovered `checks/frame-zero.{jpg,png}` alongside
+ * the draft or custom video, or explicit CLI/draft override) for YouTube, Instagram, and TikTok.
  */
 export function resolveReelThumbnailPath(
   options: Pick<CreateReelOptions, 'thumbnailPath' | 'noThumbnail' | 'contentJsonPath' | 'customVideo' | 'platform'>,
   scriptData: Pick<DailyReelScript, 'format' | 'thumbnail'>,
 ): string | undefined {
-  if (options.noThumbnail || options.platform === 'tiktok') return undefined
+  if (options.noThumbnail) return undefined
   if (options.thumbnailPath) {
     const resolved = path.resolve(options.thumbnailPath)
     if (!fs.existsSync(resolved)) throw new Error(`Thumbnail file not found: ${resolved}`)
@@ -604,7 +708,6 @@ export function resolveReelThumbnailPath(
     if (!fs.existsSync(resolved)) throw new Error(`Thumbnail file not found: ${resolved}`)
     return resolved
   }
-  if (options.platform === 'instagram') return undefined
 
   const searchDirs: string[] = []
   if (contentDir) searchDirs.push(contentDir)
@@ -623,18 +726,16 @@ export function resolveReelThumbnailPath(
 
 /**
  * Determine whether frame 0 should be auto-extracted from the local master video as the
- * YouTube Shorts custom thumbnail when no explicit or discovered thumbnail file is available.
+ * shared cover thumbnail when no explicit or discovered thumbnail file is available.
  */
 export function shouldExtractFrameZeroThumbnail(
   options: Pick<CreateReelOptions, 'noThumbnail' | 'platform'>,
   resolvedThumbnailPath: string | undefined,
   masterReelPath: string,
 ): boolean {
-  const platformTarget = options.platform || 'all'
   return Boolean(
     !options.noThumbnail &&
     !resolvedThumbnailPath &&
-    (platformTarget === 'all' || platformTarget === 'youtube') &&
     masterReelPath &&
     !/^https?:\/\//i.test(masterReelPath) &&
     fs.existsSync(masterReelPath),
@@ -1240,13 +1341,59 @@ export async function createDailyReel(options: CreateDailyReelOptions = {}): Pro
   }
 
   // 5. Archive final media in Drive and publish directly to Zernio
+  const includeInstagram = platformTarget === 'all' || platformTarget === 'instagram'
+  const includeYouTube = platformTarget === 'all' || platformTarget === 'youtube'
   const resolvedThumbOffset = options.instagramThumbOffset ?? scriptData.instagramThumbOffset
+  const explicitTikTokCoverMs = options.tiktokCoverTimestampMs ?? scriptData.tiktokCoverTimestampMs
+  const resolvedTikTokCommercialContentType: TikTokCommercialContentType =
+    options.tiktokCommercialContentType ?? scriptData.tiktokCommercialContentType ?? 'none'
+  const resolvedTikTokAllowDuet = options.tiktokAllowDuet ?? scriptData.tiktokAllowDuet
+  const resolvedTikTokAllowStitch = options.tiktokAllowStitch ?? scriptData.tiktokAllowStitch
+  const resolvedYouTubeCategoryId = resolveYouTubeCategoryId(scriptData, options.youtubeCategoryId)
+  const resolvedYouTubeDefaultAudioLanguage = resolveYouTubeDefaultAudioLanguage(scriptData)
+  const resolvedYouTubeTags = resolveYouTubeTags(scriptData)
   const firstComment = resolveReelFirstComment(options, scriptData)
+
+  if (resolvedThumbOffset !== undefined && (!Number.isInteger(resolvedThumbOffset) || resolvedThumbOffset < 0)) {
+    throw new Error('Instagram thumbOffset must be a non-negative integer (milliseconds).')
+  }
+  if (explicitTikTokCoverMs !== undefined && (!Number.isInteger(explicitTikTokCoverMs) || explicitTikTokCoverMs < 0)) {
+    throw new Error('TikTok videoCoverTimestampMs must be a non-negative integer (milliseconds).')
+  }
+
+  let explicitInstagramThumbnailPath: string | undefined
+  if (includeInstagram && options.instagramThumbnailPath) {
+    const resolved = path.resolve(options.instagramThumbnailPath)
+    if (!fs.existsSync(resolved)) throw new Error(`Instagram thumbnail file not found: ${resolved}`)
+    explicitInstagramThumbnailPath = resolved
+  } else if (includeInstagram && scriptData.instagramThumbnail) {
+    const baseDir = options.contentJsonPath ? path.dirname(path.resolve(options.contentJsonPath)) : process.cwd()
+    const resolved = path.resolve(baseDir, scriptData.instagramThumbnail)
+    if (!fs.existsSync(resolved)) throw new Error(`Instagram thumbnail file not found: ${resolved}`)
+    explicitInstagramThumbnailPath = resolved
+  }
+
+  let explicitTikTokThumbnailPath: string | undefined
+  if (includeTikTok && options.tiktokThumbnailPath) {
+    const resolved = path.resolve(options.tiktokThumbnailPath)
+    if (!fs.existsSync(resolved)) throw new Error(`TikTok thumbnail file not found: ${resolved}`)
+    explicitTikTokThumbnailPath = resolved
+  } else if (includeTikTok && scriptData.tiktokThumbnail) {
+    const baseDir = options.contentJsonPath ? path.dirname(path.resolve(options.contentJsonPath)) : process.cwd()
+    const resolved = path.resolve(baseDir, scriptData.tiktokThumbnail)
+    if (!fs.existsSync(resolved)) throw new Error(`TikTok thumbnail file not found: ${resolved}`)
+    explicitTikTokThumbnailPath = resolved
+  }
+
   const publication = {
     instagramCaption: scriptData.caption,
     youtubeTitle: scriptData.youtubeTitle || `${scriptData.hookHeadline} #Shorts`,
     youtubeDescription: scriptData.youtubeDescription || `${scriptData.narrationScript}\n\n${ctaConfig.captionCta} ${ctaConfig.url}`,
-    youtubeTags: scriptData.youtubeTags || ['Shorts', 'Moltmaxxing', 'BenthicAI', 'Carcinization', 'Tech'],
+    youtubeTags: resolvedYouTubeTags,
+    youtubeMadeForKids: false,
+    youtubeCategoryId: resolvedYouTubeCategoryId,
+    youtubeDefaultLanguage: 'en',
+    youtubeDefaultAudioLanguage: resolvedYouTubeDefaultAudioLanguage,
     firstComment, queueId: targetQueueId, profileId: DEFAULT_PROFILE_ID,
     instagramAccountId: DEFAULT_INSTAGRAM_ACCOUNT_ID, youtubeAccountId: DEFAULT_YOUTUBE_ACCOUNT_ID,
     isAiGenerated: disclosures.isAiGenerated,
@@ -1256,24 +1403,12 @@ export async function createDailyReel(options: CreateDailyReelOptions = {}): Pro
     ...(options.scheduledFor ? { scheduledFor: options.scheduledFor } : {}),
     ...(includeTikTok ? {
       tiktokCaption: scriptData.tiktokCaption,
+      tiktokCommercialContentType: resolvedTikTokCommercialContentType,
+      ...(resolvedTikTokAllowDuet !== undefined ? { tiktokAllowDuet: resolvedTikTokAllowDuet } : {}),
+      ...(resolvedTikTokAllowStitch !== undefined ? { tiktokAllowStitch: resolvedTikTokAllowStitch } : {}),
       videoDurationSeconds: measuredVideoDuration,
       tiktokAccountId: options.dryRun ? undefined : await getConnectedTikTokAccountId(),
     } : {}),
-  }
-
-  if (resolvedThumbOffset !== undefined && (!Number.isInteger(resolvedThumbOffset) || resolvedThumbOffset < 0)) {
-    throw new Error('Instagram thumbOffset must be a non-negative integer (milliseconds).')
-  }
-  let resolvedInstagramThumbnailPath: string | undefined
-  if (platformTarget !== 'tiktok' && options.instagramThumbnailPath) {
-    const resolved = path.resolve(options.instagramThumbnailPath)
-    if (!fs.existsSync(resolved)) throw new Error(`Instagram thumbnail file not found: ${resolved}`)
-    resolvedInstagramThumbnailPath = resolved
-  } else if (platformTarget !== 'tiktok' && scriptData.instagramThumbnail) {
-    const baseDir = options.contentJsonPath ? path.dirname(path.resolve(options.contentJsonPath)) : process.cwd()
-    const resolved = path.resolve(baseDir, scriptData.instagramThumbnail)
-    if (!fs.existsSync(resolved)) throw new Error(`Instagram thumbnail file not found: ${resolved}`)
-    resolvedInstagramThumbnailPath = resolved
   }
 
   if (!options.dryRun) {
@@ -1305,7 +1440,18 @@ export async function createDailyReel(options: CreateDailyReelOptions = {}): Pro
       execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', masterReelPath, '-frames:v', '1', '-q:v', '2', extractedThumb])
       if (fs.existsSync(extractedThumb)) resolvedThumbnailPath = extractedThumb
     }
-    if ((platformTarget === 'all' || platformTarget === 'youtube') && resolvedThumbnailPath) {
+    const effectiveYtThumbnailPath = includeYouTube ? resolvedThumbnailPath : undefined
+    const effectiveIgThumbnailPath = includeInstagram
+      ? (explicitInstagramThumbnailPath ?? (resolvedThumbOffset !== undefined ? undefined : resolvedThumbnailPath))
+      : undefined
+    const effectiveTikTokThumbnailPath = includeTikTok
+      ? (explicitTikTokThumbnailPath ?? (explicitTikTokCoverMs !== undefined ? undefined : resolvedThumbnailPath))
+      : undefined
+    const effectiveTikTokCoverMs = includeTikTok
+      ? (explicitTikTokCoverMs ?? (!effectiveTikTokThumbnailPath ? 0 : undefined))
+      : undefined
+
+    if (includeYouTube && effectiveYtThumbnailPath) {
       try {
         const thumbEligibility = await checkYouTubeCustomThumbnailEligibility(publication.youtubeAccountId)
         if (!thumbEligibility.eligible) {
@@ -1315,29 +1461,36 @@ export async function createDailyReel(options: CreateDailyReelOptions = {}): Pro
         console.warn(`⚠️  Could not verify YouTube custom thumbnail eligibility: ${String(err)}`)
       }
     }
+
     const archiveFiles = [masterReelPath]
-    let ytThumbIndex: number | undefined
-    if (resolvedThumbnailPath) {
-      ytThumbIndex = archiveFiles.length
-      archiveFiles.push(resolvedThumbnailPath)
+    const archiveIndexByPath = new Map<string, number>()
+    const registerArchiveFile = (filePath: string | undefined): number | undefined => {
+      if (!filePath) return undefined
+      const key = path.resolve(filePath)
+      const existing = archiveIndexByPath.get(key)
+      if (existing !== undefined) return existing
+      const idx = archiveFiles.length
+      archiveFiles.push(filePath)
+      archiveIndexByPath.set(key, idx)
+      return idx
     }
-    let igThumbIndex: number | undefined
-    if (resolvedInstagramThumbnailPath) {
-      if (resolvedThumbnailPath && path.resolve(resolvedInstagramThumbnailPath) === path.resolve(resolvedThumbnailPath)) {
-        igThumbIndex = ytThumbIndex
-      } else {
-        igThumbIndex = archiveFiles.length
-        archiveFiles.push(resolvedInstagramThumbnailPath)
-      }
+    const ytThumbIndex = registerArchiveFile(effectiveYtThumbnailPath)
+    const igThumbIndex = registerArchiveFile(effectiveIgThumbnailPath)
+    const tiktokThumbIndex = registerArchiveFile(effectiveTikTokThumbnailPath)
+
+    const livePublication = {
+      ...publication,
+      ...(effectiveTikTokCoverMs !== undefined ? { tiktokCoverTimestampMs: effectiveTikTokCoverMs } : {}),
     }
 
     const archived = await publishArchivedSocial({
-      kind: 'reel', files: archiveFiles, metadata: { script: scriptData, durationSeconds, publication },
+      kind: 'reel', files: archiveFiles, metadata: { script: scriptData, durationSeconds, publication: livePublication },
     }, (archivedPaths) => queueDualReelAndShort({
-      ...publication,
+      ...livePublication,
       videoPath: archivedPaths[0],
       ...(ytThumbIndex !== undefined ? { thumbnailPath: archivedPaths[ytThumbIndex] } : {}),
       ...(igThumbIndex !== undefined ? { instagramThumbnailPath: archivedPaths[igThumbIndex] } : {}),
+      ...(tiktokThumbIndex !== undefined ? { tiktokThumbnailPath: archivedPaths[tiktokThumbIndex] } : {}),
     }))
     archivePath = archived.archive.relativePath
     queueResult = archived.result
@@ -1374,9 +1527,7 @@ export async function createDailyReel(options: CreateDailyReelOptions = {}): Pro
       ctaGoal: ctaConfig.goal,
       commentTriggerKeyword: ctaConfig.keyword,
       commentTriggerUrl: ctaConfig.url,
-      trialParams: {
-        graduationStrategy: 'SS_PERFORMANCE',
-      },
+      ...(scriptData.trialParams ? { trialParams: scriptData.trialParams } : {}),
     })
 
     if (options.commit) {
@@ -1401,21 +1552,32 @@ export async function createDailyReel(options: CreateDailyReelOptions = {}): Pro
       },
       scriptData,
     )
+    const willExtractFrameZero = shouldExtractFrameZeroThumbnail(
+      { noThumbnail: options.noThumbnail, platform: platformTarget },
+      resolvedThumbnailPath,
+      masterReelPath,
+    )
+    const effectiveYtThumbnailPath = includeYouTube ? resolvedThumbnailPath : undefined
+    const effectiveIgThumbnailPath = includeInstagram
+      ? (explicitInstagramThumbnailPath ?? (resolvedThumbOffset !== undefined ? undefined : resolvedThumbnailPath))
+      : undefined
+    const effectiveTikTokThumbnailPath = includeTikTok
+      ? (explicitTikTokThumbnailPath ?? (explicitTikTokCoverMs !== undefined ? undefined : resolvedThumbnailPath))
+      : undefined
+    const effectiveTikTokCoverMs = includeTikTok
+      ? (explicitTikTokCoverMs ?? (!willExtractFrameZero && !effectiveTikTokThumbnailPath ? 0 : undefined))
+      : undefined
     console.log(`\n5️⃣ [Dry Run] Skipped Drive archive and uploads. Master video saved at: ${masterReelPath}`)
-    if (
-      shouldExtractFrameZeroThumbnail(
-        { noThumbnail: options.noThumbnail, platform: platformTarget },
-        resolvedThumbnailPath,
-        masterReelPath,
-      )
-    ) {
-      console.log('   • YouTube Thumbnail: will auto-extract frame-zero.jpg from master video on live run')
+    if (willExtractFrameZero) {
+      console.log('   • Shared Cover Thumbnail: will auto-extract frame-zero.jpg from master video on live run')
     }
     queueResult = await queueDualReelAndShort({
       ...publication,
+      ...(effectiveTikTokCoverMs !== undefined ? { tiktokCoverTimestampMs: effectiveTikTokCoverMs } : {}),
       videoUrl: publicUrl || `https://placeholder.storage.neon.tech/moltology-public-assets/videos/social/reels/${path.basename(masterReelPath)}`,
-      ...(resolvedThumbnailPath ? { thumbnailPath: resolvedThumbnailPath } : {}),
-      ...(resolvedInstagramThumbnailPath ? { instagramThumbnailPath: resolvedInstagramThumbnailPath } : {}),
+      ...(effectiveYtThumbnailPath ? { thumbnailPath: effectiveYtThumbnailPath } : {}),
+      ...(effectiveIgThumbnailPath ? { instagramThumbnailPath: effectiveIgThumbnailPath } : {}),
+      ...(effectiveTikTokThumbnailPath ? { tiktokThumbnailPath: effectiveTikTokThumbnailPath } : {}),
       dryRun: true,
     })
   }
@@ -1485,11 +1647,20 @@ Options:
   --no-ai-label             Disable Instagram AI label (and YouTube default unless overridden)
   --youtube-synthetic-media / --no-youtube-synthetic-media
                             Override YouTube containsSyntheticMedia independently
-  --thumbnail <path>        Custom YouTube Shorts thumbnail (auto-detects checks/frame-zero.jpg)
-  --no-thumbnail            Skip automatic YouTube Shorts thumbnail upload
+  --youtube-category <id>   Override YouTube categoryId (e.g. 23 Comedy, 24 Entertainment, 10 Music, 27 Education)
+  --thumbnail <path>        Shared custom cover image (auto-detects checks/frame-zero.jpg across all 3 platforms)
+  --no-thumbnail            Skip automatic cover image upload across all platforms
   --instagram-thumbnail <path>
                             Custom Instagram Reel cover image (overrides --thumb-offset)
   --thumb-offset <ms>       Instagram Reel cover frame offset in milliseconds (default 0)
+  --tiktok-commercial <none|brand_organic|brand_content>
+                            TikTok commercial disclosure (default: none; opt in only for direct promos/sponsorships)
+  --tiktok-duet / --no-tiktok-duet
+                            Override TikTok duet permission (defaults to account setting)
+  --tiktok-stitch / --no-tiktok-stitch
+                            Override TikTok stitch permission (defaults to account setting)
+  --tiktok-thumbnail <path> Custom TikTok cover image (overrides --tiktok-cover-ms)
+  --tiktok-cover-ms <ms>    TikTok cover frame offset in milliseconds (default 0 when no cover image)
 
 Examples:
   npx tsx scripts/create-reel.ts --content-json tmp/reel-next/draft.json --scene-frames tmp/reel-next/frames --custom-outro tmp/reel-next/outro.png --render-only
@@ -1538,6 +1709,12 @@ Examples:
   let noFirstComment = false
   let instagramThumbnailPath: string | undefined
   let instagramThumbOffset: number | undefined
+  let youtubeCategoryId: string | undefined
+  let tiktokThumbnailPath: string | undefined
+  let tiktokCoverTimestampMs: number | undefined
+  let tiktokCommercialContentType: TikTokCommercialContentType | undefined
+  let tiktokAllowDuet: boolean | undefined
+  let tiktokAllowStitch: boolean | undefined
 
   let ctaHeadline: string | undefined
   let ctaSubheadline: string | undefined
@@ -1591,6 +1768,14 @@ Examples:
     else if (args[i] === '--no-first-comment') noFirstComment = true
     else if (args[i] === '--instagram-thumbnail' && args[i + 1]) instagramThumbnailPath = args[++i]
     else if (args[i] === '--thumb-offset' && args[i + 1]) instagramThumbOffset = Number(args[++i])
+    else if (args[i] === '--youtube-category' && args[i + 1]) youtubeCategoryId = args[++i]
+    else if (args[i] === '--tiktok-thumbnail' && args[i + 1]) tiktokThumbnailPath = args[++i]
+    else if (args[i] === '--tiktok-cover-ms' && args[i + 1]) tiktokCoverTimestampMs = Number(args[++i])
+    else if (args[i] === '--tiktok-commercial' && args[i + 1]) tiktokCommercialContentType = args[++i] as TikTokCommercialContentType
+    else if (args[i] === '--tiktok-duet') tiktokAllowDuet = true
+    else if (args[i] === '--no-tiktok-duet') tiktokAllowDuet = false
+    else if (args[i] === '--tiktok-stitch') tiktokAllowStitch = true
+    else if (args[i] === '--no-tiktok-stitch') tiktokAllowStitch = false
   }
 
   if (renderBaseOutro) {
@@ -1635,6 +1820,12 @@ Examples:
     if (platform !== undefined && platform !== 'all' && platform !== 'instagram' && platform !== 'youtube' && platform !== 'tiktok') {
       throw new Error('--platform must be all, instagram, youtube, or tiktok.')
     }
+    if (
+      tiktokCommercialContentType !== undefined &&
+      !['none', 'brand_organic', 'brand_content'].includes(tiktokCommercialContentType)
+    ) {
+      throw new Error('--tiktok-commercial must be none, brand_organic, or brand_content.')
+    }
     await createDailyReel({
       contentJsonPath,
       sceneFramesDir,
@@ -1671,11 +1862,17 @@ Examples:
       imageModel,
       isAiGenerated,
       containsSyntheticMedia,
+      youtubeCategoryId,
       thumbnailPath,
       noThumbnail,
       noFirstComment,
       instagramThumbnailPath,
       instagramThumbOffset,
+      tiktokThumbnailPath,
+      tiktokCoverTimestampMs,
+      tiktokCommercialContentType,
+      tiktokAllowDuet,
+      tiktokAllowStitch,
       commit,
     })
   } catch (err: any) {

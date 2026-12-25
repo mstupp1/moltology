@@ -85,7 +85,12 @@ describe('Claw Club', () => {
     expect(lands(0)).toBeCloseTo(7.5)
     expect(timeline.cues.find((c) => c.who === 1 && c.walk)?.t).toBe(0)
     expect(timeline.talk).toEqual([])
-    expect(danceDraft(spec)).toMatchObject({ queueId: '6b220a2e375622287eccc272', containsSyntheticMedia: true })
+    expect(danceDraft(spec)).toMatchObject({
+      queueId: '6b220a2e375622287eccc272',
+      containsSyntheticMedia: true,
+      youtubeCategoryId: '10',
+      youtubeTags: expect.arrayContaining(['claw club', spec.genre.toLowerCase(), '3d animation', 'music video', 'moltology']),
+    })
   })
   it('replaces steps with four-beat cutaways and returns to the club', () => {
     const { dance, cues } = danceTimeline(spec, 360)

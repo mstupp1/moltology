@@ -69,10 +69,19 @@ describe('zernio-client', () => {
     data: [{ id: 'tiktok-account', platform: 'tiktok', profileId: DEFAULT_PROFILE_ID, status: 'connected' }],
     pagination: { hasMore: false, nextCursor: null },
   }, 200)
-  const mockTikTokLimitsResponse = () => json({
+  const mockTikTokLimitsResponse = (overrides?: Record<string, unknown>) => json({
     platform: 'tiktok',
+    canPostMore: true,
     privacyLevels: [{ value: 'PUBLIC_TO_EVERYONE' }],
-    postingLimits: { maxVideoDurationSec: 600, interactionSettings: { allow_comment: { enabled: true } } },
+    postingLimits: {
+      maxVideoDurationSec: 600,
+      interactionSettings: {
+        allow_comment: { enabled: true },
+        allow_duet: { enabled: true },
+        allow_stitch: { enabled: true },
+      },
+    },
+    ...overrides,
   }, 200)
 
   it('checks public visibility for a TikTok-only post without requiring extra confirmation', async () => {
@@ -307,6 +316,7 @@ describe('zernio-client', () => {
     expect(postPayload.platforms[1].customContent).toBe('Full description')
     expect(postPayload.platforms[1].platformOptions.title).toBe('Epic YouTube Title #Shorts')
     expect(postPayload.platforms[1].platformOptions.visibility).toBe('public')
+    expect(postPayload.platforms[1].platformOptions.madeForKids).toBe(false)
     expect(postPayload.platforms[1].platformOptions.tags).toEqual(['shorts', 'molt'])
     expect(postPayload.platforms[1].platformOptions.firstComment).toBe('Comment QUIZ')
     expect(postPayload.platforms[1].platformOptions.containsSyntheticMedia).toBe(true)
@@ -316,6 +326,10 @@ describe('zernio-client', () => {
     expect(postPayload.platforms[2].accountId).toBe('tiktok-account')
     expect(postPayload.platforms[2].customContent).toBe('IG Reel caption')
     expect(postPayload.platforms[2].platformOptions.privacyLevel).toBe('PUBLIC_TO_EVERYONE')
+    expect(postPayload.platforms[2].platformOptions.allowComment).toBe(true)
+    expect(postPayload.platforms[2].platformOptions.allowDuet).toBe(true)
+    expect(postPayload.platforms[2].platformOptions.allowStitch).toBe(true)
+    expect(postPayload.platforms[2].platformOptions.commercialContentType).toBe('none')
     expect(postPayload.platforms[2].platformOptions.videoMadeWithAi).toBe(true)
   })
 
@@ -535,6 +549,114 @@ describe('zernio-client', () => {
         youtubeDescription: 'Desc',
       }),
     ).rejects.toThrow('non-negative integer')
+  })
+
+  it('supports TikTok commercial opt-in, interaction overrides, canPostMore guard, covers, and YouTube metadata', async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async (url) => {
+        if (String(url).includes('/accounts?')) return mockTikTokAccountsResponse()
+        if (String(url).includes('/publishing-limits')) {
+          return mockTikTokLimitsResponse({
+            postingLimits: {
+              maxVideoDurationSec: 600,
+              interactionSettings: {
+                allow_comment: { enabled: true },
+                allow_duet: { enabled: false },
+                allow_stitch: { enabled: true },
+              },
+            },
+          })
+        }
+        return json({ id: 'opt_post_1', status: 'scheduled' })
+      })
+
+    const res1 = await queueDualReelAndShort({
+      videoUrl: 'https://media.zernio.com/reel.mp4',
+      thumbnailUrl: 'https://media.zernio.com/yt-thumb.jpg',
+      tiktokThumbnailUrl: 'https://media.zernio.com/tt-cover.jpg',
+      tiktokCoverTimestampMs: 500,
+      tiktokCommercialContentType: 'brand_organic',
+      tiktokAllowStitch: false,
+      youtubeCategoryId: '23',
+      youtubeDefaultLanguage: 'en',
+      youtubeDefaultAudioLanguage: 'en',
+      instagramCaption: 'IG',
+      youtubeTitle: 'YT',
+      youtubeDescription: 'Desc',
+    })
+    const postCalls = () => fetchSpy.mock.calls.filter(([url]) => String(url).endsWith('/v2/posts'))
+    let payload = JSON.parse(postCalls()[0][1]?.body as string)
+    expect(payload.platforms[1].platformOptions).toMatchObject({
+      madeForKids: false,
+      categoryId: '23',
+      defaultLanguage: 'en',
+      defaultAudioLanguage: 'en',
+    })
+    expect(payload.platforms[2].platformOptions).toMatchObject({
+      allowComment: true,
+      allowDuet: false,
+      allowStitch: false,
+      commercialContentType: 'brand_organic',
+      thumbnailUrl: 'https://media.zernio.com/tt-cover.jpg',
+    })
+    expect(payload.platforms[2].platformOptions).not.toHaveProperty('videoCoverTimestampMs')
+    expect(res1.tiktokThumbnailUrl).toBe('https://media.zernio.com/tt-cover.jpg')
+
+    await queueDualReelAndShort({
+      videoUrl: 'https://media.zernio.com/reel.mp4',
+      tiktokCoverTimestampMs: 0,
+      tiktokCommercialContentType: 'brand_content',
+      tiktokAllowDuet: true,
+      youtubeDefaultLanguage: 'en',
+      youtubeDefaultAudioLanguage: null,
+      instagramCaption: 'IG',
+      youtubeTitle: 'YT',
+      youtubeDescription: 'Desc',
+    })
+    payload = JSON.parse(postCalls()[1][1]?.body as string)
+    expect(payload.platforms[1].platformOptions.defaultLanguage).toBe('en')
+    expect(payload.platforms[1].platformOptions).not.toHaveProperty('defaultAudioLanguage')
+    expect(payload.platforms[2].platformOptions).toMatchObject({
+      allowDuet: true,
+      allowStitch: true,
+      commercialContentType: 'brand_content',
+      videoCoverTimestampMs: 0,
+    })
+
+    // Validation errors
+    await expect(
+      queueDualReelAndShort({
+        videoUrl: 'https://media.zernio.com/reel.mp4',
+        tiktokCoverTimestampMs: -5,
+        instagramCaption: 'IG',
+        youtubeTitle: 'YT',
+        youtubeDescription: 'Desc',
+      }),
+    ).rejects.toThrow('non-negative integer')
+
+    await expect(
+      queueDualReelAndShort({
+        videoUrl: 'https://media.zernio.com/reel.mp4',
+        tiktokCommercialContentType: 'sponsored' as never,
+        instagramCaption: 'IG',
+        youtubeTitle: 'YT',
+        youtubeDescription: 'Desc',
+      }),
+    ).rejects.toThrow('commercialContentType')
+
+    // canPostMore === false guard
+    fetchSpy.mockImplementationOnce(async () => mockTikTokLimitsResponse({ canPostMore: false }))
+    await expect(
+      queueDualReelAndShort({
+        videoUrl: 'https://media.zernio.com/reel.mp4',
+        platform: 'tiktok',
+        tiktokAccountId: 'tiktok-account',
+        instagramCaption: 'IG',
+        youtubeTitle: 'YT',
+        youtubeDescription: 'Desc',
+      }),
+    ).rejects.toThrow('canPostMore=false')
   })
 
   it('checks YouTube custom thumbnail eligibility from youtubeLongUploadsStatus', async () => {

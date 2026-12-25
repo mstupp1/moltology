@@ -188,6 +188,7 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({
   const chatsLayout = panelWidth >= 768 ? 'column' : 'takeover'
   const chatsPanelId = useId()
   const restoreChatsFocusRef = useRef(false)
+  const [focusChatsOnOpen, setFocusChatsOnOpen] = useState(false)
   useEffect(() => {
     if (chatsOpen) {
       setIsChatsMounted(true)
@@ -209,6 +210,7 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({
   }, [isDesktopPage])
   const closeChats = useCallback((restoreFocus = true) => {
     restoreChatsFocusRef.current = restoreFocus
+    setFocusChatsOnOpen(false)
     setChatsOpen(false)
   }, [setChatsOpen])
 
@@ -841,7 +843,10 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({
       }
     }
     if (chatsOpen) closeChats()
-    else setChatsOpen(true)
+    else {
+      setFocusChatsOnOpen(true)
+      setChatsOpen(true)
+    }
   }
 
   const handleSelectThread = (selectedId: string) => {
@@ -982,6 +987,7 @@ export const AIChatPanel: React.FC<AIChatPanelProps> = ({
             isLoadingThreads={isLoadingThreads}
             layout={chatsLayout}
             isOpen={chatsOpen}
+            autoFocusOnOpen={focusChatsOnOpen}
             usageSnapshot={usage.snapshot}
             usageUnavailable={usage.unavailable}
             onSelectThread={handleSelectThread}

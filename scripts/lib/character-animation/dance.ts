@@ -244,6 +244,16 @@ export function danceTimeline(spec: Dance, width: number): AnimationTimeline & {
 }
 
 export function danceDraft(spec: Dance) {
+  const youtubeTags = Array.from(
+    new Set([
+      'claw club',
+      spec.genre.toLowerCase(),
+      '3d animation',
+      'music video',
+      ...(spec.holidayOrEvent ? [spec.holidayOrEvent.toLowerCase()] : []),
+      'moltology',
+    ]),
+  )
   return {
     series: 'Claw Club',
     episode: spec.episode,
@@ -262,6 +272,8 @@ export function danceDraft(spec: Dance) {
     firstComment: spec.firstComment,
     youtubeTitle: spec.title,
     youtubeDescription: spec.youtubeDescription,
+    youtubeTags,
+    youtubeCategoryId: '10',
     hashtags: [],
     isAiGenerated: false,
     containsSyntheticMedia: true,

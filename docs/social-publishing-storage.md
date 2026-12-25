@@ -25,11 +25,11 @@ or updated post promotes the media to permanent storage. Upload immediately
 before creating/updating the post. Do not store unattached temporary URLs for
 later production runs.
 
-## Queue a short video to TikTok
+## Queue a short video to TikTok, Instagram, and YouTube
 
 Connect the brand TikTok account under the Moltology profile in Zernio. The
 reel CLI looks up the connected TikTok account on that profile and checks its
-public video settings before uploading.
+public video settings and posting availability (`canPostMore`) before uploading.
 
 The usual `reel:create -- --content-json <draft.json> --custom-video <final.mp4>`
 command (`--platform all`, the default) queues one unified post to Instagram Reels,
@@ -42,8 +42,24 @@ Set `tiktokCaption` in the reviewed draft when the TikTok caption needs its own
 copy. Otherwise the CLI uses the Instagram caption. Keep the website
 invitation in the video and caption. First comments go to Instagram and
 YouTube. TikTok receives the video AI disclosure from the same setting as
-Instagram, and Moltology videos carry the own-brand disclosure. Comments
-follow the creator's settings. Duets and stitches are disabled.
+Instagram. Organic Moltology shorts send `commercialContentType: "none"` by
+default so TikTok does not stamp a "Promotional content" label; opt in with
+`--tiktok-commercial brand_organic` (or `tiktokCommercialContentType` in the draft)
+only for direct product, merch, or store promotions, or `brand_content` for paid
+partnerships. Comments, duets, and stitches follow the connected creator's
+`publishing-limits` `interactionSettings` (overridable via `--no-tiktok-duet` /
+`--no-tiktok-stitch`).
+
+The shared `checks/frame-zero.jpg` (or frame 0 extracted from the master video)
+attaches as the cover across YouTube (`mediaItems[0].thumbnail`), Instagram
+(`platformOptions.thumbnailUrl`), and TikTok (`platformOptions.thumbnailUrl`)
+from a single upload unless `--no-thumbnail` or per-platform cover overrides
+(`--instagram-thumbnail`, `--thumb-offset`, `--tiktok-thumbnail`,
+`--tiktok-cover-ms`) are passed. YouTube Shorts explicitly set
+`madeForKids: false`, a format-matched `categoryId` (`23` Comedy, `24`
+Entertainment, `10` Music, `27` Education; overridable via `--youtube-category`),
+`defaultLanguage: "en"`, and `defaultAudioLanguage: "en"` (omitted on
+instrumental-only Claw Club videos).
 
 Use the series queue or the approved fixed time. Check
 `GET /v2/posts/<postId>?include=platformOptions` for the expected schedule, account, and TikTok

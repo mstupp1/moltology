@@ -60,9 +60,21 @@ describe('Ask the Oracle', () => {
     expect(buildOracleDraft(withExhibit, reply, 'Set the clock,', 'Set the clock, Can I go yet?', 'queue-oracle')).toMatchObject({
       format: 'oracle-mailbag',
       queueId: 'queue-oracle',
+      youtubeCategoryId: '27',
+      youtubeTags: ['ask the oracle', 'advice', 'moltology'],
       isAiGenerated: false,
       containsSyntheticMedia: false,
     })
+
+    const withTags = showSchema.parse({ ...sample, hashtags: ['#Holiday', '#Advice'], youtubeTags: ['custom tag'] })
+    expect(buildOracleDraft(withTags, reply, 'Set the clock,', 'Set the clock, Can I go yet?', 'queue-oracle').youtubeTags).toEqual(['custom tag'])
+    const withHashTags = showSchema.parse({ ...sample, hashtags: ['#Holiday', '#Advice'] })
+    expect(buildOracleDraft(withHashTags, reply, 'Set the clock,', 'Set the clock, Can I go yet?', 'queue-oracle').youtubeTags).toEqual([
+      'ask the oracle',
+      'Holiday',
+      'Advice',
+      'moltology',
+    ])
 
     const optInBoth = showSchema.parse({ ...sample, isAiGenerated: true })
     expect(buildOracleDraft(optInBoth, reply, 'Set the clock,', 'Set the clock, Can I go yet?', 'queue-oracle')).toMatchObject({
