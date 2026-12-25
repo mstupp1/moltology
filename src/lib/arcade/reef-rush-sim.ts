@@ -38,6 +38,8 @@ export const MAX_FALL = 16
 export const JUMP_BUFFER = 0.12
 /** A jump this soon after running off an edge still counts. */
 export const COYOTE = 0.08
+/** Coming down this little short of a ledge still makes it. */
+const STEP_UP = 0.24
 /** Bounce off a stomped snail; higher with the jump held. */
 export const STOMP_SPEED = 9
 export const STOMP_SPEED_HELD = 12.5
@@ -598,20 +600,24 @@ export function stepReefRush(state: ReefState, dt: number, input: ReefInput): St
   state.x = Math.min(state.x + vx * dt, Math.max(state.x, home))
   for (const s of state.solids) {
     if (!solidAt(s, state.x - PLAYER_HALF_W, state.x + PLAYER_HALF_W, state.y, state.y + h)) continue
-    // Just clipping the top corner of a step: up onto it.
-    if (state.vy <= 0 && s.y + s.h - state.y < 0.14) {
-      state.y = s.y + s.h
+    // Just clipping the top corner of a step: up onto it, if there is room for its head there (or a
+    // block above would shove it back).
+    const top = s.y + s.h
+    if (state.vy <= 0 && top - state.y < STEP_UP && !state.solids.some((o) => solidAt(o, state.x - PLAYER_HALF_W, state.x + PLAYER_HALF_W, top, top + h))) {
+      state.y = top
       continue
     }
     state.x = Math.min(state.x, s.x - PLAYER_HALF_W)
   }
 
   // Up and down.
+  // Moving by the average of the old and new speed keeps a jump the same height at any frame rate.
+  const vy = state.vy
   if (!state.grounded) {
     const g = input.jumpHeld && state.vy > 0 ? GRAVITY_HELD : GRAVITY
     state.vy = Math.max(state.vy - g * dt, -MAX_FALL)
   }
-  state.y += state.vy * dt
+  state.y += ((vy + state.vy) / 2) * dt
   const wasGrounded = state.grounded
   state.grounded = false
   let ceiling: Solid | null = null

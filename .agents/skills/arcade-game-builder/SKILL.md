@@ -37,7 +37,9 @@ returning events (`jumped`, `scored`, `died`...). No three.js, no DOM. Seeded ra
 `seededRandom` so a run follows from the server's seed.
 
 - Fixed field size in world units on every screen, so no one sees further ahead on a big monitor.
-- Fixed 1/120 s steps (the component accumulates real time).
+- Steps are 1/120 s or shorter: the shared loop splits each frame into equal ones, so nothing
+  stutters on 60, 90 or 120 Hz. Move things by the average of the old and new speed, so step length
+  does not change how high a jump goes.
 - Hit boxes a little smaller than the drawing so grazes feel fair.
 - Spawn spacing must always leave room to react at top speed.
 - Nothing the player can use up (a breaking platform) may be the only way on; a used-up step can
@@ -65,16 +67,18 @@ No database change: `arcade_runs.game` is text. The API schema reads `ARCADE_GAM
 `src/lib/arcade/<game>-scene.ts` exports `create<Game>Scene(canvas, options)` returning
 `setLook`, `draw(state, dt, time)`, event hooks (`jump`, `crash`...), `resize`, `dispose`.
 
-- Shared pieces live in `src/lib/arcade/scene-kit.ts` (light shafts, bubbles, faceted rocks with
-  per-face colour, far ridges). Add new reusable pieces there.
-- Character: `buildCharacter({ ...look, pose: 'rest' })`, scaled to a fixed height, baked with
-  `built.bake(renderer)`; on low quality wrap in `withLoftDetail(0.8, ...)`.
+- Build on `createArcadeStage` (`arcade-stage.ts`). It owns the renderer, quality, reduced motion, the
+  character, art loading, sharpness that eases off on slow devices, `ready()` (draws everything once
+  behind the loading screen) and `dispose`.
+- Shared pieces: `water.ts` (rippling light, shafts, surface, drifting specks, sparks, pulses),
+  `reef-kit.ts` (stones, corals, kelp, fish, jellies, sand, `scatter`), `scene-kit.ts` (urchin,
+  labels, best marker). Add new reusable pieces there, not in a game.
+- Make every mesh up front and reuse it (pools, or `InstancedMesh`). Building one mid-run is a hitch.
 - Camera fits the whole field: wide screens fit the height (dim what lies past the field in the
-  component), tall phones fit the width and show more water.
+  component), tall phones fit the width and show more water. Never show more of what is coming.
+- Nothing may hide the character: scenery at the play line stands behind it.
 - Painted art loads in the background from the bucket; the scene must look finished without it.
-- Soft contact shadows under anything on the floor help heights read.
-- `quality: 'low'` on touch devices or 4 cores and fewer; respect `reducedMotion`.
-- Free every geometry, material and texture in `dispose`.
+- Soft contact shadows (`createContactShadows`) under anything on the floor help heights read.
 
 ## 5. Character moves go on the shared rig
 
@@ -95,27 +99,20 @@ lobsters, and is driven by `update(dt, time, idle)`. Keep the game moving the ch
 
 ## 6. The component and page
 
-`src/components/arcade/<Game>Game.tsx` uses the shared shell in `ArcadeShell.tsx`:
+`src/components/arcade/<Game>Game.tsx` calls `useArcadeGame` (copy Riptide's, the shortest) with the
+sim's `create`, `loadScene`, a `step` that plays sounds and scene moves for the sim's events, `onDeath`
+and `release`. The hook owns the loop, pausing and counting back in, the server's run ticket, results,
+replay, "New best" and the crash hold. The component only wires controls to `press` and spreads
+`frame` onto `<ArcadeFrame>` (full screen, score, sound, pause, close, results, sign-up).
 
-- `useArcadeRuns(gameId, { signedIn, isGuest, onSeed })` asks the server for each run and saves
-  the result (guest best stays in this browser).
-- `<ArcadeFrame>` is the full-screen portal (z-[100050]) with best, live score, close X, ready
-  text, pause and results card, plus sign-up for guests. Pass the game's canvas ref, pointer
-  handlers and any extra layers (dimmed field edges).
-- `usePauseWhenHidden` (tab hidden, window blur, Escape/P), `keyBelongsToPage`, `RESULTS_DELAY_MS`.
-- Game feel every game gets (copy any of the three):
-  - Sounds from `src/lib/arcade/sound.ts` (`playArcadeSound`, made in code, no files) for each
-    action, point, milestone, crash and new best; `arcadeBuzz` for crashes and hits. The frame's
-    mute button covers both.
-  - On a crash: freeze the loop for `HIT_STOP_MS`, bump `crashPulse` (screen flash) and play the
-    crash sound.
-  - The player's best in the world: the scene takes `setBest(best)` and draws `createBestMarker`
-    from `scene-kit.ts`; the component bumps `bestPulse` ("New best" tag) the first time the score
-    passes it in a run.
-  - Pass `onPause` (pause button) and, if the player sits low on a phone, `resultsAt="high"` so the
-    results card does not cover the crash.
-  - On touch screens a second action needs its own place to press (Current Runner: hold the left
-    side to duck), not a gesture that starts with the first action.
+- `press()` returns true when it counts as play; only then mark a jump as held.
+- Track each finger by `pointerId`, newest first, and let go of everything in `release`.
+- Keys go through `keyBelongsToPage`, and `event.repeat` is ignored.
+- On touch screens a second action needs its own place to press (Current Runner: hold the left side
+  to duck), shown with `<TouchHint>`. Write a separate `readyHint` for touch (`useTouchScreen`).
+- Sounds come from `src/lib/arcade/sound.ts` (`playArcadeSound`, made in code, no files) for each
+  action and point; `arcadeBuzz` for hits. The frame's mute button covers both.
+- If the player sits low on a phone, `readyAt="high"` and `resultsAt="high"` keep it in view.
 
 Add `src/routes/_hud/arcade.<id>.tsx` (copy riptide's), a `<Game>Page` in `ArcadePages.tsx`, the
 id in `GAME_ORDER` (newest first, it gets the "New game" eyebrow) and its card art key in
@@ -143,5 +140,8 @@ for upload.
 - Play it as a guest with `npm run dev`: desktop 1440x900, phone portrait 390x844 and phone
   landscape 844x390. In dev the component exposes its state on `window.__arcadeState` so a
   Playwright script can place obstacles for shots (ready, mid-move, crash, results).
-  Launch Chromium with `--use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader`.
+  Launch Chromium with `--use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader`, or
+  `--use-angle=metal --enable-gpu` on a Mac to measure frame times.
+- Test controls with real events: held against tapped, two fingers, lifting over a button, space
+  right after the sound button, pause and count-in, and replay straight after a crash.
 - Open the PR with the screenshots and ask for 🚀 to merge.

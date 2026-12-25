@@ -281,7 +281,7 @@ export function hitsUrchin(state: HopperState, u: Urchin): boolean {
 /** Whether feet at `x` over a pad would land on it (a little forgiving at the ends). */
 export function overPad(x: number, pad: Pad): boolean {
   if (pad.kind === 'floor') return true
-  return Math.abs(wrapDelta(pad.x, x)) <= pad.w / 2 + PLAYER_HALF_W * 0.5
+  return Math.abs(wrapDelta(pad.x, x)) <= pad.w / 2 + PLAYER_HALF_W * 0.8
 }
 
 /**
@@ -338,8 +338,10 @@ export function stepHopper(state: HopperState, dt: number, input: HopperInput): 
   if (state.x < -HALF_W) state.x += FIELD_W
 
   const before = state.y
-  state.vy = Math.max(-MAX_FALL, state.vy - GRAVITY * dt)
-  state.y += state.vy * dt
+  // Moving by the average of the old and new speed keeps a bounce the same height at any frame rate.
+  const vy = state.vy
+  state.vy = Math.max(-MAX_FALL, vy - GRAVITY * dt)
+  state.y += ((vy + state.vy) / 2) * dt
 
   // Landing: falling through the top of a pad, feet over it.
   if (!wasKnocked && state.vy < 0) {

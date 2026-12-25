@@ -225,8 +225,9 @@ export function stepRunner(state: RunnerState, dt: number, input: RunnerInput): 
 
   if (!state.grounded) {
     const g = input.down ? GRAVITY_DIVE : input.jumpHeld && state.vy > 0 ? GRAVITY_HELD : GRAVITY
+    // Moving by the average speed keeps a jump the same height at any frame rate.
+    state.y += (state.vy - (g * dt) / 2) * dt
     state.vy -= g * dt
-    state.y += state.vy * dt
     if (state.y <= 0) {
       state.y = 0
       state.vy = 0
