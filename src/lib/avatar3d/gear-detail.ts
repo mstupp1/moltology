@@ -1,5 +1,6 @@
 /** Small fittings shared by garments, tools and headwear. All are centred on the local origin. */
-import { LatheGeometry, TorusGeometry, Vector2 } from 'three'
+import { CatmullRomCurve3, LatheGeometry, TorusGeometry, TubeGeometry, Vector2, type Vector3 } from 'three'
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 
 /** A turned profile in (radius, height) order. Put the join at the back. */
@@ -32,6 +33,28 @@ export function roundedFrame(w: number, h: number, radius: number, rail: number,
   }
   geo.normalizeNormals()
   return geo
+}
+
+/** A roll of plush fur: a soft tube with tufts standing out of it at every angle. */
+export function plush(points: Vector3[], radius: number, closed = false) {
+  const curve = new CatmullRomCurve3(points, closed)
+  const rows = Math.min(200, Math.max(16, Math.round(curve.getLength() / (radius * 0.42))))
+  const geo = new TubeGeometry(curve, rows, radius, 12, closed)
+  const { position, normal } = geo.attributes
+  for (let i = 0; i < position.count; i++) {
+    // The last ring and the last column repeat the first, so tufts are keyed to the wrapped index.
+    const row = Math.floor(i / 13) % (closed ? rows : rows + 1)
+    const col = (i % 13) % 12
+    const h = Math.sin(row * 12.9898 + col * 78.233) * 43758.5453
+    const end = closed ? 1 : Math.min(1, (Math.min(row, rows - row) + 0.35) / 1.6)
+    const d = radius * ((h - Math.floor(h)) * 0.3 - 0.12 - (1 - end))
+    position.setXYZ(i, position.getX(i) + normal.getX(i) * d, position.getY(i) + normal.getY(i) * d, position.getZ(i) + normal.getZ(i) * d)
+  }
+  geo.deleteAttribute('uv')
+  geo.deleteAttribute('normal')
+  const welded = mergeVertices(geo, 1e-5)
+  welded.computeVertexNormals()
+  return welded
 }
 
 /** Three continuous bands on a curved feather. The front and back share

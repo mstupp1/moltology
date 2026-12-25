@@ -116,12 +116,13 @@ export interface StillJob {
  * reactions settle) and only that frame is written, as a transparent PNG. One browser serves every
  * job.
  */
-export async function renderStills(jobs: StillJob[], onDone?: (job: StillJob, seconds: number) => void): Promise<void> {
+export async function renderStills(jobs: StillJob[], onDone?: (job: StillJob, seconds: number) => void, workers = 1): Promise<void> {
   if (!jobs.length) return
   const bundle = await bundlePlayer()
   const browser = await launchChrome()
   try {
-    for (const job of jobs) {
+    const queue = [...jobs]
+    const draw = async (job: StillJob) => {
       const started = Date.now()
       const { timeline } = job
       const page = await browser.newPage({ viewport: { width: timeline.width, height: timeline.height }, deviceScaleFactor: 1 })
@@ -137,6 +138,10 @@ export async function renderStills(jobs: StillJob[], onDone?: (job: StillJob, se
       await page.close()
       onDone?.(job, (Date.now() - started) / 1000)
     }
+    // Each still has its own page, so several can draw side by side without affecting one another.
+    await Promise.all(Array.from({ length: Math.max(1, workers) }, async () => {
+      for (let job = queue.shift(); job; job = queue.shift()) await draw(job)
+    }))
   } finally {
     await closeChrome(browser)
   }

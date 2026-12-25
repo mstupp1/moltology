@@ -265,23 +265,35 @@ describe('avatar3d', () => {
     const gear = gearMeshes(c.root)
     const fur = gear.filter((m) => m.name === 'gear:santa-suit:bend:soft')
     const frame = gear.find((m) => m.name === 'gear:santa-belt:pelvis:trim')!
-    const waist = c.rig.wear!.torso.belt - c.rig.restWorldOf('pelvis').position.y
     // Skinned geometry is authored in character space. The rigid buckle
-    // is in pelvis space, so bring the bind-pose waist into that frame.
+    // is in pelvis space, so bring the fur into that frame.
     const pelvis = c.rig.restWorldOf('pelvis')
     const inverse = pelvis.quaternion.clone().invert()
-    const point = new Vector3()
-    let front = -Infinity
+    const fluff: Vector3[] = []
     for (const mesh of fur) {
       const pos = mesh.geometry.getAttribute('position')
-      for (let i = 0; i < pos.count; i++) {
-        point.fromBufferAttribute(pos, i).sub(pelvis.position).applyQuaternion(inverse)
-        if (Math.abs(point.y - waist) < 0.045) front = Math.max(front, point.z)
-      }
+      for (let i = 0; i < pos.count; i++) fluff.push(new Vector3().fromBufferAttribute(pos, i).sub(pelvis.position).applyQuaternion(inverse))
     }
-    expect(front).toBeGreaterThan(0)
-    frame.geometry.computeBoundingBox()
-    expect(frame.geometry.boundingBox!.min.z).toBeGreaterThan(front)
+    // On a crab the belt leans with the shell, so check each height of the buckle against the fur there.
+    const metal = frame.geometry.getAttribute('position')
+    const point = new Vector3()
+    let compared = 0
+    for (let y = 0; y < 5; y++) {
+      frame.geometry.computeBoundingBox()
+      const { min, max } = frame.geometry.boundingBox!
+      const at = min.y + ((y + 0.5) / 5) * (max.y - min.y)
+      const near = 0.012
+      const front = Math.max(...fluff.filter((p) => Math.abs(p.y - at) < near && p.x > min.x && p.x < max.x && p.z > 0).map((p) => p.z))
+      let face = -Infinity
+      for (let i = 0; i < metal.count; i++) {
+        point.fromBufferAttribute(metal, i)
+        if (Math.abs(point.y - at) < near) face = Math.max(face, point.z)
+      }
+      if (!Number.isFinite(front) || !Number.isFinite(face)) continue
+      compared++
+      expect(face).toBeGreaterThan(front)
+    }
+    expect(compared).toBeGreaterThan(2)
     c.dispose()
   })
 

@@ -1,7 +1,7 @@
 /** All hems, prints and fasteners follow the same fitted surface as the
  * garment underneath them, even where the crab's head meets its torso. */
 import { TorusGeometry, type BufferGeometry, type Vector3 } from 'three'
-import { roundedFrame, tailFeather } from './gear-detail'
+import { plush, roundedFrame, tailFeather } from './gear-detail'
 import { printFabric } from './gear-fabric'
 import { Kit, SIDES, above, piping, stud, tube, v, type Tone } from './gear-kit'
 import { loftDetail } from './loft'
@@ -68,26 +68,27 @@ export function bodice(kit: Kit, wear: Wearable, neck: (a: number) => number, he
     edge('fabric', 0.96, puff ? 0.03 : 0.016, 0.009)
   }
   if (sweater) {
-    // Ribbing around the neck and three interwoven cables on the plain knit.
+    // Ribbing around the neck, and interwoven cables all the way round the plain knit.
     for (let i = 0; i < 48; i++) {
       const a = TAU * i / 48
       line('fabric', 0.004, t => at(a, 0.916 + 0.077 * t, 0.021), 3)
     }
     if (!print) {
-      for (const a of [-0.64, 0, 0.64]) {
+      for (let i = 0; i < 10; i++) {
+        const a = i * TAU / 10
         for (const { s } of SIDES) {
           line('fabric', 0.013, t => at(a + s * 0.088 * Math.sin(TAU * 3 * t),
-            0.11 + t * 0.8, 0.012 + s * 0.009 * Math.cos(TAU * 3 * t)), 40)
-          line('seam', 0.003, t => at(a + s * 0.17, 0.11 + 0.8 * t, 0.003))
+            0.11 + t * 0.8, 0.012 + s * 0.009 * Math.cos(TAU * 3 * t)), 28)
+          line('seam', 0.003, t => at(a + s * 0.17, 0.11 + 0.8 * t, 0.003), 8)
         }
       }
     }
     if (key === 'snowflake-sweater') {
       band('seam', 0.385, 0.72, 0.008, 8)
-      for (let j = -2; j <= 2; j++) {
+      for (let j = 0; j < 12; j++) {
         for (let i = 0; i < 3; i++) {
           const a = i * PI / 3
-          line('fabric', 0.005, t => at(j * 0.51 + 0.133 * (2 * t - 1) * Math.cos(a),
+          line('fabric', 0.005, t => at(j * TAU / 12 + 0.133 * (2 * t - 1) * Math.cos(a),
             0.55 + 0.143 * (2 * t - 1) * Math.sin(a), 0.014), 5)
         }
       }
@@ -95,24 +96,33 @@ export function bodice(kit: Kit, wear: Wearable, neck: (a: number) => number, he
   }
 
   if (hoodie || puff) {
-    // A folded hood. Two edges return to the shoulders and meet in a
-    // rounded point between the shoulder blades.
+    // A hood lying down the back: a full pouch of cloth slouching to a rounded point between the
+    // shoulder blades, with the opening rolled over at the neck.
     const hood = (u: number, t: number) => {
       const x = 2 * u - 1
-      const low = 0.23 + 0.65 * x * x
-      const bulge = Math.sin(PI * u) * (0.039 + 0.061 * Math.sin(PI * t))
-      return at(PI + x * 0.994, low + t * (0.99 - low), 0.013 + bulge)
+      const round = Math.max(0, 1 - x * x) ** 0.6
+      const low = 0.3 + 0.56 * Math.abs(x) ** 2.4
+      return form(PI + x * 1.32, low + t * (1.01 - low), 0.02 + (puff ? 0.016 : 0) + round * (0.012 + 0.125 * Math.sin(PI * t ** 0.62) ** 0.8 + 0.035 * t))
     }
-    add('fabric', surfacePatch(hood, v(0, 0, -1), 28, 14))
-    line('fabric', 0.021, u => hood(u, 0), 36)
-    line('fabric', 0.032, u => hood(u, 1), 36)
-    line('fabric', 0.005, t => hood(0.5, t))
+    add('fabric', surfacePatch(hood, v(0, 0, -1), 32, 16))
+    line('fabric', 0.013, u => hood(u, 0), 36)
+    line('fabric', 0.034, u => hood(u, 1), 36)
+    // The turned edge of the opening, and the centre seam it was sewn along.
+    line('seam', 0.0045, u => hood(u, 0.86), 36)
+    line('seam', 0.0045, t => hood(0.5, 0.04 + 0.82 * t))
     const zip = key === 'zip-hoodie'
     if (puff || zip) {
       const h = zip ? 0.56 : 1
-      line('dark', 0.015, t => at(0, t * h, 0.011), 44)
-      line('trim', 0.005, t => at(0, t * h, 0.024), 44)
-      const p = at(0, h - 0.056, 0.037)
+      // On a quilted jacket the zip runs straight down a placket instead of dipping into each channel.
+      const front = (t: number, lift: number) => (puff ? form(0, t, 0.031 + lift) : at(0, t, lift))
+      if (puff) {
+        const placket = (u: number, t: number) => form((u - 0.5) * 0.2, t, 0.034 - 0.03 * (2 * u - 1) ** 4)
+        patch('fabric', placket, 8, 12)
+        for (const u of [0.06, 0.94]) line('fabric', 0.005, t => placket(u, t))
+      }
+      line('dark', 0.013, t => front(t * h, 0.009), 24)
+      line('trim', 0.005, t => front(t * h, 0.021), 24)
+      const p = front(h - 0.056, 0.034)
       add('trim', roundedFrame(0.021, 0.043, 0.008, 0.005).translate(p.x, p.y, p.z))
       if (zip) patch('dark', (u, t) => at((u - 0.5) * 0.67 * t, h + (1 - h) * t, 0.008))
     }
@@ -178,8 +188,8 @@ export function bodice(kit: Kit, wear: Wearable, neck: (a: number) => number, he
     snap('accent', 0, 0.48, 0.031, 0.038)
   }
   if (motif === 'santa') {
-    edge('soft', 0.94, 0.035, 0.015)
-    line('soft', 0.031, t => at(0, t, 0.009))
+    add('soft', plush(path(48, u => at(TAU * u, 0.94, 0.015)).slice(1), 0.035, true))
+    add('soft', plush(path(16, t => at(0, t, 0.009)), 0.029))
     for (const t of [0.19, 0.45, 0.72]) snap('dark', 0, t, 0.018, 0.042)
   }
   if (motif === 'elf' || motif === 'pilgrim') {
@@ -202,11 +212,13 @@ export function bodice(kit: Kit, wear: Wearable, neck: (a: number) => number, he
     for (const t of [0.23, 0.49, 0.763]) snap('dark', 0, t, 0.024, t === 0.49 ? 0.043 : 0.009)
   }
   if (motif === 'turkey') {
-    const origin = at(PI, 0.13, 0.066)
+    // Root the fan outside the roundest part of the back, so no feather passes through the shell.
+    const root = at(PI, 0.13, 0.066)
+    const origin = v(root.x, root.y, Math.min(root.z, at(PI, 0.8, wear.race === 'crab' ? 0.03 : 0).z))
     for (let i = -5; i <= 5; i++) {
       const { vane, band, tip, shaft } = tailFeather(0.874 - 0.006 * i * i, 0.093)
       const mount = (tone: Tone, geo: BufferGeometry) =>
-        kit.addWorld(wear.torso.bone, tone, geo.rotateZ(i * 0.224).rotateX(-0.38).translate(origin.x, origin.y, origin.z - Math.abs(i) * 0.008))
+        kit.addWorld(wear.torso.bone, tone, geo.rotateZ(i * 0.224).rotateX(wear.race === 'crab' ? -0.2 : -0.38).translate(origin.x, origin.y, origin.z - Math.abs(i) * 0.008))
       mount('fabric', vane)
       mount('seam', band)
       mount('soft', tip)

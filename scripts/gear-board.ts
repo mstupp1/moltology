@@ -215,7 +215,7 @@ async function main() {
     grid.push({ label: Object.values(outfit).map((p) => p!.name).join(' · '), files })
   })
   console.log(`${pieces.length} pieces in ${outfits.length} outfits, ${jobs.length} stills to draw`)
-  await renderStills(jobs, (job, s) => console.log(`  ${path.relative(process.cwd(), job.out)} (${s.toFixed(1)}s)`))
+  await renderStills(jobs, (job, s) => console.log(`  ${path.relative(process.cwd(), job.out)} (${s.toFixed(1)}s)`), process.platform === 'linux' ? 1 : 4)
 
   // Contact sheet: one row per outfit, lobster then crab, each view.
   const tile = Math.round(args.size * 0.5)
