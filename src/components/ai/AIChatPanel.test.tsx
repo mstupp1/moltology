@@ -758,6 +758,37 @@ describe('AIChatPanel Chats List Panel', () => {
     expect(screen.getByRole('button', { name: 'New chat' })).toBeInTheDocument()
   })
 
+  it('does not steal focus when desktopChatsSidebar starts open, but focuses Collapse chats after reopening', async () => {
+    Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 1024 })
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1024)
+    localStorage.removeItem('moltology:oracle_page_chats')
+    class MockResizeObserver {
+      constructor(private cb: (entries: Array<{ contentRect: { width: number } }>) => void) {}
+      observe() {
+        this.cb([{ contentRect: { width: 1024 } }])
+      }
+      disconnect() {}
+      unobserve() {}
+    }
+    vi.stubGlobal('ResizeObserver', MockResizeObserver)
+
+    try {
+      render(<AIChatPanel userId="usr_valid_user" desktopChatsSidebar />)
+      const initialCollapse = await screen.findByRole('button', { name: 'Collapse chats' })
+      expect(initialCollapse).not.toHaveFocus()
+
+      fireEvent.click(initialCollapse)
+      const openBtn = await screen.findByRole('button', { name: 'Open chats' })
+      expect(openBtn).toHaveFocus()
+
+      fireEvent.click(openBtn)
+      const reopenedCollapse = await screen.findByRole('button', { name: 'Collapse chats' })
+      await waitFor(() => expect(reopenedCollapse).toHaveFocus())
+    } finally {
+      localStorage.removeItem('moltology:oracle_page_chats')
+    }
+  })
+
   it('displays guest mode notice with Sign Up CTA when unauthenticated', async () => {
     render(<AIChatPanel userId={null} />)
     fireEvent.click(screen.getByRole('button', { name: /(Open|Collapse) chats/i }))

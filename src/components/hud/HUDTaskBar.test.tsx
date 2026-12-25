@@ -134,22 +134,24 @@ describe('HUDTaskBar', () => {
       window.dispatchEvent(new Event('resize'))
     })
 
-    render(<HUDTaskBar variant="header" />)
+    try {
+      render(<HUDTaskBar variant="header" />)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Daily alignment tasks schedule' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Daily alignment tasks schedule' }))
 
-    // Modal dialog rendered with bottom-anchored modal sheet
-    const dialog = screen.getByRole('dialog', { name: "Today's tasks" })
-    expect(dialog).toBeInTheDocument()
-    expect(dialog.className).toContain('rounded-t-3xl')
-    expect(screen.getByLabelText('Drag handle to close')).toBeInTheDocument()
-    expect(screen.getByTestId('alignment-panel')).toBeInTheDocument()
-
-    // Clean up viewport
-    act(() => {
-      window.innerWidth = 1024
-      window.dispatchEvent(new Event('resize'))
-    })
+      // Modal dialog rendered with bottom-anchored modal sheet
+      const dialog = screen.getByRole('dialog', { name: "Today's tasks" })
+      expect(dialog).toBeInTheDocument()
+      expect(dialog.className).toContain('rounded-t-panel')
+      expect(screen.getByLabelText('Drag handle to close')).toBeInTheDocument()
+      expect(screen.getByTestId('alignment-panel')).toBeInTheDocument()
+    } finally {
+      // Clean up viewport
+      act(() => {
+        window.innerWidth = 1024
+        window.dispatchEvent(new Event('resize'))
+      })
+    }
   })
 
   it('closes the desktop dropdown on a click outside it', () => {

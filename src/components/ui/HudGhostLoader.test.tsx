@@ -31,7 +31,7 @@ describe('HudGhostLoader Primitives', () => {
   describe('HudGhostCard', () => {
     it('renders ghost card container with line skeletons', () => {
       const { container } = render(<HudGhostCard lines={3} variant="teal" />)
-      expect(container.firstChild).toHaveClass('rounded-sm')
+      expect(container.firstChild).toHaveClass('rounded-card')
     })
   })
 
