@@ -14,6 +14,8 @@ import {
   type MerchProductView,
   type MerchVariantView,
 } from '@/lib/merch'
+import { useAppQueryClient } from '@/lib/query/account'
+import { FRESH, contentKeys } from '@/lib/query/content'
 import { getMerchCatalogFn, getMerchProductBySlugFn } from '@/lib/server/merch-api'
 import { StorePolicies } from './StorePolicies'
 import { MerchImage, MerchThumbnailFrame } from './MerchImage'
@@ -26,6 +28,7 @@ const FOCUS = 'focus-visible:outline focus-visible:outline-2 focus-visible:outli
 export function ProductDetail({ slug }: { slug: string }) {
   const session = useAuthSession()
   const cart = useMerchCart()
+  const queryClient = useAppQueryClient()
   const [product, setProduct] = useState<MerchProductView | null | undefined>(undefined)
   const [related, setRelated] = useState<MerchProductView[]>([])
   const [error, setError] = useState<string | null>(null)
@@ -48,8 +51,21 @@ export function ProductDetail({ slug }: { slug: string }) {
         setSize(null)
         setQuantity(1)
         setActiveImage(first?.imageUrl ?? result?.featuredImageUrl ?? null)
-        const all = await getMerchCatalogFn({ data: auth }).catch(() => [])
-        if (!cancelled) setRelated(all.filter((item) => item.slug !== slug).slice(0, 3))
+        const cachedAll =
+          queryClient.getQueryData<MerchProductView[]>(contentKeys.merchCatalog(session.userId)) ??
+          queryClient.getQueryData<MerchProductView[]>(contentKeys.merchCatalog(null))
+        if (cachedAll && !cancelled) {
+          setRelated(cachedAll.filter((item) => item.slug !== slug).slice(0, 3))
+        } else {
+          const all = await queryClient
+            .fetchQuery({
+              queryKey: contentKeys.merchCatalog(session.userId),
+              queryFn: () => getMerchCatalogFn({ data: auth }),
+              staleTime: FRESH.content,
+            })
+            .catch(() => [])
+          if (!cancelled) setRelated(all.filter((item) => item.slug !== slug).slice(0, 3))
+        }
       } catch (loadError) {
         if (!cancelled) {
           setError(loadError instanceof Error && loadError.message ? loadError.message : 'Could not load that piece. Try again.')
@@ -61,7 +77,7 @@ export function ProductDetail({ slug }: { slug: string }) {
     return () => {
       cancelled = true
     }
-  }, [session.userId, slug])
+  }, [queryClient, session.userId, slug])
 
   const colors = useMemo(() => (product ? uniqueVariantLabels(product.variants, 'color') : []), [product])
   const pool = useMemo(

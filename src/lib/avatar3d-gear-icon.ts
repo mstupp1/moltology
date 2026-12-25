@@ -3,6 +3,7 @@
  * fills, so members can see at a glance what the piece is and where it goes.
  */
 import { getEquipmentVisual } from './avatar/equipment'
+import { gearIconUrl } from './avatar-still'
 import type { StillShot } from './avatar3d/portraits'
 import { LOBSTER_AVATAR_STYLE, type LobsterAvatarConfig } from './lobster-avatar'
 
@@ -12,6 +13,28 @@ export interface GearStill {
 }
 
 const cache = new Map<string, GearStill | null>()
+const brokenUrls = new Set<string>()
+
+/** Whether a static gear icon URL already failed to load in this tab. */
+export function isBrokenGearIcon(url: string): boolean {
+  return brokenUrls.has(url)
+}
+
+/** Stop attempting a static gear icon URL that failed to load, falling back to 3D. */
+export function markBrokenGearIcon(url: string): void {
+  brokenUrls.add(url)
+}
+
+export function resetBrokenGearIconsForTests(): void {
+  brokenUrls.clear()
+}
+
+/** CDN URL for the pre-rendered static WebP icon of a gear item, or null if unknown. */
+export function gearStaticUrl(key: string | null | undefined): string | null {
+  if (!key) return null
+  const visual = getEquipmentVisual(key)
+  return visual ? gearIconUrl(visual.key) : null
+}
 
 export function gearStill(key: string | null | undefined): GearStill | null {
   if (!key) return null

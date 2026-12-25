@@ -12,7 +12,7 @@ description: >-
 
 Before starting, read and follow [content worktree hygiene](../../../docs/content-worktree-hygiene.md). Completion includes committing all intentional run-owned changes and checking final Git status.
 
-Gear is procedural 3D: every piece is built in code by the same character renderer members see (`src/lib/avatar3d/`). There are no model files and no item images. Shop thumbnails, Customize tiles and gear icons are 3D stills of the piece worn on a mannequin, drawn in the browser. So adding gear is a code change, not an image job. Codex image generation is only for marketing art around a set (a shop banner, a post), never for the pieces themselves.
+Gear is procedural 3D: every piece is built in code by the same character renderer members see (`src/lib/avatar3d/`). There are no model files to hand-author. Shop thumbnails, Customize tiles and gear icons are pre-rendered from the 3D mannequin into versioned WebP files on Neon S3 (`gear-icons/v<STILL_VERSION>/<appearanceKey>.webp`) via `npm run gear:icons`, with browser 3D rendering kept as a fallback. Codex image generation is only for marketing art around a set (a shop banner, a post), never for the pieces themselves.
 
 ## How a piece is defined
 
@@ -69,8 +69,8 @@ Builders get three colours as tones: `plate` (material), `trim` (metal), `accent
 4. **Define the pieces** at the end of `pieces.ts`, and the collection (if any) in `collections.ts` with its benefit `kit`. A collection with a kit shows on that kit's benefit pages (Wear the look), gets a buyable bundle at its `discountPercent`, and takes a turn as the shop's collection of the week.
 5. **Build** any new shapes or hats.
 6. **Review** with the board (below) on lobster and crab, front and back, then run the **face check** (`--faces`, below) for every garment, belt-slot piece (stoles, scarves, capes) and hat. Check: no clipping through the shell or eyes in every build (`classic`, `slim`, `chunky`, `barrel`, `tapered`), claws open and closed, all ten poses for anything on the arms.
-7. **Ship.** Merge the PR. There is no catalog migration: each server instance upserts missing or changed pieces into `equipment_catalog` the first time a member buys, adds or equips something (`ensureGearCatalog`). Server reads (shop, Customize, profiles) come straight from code. Run `npm run gear:sync` to sync the dev database by hand. Never delete or renumber a shipped piece; set `retired: true` to take it out of the shop (owners keep it).
-8. **Bump `STILL_VERSION`** in `src/lib/avatar-still.ts` only if existing pieces' looks changed, so cached stills redraw.
+7. **Ship.** Merge the PR. There is no catalog migration: each server instance upserts missing or changed pieces into `equipment_catalog` the first time a member buys, adds or equips something (`ensureGearCatalog`). Server reads (shop, Customize, profiles) come straight from code. Run `npm run gear:sync` to sync the dev database by hand, and run `npm run gear:icons` to upload pre-rendered WebP icons for any new pieces so the shop renders them instantly from CDN. Never delete or renumber a shipped piece; set `retired: true` to take it out of the shop (owners keep it).
+8. **Bump `STILL_VERSION`** in `src/lib/avatar-still.ts` only if existing pieces' looks changed, so cached stills redraw, then run `npm run gear:icons` and `npm run avatars:stills` (dev; pass `--allow-prod` with `DATABASE_URL="$PROD_DATABASE_URL"` when intentionally backfilling production portraits).
 
 ## Review board
 

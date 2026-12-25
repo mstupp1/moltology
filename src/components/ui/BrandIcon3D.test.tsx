@@ -1,6 +1,6 @@
 import React from 'react'
 import { DataTexture, ShaderLib, type Vector2, type WebGLRenderer } from 'three'
-import { EMBLEM_SPIN, EMBLEM_TURNTABLE } from '@/lib/emblem-light'
+import { EMBLEM_SPIN, EMBLEM_TURNTABLE, emblemSpinPose } from '@/lib/emblem-light'
 import { render, screen } from '@testing-library/react'
 import { renderToString } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
@@ -20,10 +20,65 @@ describe('BrandIcon3D', () => {
     expect(Math.abs((bbox.min.y + bbox.max.y) / 2)).toBeLessThan(0.5)
     // Centered on the Z extrusion axis around 0
     expect(Math.abs((bbox.min.z + bbox.max.z) / 2)).toBeLessThan(0.1)
-    expect(bbox.max.z - bbox.min.z).toBeCloseTo(8)
+    // Domed faces: thicker than the 7.8 slab, and still a slim medallion
+    expect(bbox.max.z - bbox.min.z).toBeGreaterThan(14)
+    expect(bbox.max.z - bbox.min.z).toBeLessThan(22)
     // Includes both front/back cap group and side/bevel group
     expect(geo.groups.length).toBeGreaterThanOrEqual(2)
     geo.dispose()
+  })
+
+  it('domes the faces without tearing them from their rims', () => {
+    const geo = createBrandEmblemGeometry()
+    const { position, normal } = geo.attributes
+    const key = (i: number) => [position.getX(i), position.getY(i), position.getZ(i)].map((n) => n.toFixed(2)).join()
+    const [caps, walls] = geo.groups
+    const wallPoints = new Set<string>()
+    for (let i = walls.start; i < walls.start + walls.count; i++) wallPoints.add(key(i))
+
+    // Any cap edge used by a single triangle is the rim, and must land on the bevel's height.
+    const edges = new Map<string, number>()
+    for (let i = caps.start; i < caps.start + caps.count; i += 3) {
+      for (const [a, b] of [[i, i + 1], [i + 1, i + 2], [i + 2, i]]) {
+        const id = [key(a), key(b)].sort().join('|')
+        edges.set(id, (edges.get(id) ?? 0) + 1)
+      }
+    }
+    const rim = [...edges].filter(([, uses]) => uses === 1).flatMap(([id]) => id.split('|'))
+    expect(rim.length).toBeGreaterThan(50)
+    const rimHeights = new Set(rim.map((point) => Math.abs(Number(point.split(',')[2])).toFixed(1)))
+    expect([...rimHeights]).toEqual(['3.9'])
+    expect(rim.filter((point) => wallPoints.has(point)).length / rim.length).toBeGreaterThan(0.6)
+
+    let tilted = 0
+    for (let i = caps.start; i < caps.start + caps.count; i++) {
+      expect(Number.isFinite(normal.getZ(i))).toBe(true)
+      if (Math.abs(normal.getZ(i)) < 0.97) tilted += 1
+    }
+    expect(tilted).toBeGreaterThan(0)
+    geo.dispose()
+  })
+
+  it('keeps violet an accent in the warm enamel', () => {
+    const { face, bevel } = emblemMaterials()
+    const { data } = (face.map as DataTexture).image
+    let violet = 0
+    for (let i = 0; i < data!.length; i += 4) if (data![i + 2] > data![i]) violet += 1
+    expect(violet).toBeGreaterThan(0)
+    expect(violet / (data!.length / 4)).toBeLessThan(0.12)
+    face.map!.dispose()
+    face.dispose()
+    bevel.dispose()
+  })
+
+  it('spins one full turn, slowest facing the viewer', () => {
+    const speed = (t: number) => emblemSpinPose(t + 0.001).y - emblemSpinPose(t).y
+    expect(emblemSpinPose(1).y - emblemSpinPose(0).y).toBeCloseTo(Math.PI * 2)
+    expect(emblemSpinPose(0).y).toBeCloseTo(-0.32, 1)
+    const times = Array.from({ length: 100 }, (_, i) => i / 100)
+    const facing = times.reduce((a, b) => (Math.abs(Math.sin(emblemSpinPose(b).y)) < Math.abs(Math.sin(emblemSpinPose(a).y)) ? b : a))
+    const edgeOn = times.reduce((a, b) => (Math.abs(Math.cos(emblemSpinPose(b).y)) < Math.abs(Math.cos(emblemSpinPose(a).y)) ? b : a))
+    expect(speed(edgeOn)).toBeGreaterThan(speed(facing) * 2)
   })
 
   it('projects one continuous enamel texture over the centre and both wings', () => {
@@ -59,6 +114,7 @@ describe('BrandIcon3D', () => {
     const shader = { ...ShaderLib.matcap, uniforms: {} } as Parameters<typeof face.onBeforeCompile>[0]
     face.onBeforeCompile(shader, {} as WebGLRenderer)
     expect(shader.fragmentShader).toContain('texture2D(map, p)')
+    expect(shader.fragmentShader).toContain('float gloss')
     const flow: Vector2 = shader.uniforms.enamelFlow.value
     const version = face.map!.version
     for (const period of [undefined, EMBLEM_TURNTABLE.seconds, EMBLEM_SPIN.seconds]) {

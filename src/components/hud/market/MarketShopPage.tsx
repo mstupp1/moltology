@@ -20,6 +20,7 @@ import {
   type ChassisLoadoutPayload,
 } from '@/lib/chassis-loadout'
 import { equipmentAppearance } from '@/lib/character-appearance'
+import { gearIconUrl } from '@/lib/avatar-still'
 import { RARITY_LABELS, RARITY_ORDER } from '@/lib/gear-variants'
 import { GEAR_PIECE_BY_KEY } from '@/lib/gear/catalog'
 import { GEAR_COLLECTIONS, gearCollection } from '@/lib/gear/collections'
@@ -312,6 +313,26 @@ export function MarketShopPage() {
   const currentPage = Math.min(page, pageCount)
   const pageItems = matches.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE)
   const unfiltered = !slot && !rarity && !collection && !hideOwned && currentPage === 1
+
+  // Warm the next page's gear icons when idle so paging feels instant.
+  useEffect(() => {
+    if (typeof window === 'undefined' || currentPage >= pageCount) return
+    const nextItems = matches.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE)
+    if (!nextItems.length) return
+    const warm = () => {
+      for (const { shown } of nextItems) {
+        const img = new Image()
+        img.decoding = 'async'
+        img.src = gearIconUrl(shown.appearanceKey)
+      }
+    }
+    if (typeof window.requestIdleCallback === 'function') {
+      const id = window.requestIdleCallback(warm, { timeout: 2000 })
+      return () => window.cancelIdleCallback?.(id)
+    }
+    const id = window.setTimeout(warm, 600)
+    return () => window.clearTimeout(id)
+  }, [matches, currentPage, pageCount])
   const bundle = MARKET_BUNDLES.find((b) => b.id === openBundle) ?? null
 
   const selectedPiece = market?.pieces.find((p) => p.baseKey === selected?.baseKey) ?? null
@@ -455,7 +476,6 @@ export function MarketShopPage() {
     />
   ) : selectedPiece && selectedVariant ? (
       <MarketPieceDetail
-        key={selectedPiece.baseKey}
         piece={selectedPiece}
         shown={selectedVariant}
         onPickRarity={(r) => setSelected({ baseKey: selectedPiece.baseKey, rarity: r })}
@@ -550,11 +570,12 @@ export function MarketShopPage() {
               </p>
             ) : (
               <div className="grid grid-cols-3 sm:grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-2">
-                {pageItems.map(({ piece: p, shown: v }) => (
+                {pageItems.map(({ piece: p, shown: v }, index) => (
                   <MarketPieceCard
                     key={p.baseKey}
                     piece={p}
                     shown={v}
+                    eager={index < 12}
                     selected={!bundle && selected?.baseKey === p.baseKey}
                     onSelect={() => openPiece({ baseKey: p.baseKey, rarity: v.rarity })}
                   />

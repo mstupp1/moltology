@@ -29,7 +29,7 @@ import { AZIMUTH_MAX, FOV_MAX, FOV_MIN, frameShot, homeFraming, ROLL_MAX, STAGE_
 import { PLATE } from './sets'
 import { buildCharacter, type Character3D } from './character'
 import { bakedLightTexture, KEY_WITH_PANELS, type SceneLightHint, type StageLighting } from './stage-light'
-import type { BakeOptions } from './bake'
+import { disposeBakePool, type BakeOptions } from './bake'
 import { lookChange, type Avatar3DLook } from './look'
 import { withLoftDetail } from './loft'
 import { createMolt, MOLT_SPAN, MOLT_STEP_ASIDE, type Molt } from './molt'
@@ -98,7 +98,7 @@ export interface Stage {
    * new colour, finish, marking or eye colour repaints the materials, and anything else rebuilds
    * the character. `fresh` always rebuilds.
    */
-  setLook: (look: Avatar3DLook, fresh?: boolean) => void
+  setLook: (look: Avatar3DLook, fresh?: boolean, bake?: BakeOptions) => void
   setPose: (pose: AvatarPose, immediate?: boolean) => void
   setYaw: (yaw: number) => void
   /** Slow automatic turntable, in radians per second (0 stops it). */
@@ -520,7 +520,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   }
   /** A phone builds its live characters from slightly coarser meshes; stills choose their own detail. */
   const buildLive = (look: Avatar3DLook) => (low && !options.manual ? withLoftDetail(0.8, () => buildCharacter(look)) : buildCharacter(look))
-  const bakeLive = (who: Character3D) => who.bake(renderer, options.bake ?? (low && !options.manual ? { directions: 24, size: 384 } : undefined))
+  const bakeLive = (who: Character3D, override?: BakeOptions) => who.bake(renderer, override ?? options.bake ?? (low && !options.manual ? { directions: 24, size: 384 } : undefined))
   const buildMolt = (member: Character3D, into?: Avatar3DLook): MoltRun => {
     const grown = into && buildLive(into)
     const act = createMolt(member, grown)
@@ -1067,7 +1067,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   if (!options.manual) raf = requestAnimationFrame(tick)
 
   return {
-    setLook(look, fresh = false) {
+    setLook(look, fresh = false, bakeOverride) {
       if (molt) {
         endMolt()
         walkHome = true
@@ -1095,7 +1095,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       dither(character.root)
       scene.add(character.root)
       // Bake its creases once, in the pose it stands in. Phones look from fewer directions.
-      bakeLive(character)
+      bakeLive(character, bakeOverride)
       lightHalo(look, character.height)
       // New gear on a live character: it tries the piece on.
       if (before && follow && JSON.stringify(before.equipment ?? {}) !== JSON.stringify(look.equipment ?? {})) character.react('equip')
@@ -1388,6 +1388,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
         f.geometry.dispose()
         ;(f.material as MeshBasicMaterial).dispose()
       }
+      disposeBakePool(renderer)
       renderer.dispose()
     },
   }

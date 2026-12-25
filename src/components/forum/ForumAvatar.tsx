@@ -136,7 +136,7 @@ export const ForumAvatar: React.FC<ForumAvatarProps> = React.memo(({
           data-testid="forum-avatar-custom-image"
         />
       ) : (
-        <CharacterStill config={character} px={128} alt={displayAlt} scene imgClassName="rounded-full" />
+        <CharacterStill config={character} px={128} alt={displayAlt} scene eager={loading === 'eager'} imgClassName="rounded-full" />
       )}
       {lens && <GlassLens />}
     </div>

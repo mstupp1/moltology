@@ -168,7 +168,135 @@ export interface BakeOptions {
 
 /** Recent bakes, newest last: per mesh that reads the bake, in traversal order. */
 const recent = new Map<string, Float32Array[]>()
-const RECENT = 12
+const RECENT = 64
+
+interface BakePool {
+  depthTarget: WebGLRenderTarget
+  depthSize: number
+  sumTarget: WebGLRenderTarget
+  outTarget: WebGLRenderTarget
+  gridX: number
+  gridY: number
+  camera: OrthographicCamera
+  viewProj: Matrix4
+  dir: Vector3
+  far: { value: number }
+  bias: { value: number }
+  grid: { value: [number, number] }
+  depthMaterial: RawShaderMaterial
+  pointMaterial: RawShaderMaterial
+  resolveMaterial: RawShaderMaterial
+  quad: BufferGeometry
+  depthScene: Scene
+  depthMesh: Mesh
+  pointScene: Scene
+  pointCloud: Points
+  resolveScene: Scene
+  resolveMesh: Mesh
+}
+
+const pools = new WeakMap<WebGLRenderer, BakePool>()
+
+function acquirePool(renderer: WebGLRenderer, size: number, gridX: number, gridY: number): BakePool {
+  let pool = pools.get(renderer)
+  if (!pool) {
+    const viewProj = new Matrix4()
+    const dir = new Vector3()
+    const far = { value: 0 }
+    const bias = { value: 0 }
+    const grid = { value: [gridX, gridY] as [number, number] }
+    const depthTarget = new WebGLRenderTarget(size, size, { type: HalfFloatType, minFilter: NearestFilter, magFilter: NearestFilter, depthBuffer: true })
+    const sumTarget = new WebGLRenderTarget(gridX, gridY, { type: HalfFloatType, minFilter: NearestFilter, magFilter: NearestFilter, depthBuffer: false })
+    const outTarget = new WebGLRenderTarget(gridX, gridY, { minFilter: NearestFilter, magFilter: NearestFilter, depthBuffer: false })
+    const depthMaterial = new RawShaderMaterial({ vertexShader: DEPTH_VERT, fragmentShader: DEPTH_FRAG, uniforms: { viewProj: { value: viewProj }, dir: { value: dir }, far }, side: 2, blending: NoBlending })
+    const pointMaterial = new RawShaderMaterial({
+      vertexShader: POINT_VERT,
+      fragmentShader: POINT_FRAG,
+      uniforms: { viewProj: { value: viewProj }, dir: { value: dir }, depth: { value: depthTarget.texture }, grid, bias, far },
+      blending: CustomBlending,
+      blendEquation: AddEquation,
+      blendSrc: OneFactor,
+      blendDst: OneFactor,
+      depthTest: false,
+      depthWrite: false,
+    })
+    const resolveMaterial = new RawShaderMaterial({
+      vertexShader: `precision highp float; attribute vec3 position; varying vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
+      fragmentShader: `precision highp float; uniform sampler2D sums; varying vec2 vUv; void main() { vec2 s = texture2D(sums, vUv).rg; gl_FragColor = vec4(s.y > 0.0 ? s.x / s.y : 1.0, 0.0, 0.0, 1.0); }`,
+      uniforms: { sums: { value: sumTarget.texture } },
+      depthTest: false,
+      depthWrite: false,
+    })
+    const quad = new BufferGeometry()
+    quad.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3))
+    const depthScene = new Scene()
+    const depthMesh = new Mesh(quad, depthMaterial)
+    depthMesh.frustumCulled = false
+    depthScene.add(depthMesh)
+    const pointScene = new Scene()
+    const pointCloud = new Points(quad, pointMaterial)
+    pointCloud.frustumCulled = false
+    pointScene.add(pointCloud)
+    const resolveScene = new Scene()
+    const resolveMesh = new Mesh(quad, resolveMaterial)
+    resolveMesh.frustumCulled = false
+    resolveScene.add(resolveMesh)
+    pool = {
+      depthTarget,
+      depthSize: size,
+      sumTarget,
+      outTarget,
+      gridX,
+      gridY,
+      camera: new OrthographicCamera(-1, 1, 1, -1, 0.01, 4),
+      viewProj,
+      dir,
+      far,
+      bias,
+      grid,
+      depthMaterial,
+      pointMaterial,
+      resolveMaterial,
+      quad,
+      depthScene,
+      depthMesh,
+      pointScene,
+      pointCloud,
+      resolveScene,
+      resolveMesh,
+    }
+    pools.set(renderer, pool)
+    return pool
+  }
+  if (pool.depthSize !== size) {
+    pool.depthTarget.setSize(size, size)
+    pool.depthSize = size
+  }
+  if (pool.gridX !== gridX || pool.gridY < gridY) {
+    const nextY = Math.max(pool.gridY, gridY)
+    pool.sumTarget.setSize(gridX, nextY)
+    pool.outTarget.setSize(gridX, nextY)
+    pool.gridX = gridX
+    pool.gridY = nextY
+  }
+  pool.grid.value[0] = pool.gridX
+  pool.grid.value[1] = pool.gridY
+  return pool
+}
+
+/** Free pooled baking shaders and render targets attached to a renderer being disposed. */
+export function disposeBakePool(renderer: WebGLRenderer): void {
+  const pool = pools.get(renderer)
+  if (!pool) return
+  pools.delete(renderer)
+  pool.quad.dispose()
+  pool.depthMaterial.dispose()
+  pool.pointMaterial.dispose()
+  pool.resolveMaterial.dispose()
+  pool.depthTarget.dispose()
+  pool.sumTarget.dispose()
+  pool.outTarget.dispose()
+}
 
 // Lids rotate through the eye and the mouth changes topology during speech.
 // Baking either in its first pose leaves a permanent shadow on the next one.
@@ -353,49 +481,16 @@ export function bakeOcclusion(renderer: WebGLRenderer, root: Object3D, bones: Ma
   })
 
   const size = options.size ?? 512
-  const type = HalfFloatType
-  const depthTarget = new WebGLRenderTarget(size, size, { type, minFilter: NearestFilter, magFilter: NearestFilter, depthBuffer: true })
-  const sumTarget = new WebGLRenderTarget(grid.x, grid.y, { type, minFilter: NearestFilter, magFilter: NearestFilter, depthBuffer: false })
-  const outTarget = new WebGLRenderTarget(grid.x, grid.y, { minFilter: NearestFilter, magFilter: NearestFilter, depthBuffer: false })
-  const camera = new OrthographicCamera(-radius, radius, radius, -radius, 0.01, radius * 4)
-  const viewProj = new Matrix4()
-  const dir = new Vector3()
-  const far = { value: 0 }
-  const bias = (radius * 2) / size * 1.5
-  const depthMaterial = new RawShaderMaterial({ vertexShader: DEPTH_VERT, fragmentShader: DEPTH_FRAG, uniforms: { viewProj: { value: viewProj }, dir: { value: dir }, far }, side: 2, blending: NoBlending })
-  const pointMaterial = new RawShaderMaterial({
-    vertexShader: POINT_VERT,
-    fragmentShader: POINT_FRAG,
-    uniforms: { viewProj: { value: viewProj }, dir: { value: dir }, depth: { value: depthTarget.texture }, grid: { value: [grid.x, grid.y] }, bias: { value: bias }, far },
-    blending: CustomBlending,
-    blendEquation: AddEquation,
-    blendSrc: OneFactor,
-    blendDst: OneFactor,
-    depthTest: false,
-    depthWrite: false,
-  })
-  const resolveMaterial = new RawShaderMaterial({
-    vertexShader: `precision highp float; attribute vec3 position; varying vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
-    fragmentShader: `precision highp float; uniform sampler2D sums; varying vec2 vUv; void main() { vec2 s = texture2D(sums, vUv).rg; gl_FragColor = vec4(s.y > 0.0 ? s.x / s.y : 1.0, 0.0, 0.0, 1.0); }`,
-    uniforms: { sums: { value: sumTarget.texture } },
-    depthTest: false,
-    depthWrite: false,
-  })
-  const quad = new BufferGeometry()
-  quad.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3))
-
-  const depthScene = new Scene()
-  const depthMesh = new Mesh(occluders[0], depthMaterial)
-  depthMesh.frustumCulled = false
-  depthScene.add(depthMesh)
-  const pointScene = new Scene()
-  const pointCloud = new Points(points[0], pointMaterial)
-  pointCloud.frustumCulled = false
-  pointScene.add(pointCloud)
-  const resolveScene = new Scene()
-  const resolveMesh = new Mesh(quad, resolveMaterial)
-  resolveMesh.frustumCulled = false
-  resolveScene.add(resolveMesh)
+  const pool = acquirePool(renderer, size, grid.x, grid.y)
+  const { camera, viewProj, dir, far, depthTarget, sumTarget, outTarget, depthScene, depthMesh, pointScene, pointCloud, resolveScene } = pool
+  camera.left = -radius
+  camera.right = radius
+  camera.top = radius
+  camera.bottom = -radius
+  camera.near = 0.01
+  camera.far = radius * 4
+  camera.updateProjectionMatrix()
+  pool.bias.value = ((radius * 2) / size) * 1.5
 
   const before = {
     target: renderer.getRenderTarget(),
@@ -448,8 +543,8 @@ export function bakeOcclusion(renderer: WebGLRenderer, root: Object3D, bones: Ma
   renderer.autoClear = before.autoClear
   renderer.shadowMap.autoUpdate = before.shadows
   renderer.setClearColor(before.clear, before.alpha)
-  for (const g of [...points, ...occluders, quad]) g.dispose()
-  for (const m of [depthMaterial, pointMaterial, resolveMaterial]) m.dispose()
-  for (const t of [depthTarget, sumTarget, outTarget]) t.dispose()
+  depthMesh.geometry = pool.quad
+  pointCloud.geometry = pool.quad
+  for (const g of [...points, ...occluders]) g.dispose()
   return performance.now() - t0
 }

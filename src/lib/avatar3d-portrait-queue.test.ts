@@ -8,7 +8,7 @@ vi.mock('./avatar3d', () => ({
   renderStill,
 }))
 
-import { readyStill3D, requestStill3D, resetStillsForTests } from './avatar3d-portrait-queue'
+import { primeStillCache, readyStill3D, requestStill3D, resetStillsForTests } from './avatar3d-portrait-queue'
 import { gearStill } from './avatar3d-gear-icon'
 
 const config = { style: 'critters', seed: 'queue-test', race: 'crab' } as const
@@ -59,6 +59,26 @@ describe('3D still queue', () => {
     await first
     expect(await stale).toBeNull()
     expect(renderStill).toHaveBeenCalledTimes(1)
+  })
+
+  it('primes the in-memory still cache without rendering again', async () => {
+    primeStillCache(config, 128, 'portrait', 'data:image/webp;base64,PRIMED')
+    expect(readyStill3D(config, 128, 'portrait')).toBe('data:image/webp;base64,PRIMED')
+    expect(await requestStill3D(config, 128, 'portrait')).toBe('data:image/webp;base64,PRIMED')
+    expect(renderStill).not.toHaveBeenCalled()
+  })
+
+  it('groups queued jobs by detail bucket and shape affinity so repaints run back to back', async () => {
+    const a1 = { ...config, seed: 'a1', race: 'crab' as const, shellColor: 'coral' }
+    const b1 = { ...config, seed: 'b1', race: 'lobster' as const, shellColor: 'coral' }
+    const a2 = { ...config, seed: 'a2', race: 'crab' as const, shellColor: 'cobalt' }
+    await Promise.all([
+      requestStill3D(a1, 128, 'portrait'),
+      requestStill3D(b1, 128, 'portrait'),
+      requestStill3D(a2, 128, 'portrait'),
+    ])
+    const races = renderStill.mock.calls.map((c) => (c[0] as { race: string }).race)
+    expect(races).toEqual(['crab', 'crab', 'lobster'])
   })
 
   it('shows every catalog item on a plain mannequin, close in on its slot', () => {
