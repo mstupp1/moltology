@@ -3,6 +3,11 @@ import { Outlet, createFileRoute, useLocation } from '@tanstack/react-router'
 import { CharacterBand } from '@/components/hud/chassis/CharacterBand'
 import type { CharacterSection } from '@/components/hud/chassis/CharacterSectionNav'
 import { loadCustomizePage, loadProgressPage, loadShopPage } from '@/components/hud/chassis/character-pages'
+import { useAuthSession } from '@/hooks/useAuthSession'
+import { getAuthJWTToken } from '@/lib/jwt'
+import { accountKeys, useAppQueryClient } from '@/lib/query/account'
+import { FRESH } from '@/lib/query/content'
+import { getMarketFn } from '@/lib/server/api'
 
 function sectionFor(pathname: string): CharacterSection {
   if (pathname.startsWith('/character/shop')) return 'shop'
@@ -16,15 +21,28 @@ function sectionFor(pathname: string): CharacterSection {
  * On phones Customize pins the band with its character stage, so the band is sticky there.
  */
 function CharacterLayout() {
-  const section = sectionFor(useLocation({ select: (location) => location.pathname }))
+  const pathname = useLocation({ select: (location) => location.pathname })
+  const section = sectionFor(pathname)
+  const { userId, isPending } = useAuthSession()
+  const queryClient = useAppQueryClient()
   const rootRef = React.useRef<HTMLDivElement>(null)
   useBandHeight(rootRef)
   React.useEffect(() => {
-    // Warm the other tabs' code once the page is idle.
+    // Warm the other tabs' code and shop catalog once the page is idle.
     const warm = () => {
       void loadCustomizePage()
       void loadShopPage()
       void loadProgressPage()
+      if (!isPending && section !== 'shop') {
+        void queryClient.prefetchQuery({
+          queryKey: accountKeys.market(userId ?? null),
+          queryFn: async () => {
+            const token = (await getAuthJWTToken().catch(() => null)) ?? undefined
+            return getMarketFn({ data: { token } })
+          },
+          staleTime: FRESH.panel,
+        })
+      }
     }
     if (typeof window.requestIdleCallback === 'function') {
       const id = window.requestIdleCallback(warm, { timeout: 3000 })
@@ -32,7 +50,7 @@ function CharacterLayout() {
     }
     const id = window.setTimeout(warm, 1500)
     return () => window.clearTimeout(id)
-  }, [])
+  }, [isPending, queryClient, section, userId])
   return (
     <div ref={rootRef} className="character-area space-y-2 sm:space-y-4 lg:space-y-5 font-sans" data-section={section}>
       <CharacterBand current={section} className={section === 'customize' ? 'character-band-pinned' : undefined} />

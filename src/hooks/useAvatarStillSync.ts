@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { avatarStillHash, LARGE_STILL_PX, STORED_STILL_PX } from '@/lib/avatar-still'
-import { requestStill3D } from '@/lib/avatar3d-portrait-queue'
+import { primeStillCache, requestStill3D } from '@/lib/avatar3d-portrait-queue'
 import { getAuthJWTToken } from '@/lib/jwt'
 import type { LobsterAvatarConfig } from '@/lib/lobster-avatar'
 
@@ -17,10 +17,31 @@ function triedLately(hash: string): boolean {
   }
 }
 
+async function downscaleWebp(dataUrl: string, px: number): Promise<string | null> {
+  if (typeof document === 'undefined' || typeof Image === 'undefined') return null
+  const img = new Image()
+  const loaded = await new Promise<boolean>((resolve) => {
+    img.onload = () => resolve(true)
+    img.onerror = () => resolve(false)
+    img.src = dataUrl
+  })
+  if (!loaded) return null
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = px
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return null
+  ctx.imageSmoothingEnabled = true
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(img, 0, 0, px, px)
+  const out = canvas.toDataURL('image/webp', 0.9)
+  return out.startsWith('data:image/webp') ? out : null
+}
+
 /**
  * Keeps the signed-in member's stored portrait up to date. When their character has no stored
- * picture for its current look, this draws one once the page has settled and sends it to be
- * stored, so every other browser can show a plain image instead of drawing the character.
+ * picture for its current look, this draws one once the page has settled (single 512px render
+ * downscaled to 256px) and sends it to be stored, so every other browser can show a plain image
+ * instead of drawing the character.
  */
 export function useAvatarStillSync(userId: string | null | undefined, config: LobsterAvatarConfig | null | undefined): void {
   const key = config?.seed ? JSON.stringify(config) : null
@@ -30,29 +51,41 @@ export function useAvatarStillSync(userId: string | null | undefined, config: Lo
     const hash = avatarStillHash(look)
     if (!hash || look.still === hash || triedLately(hash)) return
     let cancelled = false
-    const timer = window.setTimeout(async () => {
+    let idleId: number | undefined
+    let timer: number | undefined
+    const run = async () => {
       tried.add(hash)
       try {
-        const url = await requestStill3D(look, STORED_STILL_PX, 'portrait')
+        const large = await requestStill3D(look, LARGE_STILL_PX, 'portrait')
         // Browsers that cannot write WebP hand back a PNG, which is not stored.
-        if (cancelled || !url?.startsWith('data:image/webp')) return
-        // A sharper copy for the member's share card (the link preview of their profile).
-        const large = await requestStill3D(look, LARGE_STILL_PX, 'portrait').catch(() => null)
-        if (cancelled) return
+        if (cancelled || !large?.startsWith('data:image/webp')) return
+        const small = (await downscaleWebp(large, STORED_STILL_PX)) ?? (await requestStill3D(look, STORED_STILL_PX, 'portrait'))
+        if (cancelled || !small?.startsWith('data:image/webp')) return
+        primeStillCache(look, STORED_STILL_PX, 'portrait', small)
+        primeStillCache(look, 128, 'portrait', small)
         const token = await getAuthJWTToken()
         const { saveAvatarStillFn } = await import('@/lib/server/api')
         const result = await saveAvatarStillFn({
-          data: { userId, token: token ?? undefined, image: url, drawn: hash, large: large?.startsWith('data:image/webp') ? large : undefined },
+          data: { userId, token: token ?? undefined, image: small, drawn: hash, large },
         })
         if (result.still) window.dispatchEvent(new CustomEvent('profile-avatar-changed'))
         else localStorage.setItem(memo(hash), String(Date.now()))
       } catch {
         // Not stored this time: the character is still drawn in the browser as before.
       }
-    }, 2500)
+    }
+    const schedule = () => {
+      if (typeof window.requestIdleCallback === 'function') {
+        idleId = window.requestIdleCallback(() => void run(), { timeout: 500 })
+      } else {
+        void run()
+      }
+    }
+    timer = window.setTimeout(schedule, 500)
     return () => {
       cancelled = true
-      window.clearTimeout(timer)
+      if (timer !== undefined) window.clearTimeout(timer)
+      if (idleId !== undefined) window.cancelIdleCallback?.(idleId)
     }
   }, [userId, key])
 }

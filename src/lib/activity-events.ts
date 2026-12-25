@@ -2,7 +2,7 @@ import { DAILY_ALIGNMENT_HUB_ID, type CanonicalAlignmentTask } from './alignment
 import { forumPostAnchorId } from './forum-mentions'
 import { resolveMemberPublicName, resolveMemberPublicParam } from './member-handle'
 import { getStageLabel } from './connections'
-import { characterStage, type CharacterStage } from './lobster-avatar'
+import { characterStage, type CharacterStage, type LobsterAvatarConfig } from './lobster-avatar'
 
 export const ACTIVITY_EVENT_KIND_ROUTINE_COMPLETED = 'routine_completed' as const
 export const ACTIVITY_EVENT_KIND_DAY_ALIGNED = 'day_aligned' as const
@@ -225,7 +225,7 @@ export interface ActivityActorView {
   handle: string | null
   larvaId: string
   stage: number
-  avatarConfig: { style: string; seed: string; stage?: CharacterStage } | null
+  avatarConfig: LobsterAvatarConfig | { style: string; seed: string; stage?: CharacterStage } | null
 }
 
 export interface ActivityEventStat {
@@ -552,7 +552,7 @@ export function toActivityActorView(row: {
   actorHandle?: string | null
   actorLarvaId?: string | null
   actorStage?: number | null
-  actorAvatarConfig?: { style: string; seed: string } | null
+  actorAvatarConfig?: LobsterAvatarConfig | { style: string; seed: string } | null
 }): ActivityActorView {
   const id = row.actorId || row.userId || ''
   const handle = row.actorHandle?.trim() || null
@@ -646,7 +646,7 @@ export function toActivityEventView(
     actorHandle?: string | null
     actorLarvaId?: string | null
     actorStage?: number | null
-    actorAvatarConfig?: { style: string; seed: string } | null
+    actorAvatarConfig?: LobsterAvatarConfig | { style: string; seed: string } | null
   },
   now: Date,
   viewerId?: string | null

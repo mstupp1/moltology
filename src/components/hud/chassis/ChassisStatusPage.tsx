@@ -576,7 +576,7 @@ export const ChassisStatusPage: React.FC = () => {
                 </Link>
               </p>
               <div className="grid grid-cols-[repeat(auto-fill,minmax(84px,1fr))] lg:grid-cols-[repeat(auto-fill,minmax(96px,1fr))] gap-2">
-                {matching.map((c) => {
+                {matching.map((c, index) => {
                   const owned = items.filter((i) => i.catalogItemId === c.id).length
                   return (
                     <GearPick
@@ -585,6 +585,7 @@ export const ChassisStatusPage: React.FC = () => {
                       owned={owned}
                       worn={wearing?.catalogItemId === c.id}
                       selected={selected === c.id}
+                      eager={index < 12}
                       onClick={() => setSelected(c.id)}
                     />
                   )
@@ -668,7 +669,7 @@ function SlotButton({
     >
       <span className="grid place-items-center w-11 h-11 rounded-chip bg-abyss/70">
         {thumb ? (
-          <GearIcon appearanceKey={thumb} className="w-11 h-11 rounded-chip overflow-hidden" />
+          <GearIcon appearanceKey={thumb} eager className="w-11 h-11 rounded-chip overflow-hidden" />
         ) : (
           <span
             className="w-5 h-5 rounded-full border border-dashed border-line"
@@ -705,12 +706,14 @@ function GearPick({
   owned,
   worn,
   selected,
+  eager = false,
   onClick,
 }: {
   catalog: CatalogRef
   owned: number
   worn: boolean
   selected: boolean
+  eager?: boolean
   onClick: () => void
 }) {
   const thumb = catalog.appearanceKey || catalog.slug
@@ -728,7 +731,7 @@ function GearPick({
       }`}
     >
       <span className="grid place-items-center w-full aspect-square rounded-chip bg-abyss/70 overflow-hidden">
-        <GearIcon appearanceKey={thumb} className="w-full h-full" />
+        <GearIcon appearanceKey={thumb} eager={eager} className="w-full h-full" />
       </span>
       <span className="text-xs leading-tight text-ink font-semibold line-clamp-2 min-h-[2lh]">
         {catalog.name}

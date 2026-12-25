@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { avatarStillHash, LARGE_STILL_PX, largeStillKey, storedStillKey, storedStillUrl, STORED_STILL_PX, webpSize } from './avatar-still'
+import { avatarStillHash, gearIconKey, gearIconUrl, LARGE_STILL_PX, largeStillKey, STILL_VERSION, storedStillKey, storedStillUrl, STORED_STILL_PX, webpSize } from './avatar-still'
 import { STARTER_CHARACTER_EQUIPMENT } from './avatar/starter-equipment'
 import type { LobsterAvatarConfig } from './lobster-avatar'
 
@@ -34,6 +34,11 @@ describe('saved portraits', () => {
     expect(storedStillUrl({ ...base, still })).toBe(`/media/${storedStillKey(still)}`)
     expect(storedStillUrl({ ...base, still, shellColor: 'gold' })).toBeNull()
     expect(storedStillUrl(base)).toBeNull()
+  })
+
+  it('builds versioned gear icon keys and CDN URLs', () => {
+    expect(gearIconKey('creator-crown')).toBe(`gear-icons/v${STILL_VERSION}/creator-crown.webp`)
+    expect(gearIconUrl('creator-crown')).toBe(`/media/gear-icons/v${STILL_VERSION}/creator-crown.webp`)
   })
 
   it('reads the size of a WebP and rejects other bytes', () => {

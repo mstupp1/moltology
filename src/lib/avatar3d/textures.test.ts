@@ -1,6 +1,6 @@
 import { DataUtils } from 'three'
 import { describe, expect, it } from 'vitest'
-import { packSlopes } from './textures'
+import { packSlopes, requiredGearTextures } from './textures'
 
 /** A square RGBA tile (top row first) from a height function of column and row. */
 function tile(size: number, h: (x: number, y: number) => number): Uint8Array {
@@ -37,5 +37,21 @@ describe('packSlopes', () => {
     // A texel-sharp checker blurs to flat mid grey one level down: no bump left to sparkle.
     expect(Math.abs(at(level(1), 16, 3, 3, 1))).toBeLessThan(1e-3)
     expect(at(level(1), 16, 3, 3, 0)).toBeCloseTo(0.5, 2)
+  })
+})
+
+describe('requiredGearTextures', () => {
+  it('loads only needed surfaces and skips engraving for common gear', () => {
+    expect(requiredGearTextures({})).toEqual({ surfaces: [], engraving: false })
+    const metalOnly = requiredGearTextures({
+      equipment: { carapace: { visualKey: 'tide-braced-carapace' } },
+    })
+    expect(metalOnly.surfaces).not.toContain('velvet')
+    expect(metalOnly.surfaces).not.toContain('fleece')
+    expect(metalOnly.engraving).toBe(false)
+    const legendary = requiredGearTextures({
+      equipment: { carapace: { visualKey: 'abyssal-ward-shell--legendary' } },
+    })
+    expect(legendary.engraving).toBe(true)
   })
 })
