@@ -34,7 +34,6 @@ export function AdminShell({ current, children }: { current: AdminSection; child
     queryFn: async () => getAdminTelemetryFn({ data: { userId: userId ?? undefined, token: await authToken() } }),
     enabled: Boolean(userId) && !isPending,
     staleTime: FRESH.panel,
-    refetchInterval: FRESH.panel,
     refetchOnWindowFocus: true,
   })
   const loadTelemetry = () => queryClient.invalidateQueries({ queryKey, exact: true })

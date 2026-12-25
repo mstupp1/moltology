@@ -249,7 +249,6 @@ describe('Database Schema & RLS Policies', () => {
     expect(blogPosts.slug.isUnique).toBe(true)
     expect(blogPosts.title).toBeDefined()
     expect(blogPosts.authorRole).toBeDefined()
-    expect(blogPosts.likes).toBeDefined()
     expect(blogPosts.isFeatured).toBeDefined()
 
     expect(blogComments.id).toBeDefined()

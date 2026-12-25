@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { generateRssFeedXml, generateSitemapXml } from '@/lib/seo'
-import { INITIAL_BLOG_POSTS } from '@/lib/blog-data'
+import { SAMPLE_POSTS } from '@/lib/__fixtures__/blog-posts'
 import { benefitSitemapEntries } from '@/lib/benefits/summaries'
 
 vi.mock('@/lib/server/api', () => ({
@@ -36,7 +36,7 @@ describe('published document feeds', () => {
   it('uses live published posts when the listing source returns them', async () => {
     const livePosts = [
       {
-        ...INITIAL_BLOG_POSTS[0],
+        ...SAMPLE_POSTS[0],
         slug: 'world-foundation-models-pixel-ecdysis-latent-jepa',
         title: 'World Foundation Models',
       },
@@ -49,12 +49,9 @@ describe('published document feeds', () => {
     ])
   })
 
-  it('falls back to seed posts when the listing source is empty or fails', async () => {
-    vi.mocked(getBlogPostsFn).mockResolvedValue([] as never)
-    await expect(loadPublishedBlogPosts()).resolves.toEqual(INITIAL_BLOG_POSTS)
-
+  it('returns no posts when the listing source fails', async () => {
     vi.mocked(getBlogPostsFn).mockRejectedValue(new Error('trench silent'))
-    await expect(loadPublishedBlogPosts()).resolves.toEqual(INITIAL_BLOG_POSTS)
+    await expect(loadPublishedBlogPosts()).resolves.toEqual([])
   })
 
   it('builds rss.xml and sitemap.xml from the same published post list as /news', async () => {
@@ -63,7 +60,7 @@ describe('published document feeds', () => {
     try {
       const livePosts = [
         {
-          ...INITIAL_BLOG_POSTS[0],
+          ...SAMPLE_POSTS[0],
           slug: 'world-foundation-models-pixel-ecdysis-latent-jepa',
           title: 'World Foundation Models',
           summary: 'Latent JEPA ecdysis on the wire.',

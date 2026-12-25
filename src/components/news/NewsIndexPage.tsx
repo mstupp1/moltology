@@ -4,7 +4,7 @@ import { useNavigate, useLoaderData } from '@tanstack/react-router'
 import { Search, Rss, ArrowRight } from 'lucide-react'
 import { PublicHeader } from '@/components/PublicHeader'
 import { AuthModal } from '@/components/AuthModal'
-import { INITIAL_BLOG_POSTS, formatNewsTitle } from '@/lib/blog-data'
+import { formatNewsTitle } from '@/lib/blog-data'
 import type { BlogPostData } from '@/lib/blog-data'
 import { MoltNationLogo } from '@/components/news/MoltNationLogo'
 import { MoltNationFooter } from '@/components/news/MoltNationFooter'
@@ -24,7 +24,7 @@ const MORE_COUNT = 6
 export function NewsIndexPage() {
   const loaderPosts = useLoaderData({ from: '/news/' }) as BlogPostData[]
   const navigate = useNavigate()
-  const [posts, setPosts] = useState<BlogPostData[]>(loaderPosts || INITIAL_BLOG_POSTS)
+  const [posts, setPosts] = useState<BlogPostData[]>(loaderPosts || [])
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedCategory, setSelectedCategory] = useState<string>(ALL)
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false)

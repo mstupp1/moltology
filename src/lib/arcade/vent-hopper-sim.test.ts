@@ -271,13 +271,11 @@ describe('vent hopper sim', () => {
     for (const p of state.pads) if (p.kind !== 'floor') expect(Math.abs(p.x) + p.w / 2).toBeLessThanOrEqual(FIELD_W / 2)
   })
 
-  it('can be climbed for three minutes on many seeds, and every score passes the server check', { timeout: 60_000 }, () => {
-    for (let seed = 1; seed <= 16; seed++) {
-      const state = createHopper(seed)
-      autopilot(state, 180)
-      expect(state.phase, `seed ${seed} fell at ${state.score} m`).toBe('playing')
-      expect(state.score).toBeGreaterThan(400)
-      expect(isPlausibleScore(ARCADE_GAMES['vent-hopper'], state.score, state.time * 1000)).toBe(true)
-    }
+  it.each(Array.from({ length: 16 }, (_, i) => i + 1))('can be climbed for three minutes on seed %i, and the score passes the server check', { timeout: 60_000 }, (seed) => {
+    const state = createHopper(seed)
+    autopilot(state, 180)
+    expect(state.phase, `seed ${seed} fell at ${state.score} m`).toBe('playing')
+    expect(state.score).toBeGreaterThan(400)
+    expect(isPlausibleScore(ARCADE_GAMES['vent-hopper'], state.score, state.time * 1000)).toBe(true)
   })
 })

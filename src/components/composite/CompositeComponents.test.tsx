@@ -247,7 +247,7 @@ describe('Composite UI Components', () => {
 
     // Random helpers
     const allKeys = getAllMascotKeys()
-    expect(allKeys.length).toBe(8)
+    expect(allKeys).toHaveLength(Object.keys(MASCOT_REGISTRY).length)
     expect(allKeys).toContain(getRandomMascotKey())
     const exclusions = allKeys.filter((key) => key !== 'lobster_kit_shallows').map((key) => key === 'lobster_sol_ember' ? 'thumbs_up' : key)
     expect(getRandomMascotKey(exclusions)).toBe('lobster_kit_shallows')
@@ -257,7 +257,6 @@ describe('Composite UI Components', () => {
     expect(new Set(rotation).size).toBe(6)
 
     // Verify all registry items have valid Neon S3 CDN URLs
-    expect(Object.keys(MASCOT_REGISTRY).length).toBe(8)
     expect(normalizeMascotKey('char_crab_builder_adult_v2.webp')).toBe('crab_otto_basalt')
     expect(normalizeMascotKey('lobster_peek_junior')).toBe('lobster_kit_shallows')
     for (const key of Object.keys(MASCOT_REGISTRY)) {

@@ -14,7 +14,7 @@ import { union } from 'drizzle-orm/pg-core'
 import { MIN_PRACTICE_DAYS, normalizeSchedule, practiceDayChecker, isValidPracticeDays, type PracticeSchedule } from '../practice-days'
 import { MAX_PAGE_SIZE, PAGE_SIZES, clampOffset, clampPageSize, nextOffsetFor, takePage } from '../pagination'
 import { olderThanRow } from './keyset'
-import type { ChangelogEntry } from '../changelogs-data'
+import type { ChangelogEntry } from '../changelogs'
 import { tryCheckGemMilestones } from './gems'
 import { getPokeState } from './pokes'
 import { GEAR_CATALOG, STARTER_EQUIPMENT_CATALOG_IDS, gearCatalogRow } from '../equipment-seed-data'
@@ -39,7 +39,6 @@ import {
   pickProfileForRouteKey,
   resolveMemberPublicName,
 } from '../member-handle'
-import { INITIAL_BLOG_POSTS } from '../blog-data'
 import type { BlogPostData } from '../blog-data'
 import { getCategoryBgImage } from '../forum-seed-data'
 import {
@@ -244,19 +243,30 @@ const toChangelogEntry = (r: {
   createdAt: r.createdAt ? new Date(r.createdAt).toISOString() : new Date().toISOString(),
 })
 
+export interface GetPublicChangelogsInput {
+  /** Newest releases to return. Omit for every release. */
+  limit?: number
+  /** Full text of each release. Server callers only; listings never show it. */
+  includeContent?: boolean
+}
+
 /**
- * Server Function: Get published changelogs directly from the database (authoritative).
- * No static seed fallback: an unreachable/empty DB returns an empty array and logs an
- * error so misconfigurations are surfaced instead of masquerading as seed data.
+ * Server Function: Get published changelogs, newest first.
+ *
+ * Bodies are most of the table's bytes and no listing shows them, so `content` is empty unless
+ * asked for. An unreachable or empty database returns an empty array and logs an error;
+ * getPublicChangelogsFn then answers from the archive built from `content/changelogs/`.
  */
-export const getPublicChangelogsHandler = async ({ context }: ServerFnArgs) => {
+export const getPublicChangelogsHandler = async ({ data, context }: ServerFnArgs<GetPublicChangelogsInput | undefined>): Promise<ChangelogEntry[]> => {
   const dbClient = context?.db || getDb()
   try {
-    const records = await dbClient
-      .select()
+    const { content, ...listingColumns } = getTableColumns(changelogs)
+    const query = dbClient
+      .select(data?.includeContent ? { ...listingColumns, content } : { ...listingColumns, content: sql<string>`''` })
       .from(changelogs)
       .where(eq(changelogs.isPublished, true))
       .orderBy(desc(changelogs.releasedAt))
+    const records = await (data?.limit ? query.limit(data.limit) : query)
 
     return (records || []).map(toChangelogEntry)
   } catch (error) {
@@ -267,7 +277,8 @@ export const getPublicChangelogsHandler = async ({ context }: ServerFnArgs) => {
 
 
 /**
- * Server Function: Get a single published changelog entry by its slug.
+ * Server Function: Get a single published changelog entry by its slug. getChangelogBySlugFn asks
+ * the built-in archive first, so this only runs for a release published since the last deploy.
  */
 export const getChangelogBySlugHandler = async ({ data, context }: ServerFnArgs<string>) => {
   const dbClient = context?.db || getDb()
@@ -678,7 +689,8 @@ export const deleteAIThreadHandler = async ({ data, context }: ServerFnArgs<Muta
 
 
 /**
- * Server Function: Get all published blog posts from database or fallback to seed data.
+ * Server Function: Get all published blog posts, newest first. Empty when the database is
+ * empty or unreachable; getBlogPostsFn then answers from the archive built from `content/news/`.
  *
  * Listings never need article bodies, and the bodies are most of the table's bytes, so
  * `content` is left empty here. Readers load the full post with getBlogPostBySlugFn.
@@ -693,8 +705,7 @@ export const getBlogPostsHandler = async ({ context }: ServerFnArgs) => {
       .where(eq(blogPosts.isPublished, true))
       .orderBy(desc(blogPosts.publishedAt))
 
-    if (records.length > 0) {
-      return records.map((r: any) => ({
+    return records.map((r: any) => ({
         id: r.id,
         slug: r.slug,
         title: r.title,
@@ -707,22 +718,20 @@ export const getBlogPostsHandler = async ({ context }: ServerFnArgs) => {
         category: r.category,
         tags: (r.tags as string[]) || [],
         readTimeMinutes: r.readTimeMinutes,
-        views: r.views ?? 0,
-        likes: r.likes ?? 0,
         isFeatured: r.isFeatured ?? false,
         isPublished: r.isPublished,
         publishedAt: r.publishedAt ? new Date(r.publishedAt).toISOString() : new Date().toISOString(),
       }))
-    }
   } catch (err) {
-    console.warn('[getBlogPostsFn] Error loading from DB, using fallback blog data:', err)
+    console.warn('[getBlogPostsFn] Error loading from DB:', err)
+    return []
   }
-  return INITIAL_BLOG_POSTS
 }
 
 
 /**
- * Server Function: Get single blog post by slug.
+ * Server Function: Get single blog post by slug. getBlogPostBySlugFn asks the built-in archive
+ * first, so this only runs for an article published since the last deploy.
  */
 export const getBlogPostBySlugHandler = async ({ data: slug, context }: ServerFnArgs<string>) => {
   if (!slug) return null
@@ -749,39 +758,15 @@ export const getBlogPostBySlugHandler = async ({ data: slug, context }: ServerFn
         category: r.category,
         tags: (r.tags as string[]) || [],
         readTimeMinutes: r.readTimeMinutes,
-        views: r.views ?? 0,
-        likes: r.likes ?? 0,
         isFeatured: r.isFeatured ?? false,
         isPublished: r.isPublished,
         publishedAt: r.publishedAt ? new Date(r.publishedAt).toISOString() : new Date().toISOString(),
       }
     }
   } catch (err) {
-    console.warn(`[getBlogPostBySlugFn] Error loading post ${slug} from DB, fallback checking:`, err)
+    console.warn(`[getBlogPostBySlugFn] Error loading post ${slug} from DB:`, err)
   }
 
-  const fallback = INITIAL_BLOG_POSTS.find((p) => p.slug === slug && p.isPublished === true)
-  return fallback ?? null
-}
-
-
-/**
- * Server Function: Increment blog post view count.
- */
-export const incrementBlogPostViewsHandler = async ({ data: slug, context }: ServerFnArgs<string>) => {
-  if (!slug) return null
-  const dbClient = context?.db || getDb()
-  try {
-    // One atomic statement, so concurrent readers do not overwrite each other's count.
-    const [updated] = await dbClient
-      .update(blogPosts)
-      .set({ views: sql`${blogPosts.views} + 1` })
-      .where(and(eq(blogPosts.slug, slug), eq(blogPosts.isPublished, true)))
-      .returning({ views: blogPosts.views })
-    if (updated) return updated.views
-  } catch (err) {
-    console.warn(`[incrementBlogPostViewsFn] Failed to increment views for ${slug}:`, err)
-  }
   return null
 }
 
@@ -802,7 +787,7 @@ export interface BlogCommentEntry {
 }
 
 export interface CreateBlogCommentInput {
-  postId: string
+  postSlug: string
   content: string
   userId?: string
   token?: string
@@ -810,10 +795,11 @@ export interface CreateBlogCommentInput {
 }
 
 /**
- * Server Function: Get comments for a blog post.
+ * Server Function: Get comments for a blog post. Articles are named by slug, because an article
+ * served from the built-in archive has no database id.
  */
 export interface GetBlogCommentsInput {
-  postId: string
+  postSlug: string
   /** Newest comments to return. Omit for every comment. */
   limit?: number
   /** Comment id: return only comments older than this one. */
@@ -823,10 +809,9 @@ export interface GetBlogCommentsInput {
 export const getBlogCommentsHandler = async ({
   data,
   context,
-}: ServerFnArgs<string | GetBlogCommentsInput>): Promise<BlogCommentEntry[]> => {
-  const input: GetBlogCommentsInput = typeof data === 'string' ? { postId: data } : (data ?? { postId: '' })
-  const postId = input.postId
-  if (!postId) return []
+}: ServerFnArgs<GetBlogCommentsInput>): Promise<BlogCommentEntry[]> => {
+  const { postSlug, limit, before } = data ?? { postSlug: '' }
+  if (!postSlug) return []
   const dbClient = context?.db || getDb()
   try {
     const records = await dbClient
@@ -844,15 +829,16 @@ export const getBlogCommentsHandler = async ({
         profileAvatarConfig: publicAvatarConfig,
       })
       .from(blogComments)
+      .innerJoin(blogPosts, eq(blogComments.postId, blogPosts.id))
       .leftJoin(profiles, eq(blogComments.userId, profiles.id))
       .where(
         and(
-          eq(blogComments.postId, postId),
-          input.before ? olderThanRow(blogComments, blogComments.createdAt, blogComments.id, input.before) : undefined,
+          eq(blogPosts.slug, postSlug),
+          before ? olderThanRow(blogComments, blogComments.createdAt, blogComments.id, before) : undefined,
         ),
       )
       .orderBy(desc(blogComments.createdAt), desc(blogComments.id))
-      .limit(input.limit ? clampPageSize(input.limit, PAGE_SIZES.blogComments) : MAX_PAGE_SIZE * 10)
+      .limit(limit ? clampPageSize(limit, PAGE_SIZES.blogComments) : MAX_PAGE_SIZE * 10)
 
     return records.map((r: any) => ({
       id: r.id,
@@ -871,7 +857,7 @@ export const getBlogCommentsHandler = async ({
       createdAt: r.createdAt ? new Date(r.createdAt).toISOString() : new Date().toISOString(),
     }))
   } catch (err) {
-    console.warn(`[getBlogCommentsFn] Error loading comments for postId ${postId}:`, err)
+    console.warn(`[getBlogCommentsFn] Error loading comments for ${postSlug}:`, err)
     return []
   }
 }
@@ -887,8 +873,8 @@ export const createBlogCommentHandler = async ({ data, context }: ServerFnArgs<C
   }
   const { userId, dbClient, payload } = auth
 
-  if (!data?.postId || !data?.content) {
-    throw new Error('Invalid input: Post ID and comment content are required.')
+  if (!data?.postSlug || !data?.content) {
+    throw new Error('Invalid input: Post and comment content are required.')
   }
 
   // The comment form always sends a Turnstile token, so a missing one is treated as a bot.
@@ -922,7 +908,7 @@ export const createBlogCommentHandler = async ({ data, context }: ServerFnArgs<C
   const [post] = await dbClient
     .select({ id: blogPosts.id })
     .from(blogPosts)
-    .where(and(eq(blogPosts.id, data.postId), eq(blogPosts.isPublished, true)))
+    .where(and(eq(blogPosts.slug, data.postSlug), eq(blogPosts.isPublished, true)))
     .limit(1)
   if (!post) {
     throw new Error('This post is no longer available.')
@@ -953,7 +939,7 @@ export const createBlogCommentHandler = async ({ data, context }: ServerFnArgs<C
   const [inserted] = await dbClient
     .insert(blogComments)
     .values({
-      postId: data.postId,
+      postId: post.id,
       userId: userId,
       authorName,
       authorAvatar,
@@ -1549,7 +1535,7 @@ export interface GetForumTopicDetailInput {
   userId?: string
   /** Neon Auth JWT so topic/reply vote state can hydrate for the current initiate. */
   token?: string
-  /** When false, skip the view counter bump (client vote-state hydration). Default true. */
+  /** Count this read as a view. Only a signed-in member's own open counts, never a crawler or a hover preload. */
   trackView?: boolean
   /** Order of the first page of top-level replies. Default oldest. */
   replySort?: ForumReplySort
@@ -1714,12 +1700,13 @@ export const getForumRepliesHandler = async ({
 }
 
 /**
- * Server Function: Get single topic detail with posts and increment view count.
+ * Server Function: Get single topic detail with posts, counting a member's view when asked.
  */
 export const getForumTopicDetailHandler = async ({ data, context }: ServerFnArgs<GetForumTopicDetailInput>): Promise<ForumTopicDetailResult | null> => {
-  const { slugOrId, categorySlug, trackView = true, replySort, replyLimit } = data || {}
+  const { slugOrId, categorySlug, trackView = false, replySort, replyLimit } = data || {}
   if (!slugOrId) return null
   const currentUserId = await resolveForumReaderId(data, context)
+  const countView = trackView && Boolean(currentUserId)
   const dbClient = context?.db || getDb()
 
   try {
@@ -1766,8 +1753,8 @@ export const getForumTopicDetailHandler = async ({ data, context }: ServerFnArgs
         return null
       }
 
-      // Fire-and-forget view count increment (skip on vote-state hydration refetches)
-      if (trackView) {
+      // Fire-and-forget view count increment
+      if (countView) {
         dbClient
           .update(forumTopics)
           .set({ views: t.views + 1 })
@@ -1813,7 +1800,7 @@ export const getForumTopicDetailHandler = async ({ data, context }: ServerFnArgs
           content: visibleForumContent(t.content, t.deletedAt),
           isPinned: t.isPinned,
           isLocked: t.isLocked,
-          views: trackView ? t.views + 1 : t.views,
+          views: countView ? t.views + 1 : t.views,
           repliesCount: t.repliesCount,
           upvotes: t.upvotes,
           ...(currentUserId ? { voted: topicVoted } : {}),

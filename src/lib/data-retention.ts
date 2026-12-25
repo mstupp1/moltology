@@ -166,12 +166,6 @@ export function buildTablePolicies(windows: RetentionWindows): TableRetentionPol
       notes: 'Current vault / loadout. Not a time series.',
     },
     {
-      table: 'user_avatars',
-      retentionClass: 'canonical',
-      hotDays: null,
-      notes: 'Small row count. Image bytes already live in object storage.',
-    },
-    {
       table: 'equipment_catalog',
       retentionClass: 'canonical',
       hotDays: null,

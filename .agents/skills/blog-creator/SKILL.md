@@ -265,6 +265,7 @@ npx tsx scripts/ingest.ts content/news/<slug>.md --commit
 #### Rewriting Already-Published Dispatches
 When revising an existing article in `content/news/<slug>.md`:
 * Keep `slug`, `publishedAt`, and existing S3 image URLs intact so published `/news/<slug>` links and media never break.
+* An article already in a deploy is served from the build, not the database (`src/lib/server/editorial-archive.ts`), so a revision or an unpublish goes live when the edited file is merged and deployed. Re-ingest as well to keep search, lists and the Oracle in step.
 * Reconcile the ledger with `npm run blog:sync-history` and validate with `npx tsx scripts/ingest.ts content/news/<slug>.md --dry-run`.
 * Do not re-ingest into Neon (`PROD_DATABASE_URL` or `--dev`) until the user reviews and approves the rewritten markdown.
 

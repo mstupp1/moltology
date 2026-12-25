@@ -8,6 +8,7 @@ import { CommandCatalogIcon } from '@/components/hud/CommandCatalogIcon'
 import { useAuthSession } from '@/hooks/useAuthSession'
 import { useHiddenPageAccess } from '@/hooks/useHiddenPageAccess'
 import { useMemberSearch } from '@/hooks/useMemberSearch'
+import { usePagesCatalog } from '@/hooks/usePagesCatalog'
 import { useConnectionsSummary } from '@/hooks/useConnectionsSummary'
 import {
   relationshipForMember,
@@ -43,7 +44,8 @@ export function SearchPage({
   const navigate = useNavigate()
   const trimmed = query.trim()
   const staffCatalog = hiddenAccess.canView && !hiddenAccess.pending
-  const pages = filterCommandCatalog(query, undefined, {
+  const pagesCatalog = usePagesCatalog(type === 'pages' && trimmed.length > 0)
+  const pages = filterCommandCatalog(query, trimmed ? pagesCatalog : undefined, {
     includeHidden: staffCatalog,
     includeAdminOnly: staffCatalog,
   })

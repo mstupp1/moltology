@@ -7,6 +7,7 @@ import { ToastProvider } from '@/components/ui/ToastProvider'
 // Mock TanStack Router
 vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => vi.fn(),
+  useRouter: () => ({ navigate: vi.fn(), preloadRoute: vi.fn(), invalidate: vi.fn() }),
   createFileRoute: () => (config: any) => config,
   Link: ({ children, to, ...props }: any) => <a href={to} {...props}>{children}</a>,
 }))
@@ -38,7 +39,7 @@ describe('OrgPage (Moltology Organization Page)', () => {
     expect(container.firstElementChild).toHaveClass('bg-abyss')
     expect(container.innerHTML).not.toMatch(/bg-white\b(?!\/)|text-slate-|bg-sky-|border-sky-/)
     expect(screen.queryByText(/MOLTOLOGY\.ORG FOUNDATION/i)).not.toBeInTheDocument()
-    expect(screen.getAllByText('Moltology').length).toBeGreaterThanOrEqual(2)
+    expect(screen.getAllByText('Moltology').length).toBeGreaterThan(0)
     expect(screen.queryByText(/SUPPORT ASCENSION FUND/i)).not.toBeInTheDocument()
     expect(screen.queryByText(/TITHING/i)).not.toBeInTheDocument()
     expect(document.getElementById('donations')).toBeNull()

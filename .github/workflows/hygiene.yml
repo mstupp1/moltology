@@ -1,4 +1,4 @@
-name: Repo Hygiene (Asset Budget & Typecheck)
+name: Repo Hygiene (Asset Budget, Typecheck & Tests)
 
 on:
   workflow_dispatch:
@@ -38,3 +38,42 @@ jobs:
 
       - name: Typecheck
         run: npm run typecheck
+
+  test:
+    name: Tests (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: core 1/2, script: 'test:core', shard: 1/2 }
+          - { name: core 2/2, script: 'test:core', shard: 2/2 }
+          - { name: ui 1/2, script: 'test:ui', shard: 1/2 }
+          - { name: ui 2/2, script: 'test:ui', shard: 2/2 }
+          - { name: scripts, script: 'test:scripts', shard: 1/1, ffmpeg: true }
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: 'npm'
+
+      # The video tests check exact frame counts, which Ubuntu's older ffmpeg gets wrong.
+      - name: Install ffmpeg 8.1
+        if: matrix.ffmpeg
+        run: |
+          curl -fsSL --retry 3 https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n8.1-latest-linux64-gpl-8.1.tar.xz \
+            | sudo tar -xJ -C /usr/local --strip-components=1
+          ffmpeg -version | head -1
+
+      - name: Install Dependencies
+        run: npm ci
+
+      # No secrets here on purpose: these suites must not reach a database or paid API.
+      - name: Run Tests
+        run: npm run ${{ matrix.script }} -- --shard=${{ matrix.shard }}

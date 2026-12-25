@@ -74,15 +74,17 @@ rules:
   - id: data.public-article-privacy
     title: Only published articles are public
     kind: permission
-    statement: Public article and Markdown lookups return database or static fallback content only when the article is explicitly published. Missing and unpublished articles return no content.
+    statement: Public article and Markdown lookups return an article only when it is explicitly published. Articles and releases built in from content/ answer first, and the database answers for anything published since the last deploy. Missing and unpublished articles return no content.
     anchors:
+      - file: src/lib/server/editorial-archive.ts
+        symbol: archivedNewsPost
       - file: src/lib/server/db-services.ts
         symbol: getBlogPostBySlugHandler
       - file: src/routes/news/$slug.tsx
         symbol: Route
       - file: src/routes/news/{$slug}[.]md.ts
         symbol: Route
-    tests: [src/lib/server/blog-post-privacy.test.ts, src/routes/news/-article-privacy.test.ts]
+    tests: [src/lib/server/blog-post-privacy.test.ts, src/lib/server/editorial-archive.test.ts]
   - id: data.migrations-via-ci
     title: Production migrations run in CI
     kind: flow

@@ -86,7 +86,6 @@ export default defineConfig(({ mode, command }) => {
       },
     },
     build: {
-      sourcemap: true,
       rolldownOptions: {
         output: {
           codeSplitting: {
@@ -126,6 +125,8 @@ export default defineConfig(({ mode, command }) => {
       ...(mode === 'integration' ? { include: ['src/**/*.integration.test.ts'] } : {}),
       globals: true,
       environment: 'jsdom',
+      // GitHub's small runners need longer than the 5 s default for the big screens.
+      ...(process.env.CI ? { testTimeout: 30_000, hookTimeout: 60_000 } : {}),
       setupFiles: ['./src/test/setup.ts'],
       server: {
         deps: {

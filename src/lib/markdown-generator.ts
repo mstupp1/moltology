@@ -1,6 +1,6 @@
 import { PRIVACY_INTRO, PRIVACY_SECTIONS, PRIVACY_UPDATED } from '../components/privacy-policy-content'
 import { CANONICAL_SCRIPTURES, CODEX_VOLUMES, STAGE_PIPELINE_DATA } from './codexData'
-import { INITIAL_BLOG_POSTS, BlogPostData } from './blog-data'
+import type { BlogPostData } from './blog-data'
 
 /**
  * Clean markdown generators for serving AI agents, autonomous web scrapers, and content negotiation.
@@ -59,7 +59,7 @@ export function generateCodexMarkdown(): string {
   return md.trim()
 }
 
-export function generateNewsIndexMarkdown(posts: BlogPostData[] = INITIAL_BLOG_POSTS): string {
+export function generateNewsIndexMarkdown(posts: BlogPostData[]): string {
   let md = `# MoltNation News\n\n`
   md += `> "Stories about AI, work, and building focus below the noise, reported from the ocean floor."\n\n`
   md += `---\n\n`

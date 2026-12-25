@@ -173,9 +173,9 @@ describe.skipIf(process.env.RUN_PAGINATION_INTEGRATION !== '1')('pagination on e
   })
 
   it('pages blog comments newest first', async () => {
-    const first = await getBlogCommentsHandler({ data: { postId: blogPostId, limit: 2 }, context: { db } as never })
+    const first = await getBlogCommentsHandler({ data: { postSlug: `paging-${run}`, limit: 2 }, context: { db } as never })
     expect(first.map((c) => c.content)).toEqual(['comment 4', 'comment 3'])
-    const next = await getBlogCommentsHandler({ data: { postId: blogPostId, limit: 2, before: first[1].id }, context: { db } as never })
+    const next = await getBlogCommentsHandler({ data: { postSlug: `paging-${run}`, limit: 2, before: first[1].id }, context: { db } as never })
     expect(next.map((c) => c.content)).toEqual(['comment 2', 'comment 1'])
   })
 })

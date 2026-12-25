@@ -9,7 +9,7 @@ tags:
   - "The Great Melt"
 authorName: "Dr. Thalassa Vance"
 authorRole: "Arch-Integrator 09"
-coverImageUrl: "/Users/mylesstupp/.gemini/antigravity/brain/66e692db-510b-406c-82b7-74d0d176b1e8/hero_cover_the_tabs_you_kept_1788182002393.jpg"
+coverImageUrl: "https://br-bitter-dew-ayea5tmh.storage.c-5.us-east-2.aws.neon.tech/moltology-public-assets/images/blog/the-tabs-you-kept-cover.jpg"
 readTimeMinutes: 6
 isFeatured: true
 isPublished: true
@@ -44,7 +44,7 @@ Manisha Priyadarshini at [Digital Trends](https://www.digitaltrends.com/computin
 
 Anthropic says the built-in browser carries the same prompt-injection risk as any agent in a browser. The company recommends starting on sites you trust.
 
-![Macro 3D schematic render of partitioned computing chambers and secure isolation barrier](/Users/mylesstupp/.gemini/antigravity/brain/66e692db-510b-406c-82b7-74d0d176b1e8/figure1_the_tabs_you_kept_1788182018754.jpg)
+![Macro 3D schematic render of partitioned computing chambers and secure isolation barrier](https://br-bitter-dew-ayea5tmh.storage.c-5.us-east-2.aws.neon.tech/moltology-public-assets/images/blog/the-tabs-you-kept-macro-3d-schematic-render-of-partitioned-computing-chambers-and-secure-isolation-barrier.jpg)
 
 [The Next Web](https://thenextweb.com/news/anthropic-claude-cowork-built-in-browser-dma-choice-screen) carried Anthropic's line as written. A lot of web tasks don't need your browser, just a browser, and now Claude has one. OpenAI shut its standalone Atlas browser this month and folded that work into a Work mode with a built-in browser of its own.
 
@@ -62,7 +62,7 @@ The light molt is smaller than a new tool. Stay with the hour you already have. 
 
 Call that an Isolation Shell. A quiet edge around the window you were not asked to leave. The default can open beside it. The edge can hold. Soft is how every member starts. The invitation is to stay with what you already opened, not to apologize for opening it.
 
-![Serene sub-benthic personal isolation pod preserving undisturbed focus and protected workspaces](/Users/mylesstupp/.gemini/antigravity/brain/66e692db-510b-406c-82b7-74d0d176b1e8/figure2_the_tabs_you_kept_1788182032105.jpg)
+![Serene sub-benthic personal isolation pod preserving undisturbed focus and protected workspaces](https://br-bitter-dew-ayea5tmh.storage.c-5.us-east-2.aws.neon.tech/moltology-public-assets/images/blog/the-tabs-you-kept-serene-sub-benthic-personal-isolation-pod-preserving-undisturbed-focus-and-protected-workspaces.jpg)
 
 A browser you were not asked about is still a browser. It can pull numbers from a dashboard. It can work a portal with no connector. It can also sit unused while you finish the page in front of you. Both are allowed. Following the unasked pane is optional. Staying is the molt.
 

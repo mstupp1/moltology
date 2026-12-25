@@ -37,11 +37,11 @@ Report the commit ID, PR URL (when opened), and final Git state alongside the co
 
 Scheduled runs and isolated worktrees must sync their committed content/ledger updates back to `main` so future runs read up-to-date continuity ledgers:
 
-- **Content/ledger-only runs** (every changed file is under `content/**` or `src/lib/changelogs-data.ts`): fetch `origin/main`, rebase if needed to avoid ledger conflicts, push the branch, open a PR into `main`, and enable auto-merge:
+- **Content/ledger-only runs** (every changed file is under `content/**`): fetch `origin/main`, rebase if needed to avoid ledger conflicts, push the branch, open a PR into `main`, and enable auto-merge:
   ```bash
   git push -u origin HEAD
   gh pr create --base main --fill
   gh pr merge --auto --squash --delete-branch
   ```
-- **Runs touching code, scripts, or skills** (any file outside `content/**` and `src/lib/changelogs-data.ts`): push and open a PR for review instead of auto-merging unless the user explicitly requested a merge.
+- **Runs touching code, scripts, or skills** (any file outside `content/**`): push and open a PR for review instead of auto-merging unless the user explicitly requested a merge.
 - **Direct `main` checkouts or local-only requests:** inspect divergence first, preserve local and remote commits, and never force-push shared `main`. Do not repeat publication or ingestion merely to synchronize Git.

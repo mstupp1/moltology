@@ -9,7 +9,7 @@ import { CANONICAL_SCRIPTURES } from '../codexData'
 import { codexVerseAnchor, scriptureSlugFromId } from '../codex-links'
 import type { OracleCardRefs } from '../oracle-reads'
 import type { ForumTopicEntry } from './db-services'
-import type { ChangelogEntry } from '../changelogs-data'
+import type { ChangelogEntry } from '../changelogs'
 import type {
   AcademyCatalogRead,
   ChangelogRead,
@@ -150,7 +150,7 @@ async function newsArticleFromDb(slug: string): Promise<NewsArticleRead | null> 
 
 async function changelogsFromDb(): Promise<ChangelogRead[]> {
   const { getPublicChangelogsHandler } = await import('./db-services')
-  const entries = (await getPublicChangelogsHandler({} as never)) as ChangelogEntry[]
+  const entries = (await getPublicChangelogsHandler({ data: { includeContent: true } } as never)) as ChangelogEntry[]
   return (entries ?? []).map((c) => ({
     slug: c.slug,
     version: c.version,

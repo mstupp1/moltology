@@ -1,20 +1,18 @@
 import { generateRssFeedXml, generateSitemapXml, SITE_ORIGIN, type SitemapUrlEntry } from '@/lib/seo'
 import { getBlogPostsFn } from '@/lib/server/api'
 import { loadForumSitemapData } from '@/lib/server/db-services'
-import { INITIAL_BLOG_POSTS, type BlogPostData } from '@/lib/blog-data'
+import type { BlogPostData } from '@/lib/blog-data'
 import { getAcademySitemapData } from '@/lib/server/academy'
 import { benefitSitemapEntries } from '@/lib/benefits/summaries'
 
+/** Every published article. The server function already falls back to the built-in archive. */
 export async function loadPublishedBlogPosts(): Promise<BlogPostData[]> {
   try {
-    const fetched = await getBlogPostsFn()
-    if (fetched && fetched.length > 0) {
-      return fetched as BlogPostData[]
-    }
+    return ((await getBlogPostsFn()) ?? []) as BlogPostData[]
   } catch (error) {
     console.warn('Error loading published posts for document routes:', error)
+    return []
   }
-  return INITIAL_BLOG_POSTS
 }
 
 function cdnCacheValue(cacheControl: string): string {

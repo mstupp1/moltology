@@ -48,12 +48,12 @@ export function useOracleUsage(userId: string | null) {
     selectAccount(userId)
     if (!userId) return
     const whenVisible = () => { if (document.visibilityState !== 'hidden') void refresh() }
+    // No polling: a repeating read keeps the database awake. Sending a message, coming back to
+    // the tab, and the timer below for a used-up allowance are the only times this changes.
     whenVisible()
-    const timer = window.setInterval(whenVisible, 60_000)
     window.addEventListener('focus', whenVisible)
     document.addEventListener('visibilitychange', whenVisible)
     return () => {
-      window.clearInterval(timer)
       window.removeEventListener('focus', whenVisible)
       document.removeEventListener('visibilitychange', whenVisible)
     }

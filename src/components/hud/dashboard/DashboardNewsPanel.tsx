@@ -2,8 +2,9 @@ import React from 'react'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { Newspaper } from 'lucide-react'
 import { getAssetUrl } from '@/lib/assets'
-import { INITIAL_BLOG_POSTS, formatNewsTitle, type BlogPostData } from '@/lib/blog-data'
+import { formatNewsTitle, type BlogPostData } from '@/lib/blog-data'
 import { getBlogPostsFn } from '@/lib/server/api'
+import { PendingBar, REVEAL_CLASS } from '@/components/ui/PendingBar'
 import { cn } from '@/lib/utils'
 import { useAppQuery } from '@/lib/query/account'
 import { FRESH, contentKeys } from '@/lib/query/content'
@@ -13,16 +14,12 @@ export const DASHBOARD_NEWS_LIMIT = 4
 
 export function DashboardNewsPanel() {
   const navigate = useNavigate()
-  const { data } = useAppQuery<BlogPostData[]>({
+  const { data, isError } = useAppQuery<BlogPostData[]>({
     queryKey: contentKeys.news,
-    queryFn: async () => {
-      const fetched = await getBlogPostsFn()
-      // An empty or failed read keeps the bundled posts.
-      return Array.isArray(fetched) && fetched.length > 0 ? (fetched as BlogPostData[]) : INITIAL_BLOG_POSTS
-    },
+    queryFn: async () => ((await getBlogPostsFn()) ?? []) as BlogPostData[],
     staleTime: FRESH.content,
   })
-  const posts = (data ?? INITIAL_BLOG_POSTS).slice(0, DASHBOARD_NEWS_LIMIT)
+  const posts = (data ?? (isError ? [] : undefined))?.slice(0, DASHBOARD_NEWS_LIMIT)
 
   return (
     <DashboardPanel
@@ -31,10 +28,22 @@ export function DashboardNewsPanel() {
       action={{ label: 'All news', onClick: () => navigate({ to: '/news' }) }}
       data-testid="dashboard-news"
     >
-      {posts.length === 0 ? (
+      {!posts ? (
+        <ul className="divide-y divide-line-subtle -my-1">
+          {Array.from({ length: DASHBOARD_NEWS_LIMIT }, (_, i) => (
+            <li key={i} className="flex items-center gap-3 py-2 sm:py-2.5">
+              <PendingBar width={72} className="h-12 shrink-0 rounded-control" label="Loading a story" />
+              <span className="min-w-0 flex-1 flex flex-col gap-0.5" aria-hidden="true">
+                <span className="text-2xs"><PendingBar width="40%" /></span>
+                <span className="text-sm leading-snug"><PendingBar width="90%" /></span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : posts.length === 0 ? (
         <DashboardEmptyRow title="No dispatches yet" body="The news desk is listening." />
       ) : (
-        <ul className="divide-y divide-line-subtle -my-1">
+        <ul className={cn('divide-y divide-line-subtle -my-1', REVEAL_CLASS)}>
           {posts.map((post) => (
             <li key={post.slug}>
               <Link

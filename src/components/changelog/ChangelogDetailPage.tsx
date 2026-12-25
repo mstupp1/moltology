@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react'
+import React, { useState } from 'react'
 import { LocalTime } from '@/components/ui/LocalTime'
 import { useNavigate, Link, useLoaderData } from '@tanstack/react-router'
 import {
@@ -14,8 +14,7 @@ import { PublicHeader } from '@/components/PublicHeader'
 import { AuthModal } from '@/components/AuthModal'
 import { MoltNationFooter } from '@/components/news/MoltNationFooter'
 import { NewsArticleBody } from '@/components/news/NewsArticleBody'
-import { INITIAL_CHANGELOGS } from '@/lib/changelogs-data'
-import type { ChangelogEntry } from '@/lib/changelogs-data'
+import type { ChangelogEntry } from '@/lib/changelogs'
 
 export function ChangelogDetailPage() {
   const entry = useLoaderData({ from: '/changelog/$slug' }) as ChangelogEntry | null
@@ -24,12 +23,7 @@ export function ChangelogDetailPage() {
   const [authMode, setAuthMode] = useState<'login' | 'signup'>('signup')
   const [copied, setCopied] = useState(false)
 
-  const relatedEntries = useMemo(() => {
-    if (!entry) return []
-    return INITIAL_CHANGELOGS
-      .filter((c) => c.slug !== entry.slug)
-      .slice(0, 3)
-  }, [entry])
+  const relatedEntries = entry?.related ?? []
 
   if (!entry) {
     return (

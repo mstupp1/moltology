@@ -106,7 +106,7 @@ Largest tables today: `blog_posts` (248 kB, 20 rows — TOAST), `ai_messages` (1
 
 | Class | Lifecycle | Tables |
 | :--- | :--- | :--- |
-| Canonical | Keep for the life of the account / publication | `profiles`, `user_stats`, `routines`, `friendships`, `user_gear_items`, `user_avatars`, `equipment_catalog`, forum, blog, changelogs |
+| Canonical | Keep for the life of the account / publication | `profiles`, `user_stats`, `routines`, `friendships`, `user_gear_items`, `equipment_catalog`, forum, blog, changelogs |
 | Hot → delete | Drop past the window. No archive. | `activity_events`, `notifications`, closed `friend_requests` |
 | Hot → summarize → delete | Compact, then drop source rows | `routine_completions` |
 | Archived → delete | After 30 days archived, delete thread and cascade messages | `ai_threads`, `ai_messages` |

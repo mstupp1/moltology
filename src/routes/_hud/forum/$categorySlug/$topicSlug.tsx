@@ -186,7 +186,8 @@ function ForumThreadPage() {
     setDetailState(loader)
   }, [loader])
 
-  // Hydrate vote flags without bumping the view counter again.
+  // The member's own copy: their votes, plus one view. The loader never counts, because crawlers
+  // and hover preloads run it too.
   useEffect(() => {
     if (!userId || !loader) return
     let active = true
@@ -202,7 +203,7 @@ function ForumThreadPage() {
                 categorySlug,
                 userId,
                 token: token ?? undefined,
-                trackView: false,
+                trackView: true,
               },
             })
             if (fresh) syncForumVotesFromServer(userId, [fresh.topic, ...fresh.posts])

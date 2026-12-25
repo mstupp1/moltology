@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { authClient } from '@/lib/auth-client'
 import { getAIThreadsFn, getBlogPostsFn } from '@/lib/server/api'
+import { getPublicChangelogs } from '@/lib/changelogs'
 import { OPEN_ALIGNMENT_PANEL_EVENT } from '@/lib/alignment-panel'
 import { DashboardTodayStrip } from './DashboardTodayStrip'
 import { DASHBOARD_PROMOS, DashboardPromoBanner } from './DashboardPromoBanner'
@@ -141,12 +142,15 @@ describe('Dashboard news and changelog', () => {
     expect(getBlogPostsFn).not.toHaveBeenCalled()
   })
 
-  it('lists recent releases as links', () => {
+  it('holds the space while releases load, then lists them as links', async () => {
+    vi.mocked(getPublicChangelogs).mockResolvedValue([
+      { slug: '2026-12-19-steadier-names', version: '2026.12.19', title: 'Steadier names', category: 'Feature', summary: 'Names stay put.', content: '', releasedAt: '2026-12-19T23:59:00Z' },
+    ])
     render(<DashboardChangelogPanel />)
-    const links = screen.getAllByRole('link')
-    expect(links.length).toBeGreaterThan(0)
-    expect(links.length).toBeLessThanOrEqual(5)
-    expect(links[0].getAttribute('href')).toMatch(/^\/changelog\//)
+    expect(screen.getAllByLabelText('Loading a release')).toHaveLength(5)
+    expect((await screen.findByRole('link')).getAttribute('href')).toBe('/changelog/2026-12-19-steadier-names')
+    expect(screen.queryByLabelText('Loading a release')).not.toBeInTheDocument()
+    expect(getPublicChangelogs).toHaveBeenCalledWith(5)
   })
 
   it('formats release days in a fixed time zone', () => {

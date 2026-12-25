@@ -21,13 +21,11 @@ function NewsIndexRoute() {
 export const Route = createFileRoute('/news/')({
   loader: async () => {
     try {
-      const fetched = await getBlogPostsFn()
-      if (fetched && fetched.length > 0) return fetched as BlogPostData[]
+      return ((await getBlogPostsFn()) ?? []) as BlogPostData[]
     } catch (e) {
       console.warn('Loader error fetching news posts:', e)
+      return []
     }
-    const { INITIAL_BLOG_POSTS } = await import('@/lib/blog-data')
-    return INITIAL_BLOG_POSTS
   },
   head: () => ({
     meta: [

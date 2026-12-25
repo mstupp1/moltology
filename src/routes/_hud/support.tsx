@@ -17,13 +17,7 @@ function SupportPortalRoute() {
 
 export const Route = createFileRoute('/_hud/support')({
   loader: async () => {
-    try {
-      const data = await getPublicChangelogs()
-      return { changelogs: Array.isArray(data) ? data : [] }
-    } catch (err) {
-      console.error('[Support Route Loader] Failed fetching changelogs:', err)
-      return { changelogs: [] }
-    }
+    return { changelogs: await getPublicChangelogs(3) }
   },
   component: SupportPortalRoute,
   pendingComponent: HudWorkspaceGhost,

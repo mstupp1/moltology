@@ -154,19 +154,28 @@ export type { ExperimentRow } from './experiments'
 // Handlers dynamically import './db-services' to keep the client bundle zero-bloat.
 // ============================================================================
 
+/** Release list without bodies. Falls back to the archive when the database has no answer. */
 export const getPublicChangelogsFn = createServerFn({ method: 'POST' })
   .middleware(loggingOnlyMiddleware)
+  .validator((data?: { limit?: number }) => z.object({ limit: z.number().int().min(1).max(100).optional() }).optional().parse(data))
   .handler(async (args) => {
     const { getPublicChangelogsHandler } = await import('./db-services')
-    return getPublicChangelogsHandler(args)
+    const rows = await getPublicChangelogsHandler(args)
+    if (rows.length > 0) return rows
+    const { archivedChangelogList } = await import('./editorial-archive')
+    return archivedChangelogList(args.data?.limit)
   })
 
 export const getChangelogBySlugFn = createServerFn({ method: 'POST' })
   .middleware(loggingOnlyMiddleware)
   .validator((data: string) => z.string().min(1).parse(data))
   .handler(async (args) => {
+    const { archivedChangelog, withRelatedChangelogs } = await import('./editorial-archive')
+    const archived = archivedChangelog(args.data)
+    if (archived !== undefined) return archived
     const { getChangelogBySlugHandler } = await import('./db-services')
-    return getChangelogBySlugHandler(args)
+    const entry = await getChangelogBySlugHandler(args)
+    return entry && withRelatedChangelogs(entry)
   })
 
 export const getUserProfileFn = createServerFn({ method: 'POST' })
@@ -328,37 +337,34 @@ export const getBlogPostsFn = createServerFn({ method: 'GET' })
   .middleware(loggingOnlyMiddleware)
   .handler(async (args) => {
     const { getBlogPostsHandler } = await import('./db-services')
-    return getBlogPostsHandler(args)
+    const rows = await getBlogPostsHandler(args)
+    if (rows.length > 0) return rows
+    const { archivedNewsList } = await import('./editorial-archive')
+    return archivedNewsList()
   })
 
 export const getBlogPostBySlugFn = createServerFn({ method: 'GET' })
   .middleware(loggingOnlyMiddleware)
   .validator((slug: string) => z.string().min(1).parse(slug))
   .handler(async (args) => {
+    const { archivedNewsPost, withRelatedNews } = await import('./editorial-archive')
+    const archived = archivedNewsPost(args.data)
+    if (archived !== undefined) return archived
     const { getBlogPostBySlugHandler } = await import('./db-services')
-    return getBlogPostBySlugHandler(args)
-  })
-
-export const incrementBlogPostViewsFn = createServerFn({ method: 'POST' })
-  .middleware(publicMiddleware)
-  .validator((slug: string) => z.string().min(1).max(200).parse(slug))
-  .handler(async (args) => {
-    const { incrementBlogPostViewsHandler } = await import('./db-services')
-    return incrementBlogPostViewsHandler(args)
+    const post = await getBlogPostBySlugHandler(args)
+    return post && withRelatedNews(post)
   })
 
 export const getBlogCommentsFn = createServerFn({ method: 'POST' })
   .middleware(loggingOnlyMiddleware)
-  .validator((data: string | { postId: string; limit?: number; before?: string }) =>
-    typeof data === 'string'
-      ? data
-      : z
-          .object({
-            postId: z.string().min(1),
-            limit: z.number().int().min(1).max(101).optional(),
-            before: z.string().uuid().optional(),
-          })
-          .parse(data),
+  .validator((data: { postSlug: string; limit?: number; before?: string }) =>
+    z
+      .object({
+        postSlug: z.string().min(1).max(200),
+        limit: z.number().int().min(1).max(101).optional(),
+        before: z.string().uuid().optional(),
+      })
+      .parse(data),
   )
   .handler(async (args) => {
     const { getBlogCommentsHandler } = await import('./db-services')
@@ -368,7 +374,7 @@ export const getBlogCommentsFn = createServerFn({ method: 'POST' })
 export const createBlogCommentFn = createServerFn({ method: 'POST' })
   .middleware(publicMiddleware)
   .validator((data: {
-    postId: string
+    postSlug: string
     content: string
     userId?: string
     token?: string
@@ -376,7 +382,7 @@ export const createBlogCommentFn = createServerFn({ method: 'POST' })
   }) =>
     z
       .object({
-        postId: z.string().min(1),
+        postSlug: z.string().min(1).max(200),
         content: z.string().min(3).max(1000),
         userId: z.string().optional(),
         token: z.string().optional(),

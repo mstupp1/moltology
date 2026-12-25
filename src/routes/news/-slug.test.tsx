@@ -1,7 +1,8 @@
 import React from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
-import { INITIAL_BLOG_POSTS } from '../../lib/blog-data'
+import { ToastProvider } from '@/components/ui/ToastProvider'
+import { SAMPLE_POSTS } from '@/lib/__fixtures__/blog-posts'
 
 // Mock TanStack Router
 const mockUseLoaderData = vi.fn()
@@ -24,7 +25,6 @@ vi.mock('@tanstack/react-router', () => ({
 vi.mock('@/lib/server/api', () => ({
   getUserProfileFn: vi.fn().mockResolvedValue(null),
   getBlogPostBySlugFn: vi.fn(),
-  incrementBlogPostViewsFn: vi.fn().mockResolvedValue({ success: true }),
   getBlogCommentsFn: vi.fn().mockResolvedValue([]),
   createBlogCommentFn: vi.fn(),
 }))
@@ -53,9 +53,9 @@ describe('NewsPostDetail ($slug.tsx) Route Component', () => {
   })
 
   it('renders article headline, subtitle, author, share trigger, and benthic conversion CTA for a valid post', async () => {
-    const post = INITIAL_BLOG_POSTS[0]
+    const post = { ...SAMPLE_POSTS[0], related: SAMPLE_POSTS.slice(1, 3) }
     mockUseLoaderData.mockReturnValue(post)
-    render(<NewsPostDetail />)
+    render(<ToastProvider><NewsPostDetail /></ToastProvider>)
 
     const headline = await screen.findByRole('heading', { level: 1, name: 'The 2026 Moltmaxxing Protocol' }, { timeout: 5000 })
     expect(headline).toBeInTheDocument()
