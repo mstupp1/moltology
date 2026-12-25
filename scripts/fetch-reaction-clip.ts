@@ -2,7 +2,9 @@
 /**
  * YouTube discovery, transcript inspection, and fair-use clip extraction for Molt Pod Reacts.
  *
- *   npm run anim:clip -- search "Bryan Johnson 2026" --limit 6
+ *   npm run anim:clip -- lanes
+ *   npm run anim:clip -- search --lane ai-tech --limit 6
+ *   npm run anim:clip -- search "Bryan Johnson protocol 2026" --limit 6
  *   npm run anim:clip -- transcript https://www.youtube.com/watch?v=coU8aHzTvpk --from 150 --to 270
  *   npm run anim:clip -- fetch https://www.youtube.com/watch?v=coU8aHzTvpk --start 166.5 --duration 8.6 --out tmp/molt-pod-ep01/clip-1.mp4
  *
@@ -12,6 +14,7 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 
@@ -21,12 +24,71 @@ const MIN_CLIP_SECONDS = 1.5
 const MAX_CLIP_SECONDS = 9.5
 const MAX_BUFFER = 1024 * 1024 * 64
 
+export interface ReactionLane {
+  id: string
+  label: string
+  angle: string
+  queries: readonly string[]
+}
+
+export const REACTION_LANES: Record<string, ReactionLane> = {
+  'self-improvement': {
+    id: 'self-improvement',
+    label: 'Self-Improvement & Biohacking',
+    angle: 'Over-engineered morning routines, extreme biohacking protocols, dopamine detoxes, tracker and supplement theater, grindset bro advice.',
+    queries: [
+      'extreme morning routine 4am biohacking protocol podcast',
+      'dopamine detox self improvement podcast clip',
+      'biohacking routine sleep tracker supplement podcast',
+      'huberman bryan johnson extreme protocol interview',
+    ],
+  },
+  focus: {
+    id: 'focus',
+    label: 'Focus & Attention',
+    angle: 'Screen time, phone addiction, dumbphones, quitting social media, focus gadgets, attention span debates.',
+    queries: [
+      'switching to dumbphone screen time podcast',
+      'quit social media phone addiction experiment',
+      'attention span deep work focus advice podcast',
+      'weird focus gadget timer desk setup review',
+    ],
+  },
+  'ai-tech': {
+    id: 'ai-tech',
+    label: 'AI & Weird Tech',
+    angle: 'Always-on AI wearables and pendants, AI companions or coaches, overhyped gadgets, smart-home absurdities, spicy AI takes.',
+    queries: [
+      'ai wearable pendant pin review podcast',
+      'Vergecast Waveform weird tech gadget debate',
+      'ai companion coach app interview debate',
+      'overengineered smart gadget solves fake problem',
+    ],
+  },
+  productivity: {
+    id: 'productivity',
+    label: 'Productivity Theater',
+    angle: 'Notion and second-brain overbuilding, app hoarding, absurd meeting or inbox culture, hustle-CEO takes, over-engineered task apps.',
+    queries: [
+      'notion second brain productivity setup overboard',
+      'productivity apps waste time podcast debate',
+      'corporate meeting inbox culture hustle ceo clip',
+      'overcomplicated task manager system review',
+    ],
+  },
+}
+
 function usage(): never {
   console.log(`Usage: npm run anim:clip -- <subcommand> [options]
 
 Subcommands:
-  search <query> [--limit 6]
+  lanes
+      List the 4 core Molt Pod Reacts content pillars and example search commands.
+
+  search [--lane <id>] [--seed <n>] [--limit 6] [query]
       Search YouTube and tag freshness (FRESH <=90d, RECENT <=1yr, CLASSIC >1yr).
+      When --lane is set, --seed (0-based index, default 0) rotates through curated lane queries.
+      Valid lanes: ${Object.keys(REACTION_LANES).join(', ')}.
 
   transcript <url> [--from 0] [--to 300]
       Print timestamped English captions inside [from, to] seconds.
@@ -52,18 +114,63 @@ function flagValue(args: string[], flag: string): string | undefined {
   return idx >= 0 && idx + 1 < args.length ? args[idx + 1] : undefined
 }
 
-async function cmdSearch(args: string[]) {
+export interface ResolvedSearchArgs {
+  limit: number
+  lane?: ReactionLane
+  seed: number
+  query: string
+}
+
+export function resolveSearchArgs(args: string[]): ResolvedSearchArgs {
   const limit = Math.max(1, Math.min(20, Number(flagValue(args, '--limit') ?? 6)))
+  const laneId = flagValue(args, '--lane')
+  const seedRaw = flagValue(args, '--seed')
+  const seed = seedRaw !== undefined ? Number(seedRaw) : 0
+  if (!Number.isInteger(seed) || seed < 0) {
+    throw new Error(`--seed must be a non-negative integer (got "${seedRaw}")`)
+  }
   const queryParts: string[] = []
   for (let i = 0; i < args.length; i++) {
-    if (args[i] === '--limit') {
+    if (args[i] === '--limit' || args[i] === '--lane' || args[i] === '--seed') {
       i++
       continue
     }
     queryParts.push(args[i])
   }
-  const query = queryParts.join(' ').trim()
-  if (!query) throw new Error('Pass a search query: npm run anim:clip -- search "<query>"')
+  const extra = queryParts.join(' ').trim()
+  if (laneId !== undefined) {
+    const lane = REACTION_LANES[laneId]
+    if (!lane) {
+      throw new Error(`Unknown --lane "${laneId}". Valid lanes: ${Object.keys(REACTION_LANES).join(', ')}`)
+    }
+    const baseQuery = lane.queries[seed % lane.queries.length]
+    const query = extra ? `${baseQuery} ${extra}` : baseQuery
+    return { limit, lane, seed, query }
+  }
+  if (!extra) {
+    throw new Error(
+      `Pass a search query or --lane <${Object.keys(REACTION_LANES).join('|')}>: npm run anim:clip -- search --lane ai-tech`,
+    )
+  }
+  return { limit, seed, query: extra }
+}
+
+function cmdLanes() {
+  console.log('Core Molt Pod Reacts pillars (use with `npm run anim:clip -- search --lane <id> [--seed <n>]`):\n')
+  for (const lane of Object.values(REACTION_LANES)) {
+    console.log(`  ${lane.id} — ${lane.label}`)
+    console.log(`    Angle: ${lane.angle}`)
+    console.log(`    Example: npm run anim:clip -- search --lane ${lane.id} --seed 0 --limit 6`)
+    console.log(`    Seed queries (${lane.queries.length}): ${lane.queries.map((q) => `"${q}"`).join(' · ')}\n`)
+  }
+}
+
+async function cmdSearch(args: string[]) {
+  const { limit, lane, query } = resolveSearchArgs(args)
+  if (lane) {
+    console.log(`Lane: ${lane.id} (${lane.label})`)
+  }
+  console.log(`Query: ${query}\n`)
 
   const { stdout } = await execFileAsync(
     'yt-dlp',
@@ -314,13 +421,16 @@ async function cmdFetch(args: string[]) {
 async function main() {
   const [sub, ...rest] = process.argv.slice(2)
   if (!sub || sub === '-h' || sub === '--help') usage()
-  if (sub === 'search') await cmdSearch(rest)
+  if (sub === 'lanes') cmdLanes()
+  else if (sub === 'search') await cmdSearch(rest)
   else if (sub === 'transcript') await cmdTranscript(rest)
   else if (sub === 'fetch') await cmdFetch(rest)
-  else throw new Error(`Unknown subcommand "${sub}". Use search, transcript, or fetch.`)
+  else throw new Error(`Unknown subcommand "${sub}". Use lanes, search, transcript, or fetch.`)
 }
 
-main().catch((err) => {
-  console.error(`❌ ${err instanceof Error ? err.message : err}`)
-  process.exit(1)
-})
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main().catch((err) => {
+    console.error(`❌ ${err instanceof Error ? err.message : err}`)
+    process.exit(1)
+  })
+}

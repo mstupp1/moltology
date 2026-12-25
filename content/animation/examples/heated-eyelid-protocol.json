@@ -23,11 +23,24 @@
       "at": "right"
     }
   ],
-  "hookHeadline": "This billionaire heats his eyelids to 110 degrees to keep scrolling.",
+  "hookMode": "title-card",
+  "hookDuration": 1.6,
+  "hookHeadline": "110° heated eyelids?",
+  "hookTitle": {
+    "style": "podcast-chyron",
+    "lines": [
+      "110° heated",
+      "eyelids?"
+    ],
+    "highlight": "eyelids?",
+    "kicker": "HOT TAKE",
+    "accent": "amber",
+    "position": "top"
+  },
   "scenes": [
     {
       "speaker": "juno",
-      "line": "This billionaire heats his eyelids to 110 degrees to keep scrolling.",
+      "line": "This billionaire heats his eyelids to 110 degrees instead of putting his phone down.",
       "shot": "two",
       "pose": "ready",
       "look": "camera",
@@ -37,7 +50,7 @@
           "look": "camera"
         }
       },
-      "description": "Two-shot at the podcast desk: Juno introduces Bryan Johnson's heated eyelid routine straight to camera while Vera watches deadpan."
+      "description": "Two-shot at the podcast desk: left host introduces Bryan Johnson's heated eyelid routine straight to camera while right host watches deadpan."
     },
     {
       "line": "",
@@ -74,7 +87,7 @@
     },
     {
       "speaker": "juno",
-      "line": "To be fair, Vera, he says screens are ruining everyone's tear film.",
+      "line": "To be fair, he says screens are ruining everyone's tear film.",
       "shot": "close",
       "move": "cut",
       "pose": "shrug",
@@ -154,7 +167,7 @@
       "description": "Two-shot at the desk: Juno points to camera with the plain takeaway before the cut."
     }
   ],
-  "caption": "Slow-poaching your eyelids at 113 degrees instead of putting the phone in another room.\n\nJuno and Vera break down Bryan Johnson's recent screen-habit protocol.\n\n#MoltPod #ScreenTime #Moltology",
+  "caption": "Heated eye mask at 113 degrees, or just charge your phone in the kitchen?\n\nA recent screen-habit routine turned stepping away from your phone into a full thermal protocol.\n\n#MoltPod #ScreenTime #Moltology",
   "hashtags": [
     "#MoltPod",
     "#ScreenTime",
@@ -162,7 +175,7 @@
   ],
   "firstComment": "More crustacean logic: https://moltology.org",
   "youtubeTitle": "Heated eye masks vs putting the phone down #shorts",
-  "youtubeDescription": "Juno and Vera react to Bryan Johnson's 'Your Phone Screen Is Making You Blind' protocol (published Nov 17, 2026).\n\nSource: Bryan Johnson — https://www.youtube.com/watch?v=coU8aHzTvpk\n\nMore crustacean logic: https://moltology.org",
+  "youtubeDescription": "Reacting to Bryan Johnson's 'Your Phone Screen Is Making You Blind' protocol (published Nov 17, 2026).\n\nSource: Bryan Johnson — https://www.youtube.com/watch?v=coU8aHzTvpk\n\nMore crustacean logic: https://moltology.org",
   "youtubeTags": [
     "molt pod",
     "reaction",

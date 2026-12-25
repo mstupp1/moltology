@@ -20,7 +20,7 @@ dir=tmp/ask-the-oracle/2026-12-16
 npm run oracle:short -- ask "$dir" "How do I end a forty-minute Christmas goodbye?"
 ```
 
-This calls the app's default Oracle model with its system prompt, scripture lookup, input guardrails and a short spoken format. No account, chat read or chat write. Review `reply.json`. The Oracle should offer a concrete observation and something usable in the last few seconds. Reject cruelty, invented claims and confusing advice. Use a new take directory for a new reply. Preserve the answer and model. Aim for 50–65 words including the hook, question and “Ask the Oracle at moltology.org.” Run the boredom check before paid media.
+This calls the app's default Oracle model with its system prompt, scripture lookup, input guardrails and a short spoken format. No account, chat read or chat write. Review `reply.json`. The Oracle should offer a concrete observation and something usable in the last few seconds. Reject cruelty, invented claims, confusing advice, and any cast names in viewer-facing dialogue, captions, or YouTube titles (cast IDs stay internal; make the dilemma clear inside seconds 0–4). Use a new take directory for a new reply. Preserve the answer and model. Aim for 50–65 words including the hook, question and “Ask the Oracle at moltology.org.” Run the boredom check before paid media.
 
 ## Open on the question
 

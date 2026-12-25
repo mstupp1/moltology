@@ -36,6 +36,16 @@ more lore vocabulary, shouting in captions, or meanness.
   job the plain word couldn't. The humor comes from the observation, not the vocabulary.
 - **No recurring catchphrases.** Each piece earns its own lines. Don't carry slogans,
   sign-offs or stock bridges from one piece to the next (see the cut list).
+- **Cast names stay off-camera.** Character names (`Juno`, `Vera`, `Sol`, `Otto`, `Bo`,
+  `Nell`, `Moss`, `Kit`, `Maris`, `Cora`) are internal casting IDs, not viewer-facing copy.
+  Default to zero cast names in spoken lines, hooks, captions, and YouTube titles —
+  address each other directly (`"Relax"`, `"You're wearing..."`), describe roles plainly
+  (`"the host"`, `"the judge"`, `"the crab in the elf suit"`), and write caption questions
+  around stances instead of `"Team Vera or Team Juno?"`. Only set `allowCastNames: true`
+  when a gag genuinely requires a name.
+- **Plain English before ocean flavor.** Name or visibly show the real-world object,
+  app, or habit first so a newcomer registers the premise immediately, then layer
+  crustacean logic on top.
 
 ## 2. Hooks
 
@@ -70,7 +80,8 @@ questions nobody asked ("Ever feel tired?").
   swap, a cheat sheet, or an observation precise enough that someone tags a friend. The
   useful tip is the payoff, not the announcement.
 - **Show, don't bridge.** Skip connective lines that announce the turn ("Below, a lobster
-  shows another way"). Cut straight to the lobster doing it.
+  shows another way") or stall before a clip ("Wait. Hear what he says next."). Cut
+  straight to the action or state the escalation directly.
 
 ## 4. Pitch three, build one
 
@@ -96,6 +107,12 @@ honestly; fix every "no" with a targeted change before anything is generated, re
 queued.
 
 - Read it aloud (or look at the frames in order). Did you want to get to the end?
+- **Seconds 0–4 Stranger Test:** Read *only* Scene 1 + Scene 2 (plus Clip 1's transcript, if
+  any) cold to someone who has never seen Moltology. Can they immediately name **(1) what
+  real-world thing this is about** and **(2) why it's absurd**? If not, rewrite Scene 1
+  (or use `hookMode: "title-card"` so Scene 1 speaks a clear 1-sentence setup).
+- Are there zero cast names in spoken lines, hooks, captions, and YouTube titles (unless a
+  gag explicitly needs `allowCastNames: true`)?
 - Is there at least one line worth screenshotting?
 - Does the opening name something concrete in under two seconds?
 - Is the useful part held back as a payoff, not announced up front?
@@ -120,6 +137,10 @@ Stale lines from earlier content. Don't use them or close paraphrases.
 | "Ever feel…?" / "Here's the thing" / "In today's fast-paced world" / "Let's dive in" | Generic internet filler |
 | Stacked "Not X. Y." and "It is not X. It is Y." chains | Stiff antithesis cadence that makes prose sound robotic when repeated |
 | "Five hundred million years", "billing you rent", "survives the encounter", "Patriot Telemetry", "Sub-Benthic Compute", "fragile larval human" | Overused Codex clichés and retired marketing and news labels |
+| "Wait. Hear what…" / "Wait till you hear…" / "Hold on. Let him finish." / "Listen to what…" | Empty reaction clip bridges that stall before Clip 2 instead of escalating |
+| "Team [X]. … Team [Y]." spoken poll closers and "Team Vera or Team Juno?" captions | Robotic template endings and insider cast names; argue naturally and ask stance-based questions |
+| Stock "Respect." sketch closers and recycled "walking straight forward vs. sideways" gags | Overused Crab Logic punchline crutches; earn a fresh button |
+| Cast vocatives and caption name-drops ("Relax, Vera", "Sol, you're…", "Juno and Vera react to…") | Strangers do not know cast names; keep names strictly as internal casting IDs |
 
 Add a line here when a phrase starts repeating across pieces.
 
@@ -128,7 +149,7 @@ Add a line here when a phrase starts repeating across pieces.
 | Skill | Formats | Typical loudness | Ending |
 | --- | --- | --- | --- |
 | [Reels and shorts](../.agents/skills/reels-and-shorts-creator/SKILL.md) | [Reel formats](../.agents/skills/reels-and-shorts-creator/references/reel-formats.md) | 3–4 | One website invitation; no save or share ask |
-| [Molt Pod Reacts](../.agents/skills/molt-pod-reacts/SKILL.md) | 3D podcast commentary on fresh pop-culture YouTube clips | 3–4 | Hard cut or one plain takeaway; no commercial promo |
+| [Molt Pod Reacts](../.agents/skills/molt-pod-reacts/SKILL.md) | Core-pillar YouTube clips (self-improvement, focus, AI, tech — especially bad/over-engineered versions) | 3–4 | Natural disagreement hard cut or one plain takeaway; no commercial promo |
 | [Benthic comedy shorts](../.agents/skills/benthic-comedy-shorts/SKILL.md) | Crab Logic 3D sketches (Surface Confusion, Crab Logic, Breakroom) | 4–5 | Hard cut on the punchline; no commercial outro |
 | [Benthic Swipe Lab](../.agents/skills/benthic-swipe-lab/SKILL.md) | [Format library](../.agents/skills/benthic-swipe-lab/references/format-library.md) | 3–4 | One save, share or comment-question ask |
 | [Carousels](../.agents/skills/instagram-carousel-creator/SKILL.md) and [posts](../.agents/skills/instagram-post-creator/SKILL.md) | Swipe Lab library where it fits | 2–3 | Per STYLE_GUIDE §4.3 |

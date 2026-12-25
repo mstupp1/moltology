@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { dollyZoom } from '../../../src/lib/avatar3d/scripted'
-import { buildTimeline, castLook, castOf, estimateWords, groundingReport, lessonProblems, narrationOf, offStageX, reelDraftFrom, sceneWindows, talkFromWords, type Lesson } from './lesson'
+import { buildTimeline, castLook, castOf, estimateWords, findCastNamesInText, groundingReport, lessonProblems, narrationOf, offStageX, reelDraftFrom, sceneWindows, talkFromWords, type Lesson } from './lesson'
 import { segmentsOf } from './voices'
 import { talkFromSamples } from './talk'
 
@@ -1151,5 +1151,41 @@ describe('animated lessons', () => {
     expect(probs).toContain('fov must be')
     expect(probs).toContain('zoom must be')
     expect(probs).toContain('lift must be')
+  })
+
+  it('finds cast names accurately without false positives on common nouns, handles, hashtags, or URLs', () => {
+    expect(findCastNamesInText("Relax, Vera. Sol and Vera's list aren't helping.")).toEqual(['vera', 'sol'])
+    expect(findCastNamesInText("Kit's burner phone and Moss agreed. Team Moss!")).toEqual(['kit', 'moss'])
+    expect(findCastNamesInText('Download the starter kit, First Aid Kit, first-aid kit, or art kit.')).toEqual([])
+    expect(findCastNamesInText('A Starter Kit on green moss and Wet Moss beats @maris_slate #MoltPod #Vera https://moltology.org/juno')).toEqual([])
+    expect(findCastNamesInText('Juno said hi to MARIS and cora.')).toEqual(['juno', 'maris', 'cora'])
+  })
+
+  it('enforces cast-name exclusion on modern portrait shorts unless allowCastNames is true', () => {
+    const modern: Lesson = {
+      ...example,
+      hookHeadline: 'Stop renaming drafts.',
+      hookTitle: { style: 'editorial', lines: ['Stop renaming', 'drafts.'], highlight: 'drafts.' },
+      scenes: example.scenes.map((s, i) => (i === 0 ? { ...s, line: 'Stop renaming drafts.' } : s)),
+    }
+    expect(lessonProblems(modern, { requireHookSticker: true })).toEqual([])
+
+    const withNames: Lesson = {
+      ...modern,
+      scenes: modern.scenes.map((s, i) => (i === 1 ? { ...s, line: 'Relax, Vera, just write one sentence.' } : s)),
+      caption: 'Juno and Vera break down blank pages.',
+      youtubeTitle: 'Why Sol renamed one draft four times #shorts',
+    }
+    const problems = lessonProblems(withNames, { requireHookSticker: true }).join('\n')
+    expect(problems).toContain('scene 2 line mentions cast member "vera"')
+    expect(problems).toContain('caption mentions cast member "juno"')
+    expect(problems).toContain('caption mentions cast member "vera"')
+    expect(problems).toContain('youtubeTitle mentions cast member "sol"')
+
+    expect(lessonProblems({ ...withNames, allowCastNames: true }, { requireHookSticker: true })).toEqual([])
+    expect(lessonProblems({ ...modern, allowCastNames: 'yes' as never })).toContain('allowCastNames must be a boolean')
+
+    const heated: Lesson = JSON.parse(fs.readFileSync(path.resolve('content/animation/examples/heated-eyelid-protocol.json'), 'utf8'))
+    expect(lessonProblems(heated, { requireHookSticker: true })).toEqual([])
   })
 })
