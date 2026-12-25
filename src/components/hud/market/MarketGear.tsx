@@ -43,11 +43,13 @@ export function MarketPieceCard({
   piece,
   shown,
   selected,
+  eager = false,
   onSelect,
 }: {
   piece: MarketPiece
   shown: MarketVariant
   selected: boolean
+  eager?: boolean
   onSelect: () => void
 }) {
   const style = RARITY_FRAME[shown.rarity]
@@ -72,6 +74,7 @@ export function MarketPieceCard({
       <span className="relative grid place-items-center w-full aspect-square rounded-control bg-abyss/70 overflow-hidden">
         <GearIcon
           appearanceKey={shown.appearanceKey}
+          eager={eager}
           className="!absolute inset-0"
           imgClassName="transition-[opacity,transform] duration-200 group-hover:scale-105"
         />
@@ -156,6 +159,9 @@ export function MarketPieceDetail({
   const short = shown.price - balance - spendable
   const creditPart = Math.max(0, shown.price - Math.max(0, balance))
   const [compare, setCompare] = React.useState(false)
+  React.useEffect(() => {
+    setCompare(false)
+  }, [piece.baseKey])
   const showCurrent = compare && Boolean(currentConfig)
   const shownConfig = showCurrent ? currentConfig : config
   return (

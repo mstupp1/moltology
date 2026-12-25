@@ -13,9 +13,11 @@
  * Files live in the asset bucket under textures/avatar3d/v<N>/ (made and published by
  * `npm run avatar:textures`).
  */
-import { DataTexture, DataUtils, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, RepeatWrapping, RGBAFormat, TextureLoader, type Texture } from 'three'
+import { DataTexture, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, RepeatWrapping, RGBAFormat, TextureLoader, type Texture } from 'three'
+import { getEquipmentVisual } from '../avatar/equipment'
 import type { ShellMarking } from '../avatar/traits'
 import { getAssetUrl } from '../assets'
+import { parseVariantKey } from '../gear-variants'
 
 /** Markings drawn from an image mask instead of in the shader. */
 export const TEXTURE_MARKINGS = ['lace', 'tide', 'camo', 'scales', 'rosettes', 'flames', 'honeycomb', 'barnacles', 'ripple', 'constellation', 'marble'] as const satisfies readonly ShellMarking[]
@@ -69,22 +71,61 @@ export function withSlopes(image: CanvasImageSource & { width: number; height: n
   return packSlopes(ctx.getImageData(0, 0, size, size).data, size)
 }
 
+const _f32 = new Float32Array(1)
+const _u32 = new Uint32Array(_f32.buffer)
+
+/** Fast float32 → IEEE-754 half-float (matches Three.js DataUtils.toHalfFloat without lookup overhead). */
+function toHalfFloat(val: number): number {
+  _f32[0] = val
+  const x = _u32[0]
+  const sign = (x >>> 16) & 0x8000
+  let exp = ((x >>> 23) & 0xff) - 112
+  let mant = x & 0x7fffff
+  if (exp <= 0) {
+    if (exp < -10) return sign
+    mant |= 0x800000
+    const shift = 14 - exp
+    const half = mant >>> shift
+    return sign | half
+  }
+  if (exp >= 31) return sign | 0x7c00 | (mant ? 0x0200 : 0)
+  return sign | (exp << 10) | ((mant + 0x1000) >>> 13)
+}
+
+const HALF_ONE = toHalfFloat(1)
+
 /** One level: RGBA half floats from a square height grid, rows bottom first. */
 function slopeLevel(height: Float32Array, n: number): Uint16Array {
   const out = new Uint16Array(n * n * 4)
-  const one = DataUtils.toHalfFloat(1)
+  const halfN = n * 0.5
   for (let y = 0; y < n; y++) {
-    const up = ((y + 1) % n) * n
-    const down = ((y - 1 + n) % n) * n
-    for (let x = 0; x < n; x++) {
-      const i = y * n + x
-      // Height change per whole tile: the step between neighbours times texels per tile.
-      const du = ((height[y * n + ((x + 1) % n)] - height[y * n + ((x - 1 + n) % n)]) / 2) * n
-      const dv = ((height[up + x] - height[down + x]) / 2) * n
-      out[i * 4] = DataUtils.toHalfFloat(height[i])
-      out[i * 4 + 1] = DataUtils.toHalfFloat(du)
-      out[i * 4 + 2] = DataUtils.toHalfFloat(dv)
-      out[i * 4 + 3] = one
+    const row = y * n
+    const up = (y + 1 === n ? 0 : y + 1) * n
+    const down = (y === 0 ? n - 1 : y - 1) * n
+    // Left edge (x = 0)
+    if (n > 0) {
+      const i = row
+      out[i * 4] = toHalfFloat(height[i])
+      out[i * 4 + 1] = toHalfFloat((height[row + (n > 1 ? 1 : 0)] - height[row + n - 1]) * halfN)
+      out[i * 4 + 2] = toHalfFloat((height[up] - height[down]) * halfN)
+      out[i * 4 + 3] = HALF_ONE
+    }
+    // Interior pixels (no modulo)
+    for (let x = 1; x < n - 1; x++) {
+      const i = row + x
+      out[i * 4] = toHalfFloat(height[i])
+      out[i * 4 + 1] = toHalfFloat((height[i + 1] - height[i - 1]) * halfN)
+      out[i * 4 + 2] = toHalfFloat((height[up + x] - height[down + x]) * halfN)
+      out[i * 4 + 3] = HALF_ONE
+    }
+    // Right edge (x = n - 1)
+    if (n > 1) {
+      const x = n - 1
+      const i = row + x
+      out[i * 4] = toHalfFloat(height[i])
+      out[i * 4 + 1] = toHalfFloat((height[row] - height[i - 1]) * halfN)
+      out[i * 4 + 2] = toHalfFloat((height[up + x] - height[down + x]) * halfN)
+      out[i * 4 + 3] = HALF_ONE
     }
   }
   return out
@@ -129,24 +170,26 @@ export const NO_MARK = placeholder(0, 0, 0)
 const cache = new Map<string, Texture>()
 const loaded = new Set<string>()
 const waiters = new Map<string, ((t: Texture) => void)[]>()
-const pending = new Set<Promise<void>>()
+const inflight = new Map<string, Promise<void>>()
+
+const CLOTH_SURFACES: readonly GearSurface[] = ['cloth', 'knit', 'denim', 'velvet', 'fleece', 'nylon']
 
 function small(): boolean {
   if (typeof matchMedia !== 'function') return false
   return matchMedia('(max-width: 767px)').matches || matchMedia('(pointer: coarse)').matches
 }
 
-function source(name: string): string {
+function source(name: string, useSmall = false): string {
   const handed = globalThis.__avatar3dTextures?.[name]
   if (handed) return handed
-  return getAssetUrl(`${TEXTURE_PREFIX}/${name}${small() ? '-sm' : ''}.webp`)
+  return getAssetUrl(`${TEXTURE_PREFIX}/${name}${useSmall || small() ? '-sm' : ''}.webp`)
 }
 
 /**
  * The texture, or the placeholder until it has arrived. `onLoad` runs once the real one is in, for
  * whoever has to swap it in.
  */
-function texture(name: string, fallback: Texture, onLoad?: (t: Texture) => void): Texture {
+function texture(name: string, fallback: Texture, onLoad?: (t: Texture) => void, useSmall = false): Texture {
   const hit = cache.get(name)
   if (hit) {
     if (!loaded.has(name) && onLoad) waiters.get(name)?.push(onLoad)
@@ -156,7 +199,7 @@ function texture(name: string, fallback: Texture, onLoad?: (t: Texture) => void)
   cache.set(name, fallback)
   waiters.set(name, onLoad ? [onLoad] : [])
   const load = new TextureLoader()
-    .loadAsync(source(name))
+    .loadAsync(source(name, useSmall))
     .then((loadedTexture) => {
       let t: Texture = loadedTexture
       if (SLOPED(name)) {
@@ -178,8 +221,8 @@ function texture(name: string, fallback: Texture, onLoad?: (t: Texture) => void)
     .catch(() => {
       // Missing or blocked: the shell keeps its coded surface.
     })
-    .finally(() => pending.delete(load))
-  pending.add(load)
+    .finally(() => inflight.delete(name))
+  inflight.set(name, load)
   return fallback
 }
 
@@ -189,13 +232,13 @@ export const detailOnUniform = { value: 0 }
 /** 1 once the detail tile in use is a packed one (see `slopeOn`). */
 export const detailSlopeUniform = { value: 0 }
 
-export function shellDetail(): void {
+export function shellDetail(useSmall = false): void {
   if (detailOnUniform.value) return
   const t = texture('shell-detail', FLAT_DETAIL, (real) => {
     detailUniform.value = real
     detailSlopeUniform.value = slopeOn(real)
     detailOnUniform.value = 1
-  })
+  }, useSmall)
   if (t !== FLAT_DETAIL) {
     detailUniform.value = t
     detailSlopeUniform.value = slopeOn(t)
@@ -204,29 +247,92 @@ export function shellDetail(): void {
 }
 
 /** The mask for a marking; `onLoad` swaps it in when it arrives later. */
-export function markingMask(marking: TextureMarking, onLoad: (t: Texture) => void): Texture {
-  return texture(`marking-${marking}`, NO_MARK, onLoad)
+export function markingMask(marking: TextureMarking, onLoad: (t: Texture) => void, useSmall = false): Texture {
+  return texture(`marking-${marking}`, NO_MARK, onLoad, useSmall)
 }
 
 /** A gear material's height tile; `onLoad` swaps it in when it arrives later. */
-export function gearTile(surface: GearSurface, onLoad: (t: Texture) => void): Texture {
-  return texture(`gear-${surface}`, FLAT_DETAIL, onLoad)
+export function gearTile(surface: GearSurface, onLoad: (t: Texture) => void, useSmall = false): Texture {
+  return texture(`gear-${surface}`, FLAT_DETAIL, onLoad, useSmall)
 }
 
 /** The engraving shown on rare and better gear. */
-export function engravingMask(onLoad: (t: Texture) => void): Texture {
-  return texture('gear-engraving', NO_MARK, onLoad)
+export function engravingMask(onLoad: (t: Texture) => void, useSmall = false): Texture {
+  return texture('gear-engraving', NO_MARK, onLoad, useSmall)
 }
 
-/** Start loading what this look needs and wait until it is in (or has failed). */
-export async function preloadTextures(look: { marking?: ShellMarking; equipment?: object; accessory?: string }): Promise<void> {
-  shellDetail()
-  if (isTextureMarking(look.marking)) markingMask(look.marking, () => undefined)
-  // Gear: every surface, since one piece can use several (they are small and cached).
-  const wearsGear = (look.equipment && Object.values(look.equipment).some(Boolean)) || (look.accessory && look.accessory !== 'none')
-  if (wearsGear) {
-    for (const surface of GEAR_SURFACES) gearTile(surface, () => undefined)
-    engravingMask(() => undefined)
+/** Collects the exact gear texture keys and engraving flag required by this look's equipment. */
+export function requiredGearTextures(look: {
+  equipment?: Record<string, { visualKey?: string } | undefined>
+  accessory?: string
+}): { surfaces: GearSurface[]; engraving: boolean } {
+  const surfaces = new Set<GearSurface>()
+  let engraving = false
+  if (look.accessory && look.accessory !== 'none') {
+    surfaces.add('metal')
+    surfaces.add('cloth')
+    surfaces.add('knit')
   }
-  await Promise.all([...pending])
+  for (const item of Object.values(look.equipment ?? {})) {
+    const key = item?.visualKey
+    if (!key) continue
+    const visual = getEquipmentVisual(key)
+    if (!visual) continue
+    surfaces.add(visual.surface)
+    const rarity = parseVariantKey(visual.key).rarity
+    if (rarity === 'rare' || rarity === 'epic' || rarity === 'legendary') engraving = true
+    if (visual.shape === 'garment') {
+      surfaces.add(CLOTH_SURFACES.includes(visual.surface) ? visual.surface : 'cloth')
+      surfaces.add('cloth')
+      surfaces.add('leather')
+    } else if (visual.shape === 'shoes') {
+      surfaces.add('cloth')
+      surfaces.add('leather')
+    } else if (visual.shape === 'hat' || visual.shape === 'face-accessory') {
+      surfaces.add('metal')
+      surfaces.add('cloth')
+      surfaces.add('knit')
+    } else if (visual.shape === 'belt-plate') {
+      surfaces.add('cloth')
+      surfaces.add('leather')
+    } else if (visual.shape === 'held-prop' || visual.shape === 'hammer') {
+      surfaces.add('leather')
+    } else if (visual.shape === 'gauntlet' && visual.motif === 'mitten') {
+      surfaces.add('leather')
+      surfaces.add(CLOTH_SURFACES.includes(visual.surface) ? visual.surface : 'cloth')
+    }
+  }
+  return { surfaces: [...surfaces], engraving }
+}
+
+/** Start loading only what this look needs and wait until those specific textures finish (or fail). */
+export async function preloadTextures(
+  look: { marking?: ShellMarking; equipment?: Record<string, { visualKey?: string } | undefined> | object; accessory?: string },
+  options: { small?: boolean } = {},
+): Promise<void> {
+  const useSmall = Boolean(options.small)
+  const wanted = new Set<string>(['shell-detail'])
+  shellDetail(useSmall)
+  if (isTextureMarking(look.marking)) {
+    wanted.add(`marking-${look.marking}`)
+    markingMask(look.marking, () => undefined, useSmall)
+  }
+  const { surfaces, engraving } = requiredGearTextures({
+    equipment: look.equipment as Record<string, { visualKey?: string } | undefined> | undefined,
+    accessory: look.accessory,
+  })
+  for (const surface of surfaces) {
+    wanted.add(`gear-${surface}`)
+    gearTile(surface, () => undefined, useSmall)
+  }
+  if (engraving) {
+    wanted.add('gear-engraving')
+    engravingMask(() => undefined, useSmall)
+  }
+  const waits: Promise<void>[] = []
+  for (const name of wanted) {
+    const p = inflight.get(name)
+    if (p) waits.push(p)
+  }
+  await Promise.all(waits)
 }

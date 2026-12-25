@@ -37,17 +37,26 @@ const ICON_VIEW: Record<string, { yaw: number; zoom: number }> = {
 
 const KEEP = 160
 const SUPERSAMPLE = 2
+let downscaleCanvas: HTMLCanvasElement | null = null
 
-/** The picture on a canvas, smoothly scaled down to `px` square, as a WebP (PNG where WebP is unavailable). */
-function downscale(source: HTMLCanvasElement, px: number): string {
-  const out = document.createElement('canvas')
-  out.width = out.height = px
-  const ctx = out.getContext('2d')
-  if (!ctx) return source.toDataURL('image/webp', 0.9)
+/** The picture on a canvas, smoothly scaled down to `px` square, as a WebP (or PNG). */
+function downscale(source: HTMLCanvasElement, px: number, format: 'webp' | 'png' = 'webp'): string {
+  const mime = format === 'png' ? 'image/png' : 'image/webp'
+  if (!downscaleCanvas) downscaleCanvas = document.createElement('canvas')
+  if (downscaleCanvas.width !== px || downscaleCanvas.height !== px) downscaleCanvas.width = downscaleCanvas.height = px
+  const ctx = downscaleCanvas.getContext('2d')
+  if (!ctx) return format === 'png' ? source.toDataURL('image/png') : source.toDataURL('image/webp', 0.9)
+  ctx.clearRect(0, 0, px, px)
   ctx.imageSmoothingEnabled = true
   ctx.imageSmoothingQuality = 'high'
   ctx.drawImage(source, 0, 0, px, px)
-  return out.toDataURL('image/webp', 0.9)
+  return format === 'png' ? downscaleCanvas.toDataURL(mime) : downscaleCanvas.toDataURL(mime, 0.9)
+}
+
+function bakeForSize(px: number) {
+  if (px <= 128) return { directions: 12, size: 128 }
+  if (px <= 256) return { directions: 16, size: 192 }
+  return { directions: 20, size: 256 }
 }
 const cache = new Map<string, string>()
 let studio: { stage: Stage; canvas: HTMLCanvasElement; detail: number } | null = null
@@ -100,8 +109,8 @@ function stageFor(framing: 'portrait' | 'full', px: number): NonNullable<typeof 
 }
 
 /** Draw a still. Synchronous and fairly heavy: call it from a queue, not a render. */
-export function renderStill(look: Avatar3DLook, px: number, shot: StillShot = 'portrait'): string {
-  const key = stillKey(look, px, shot)
+export function renderStill(look: Avatar3DLook, px: number, shot: StillShot = 'portrait', format: 'webp' | 'png' = 'webp'): string {
+  const key = format === 'webp' ? stillKey(look, px, shot) : `${format}|${stillKey(look, px, shot)}`
   const hit = cache.get(key)
   if (hit) return hit
   // Drawn at twice the size and scaled down, which gives cleaner edges than antialiasing alone.
@@ -111,7 +120,7 @@ export function renderStill(look: Avatar3DLook, px: number, shot: StillShot = 'p
   // A small picture cannot show fine tessellation, so it is built from coarser meshes: much quicker.
   // A look that differs from the last one only in colour is repainted, not rebuilt.
   const detail = px <= 128 ? 0.7 : 0.9
-  withLoftDetail(detail, () => stage.setLook(shown(look, shot), entry.detail !== detail))
+  withLoftDetail(detail, () => stage.setLook(shown(look, shot), entry.detail !== detail, bakeForSize(px)))
   entry.detail = detail
   stage.setCamera({ zoom: 1, tilt: 0, pan: 0, lift: 0, cut: true })
   if (shot === 'stage') {
@@ -160,7 +169,12 @@ export function renderStill(look: Avatar3DLook, px: number, shot: StillShot = 'p
     stage.setYaw(close ? (view?.yaw ?? close.yaw) : 0)
   }
   stage.renderStill(0)
-  const url = drawn === px ? stage.snapshot() : downscale(entry.canvas, px)
+  const url =
+    drawn === px
+      ? format === 'png'
+        ? entry.canvas.toDataURL('image/png')
+        : stage.snapshot()
+      : downscale(entry.canvas, px, format)
   cache.set(key, url)
   if (cache.size > KEEP) cache.delete(cache.keys().next().value as string)
   return url

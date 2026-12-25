@@ -17,6 +17,9 @@ export const STILL_VERSION = 31
 /** Size of a stored portrait, in pixels. Smaller avatars scale it down. */
 export const STORED_STILL_PX = 256
 
+/** Size of a pre-rendered gear icon, in pixels. */
+export const GEAR_ICON_PX = 256
+
 /** Size of the sharper copy kept for share cards (og:image), where 256px looks soft. */
 export const LARGE_STILL_PX = 512
 
@@ -62,6 +65,16 @@ export function storedStillKey(hash: string): string {
 /** Where the 512px copy of a portrait is kept, beside the 256px one. */
 export function largeStillKey(hash: string): string {
   return `avatars/v${STILL_VERSION}/${hash}-${LARGE_STILL_PX}.webp`
+}
+
+/** Where a pre-rendered gear icon is kept in the public bucket. */
+export function gearIconKey(appearanceKey: string): string {
+  return `gear-icons/v${STILL_VERSION}/${appearanceKey}.webp`
+}
+
+/** The CDN-cached URL for a pre-rendered gear icon. */
+export function gearIconUrl(appearanceKey: string): string {
+  return `/media/${gearIconKey(appearanceKey)}`
 }
 
 /** The stored portrait for this character, if one was saved for exactly this look. */

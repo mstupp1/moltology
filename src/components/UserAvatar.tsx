@@ -26,6 +26,8 @@ export interface UserAvatarProps {
   /** Wear the profile portrait's glass over a character (default true; never below 24px). */
   glass?: boolean
   alt?: string
+  /** Load the image eagerly with high priority (above-the-fold headers/nav). */
+  eager?: boolean
   /**
    * The member's character is still loading: draw the same soft pulse as a loading
    * still instead of a letter or sign-in picture that would be swapped out a moment later.
@@ -52,6 +54,7 @@ export const UserAvatar: React.FC<UserAvatarProps> = React.memo(
     alt,
     borderless = false,
     glass = true,
+    eager = false,
     pending = false,
   }) => {
     const [imageError, setImageError] = useState(false)
@@ -99,7 +102,7 @@ export const UserAvatar: React.FC<UserAvatarProps> = React.memo(
         <div
           className={`relative shrink-0 rounded-full overflow-hidden bg-abyss ${lens && !borderless ? GLASS_FRAME_CLASS : ''} ${sizeClasses} ${className}`}
         >
-          <CharacterStill config={character} px={resolution} alt={displayAlt} scene imgClassName="rounded-full" />
+          <CharacterStill config={character} px={resolution} alt={displayAlt} scene eager={eager || size === 'nav' || size === 'md'} imgClassName="rounded-full" />
           {lens && <GlassLens />}
         </div>
       )

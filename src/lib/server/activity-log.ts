@@ -43,6 +43,7 @@ import {
   type ActivityFeedScope,
   type ActivityVisibility,
 } from '../activity-events'
+import { type LobsterAvatarConfig } from '../lobster-avatar'
 import {
   buildPokeReceivedCopy,
   buildPokeSentCopy,
@@ -394,6 +395,9 @@ export async function deleteRoutineCompletedEvent(
     )
 }
 
+/** Public render data contains visuals only, matching db-services.ts without creating a circular import. */
+const publicAvatarConfig = sql<LobsterAvatarConfig | null>`CASE WHEN ${profiles.avatarConfig} IS NULL THEN NULL ELSE (${profiles.avatarConfig} - 'accessory' - 'claws' - 'equipment') || jsonb_build_object('equipment', CASE WHEN ${profiles.equipmentVersion} = 1 THEN ${profiles.equippedAppearance} ELSE '{}'::jsonb END, 'stage', LEAST(4, GREATEST(1, ${profiles.stage}))) END`
+
 export async function listActivityFeed(
   dbClient: Db,
   viewerId: string,
@@ -450,7 +454,7 @@ export async function listActivityFeed(
       actorHandle: profiles.handle,
       actorLarvaId: profiles.larvaId,
       actorStage: profiles.stage,
-      actorAvatarConfig: profiles.avatarConfig,
+      actorAvatarConfig: publicAvatarConfig,
     })
     .from(activityEvents)
     .innerJoin(profiles, eq(activityEvents.userId, profiles.id))

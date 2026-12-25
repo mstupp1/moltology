@@ -274,6 +274,36 @@ describe('activity event log helpers', () => {
     expect(events[0].actor.displayName).toBe('claw_lord')
   })
 
+  it('preserves full equipped avatarConfig and stored still hashes in activity rows', async () => {
+    const mock = createMockDb([
+      {
+        id: 'evt-eq',
+        userId: 'user-1',
+        kind: ACTIVITY_EVENT_KIND_ROUTINE_COMPLETED,
+        title: 'Lit',
+        detail: 'Done',
+        valueBadge: null,
+        createdAt: new Date('2026-08-27T17:46:00.000Z'),
+        actorHandle: 'claw_lord',
+        actorLarvaId: 'LARVA UNIT #1',
+        actorStage: 2,
+        actorAvatarConfig: {
+          style: 'critters',
+          seed: 'claw-seed',
+          stage: 2,
+          still: 'abc12345',
+          equipment: { head: { visualKey: 'creator-crown', rarity: 'common' } },
+        },
+      },
+    ])
+    const events = await listActivityEventsForUser(mock.db, 'user-1', 8, new Date('2026-08-27T18:00:00.000Z'))
+    expect(events[0].actor.avatarConfig).toMatchObject({
+      still: 'abc12345',
+      stage: 2,
+      equipment: { head: { visualKey: 'creator-crown', rarity: 'common' } },
+    })
+  })
+
   it('exposes a next cursor when the page is full', async () => {
     const rows = Array.from({ length: 3 }, (_, i) => ({
       id: `evt-${i}`,

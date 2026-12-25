@@ -4,6 +4,37 @@ import { forgetStoredStill, readyStill3D, requestStill3D, type StillShot } from 
 import { sceneStyle3D } from '@/lib/avatar3d-scene'
 import type { LobsterAvatarConfig } from '@/lib/lobster-avatar'
 
+let sharedObserver: IntersectionObserver | null = null
+const observerCallbacks = new Map<Element, () => void>()
+
+function observeInView(el: Element, onVisible: () => void): () => void {
+  if (typeof IntersectionObserver === 'undefined') {
+    onVisible()
+    return () => {}
+  }
+  if (!sharedObserver) {
+    sharedObserver = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue
+          const cb = observerCallbacks.get(entry.target)
+          if (!cb) continue
+          observerCallbacks.delete(entry.target)
+          sharedObserver?.unobserve(entry.target)
+          cb()
+        }
+      },
+      { rootMargin: '600px' },
+    )
+  }
+  observerCallbacks.set(el, onVisible)
+  sharedObserver.observe(el)
+  return () => {
+    observerCallbacks.delete(el)
+    sharedObserver?.unobserve(el)
+  }
+}
+
 export interface Still3D {
   /** The still, ready to use as an image `src`, or null until it is drawn. */
   url: string | null
@@ -55,28 +86,12 @@ export function useStill3D(
       if (settle > 0 && hadStill) timer = setTimeout(request, settle)
       else request()
     }
-    if (typeof IntersectionObserver === 'undefined') {
-      draw()
-      return () => {
-        cancelled = true
-        clearTimeout(timer)
-        stop.abort()
-      }
-    }
-    const watcher = new IntersectionObserver(
-      (entries) => {
-        if (!entries.some((entry) => entry.isIntersecting)) return
-        watcher.disconnect()
-        draw()
-      },
-      { rootMargin: '200px' },
-    )
-    watcher.observe(frame)
+    const unobserve = observeInView(frame, draw)
     return () => {
       cancelled = true
       clearTimeout(timer)
       stop.abort()
-      watcher.disconnect()
+      unobserve()
     }
     // hadStill only decides whether to wait; it must not redraw by itself.
     // eslint-disable-next-line react-hooks/exhaustive-deps

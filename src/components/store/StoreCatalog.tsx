@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useMemo } from 'react'
 import { Link } from '@tanstack/react-router'
 import { ArrowDownRight, Plus, ShoppingBag } from 'lucide-react'
 import { useAuthSession } from '@/hooks/useAuthSession'
@@ -6,6 +6,8 @@ import { getAuthJWTToken } from '@/lib/jwt'
 import { merchPriceLabel, uniqueVariantLabels, type MerchProductView } from '@/lib/merch'
 import { MERCH_CUTOUTS } from '@/lib/merch-cutouts'
 import { getAssetUrl } from '@/lib/assets'
+import { useAppQuery } from '@/lib/query/account'
+import { FRESH, contentKeys } from '@/lib/query/content'
 import { getMerchCatalogFn } from '@/lib/server/merch-api'
 import { pillTabClass } from '@/components/ui/pillTab'
 import { StorePolicies } from './StorePolicies'
@@ -23,40 +25,39 @@ const STORE_COLLECTIONS = [
 export function StoreCatalog({
   category,
   checkout,
+  initialProducts = null,
 }: {
   category?: string
   checkout?: 'success' | 'cancel'
+  initialProducts?: MerchProductView[] | null
 }) {
   const session = useAuthSession()
   const cart = useMerchCart()
-  const [products, setProducts] = useState<MerchProductView[] | null>(null)
-  const [error, setError] = useState<string | null>(null)
 
   const consumeCheckoutResult = cart.consumeCheckoutResult
   useEffect(() => {
     consumeCheckoutResult(checkout)
   }, [checkout, consumeCheckoutResult])
 
-  useEffect(() => {
-    let cancelled = false
-    async function load() {
-      try {
-        const token = await getAuthJWTToken()
-        const result = await getMerchCatalogFn({
-          data: { token: token ?? undefined, userId: session.userId ?? undefined },
-        })
-        if (!cancelled) setProducts(result)
-      } catch (loadError) {
-        if (!cancelled) {
-          setError(loadError instanceof Error && loadError.message ? loadError.message : 'Could not load the store. Try again.')
-        }
-      }
-    }
-    void load()
-    return () => {
-      cancelled = true
-    }
-  }, [session.userId])
+  const catalog = useAppQuery<MerchProductView[]>({
+    queryKey: contentKeys.merchCatalog(session.userId),
+    queryFn: async () => {
+      const token = await getAuthJWTToken()
+      return getMerchCatalogFn({
+        data: { token: token ?? undefined, userId: session.userId ?? undefined },
+      })
+    },
+    initialData: initialProducts ?? undefined,
+    initialDataUpdatedAt: initialProducts ? Date.now() : undefined,
+    staleTime: FRESH.content,
+    retry: false,
+  })
+  const products = catalog.data ?? null
+  const error = catalog.error
+    ? catalog.error instanceof Error && catalog.error.message
+      ? catalog.error.message
+      : 'Could not load the store. Try again.'
+    : null
 
   const categories = useMemo(() => {
     const counts = new Map<string, number>()
@@ -268,6 +269,7 @@ function ProductCard({ product, eager }: { product: MerchProductView; eager: boo
           <MerchImage
             src={cutout?.src ?? product.featuredImageUrl}
             loading={eager ? 'eager' : 'lazy'}
+            fetchPriority={eager ? 'high' : undefined}
             className={`h-full w-full transition duration-500 ease-out group-hover:scale-[1.03] ${cutout ? 'object-contain p-2 sm:p-5' : 'object-cover'}`}
           />
         </Link>

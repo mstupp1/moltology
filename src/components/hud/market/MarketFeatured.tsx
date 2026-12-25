@@ -45,8 +45,8 @@ function Tag({ children }: { children: React.ReactNode }) {
   )
 }
 
-function Icon({ variant, className }: { variant: MarketVariant; className?: string }) {
-  return <GearIcon appearanceKey={variant.appearanceKey} className={className} />
+function Icon({ variant, className, eager = false }: { variant: MarketVariant; className?: string; eager?: boolean }) {
+  return <GearIcon appearanceKey={variant.appearanceKey} className={className} eager={eager} />
 }
 
 /** Overlapping icons for a bundle's pieces. */
@@ -162,6 +162,7 @@ export function MarketFeatured({
               <span className="grid place-items-center w-28 h-28 sm:w-40 sm:h-40 rounded-card bg-abyss/70">
                 <Icon
                   variant={hero.resolved.variant}
+                  eager
                   className="w-4/5 h-4/5 transition-transform duration-200 group-hover:scale-105 motion-reduce:transition-none"
                 />
               </span>
@@ -184,7 +185,7 @@ export function MarketFeatured({
                     )}
                   >
                     <span className="grid place-items-center w-full md:w-16 aspect-square md:aspect-auto md:h-16 shrink-0 rounded-control bg-abyss/70">
-                      <Icon variant={slot.resolved.variant} className="w-3/5 h-3/5 md:w-4/5 md:h-4/5" />
+                      <Icon variant={slot.resolved.variant} eager className="w-3/5 h-3/5 md:w-4/5 md:h-4/5" />
                     </span>
                     <span className="flex flex-col gap-1 min-w-0">
                       <Tag>{slot.tag}</Tag>
