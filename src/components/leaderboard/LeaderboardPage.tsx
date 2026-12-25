@@ -14,6 +14,7 @@ import {
 } from '@/lib/leaderboard'
 import type { LeaderboardEntry, LeaderboardView } from '@/lib/server/api'
 import { LoadMoreButton } from '@/components/ui/LoadMoreButton'
+import { HudSelect } from '@/components/ui/HudSelect'
 import { LeaderboardRows, LeaderboardRowsPending, useLeaderboardPages } from './LeaderboardList'
 import { CrestMedal } from './RankCrest'
 import { cn } from '@/lib/utils'
@@ -125,21 +126,16 @@ const STAGE_FILTERS: { value: number | null; label: string }[] = [
 
 function StageFilter({ value, onChange }: { value: number | null; onChange: (next: number | null) => void }) {
   return (
-    <label className="relative shrink-0">
-      <span className="sr-only">Filter by stage</span>
-      <select
+    <div className="shrink-0 w-32 sm:w-36">
+      <HudSelect
+        aria-label="Filter by stage"
         value={value ?? ''}
         onChange={(e) => onChange(e.target.value ? Number(e.target.value) : null)}
         data-testid="leaderboard-stage-filter"
-        className="min-h-8 rounded-control border border-line bg-surface-2 px-2.5 text-xs font-semibold text-ink outline-hidden hover:border-line-hover focus:border-cyan-glow"
-      >
-        {STAGE_FILTERS.map((f) => (
-          <option key={f.label} value={f.value ?? ''} className="bg-surface-2 text-ink">
-            {f.label}
-          </option>
-        ))}
-      </select>
-    </label>
+        className="min-h-9 text-base sm:text-xs font-semibold"
+        options={STAGE_FILTERS.map((f) => ({ value: f.value == null ? '' : String(f.value), label: f.label }))}
+      />
+    </div>
   )
 }
 

@@ -35,9 +35,9 @@ export const HiddenPageGuard: React.FC<HiddenPageGuardProps> = ({ children, skel
         </p>
         <a
           href="/dashboard"
-          className="inline-flex min-h-[44px] items-center justify-center border border-line-subtle bg-[#122028] px-4 py-2 text-sm font-medium text-ink transition-colors hover:border-cyan-glow/60"
+          className="inline-flex min-h-[44px] items-center justify-center rounded-control border border-line-subtle bg-surface-2 px-4 py-2 text-sm font-medium text-ink transition-colors hover:bg-surface-3 hover:border-line focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow"
         >
-          Back to Command Hub
+          Back to Dashboard
         </a>
       </div>
     </div>

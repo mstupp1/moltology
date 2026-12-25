@@ -11,7 +11,7 @@ import { HorizontalScroll } from '@/components/ui/HorizontalScroll'
  */
 import React, { useState, useEffect } from 'react'
 import { useNavigate } from '@tanstack/react-router'
-import { Shield, CheckCircle2, Mail, Send, Users, Smile, Sparkles, Briefcase } from 'lucide-react'
+import { Shield, CheckCircle2, Mail, Send, Users, Smile, Sparkles, Briefcase, ChevronDown } from 'lucide-react'
 import { AuthModal } from '@/components/AuthModal'
 import { MainFooter } from '@/components/MainFooter'
 import { getAssetUrl } from '@/lib/assets'
@@ -170,7 +170,7 @@ const tileOn = 'bg-surface-3 shadow-nav-current text-ink'
 const tileOff = 'text-ink-muted hover:text-ink hover:bg-surface-2'
 const fieldLabel = 'eyebrow block mb-1.5'
 const fieldClass =
-  'w-full min-h-10 bg-surface-2 text-ink placeholder:text-ink-muted/70 text-sm rounded-control border border-line py-2 px-3 transition-[border-color,box-shadow] duration-200 outline-hidden hover:border-line-hover focus:border-cyan-glow focus:shadow-field-focus'
+  'w-full min-h-10 bg-surface-2 text-ink placeholder:text-ink-muted/70 text-base sm:text-sm rounded-control border border-line py-2 px-3 transition-[border-color,box-shadow] duration-200 outline-hidden hover:border-line-hover focus:border-cyan-glow focus:shadow-field-focus'
 
 export const OrgPage: React.FC = () => {
   const navigate = useNavigate()
@@ -591,18 +591,21 @@ export const OrgPage: React.FC = () => {
                       <label htmlFor="org-contact-topic" className={fieldLabel}>
                         Topic
                       </label>
-                      <select
-                        id="org-contact-topic"
-                        value={contactForm.topic}
-                        onChange={(e) => setContactForm({ ...contactForm, topic: e.target.value })}
-                        className={fieldClass}
-                      >
-                        {CONTACT_TOPICS.map((topic) => (
-                          <option key={topic} value={topic}>
-                            {CONTACT_TOPIC_LABELS[topic]}
-                          </option>
-                        ))}
-                      </select>
+                      <div className="relative">
+                        <select
+                          id="org-contact-topic"
+                          value={contactForm.topic}
+                          onChange={(e) => setContactForm({ ...contactForm, topic: e.target.value })}
+                          className={`${fieldClass} appearance-none pr-9 cursor-pointer`}
+                        >
+                          {CONTACT_TOPICS.map((topic) => (
+                            <option key={topic} value={topic}>
+                              {CONTACT_TOPIC_LABELS[topic]}
+                            </option>
+                          ))}
+                        </select>
+                        <ChevronDown className="w-4 h-4 text-ink-muted pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
+                      </div>
                     </div>
 
                     <div>

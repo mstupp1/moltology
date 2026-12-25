@@ -61,7 +61,7 @@ export const FriendRequestButton: React.FC<FriendRequestButtonProps> = ({
       <Link
         to="/profile"
         search={{ tab: 'friends' }}
-        className={`inline-flex items-center ${gap} ${pad} font-semibold rounded-control border border-line bg-surface-1 hud-sheen text-cyan-glow hover:bg-surface-2 hover:border-line-strong transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow`}
+        className={`inline-flex items-center ${gap} ${pad} font-semibold rounded-control border border-line-subtle bg-surface-2/70 text-ink hover:bg-surface-3 hover:border-line transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow`}
       >
         Manage friends
       </Link>

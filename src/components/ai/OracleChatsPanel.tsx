@@ -64,14 +64,16 @@ export const OracleChatsPanel: React.FC<OracleChatsPanelProps> = ({
   const usageId = useId()
   const [searchOpen, setSearchOpen] = useState(false)
   const collapseButtonRef = useRef<HTMLButtonElement>(null)
+  const prevOpenRef = useRef(isOpen)
   const headerButton = headerIconButtonClasses(touch)
   const mobileBottomIconButton =
     'pointer-events-auto inline-flex items-center justify-center shrink-0 min-w-11 min-h-11 rounded-full border shadow-menu transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow'
   const hasAccount = Boolean(userId && !isAuthPending)
 
   useEffect(() => {
-    if (isOpen) collapseButtonRef.current?.focus()
-    else setSearchOpen(false)
+    if (isOpen && !prevOpenRef.current) collapseButtonRef.current?.focus()
+    if (!isOpen) setSearchOpen(false)
+    prevOpenRef.current = isOpen
   }, [isOpen])
 
   return (

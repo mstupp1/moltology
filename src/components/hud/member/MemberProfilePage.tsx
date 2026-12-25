@@ -177,6 +177,7 @@ export const MemberProfilePage: React.FC<MemberProfilePageProps> = ({
         aria-label={identityInHeader ? 'Profile overview' : undefined}
         className={cn(
           opensPage && 'hud-band-hero',
+          identityInHeader && 'hud-band-hero hud-band-hero-joined',
           'relative overflow-hidden rounded-card border border-line-subtle bg-surface-1 shadow-sheen-inset',
         )}
       >
@@ -194,7 +195,7 @@ export const MemberProfilePage: React.FC<MemberProfilePageProps> = ({
                 onClick={() => setShowCharacter(true)}
                 aria-label={`View ${profile.displayName}'s full character`}
                 aria-haspopup="dialog"
-                className="shrink-0 rounded-card bg-abyss/80 p-1.5 ring-1 ring-cyan-glow/30 shadow-[0_0_32px_rgba(0,195,255,0.12)] cursor-zoom-in focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-glow"
+                className="shrink-0 rounded-card bg-abyss/80 p-1.5 ring-1 ring-line cursor-zoom-in focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-glow"
               >
                 <LobsterAvatarPortrait
                   config={effectiveAvatarConfig}

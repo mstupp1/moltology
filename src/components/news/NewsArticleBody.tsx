@@ -93,7 +93,7 @@ const ArticleCodeBlock: React.FC<{ language: string; code: string }> = ({ langua
           ) : (
             <>
               <Copy className="w-3.5 h-3.5" />
-              <span>COPY</span>
+              <span>Copy</span>
             </>
           )}
         </button>
@@ -437,13 +437,13 @@ export function formatInlineMarkdown(text: string): string {
   // Handle standalone block math $$...$$
   formatted = formatted.replace(/\$\$([\s\S]*?)\$\$/g, (_, math) => {
     const cleaned = cleanLatexMath(math.trim())
-    return `<div class="my-4 py-2.5 px-4 bg-surface-1 border border-line-subtle text-cyan-glow font-sans text-center text-xs sm:text-sm rounded-control overflow-x-auto select-all leading-relaxed tracking-wider">${cleaned}</div>`
+    return `<div class="my-4 py-2.5 px-4 bg-surface-1 border border-line-subtle text-cyan-glow font-sans text-center text-xs sm:text-sm rounded-control overflow-x-auto select-all leading-relaxed">${cleaned}</div>`
   })
 
   // Handle inline math $...$
   formatted = formatted.replace(/\$([^$\n]+)\$/g, (_, math) => {
     const cleaned = cleanLatexMath(math.trim())
-    return `<code class="bg-surface-2 border border-line text-cyan-glow px-1.5 py-0.5 font-sans text-[11px] sm:text-xs font-semibold rounded-chip select-text">${cleaned}</code>`
+    return `<code class="bg-surface-2 border border-line text-cyan-glow px-1.5 py-0.5 font-sans text-2xs sm:text-xs font-semibold rounded-chip select-text">${cleaned}</code>`
   })
 
   // Handle inline markdown images if any in paragraph: ![alt](url)
@@ -455,13 +455,13 @@ export function formatInlineMarkdown(text: string): string {
   })
 
   // Bold: **text**
-  formatted = formatted.replace(/\*\*(.*?)\*\*/g, '<strong class="font-bold text-ink font-sans">$1</strong>')
+  formatted = formatted.replace(/\*\*(.*?)\*\*/g, '<strong class="font-semibold text-ink font-sans">$1</strong>')
 
   // Italic: *text*
   formatted = formatted.replace(/\*(.*?)\*/g, '<em class="italic text-ink">$1</em>')
 
   // Inline Code: `code`
-  formatted = formatted.replace(/`([^`]+)`/g, '<code class="bg-surface-2 border border-line text-cyan-glow px-1.5 py-0.5 font-sans text-[11px] sm:text-xs rounded-chip break-all">$1</code>')
+  formatted = formatted.replace(/`([^`]+)`/g, '<code class="bg-surface-2 border border-line text-cyan-glow px-1.5 py-0.5 font-sans text-2xs sm:text-xs rounded-chip break-all">$1</code>')
 
   // Links: [label](url)
   formatted = formatted.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, label: string, href: string) => {

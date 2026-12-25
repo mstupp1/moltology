@@ -189,13 +189,13 @@ export const MoltmaxGuideModal: React.FC<MoltmaxGuideModalProps> = ({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className={`relative flex flex-col w-full max-h-[92dvh] sm:max-h-[calc(100dvh-3rem)] bg-surface-1 border border-cyan-glow/30 border-b-0 sm:border-b rounded-t-2xl sm:rounded-2xl shadow-[0_0_60px_rgba(0,195,255,0.18)] text-ink overflow-hidden outline-hidden guide-panel ${
+        className={`relative flex flex-col w-full max-h-[92dvh] sm:max-h-[calc(100dvh-3rem)] bg-surface-1 border border-line-subtle border-b-0 sm:border-b rounded-t-panel sm:rounded-panel shadow-menu text-ink overflow-hidden outline-hidden guide-panel ${
           step === 'claim' ? 'sm:max-w-[840px]' : 'sm:max-w-lg'
         }`}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Top Glow Bar */}
-        <div className="h-1 shrink-0 bg-gradient-to-r from-cyan-glow via-cyan-glow to-cyan-glow" />
+        {/* Top Accent Bar */}
+        <div className="h-1 shrink-0 bg-cyan-glow" />
 
         {/* Close Button: outside the scroll area so it stays reachable */}
         <button
@@ -220,7 +220,7 @@ export const MoltmaxGuideModal: React.FC<MoltmaxGuideModalProps> = ({
                   width={208}
                   height={312}
                   decoding="async"
-                  className="w-48 aspect-[2/3] object-cover rounded-sm border border-white/15 shadow-[0_24px_60px_rgba(0,0,0,0.6),0_0_40px_rgba(0,195,255,0.2)] -rotate-3"
+                  className="w-48 aspect-[2/3] object-cover rounded-card border border-line-subtle shadow-menu -rotate-3"
                 />
                 <p className="text-xs text-ink-muted font-sans text-center">
                   {GUIDE_PDF_PAGES}-page PDF · Printable · Free
@@ -236,7 +236,7 @@ export const MoltmaxGuideModal: React.FC<MoltmaxGuideModalProps> = ({
                     width={64}
                     height={96}
                     decoding="async"
-                    className="md:hidden shrink-0 w-16 h-24 object-cover rounded-lg border border-white/15 shadow-lg -rotate-3"
+                    className="md:hidden shrink-0 w-16 h-24 object-cover rounded-card border border-line-subtle shadow-menu -rotate-3"
                   />
                   <div className="space-y-2 min-w-0">
                     <p className="eyebrow">
@@ -263,7 +263,7 @@ export const MoltmaxGuideModal: React.FC<MoltmaxGuideModalProps> = ({
                   <ul className="space-y-3">
                     {GUIDE_BENEFITS.map(({ icon: Icon, title, body }) => (
                       <li key={title} className="flex gap-3">
-                        <span className="shrink-0 inline-flex items-center justify-center w-8 h-8 rounded-lg bg-cyan-glow/10 border border-cyan-glow/20 text-cyan-glow">
+                        <span className="shrink-0 inline-flex items-center justify-center w-8 h-8 rounded-control bg-cyan-soft border border-line-subtle text-cyan-glow">
                           <Icon className="w-4 h-4" aria-hidden="true" />
                         </span>
                         <p className="min-w-0 text-ui leading-snug text-ink-muted pt-0.5">
@@ -293,13 +293,13 @@ export const MoltmaxGuideModal: React.FC<MoltmaxGuideModalProps> = ({
                         placeholder="you@example.com"
                         aria-invalid={error ? true : undefined}
                         aria-describedby={error ? 'lead-email-error' : undefined}
-                        className="w-full pl-10 pr-4 py-3 bg-abyss border border-white/20 rounded-lg text-white font-sans text-base sm:text-sm placeholder:text-ink-muted/60 focus:outline-hidden focus:border-cyan-glow focus:ring-1 focus:ring-cyan-glow transition-all"
+                        className="w-full pl-10 pr-4 py-3 bg-surface-2 border border-line rounded-control text-ink font-sans text-base sm:text-sm placeholder:text-ink-muted/70 focus:outline-hidden hover:border-line-hover focus:border-cyan-glow focus:shadow-field-focus transition-all"
                       />
                     </div>
                     <button
                       type="submit"
                       disabled={loading}
-                      className="shrink-0 py-3 px-5 rounded-lg font-grotesk font-semibold text-sm bg-gradient-to-r from-cyan-glow to-cyan-glow hover:brightness-110 text-abyss transition-all shadow-[0_0_24px_rgba(0,195,255,0.35)] flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-wait"
+                      className="shrink-0 py-3 px-5 rounded-control font-grotesk font-semibold text-sm bg-cyan-glow hover:bg-cyan-hover text-abyss transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-wait focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow"
                     >
                       {loading ? (
                         <span>Preparing your download…</span>
@@ -364,9 +364,9 @@ export const MoltmaxGuideModal: React.FC<MoltmaxGuideModalProps> = ({
               </div>
 
               {/* Free Account Bridge Box */}
-              <div className="p-5 rounded-xl bg-white/[0.03] border border-cyan-glow/30 text-left space-y-4">
+              <div className="p-5 rounded-card bg-surface-2 border border-line-subtle text-left space-y-4">
                 <div className="space-y-1">
-                  <h3 className="text-base font-semibold font-grotesk text-white">
+                  <h3 className="text-base font-semibold font-grotesk text-ink">
                     Next: turn the checklist into a habit
                   </h3>
                   <p className="text-xs text-ink-muted leading-relaxed">
@@ -384,7 +384,7 @@ export const MoltmaxGuideModal: React.FC<MoltmaxGuideModalProps> = ({
 
                 <button
                   onClick={handleCreateAccount}
-                  className="w-full py-3 px-4 rounded-lg font-grotesk font-semibold text-sm bg-cyan-glow hover:bg-cyan-hover text-abyss transition-all flex items-center justify-center gap-2 cursor-pointer shadow-[0_0_20px_rgba(0,195,255,0.35)]"
+                  className="w-full py-3 px-4 rounded-control font-grotesk font-semibold text-sm bg-cyan-glow hover:bg-cyan-hover text-abyss transition-colors flex items-center justify-center gap-2 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow"
                 >
                   <UserPlus className="w-4 h-4" aria-hidden="true" />
                   <span>Create my free account</span>

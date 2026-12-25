@@ -11,7 +11,7 @@ status: published
 order: 0
 outcomes:
   - Explain why molting is a method for growth, not just a metaphor
-  - Name the four moves of the practice: shed, harden, grip and go deep
+  - "Name the four moves of the practice: shed, harden, grip and go deep"
   - Run day one tomorrow, from the quiet start to the Nightly Molt Audit
 modules:
   - title: The idea

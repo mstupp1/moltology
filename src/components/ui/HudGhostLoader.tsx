@@ -61,15 +61,13 @@ export const HudGhostSkeleton = React.forwardRef<HTMLDivElement, HudGhostSkeleto
         ref={ref}
         style={inlineStyles}
         className={cn(
-          'relative overflow-hidden select-none animate-pulse',
-          cornerCut && preset !== 'avatar' ? 'rounded-control' : (currentPreset.rounded || 'rounded-sm'),
+          'relative overflow-hidden select-none animate-pulse motion-reduce:animate-none',
+          cornerCut && preset !== 'avatar' ? 'rounded-control' : (currentPreset.rounded || 'rounded-control'),
           variantStyles,
           className
         )}
         {...props}
       >
-        {/* Soft subtle shimmer glow */}
-        <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/[0.04] to-transparent -translate-x-full animate-[scanline_2.5s_infinite] pointer-events-none" />
         {children}
       </div>
     )
@@ -97,7 +95,7 @@ export function HudGhostCard({
   return (
     <div
       className={cn(
-        'bg-surface-1/80 border border-line-subtle/60 p-4 rounded-sm space-y-4 shadow-sm',
+        'bg-surface-1/80 border border-line-subtle/60 p-4 rounded-card space-y-4 shadow-sm',
         className
       )}
       {...props}
@@ -137,7 +135,7 @@ export function HudGhostStatBox({ variant = 'neutral', className = '', ...props 
   return (
     <div
       className={cn(
-        'bg-surface-1/80 border border-line-subtle/60 p-3 rounded-sm space-y-2 relative',
+        'bg-surface-1/80 border border-line-subtle/60 p-3 rounded-card space-y-2 relative',
         className
       )}
       {...props}

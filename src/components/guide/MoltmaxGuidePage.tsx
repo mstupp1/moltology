@@ -17,7 +17,7 @@ import {
   Activity,
 } from 'lucide-react'
 import { PublicHeader } from '@/components/PublicHeader'
-import { MoltNationFooter } from '@/components/news/MoltNationFooter'
+import { MainFooter } from '@/components/MainFooter'
 import { AuthModal } from '@/components/AuthModal'
 import { submitLeadFn } from '@/lib/server/api'
 import { currentLeadReferrer } from '@/lib/attribution'
@@ -102,20 +102,21 @@ export const MoltmaxGuidePage: React.FC = () => {
 
       <main className="flex-1 pt-20 pb-20 w-full space-y-20">
         {/* Hero Section */}
-        <section className="relative isolate overflow-hidden border-b border-white/10">
+        <section className="relative isolate overflow-hidden border-b border-line-subtle">
           <img
             src={getAssetUrl('images/guide/moltmaxxing-hero-v2.webp')}
             alt="Moltmaxxing Field Manual with a cyan crab diagram on its charcoal cover"
             width={1536}
             height={1024}
             fetchPriority="high"
-            className="absolute inset-0 -z-20 h-full w-full object-cover object-[65%_center] opacity-40 lg:opacity-100"
+            className="hidden lg:block absolute inset-0 -z-20 h-full w-full object-cover object-[65%_center]"
           />
-          <div className="absolute inset-0 -z-10 bg-gradient-to-r from-abyss via-abyss/95 to-abyss/10 lg:via-abyss/75" />
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20 lg:py-24">
+          <div className="hidden lg:block absolute inset-0 -z-10 bg-gradient-to-r from-abyss via-abyss/80 to-abyss/10" />
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 lg:py-24">
+          <div className="grid grid-cols-1 lg:block gap-8 items-center">
           <div className="max-w-xl space-y-6 guide-panel">
             <p className="text-xs font-semibold text-cyan-glow">Moltology · Free field manual</p>
-            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-grotesk font-semibold tracking-tight text-white leading-[1.05]">
+            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-grotesk font-semibold tracking-tight text-ink leading-[1.05]">
               The Moltmaxxing<br />Field Manual.
             </h1>
             <p className="text-base sm:text-lg text-ink-muted leading-relaxed max-w-md">
@@ -125,7 +126,7 @@ export const MoltmaxGuidePage: React.FC = () => {
 
             {/* Email Form */}
             {isSubmitted ? (
-              <div className="p-6 rounded-xl bg-cyan-glow/10 border border-cyan-glow/40 space-y-3">
+              <div className="p-6 rounded-panel bg-cyan-soft border border-cyan-glow/40 space-y-3">
                 <div className="flex items-center gap-2 text-cyan-glow font-semibold font-grotesk text-base">
                   <CheckCircle2 className="w-6 h-6" />
                   <span>Your manual is downloading</span>
@@ -138,7 +139,7 @@ export const MoltmaxGuidePage: React.FC = () => {
                     href={guidePdfUrl()}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded bg-cyan-glow text-abyss font-semibold font-grotesk text-xs hover:bg-cyan-glow"
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-control bg-cyan-glow text-abyss font-semibold font-grotesk text-xs hover:bg-cyan-hover"
                   >
                     <Download className="w-4 h-4" />
                     <span>Download again</span>
@@ -148,7 +149,7 @@ export const MoltmaxGuidePage: React.FC = () => {
                       setAuthMode('signup')
                       setIsAuthModalOpen(true)
                     }}
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded border border-cyan-glow/40 text-white font-semibold font-grotesk text-xs hover:bg-white/10"
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-control border border-line bg-surface-2 text-ink font-semibold font-grotesk text-xs hover:bg-surface-3 hover:border-line-strong"
                   >
                     <span>Create free account</span>
                     <ArrowRight className="w-4 h-4" />
@@ -168,14 +169,14 @@ export const MoltmaxGuidePage: React.FC = () => {
                       id="guide-email"
                       autoComplete="email"
                       placeholder="you@example.com"
-                      className="w-full px-4 py-3.5 bg-abyss border border-white/20 rounded-lg text-white font-sans text-sm placeholder:text-ink-muted/50 focus:outline-hidden focus:border-cyan-glow focus:ring-1 focus:ring-cyan-glow transition-all"
+                      className="w-full px-4 py-3 pr-10 bg-surface-2 border border-line rounded-control text-ink font-sans text-base sm:text-sm placeholder:text-ink-muted/70 focus:outline-hidden hover:border-line-hover focus:border-cyan-glow focus:shadow-field-focus transition-all"
                     />
-                    <Lock className="absolute right-3.5 top-4 w-4 h-4 text-ink-muted" />
+                    <Lock className="absolute right-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-muted pointer-events-none" />
                   </div>
                   <button
                     type="submit"
                     disabled={loading}
-                    className="px-6 py-3.5 rounded-lg font-grotesk font-semibold text-xs bg-gradient-to-r from-cyan-glow via-cyan-glow to-cyan-glow hover:brightness-110 text-abyss transition-all shadow-[0_0_25px_rgba(0,195,255,0.4)] flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                    className="px-6 py-3 rounded-control font-grotesk font-semibold text-xs bg-cyan-glow hover:bg-cyan-hover text-abyss transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 whitespace-nowrap focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow"
                   >
                     {loading ? (
                       <span>Preparing download…</span>
@@ -195,7 +196,7 @@ export const MoltmaxGuidePage: React.FC = () => {
                       type="checkbox"
                       checked={emailOptIn}
                       onChange={(e) => setEmailOptIn(e.target.checked)}
-                      className="mt-0.5 w-4 h-4 rounded border-white/20 bg-abyss text-cyan-glow focus:ring-cyan-glow focus:ring-offset-0 cursor-pointer accent-cyan-glow"
+                      className="mt-0.5 w-4 h-4 rounded-chip border-line bg-surface-2 text-cyan-glow focus:ring-cyan-glow focus:ring-offset-0 cursor-pointer accent-cyan-glow"
                     />
                     <span className="text-xs text-ink-muted group-hover:text-ink transition-colors font-sans leading-tight">
                       Send me occasional updates, new field manuals, and articles.
@@ -203,7 +204,7 @@ export const MoltmaxGuidePage: React.FC = () => {
                   </label>
                 </div>
 
-                {error && <p className="text-xs text-crimson-aggro font-sans">{error}</p>}
+                {error && <p className="text-xs text-crimson-text font-sans">{error}</p>}
                 <TurnstileWidget
                   ref={turnstileRef}
                   action={LEAD_CAPTURE_TURNSTILE_ACTION}
@@ -216,6 +217,17 @@ export const MoltmaxGuidePage: React.FC = () => {
                 </p>
               </form>
             )}
+          </div>
+          <div className="lg:hidden flex justify-center">
+            <img
+              src={getAssetUrl('images/guide/moltmaxxing-cover-v2.webp')}
+              alt="Cover of the Moltmaxxing Field Manual"
+              width={1024}
+              height={1536}
+              decoding="async"
+              className="w-56 sm:w-64 aspect-[2/3] object-cover rounded-card border border-line-subtle shadow-menu"
+            />
+          </div>
           </div>
 
           </div>
@@ -240,11 +252,11 @@ export const MoltmaxGuidePage: React.FC = () => {
               height={1584}
               loading="lazy"
               decoding="async"
-              className="rounded-sm border border-white/15 shadow-xl object-cover w-full motion-safe:hover:-translate-y-1 transition-transform duration-500"
+              className="rounded-card border border-line-subtle shadow-menu object-cover w-full motion-safe:hover:-translate-y-1 transition-transform duration-500"
             />
 
             <div className="space-y-4">
-              <div className="py-4 border-b border-white/10 space-y-2">
+              <div className="py-4 border-b border-line-subtle space-y-2">
                 <div className="flex items-center gap-2 text-cyan-glow font-semibold font-grotesk text-sm">
                   <Clock className="w-4 h-4" />
                   <span>A daily rhythm</span>
@@ -254,8 +266,8 @@ export const MoltmaxGuidePage: React.FC = () => {
                 </p>
               </div>
 
-              <div className="py-4 border-b border-white/10 space-y-2">
-                <div className="flex items-center gap-2 text-[#ffd700] font-semibold font-grotesk text-sm">
+              <div className="py-4 border-b border-line-subtle space-y-2">
+                <div className="flex items-center gap-2 text-amber-400 font-semibold font-grotesk text-sm">
                   <Zap className="w-4 h-4" />
                   <span>Finish one thing</span>
                 </div>
@@ -264,7 +276,7 @@ export const MoltmaxGuidePage: React.FC = () => {
                 </p>
               </div>
 
-              <div className="py-4 border-b border-white/10 space-y-2">
+              <div className="py-4 border-b border-line-subtle space-y-2">
                 <div className="flex items-center gap-2 text-cyan-glow font-semibold font-grotesk text-sm">
                   <Shield className="w-4 h-4" />
                   <span>Protect your focus</span>
@@ -274,7 +286,7 @@ export const MoltmaxGuidePage: React.FC = () => {
                 </p>
               </div>
 
-              <div className="py-4 border-b border-white/10 space-y-2">
+              <div className="py-4 border-b border-line-subtle space-y-2">
                 <div className="flex items-center gap-2 text-cyan-glow font-semibold font-grotesk text-sm">
                   <Activity className="w-4 h-4" />
                   <span>A printable checklist</span>
@@ -288,13 +300,13 @@ export const MoltmaxGuidePage: React.FC = () => {
         </section>
 
         {/* Bottom CTA Card */}
-        <section className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12 border-t border-white/10 text-center space-y-6">
-          <div className="inline-flex p-3 rounded-full bg-cyan-glow/10 border border-cyan-glow/30 text-cyan-glow">
+        <section className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12 border-t border-line-subtle text-center space-y-6">
+          <div className="inline-flex p-3 rounded-full bg-cyan-soft border border-cyan-glow/30 text-cyan-glow">
             <Download className="w-8 h-8" />
           </div>
 
           <div className="space-y-2 max-w-xl mx-auto">
-            <h2 className="text-2xl sm:text-3xl font-semibold font-grotesk text-white uppercase tracking-wide">
+            <h2 className="text-2xl sm:text-3xl font-semibold font-grotesk text-ink tracking-tight">
               Your next molt starts small.
             </h2>
             <p className="text-xs sm:text-sm text-ink-muted">
@@ -307,7 +319,7 @@ export const MoltmaxGuidePage: React.FC = () => {
               onClick={() => {
                 window.scrollTo({ top: 0, behavior: 'smooth' })
               }}
-              className="py-3.5 px-8 rounded font-semibold font-grotesk text-xs bg-cyan-glow hover:bg-cyan-hover text-abyss transition-all cursor-pointer flex items-center gap-2 shadow-[0_0_20px_rgba(0,195,255,0.4)]"
+              className="py-3 px-8 rounded-control font-semibold font-grotesk text-xs bg-cyan-glow hover:bg-cyan-hover text-abyss transition-colors cursor-pointer flex items-center gap-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow"
             >
               <span>Get the free manual</span>
               <ArrowRight className="w-4 h-4" />
@@ -316,7 +328,7 @@ export const MoltmaxGuidePage: React.FC = () => {
         </section>
       </main>
 
-      <MoltNationFooter />
+      <MainFooter />
 
       <AuthModal
         isOpen={isAuthModalOpen}

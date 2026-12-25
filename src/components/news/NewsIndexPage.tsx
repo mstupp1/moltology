@@ -118,7 +118,7 @@ export function NewsIndexPage() {
                   aria-pressed={active}
                   className={`shrink-0 min-h-[40px] text-sm font-sans border-b-2 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow ${
                     active
-                      ? 'border-cyan-glow text-ink font-semibold'
+                      ? 'border-ink text-ink font-semibold'
                       : 'border-transparent text-ink-muted hover:text-ink'
                   }`}
                 >
@@ -138,7 +138,7 @@ export function NewsIndexPage() {
               placeholder="Search stories"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-3 py-2 bg-surface-2 border border-line hover:border-line-hover focus:border-cyan-glow focus:shadow-field-focus rounded-control text-ink text-sm outline-hidden placeholder:text-ink-muted transition-colors"
+              className="w-full pl-9 pr-3 py-2 bg-surface-2 border border-line hover:border-line-hover focus:border-cyan-glow focus:shadow-field-focus rounded-control text-ink text-base sm:text-sm outline-hidden placeholder:text-ink-muted transition-colors"
             />
           </div>
         </div>

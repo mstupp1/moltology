@@ -307,7 +307,7 @@ function ForumBoardPage() {
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Search this board"
                     aria-label="Search this board"
-                    className="w-full min-h-9 pl-8 pr-2.5 bg-surface-2 border border-line hover:border-line-hover focus:border-cyan-glow focus:shadow-field-focus text-xs text-ink outline-hidden rounded-control transition-colors placeholder:text-ink-muted"
+                    className="w-full min-h-9 pl-8 pr-2.5 bg-surface-2 border border-line hover:border-line-hover focus:border-cyan-glow focus:shadow-field-focus text-base sm:text-xs text-ink outline-hidden rounded-control transition-colors placeholder:text-ink-muted"
                   />
                 </div>
               </div>

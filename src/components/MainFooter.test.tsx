@@ -36,8 +36,8 @@ describe('MainFooter Component', () => {
 
     expect(screen.getByText('Moltmaxxing')).toBeInTheDocument()
     expect(screen.getByText('Field Manual')).toBeInTheDocument()
-    expect(screen.getByText('QUIZ')).toBeInTheDocument()
-    expect(screen.getByText('NEWS')).toBeInTheDocument()
+    expect(screen.getByText('Quiz')).toBeInTheDocument()
+    expect(screen.getByText('News')).toBeInTheDocument()
     expect(screen.getByText('Codex')).toBeInTheDocument()
     expect(screen.getByText('Company')).toBeInTheDocument()
   })
@@ -62,7 +62,7 @@ describe('MainFooter Component', () => {
   it('links the tip jar as a plain outbound link', () => {
     render(<MainFooter />)
 
-    const tipLink = screen.getByText('BUY US A COFFEE').closest('a')
+    const tipLink = screen.getByText('Buy us a coffee').closest('a')
     expect(tipLink).toHaveAttribute('href', 'https://buymeacoffee.com/moltology')
     expect(tipLink).toHaveAttribute('target', '_blank')
     expect(tipLink).toHaveAttribute('rel', 'noopener noreferrer')
@@ -79,7 +79,7 @@ describe('MainFooter Component', () => {
   it('renders legal links and copyright', () => {
     render(<MainFooter />)
 
-    expect(screen.getByText('© 2026 MOLTOLOGY SYSTEM INC. ALL RIGHTS RESERVED.')).toBeInTheDocument()
+    expect(screen.getByText('© 2026 Moltology System Inc. All rights reserved.')).toBeInTheDocument()
     expect(screen.getByText('Privacy Policy')).toBeInTheDocument()
     expect(screen.getByText('Terms of Service')).toBeInTheDocument()
   })

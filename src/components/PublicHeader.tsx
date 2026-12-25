@@ -68,7 +68,7 @@ const NAV_TABS: NavTab[] = [
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? React.useLayoutEffect : React.useEffect
 
 export const PublicHeader: React.FC<PublicHeaderProps> = ({
-  activePage = 'home',
+  activePage,
   onOpenAuth,
 }) => {
   const navigate = useNavigate()
@@ -95,7 +95,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
   const currentTab = useMemo(() => {
     if (locationPathname.startsWith('/news') || locationPathname.startsWith('/blog')) return 'news'
     if (locationPathname.startsWith('/forum')) return 'forum'
-    if (locationPathname.startsWith('/moltmax')) return 'moltmax'
+    if (locationPathname === '/moltmax' || locationPathname.startsWith('/moltmax/')) return 'moltmax'
     if (locationPathname.startsWith('/what-is-moltology')) return 'about'
     if (locationPathname.startsWith('/org')) return 'org'
     if (locationPathname.startsWith('/store')) return 'store'
@@ -212,6 +212,10 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
   useIsomorphicLayoutEffect(() => {
     const navContainer = navRef.current
     const updatePill = () => {
+      if (!targetTab) {
+        setPillStyle(null)
+        return
+      }
       const activeEl = tabRefs.current[targetTab]
       // offsetLeft/offsetWidth ignore transforms, so the lens never inherits a mid-animation size.
       if (!activeEl || !navContainer || activeEl.offsetWidth === 0) {

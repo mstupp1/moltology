@@ -222,7 +222,7 @@ export const ConnectionsPage: React.FC<{
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search by name or username…"
-              className="w-full pl-10 pr-3 py-2.5 bg-abyss border border-line-subtle text-sm text-ink placeholder:text-ink-muted focus:outline-hidden focus:border-cyan-glow rounded-control"
+              className="w-full pl-10 pr-3 py-2.5 bg-abyss border border-line-subtle text-base sm:text-sm text-ink placeholder:text-ink-muted focus:outline-hidden focus:border-cyan-glow rounded-control"
             />
             {searching && (
               <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-cyan-glow animate-spin" />
@@ -351,7 +351,7 @@ export const ConnectionsPage: React.FC<{
                     >
                       {member.displayName}
                     </Link>
-                    <div className="eyebrow">
+                    <div className="text-xs text-ink-muted truncate">
                       Stage {member.stage} · {member.stageLabel}
                     </div>
                     {tab === 'incoming' && (

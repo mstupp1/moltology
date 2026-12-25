@@ -268,17 +268,25 @@ input[type="range"].dial-range:focus-visible {
 }
 /* Tabs in the lead row fill its height so their indicator meets the band divider. */
 .hud-title-band.hud-title-band-inline-tabs {
-  padding-block: 0;
+  padding-bottom: 0;
 }
-.hud-title-band-inline-tabs > nav,
-.hud-title-band-inline-tabs > nav > div {
-  display: flex;
+@media (min-width: 768px) {
+  .hud-title-band.hud-title-band-inline-tabs {
+    padding-block: 0;
+  }
+  .hud-title-band-inline-tabs > nav,
+  .hud-title-band-inline-tabs > nav > div,
+  .hud-title-band-inline-tabs > nav ul,
+  .hud-title-band-inline-tabs > nav li {
+    display: flex;
+    align-items: stretch;
+  }
+  .hud-title-band-inline-tabs > nav a {
+    height: 100%;
+  }
 }
 .hud-title-band-inline-tabs > nav {
   max-width: 100%;
-}
-.hud-title-band-inline-tabs > nav a {
-  height: 100%;
 }
 .hud-title-band-top {
   padding-top: 0.625rem;

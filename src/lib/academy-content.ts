@@ -142,7 +142,21 @@ function requiredText(data: Record<string, unknown>, key: string, path: string, 
 
 function stringList(value: unknown): string[] {
   if (!Array.isArray(value)) return []
-  return value.map((item) => text(item)).filter(Boolean)
+  return value
+    .map((item) => {
+      if (item && typeof item === 'object' && !Array.isArray(item)) {
+        const entries = Object.entries(item as Record<string, unknown>)
+        if (entries.length === 1) {
+          const [key, val] = entries[0]
+          const formatted = `${key}: ${text(val)}`.trim()
+          return formatted === ':' ? '' : formatted
+        }
+        return ''
+      }
+      const str = text(item)
+      return str === '[object Object]' ? '' : str
+    })
+    .filter(Boolean)
 }
 
 function optionalNumber(value: unknown): number | null {

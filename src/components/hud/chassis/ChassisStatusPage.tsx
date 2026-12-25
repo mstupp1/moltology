@@ -1,4 +1,5 @@
 import { Link } from '@tanstack/react-router'
+import { HorizontalScroll } from '@/components/ui/HorizontalScroll'
 import { GearIcon } from '@/components/hud/avatar3d/GearIcon'
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Check, Dices, Loader2, Undo2, UserPlus } from 'lucide-react'
@@ -492,7 +493,7 @@ export const ChassisStatusPage: React.FC = () => {
         </div>
         {!wide && tabBar}
       </div>
-      <div className="lg:col-start-2 lg:row-start-1 chitin-card p-2.5 sm:p-4 lg:p-5 chamfer-corner shadow-2xl space-y-4 min-w-0">
+      <div className="lg:col-start-2 lg:row-start-1 rounded-card border border-line-subtle bg-surface-1 hud-sheen shadow-sheen-inset p-2.5 sm:p-4 lg:p-5 space-y-4 min-w-0">
         {wide && (
           <div className="sticky -top-6 z-10 -mx-5 -mt-5 px-5 pt-5 pb-2 rounded-t-card bg-abyss/95 backdrop-blur-md">
             {tabBar}
@@ -532,7 +533,8 @@ export const ChassisStatusPage: React.FC = () => {
             />
           ) : (
             <div className="space-y-3 lg:space-y-4">
-              <div
+              <HorizontalScroll
+                as="div"
                 className="flex lg:hidden gap-1.5 overflow-x-auto pb-1 -mx-1 px-1 snap-x"
                 aria-label="Equipment slots"
               >
@@ -544,7 +546,7 @@ export const ChassisStatusPage: React.FC = () => {
                     {...slotProps}
                   />
                 ))}
-              </div>
+              </HorizontalScroll>
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <h2 className="font-grotesk font-semibold text-ink">{SLOT_NAMES[slot]}</h2>

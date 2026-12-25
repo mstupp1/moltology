@@ -47,7 +47,7 @@ export const HudSelect = React.forwardRef<HTMLSelectElement, HudSelectProps>(
             ref={ref}
             disabled={disabled}
             className={cn(
-              'w-full min-h-10 bg-surface-2 text-ink text-sm font-sans rounded-control appearance-none cursor-pointer',
+              'w-full min-h-10 bg-surface-2 text-ink text-base sm:text-sm font-sans rounded-control appearance-none cursor-pointer',
               'border border-line py-2 pl-3 pr-9 transition-[border-color,box-shadow] duration-200 outline-hidden hover:border-line-hover',
               'focus:border-cyan-glow focus:shadow-field-focus',
               'disabled:opacity-50 disabled:cursor-not-allowed disabled:bg-surface-1',
