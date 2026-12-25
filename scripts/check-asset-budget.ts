@@ -68,7 +68,8 @@ function isEssentialPublicAsset(relPath: string): boolean {
       relPath === 'public/images/scanline_pattern.png' ||
       relPath === 'public/images/scene-caustics.webp' ||
       relPath.startsWith('public/images/bubbles/') ||
-      // Baked 3D emblem light: two matcaps (~6 KB) and the turntable strip (~90 KB), npm run emblem:bake.
+      // Baked 3D emblem light: two matcaps (~5 KB each), the turntable strip (~100 KB)
+      // and the footer spin (under 600 KB), npm run emblem:bake.
       relPath.startsWith('public/images/emblem/') ||
       // Two transparent layers of the launcher, rendered with npm run oracle:bake.
       relPath === 'public/images/oracle-core-body.webp' ||

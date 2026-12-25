@@ -50,17 +50,17 @@ try {
   const result = await page.evaluate(() => window.emblemBake)
   if (result.error) throw new Error(result.error)
   const fromDataUrl = (url) => Buffer.from(url.split(',')[1], 'base64')
-  const { spin, spinFps, spinSize } = result
+  const { spin, spinSeconds, spinSize } = result
   const framePixels = await Promise.all(
-    spin.map((url) => sharp(fromDataUrl(url)).ensureAlpha().raw().toBuffer()),
+    spin.map(({ url }) => sharp(fromDataUrl(url)).ensureAlpha().raw().toBuffer()),
   )
   // WebP stores integer milliseconds. Round cumulative times to keep the loop duration exact.
-  const frameTime = (i) => Math.round(i * 1000 / spinFps)
+  const frameTime = (i) => Math.round((spin[i]?.start ?? spinSeconds) * 1000)
   const delay = spin.map((_, i) => frameTime(i + 1) - frameTime(i))
   const spinWebp = await sharp(Buffer.concat(framePixels), {
     raw: { width: spinSize, height: spinSize * spin.length, channels: 4, pageHeight: spinSize },
-  }).webp({ delay, loop: 0, quality: 59, alphaQuality: 70, effort: 6 }).toBuffer()
-  const stillWebp = await sharp(fromDataUrl(spin[0])).webp({ quality: 88 }).toBuffer()
+  }).webp({ delay, loop: 0, quality: 28, alphaQuality: 70, effort: 6 }).toBuffer()
+  const stillWebp = await sharp(fromDataUrl(spin[0].url)).webp({ quality: 88 }).toBuffer()
   await mkdir(outDir, { recursive: true })
   for (const [file, data] of [
     ['matcap-cap.webp', fromDataUrl(result.cap)],

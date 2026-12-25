@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
+import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import geometry from './brand-geometry.json'
 import { BrandIcon } from './BrandMark'
 import { EMBLEM_MATCAP } from '@/lib/emblem-light'
@@ -87,43 +88,199 @@ export function parseBrandIconShapes(): THREE.Shape[] {
   return shapes
 }
 
+type Segment = [ax: number, ay: number, bx: number, by: number]
+type Triangle = [ax: number, ay: number, bx: number, by: number, cx: number, cy: number]
+
+const RIM_EPSILON = 1e-4
+
 /**
- * Builds the beveled 3D `ExtrudeGeometry` for the Synaptic Path emblem,
- * centered on all three axes so orbital rotation pivots cleanly around `(0, 0, 0)`.
+ * Smoothed distance from a point inside a counter-clockwise outline to its edge (the
+ * mean-value distance of Dyken and Floater). It matches the true distance at the rim but has
+ * no ridge down the middle, so a dome built on it takes light without creases.
  */
-export function createBrandEmblemGeometry(): THREE.ExtrudeGeometry {
-  const shapes = parseBrandIconShapes()
-  const extrudeDepth = 5.5
-  const geo = new THREE.ExtrudeGeometry(shapes, {
-    depth: extrudeDepth,
-    bevelEnabled: true,
-    bevelThickness: 1.25,
-    bevelSize: 1.4,
-    bevelOffset: -0.35,
-    bevelSegments: 4,
-    curveSegments: 10,
-  })
-  geo.translate(0, 0, -extrudeDepth / 2)
-  // Project the entire mark onto the same square. Both faces and all three
-  // contours see the same flowing colour, independent of cap triangulation.
-  const { position, uv } = geo.attributes
-  for (const group of geo.groups) {
-    if (group.materialIndex !== 0) continue
-    for (let i = group.start; i < group.start + group.count; i++) {
-      uv.setXY(i, position.getX(i) / 100 + 0.5, position.getY(i) / 100 + 0.5)
+function edgeDistance(outline: Segment[], x: number, y: number): number {
+  let weight = 0
+  for (const [x1, y1, x2, y2] of outline) {
+    const ax = x1 - x
+    const ay = y1 - y
+    const bx = x2 - x
+    const by = y2 - y
+    const cross = ax * by - ay * bx
+    const dot = ax * bx + ay * by
+    if (Math.abs(cross) < RIM_EPSILON) {
+      if (dot <= RIM_EPSILON) return 0
+      continue
+    }
+    const a = Math.sqrt(ax * ax + ay * ay)
+    const b = Math.sqrt(bx * bx + by * by)
+    weight += ((1 / a + 1 / b) * (a * b - dot)) / cross
+  }
+  return weight > 0 ? 2 / weight : 0
+}
+
+/** Unit direction into the shape from a point on its rim, averaged where two edges meet. */
+function inwardAt(outline: Segment[], x: number, y: number): [number, number] {
+  let ix = 0
+  let iy = 0
+  for (const [x1, y1, x2, y2] of outline) {
+    const cross = (x1 - x) * (y2 - y) - (y1 - y) * (x2 - x)
+    const dot = (x1 - x) * (x2 - x) + (y1 - y) * (y2 - y)
+    if (Math.abs(cross) >= RIM_EPSILON || dot > RIM_EPSILON) continue
+    const length = Math.hypot(x2 - x1, y2 - y1) || 1
+    ix -= (y2 - y1) / length
+    iy += (x2 - x1) / length
+  }
+  const length = Math.hypot(ix, iy) || 1
+  return [ix / length, iy / length]
+}
+
+/** Edges that belong to one triangle only, in the triangles' own winding. */
+function outlineOf(triangles: Triangle[]): Segment[] {
+  const key = (x: number, y: number) => `${x.toFixed(4)},${y.toFixed(4)}`
+  const edges = new Map<string, Segment>()
+  for (const [ax, ay, bx, by, cx, cy] of triangles) {
+    for (const edge of [[ax, ay, bx, by], [bx, by, cx, cy], [cx, cy, ax, ay]] as Segment[]) {
+      const from = key(edge[0], edge[1])
+      const to = key(edge[2], edge[3])
+      if (!edges.delete(`${to}|${from}`)) edges.set(`${from}|${to}`, edge)
     }
   }
+  return [...edges.values()]
+}
+
+/** Halves the longest edge until every edge fits. Neighbours split shared edges alike, so no cracks. */
+function subdivide([ax, ay, bx, by, cx, cy]: Triangle, maxEdge: number, out: Triangle[]) {
+  const ab = Math.hypot(ax - bx, ay - by)
+  const bc = Math.hypot(bx - cx, by - cy)
+  const ca = Math.hypot(cx - ax, cy - ay)
+  const longest = Math.max(ab, bc, ca)
+  if (longest <= maxEdge) {
+    out.push([ax, ay, bx, by, cx, cy])
+  } else if (longest === ab) {
+    const mx = (ax + bx) / 2
+    const my = (ay + by) / 2
+    subdivide([ax, ay, mx, my, cx, cy], maxEdge, out)
+    subdivide([mx, my, bx, by, cx, cy], maxEdge, out)
+  } else if (longest === bc) {
+    subdivide([bx, by, cx, cy, ax, ay], maxEdge, out)
+  } else {
+    subdivide([cx, cy, ax, ay, bx, by], maxEdge, out)
+  }
+}
+
+const DOME_HEIGHT = 6.5
+const DOME_ROLL = 9
+const CAP_EDGE = 5
+
+/**
+ * Builds the Synaptic Path emblem as three domed shells with polished, beveled rims,
+ * centered on all three axes so orbital rotation pivots cleanly around `(0, 0, 0)`.
+ * The domes give the faces changing normals, so light rolls over them as the emblem turns.
+ */
+export function createBrandEmblemGeometry(): THREE.BufferGeometry {
+  const extrudeDepth = 5
+  const position: number[] = []
+  const normal: number[] = []
+  const uv: number[] = []
+  const geo = new THREE.BufferGeometry()
+
+  for (const shape of parseBrandIconShapes()) {
+    const slab = new THREE.ExtrudeGeometry(shape, {
+      depth: extrudeDepth,
+      bevelEnabled: true,
+      bevelThickness: 1.4,
+      bevelSize: 1.5,
+      bevelOffset: -0.45,
+      bevelSegments: 5,
+      curveSegments: 10,
+    })
+    slab.translate(0, 0, -extrudeDepth / 2)
+    // Smooth the walls along each curve, keeping the mark's true corners crisp.
+    toCreasedNormals(slab, Math.PI / 5)
+    const slabPosition = slab.attributes.position
+    const slabNormal = slab.attributes.normal
+    const [caps, walls] = slab.groups
+
+    const front: Triangle[] = []
+    let rim = 0
+    for (let i = caps.start; i < caps.start + caps.count; i += 3) {
+      if (slabPosition.getZ(i) < 0) continue
+      rim = slabPosition.getZ(i)
+      front.push([
+        slabPosition.getX(i), slabPosition.getY(i),
+        slabPosition.getX(i + 1), slabPosition.getY(i + 1),
+        slabPosition.getX(i + 2), slabPosition.getY(i + 2),
+      ])
+    }
+    const outline = outlineOf(front)
+    const cells: Triangle[] = []
+    for (const triangle of front) subdivide(triangle, CAP_EDGE, cells)
+
+    const height = (x: number, y: number) => DOME_HEIGHT * (1 - Math.exp(-edgeDistance(outline, x, y) / DOME_ROLL))
+    const vertices = new Map<string, { x: number; y: number; z: number; nx: number; ny: number; nz: number }>()
+    const vertex = (x: number, y: number) => {
+      const key = `${x.toFixed(4)},${y.toFixed(4)}`
+      let v = vertices.get(key)
+      if (!v) {
+        const h = height(x, y)
+        let nx: number
+        let ny: number
+        if (h === 0) {
+          const [ix, iy] = inwardAt(outline, x, y)
+          nx = (-ix * DOME_HEIGHT) / DOME_ROLL
+          ny = (-iy * DOME_HEIGHT) / DOME_ROLL
+        } else {
+          const step = 0.01
+          nx = (h - height(x + step, y)) / step
+          ny = (h - height(x, y + step)) / step
+        }
+        const length = Math.hypot(nx, ny, 1)
+        v = { x, y, z: rim + h, nx: nx / length, ny: ny / length, nz: 1 / length }
+        vertices.set(key, v)
+      }
+      return v
+    }
+    const domed = cells.map(([ax, ay, bx, by, cx, cy]) => [vertex(ax, ay), vertex(bx, by), vertex(cx, cy)])
+
+    const capStart = position.length / 3
+    for (const side of [1, -1]) {
+      for (const [a, b, c] of domed) {
+        for (const v of side > 0 ? [a, b, c] : [a, c, b]) {
+          position.push(v.x, v.y, v.z * side)
+          normal.push(v.nx, v.ny, v.nz * side)
+          // Project the entire mark onto the same square, so both faces and all three
+          // shells see the same flowing colour.
+          uv.push(v.x / 100 + 0.5, v.y / 100 + 0.5)
+        }
+      }
+    }
+    const wallStart = position.length / 3
+    geo.addGroup(capStart, wallStart - capStart, 0)
+    for (let i = walls.start; i < walls.start + walls.count; i++) {
+      position.push(slabPosition.getX(i), slabPosition.getY(i), slabPosition.getZ(i))
+      normal.push(slabNormal.getX(i), slabNormal.getY(i), slabNormal.getZ(i))
+      uv.push(slabPosition.getX(i) / 100 + 0.5, slabPosition.getY(i) / 100 + 0.5)
+    }
+    geo.addGroup(wallStart, walls.count, 1)
+    slab.dispose()
+  }
+
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3))
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
   return geo
 }
 
-// A fold of violet light runs through the coral enamel below a gold crest.
+// Molten coral enamel under a gold crest, cooling through hot pink to one electric violet
+// thread. The pink carries the neon; keep the violet narrow so the mark still reads as red.
 // Bend the colour field once in texture space, keeping the live shader and
 // the motion bake to one bilinear lookup, even on very long cap triangles.
-const ENAMEL_SIZE = 96
+const ENAMEL_SIZE = 128
+const VIOLET_THREAD = { color: 0x9448ff, at: 5.9, width: 0.52, strength: 0.88 }
 function auroraEnamel() {
   const stops = [
-    0x9c0e45, 0xf02135, 0xff8039, 0xff3039, 0xd00e63, 0x7621b5, 0xae6bff,
-    0xfa3190, 0xfa1939, 0xff4628, 0xff8a30, 0xffda75, 0xff7931, 0xec1d31,
+    0x8f0d2e, 0xe81a33, 0xff7a38, 0xff453a, 0xfa2050, 0xf01a78, 0xe0269c,
+    0xff2a78, 0xff2c44, 0xff5a30, 0xff9636, 0xffd27a, 0xff7a35, 0xe81f30,
   ]
   const pixels = new Uint8Array(ENAMEL_SIZE * ENAMEL_SIZE * 4)
   let i = 0
@@ -136,8 +293,10 @@ function auroraEnamel() {
       const a = stops[Math.floor(t)]
       const b = stops[Math.ceil(t)]
       const f = t - Math.floor(t)
+      const violet = VIOLET_THREAD.strength * Math.exp(-(((t - VIOLET_THREAD.at) / VIOLET_THREAD.width) ** 2))
       for (let shift = 16; shift >= 0; shift -= 8) {
-        pixels[i++] = Math.round(((a >> shift) & 255) * (1 - f) + ((b >> shift) & 255) * f)
+        const warm = ((a >> shift) & 255) * (1 - f) + ((b >> shift) & 255) * f
+        pixels[i++] = Math.round(warm * (1 - violet) + ((VIOLET_THREAD.color >> shift) & 255) * violet)
       }
       pixels[i++] = 255
     }
@@ -172,6 +331,14 @@ export function emblemMaterials() {
         p.y += 0.12 * dot(enamelFlow, vec2(sin(along), cos(along)));
         diffuseColor *= texture2D(map, p);
       `,
+    ).replace(
+      'vec3 outgoingLight = diffuseColor.rgb * matcapColor.rgb;',
+      // The brightest part of the baked ball is the lacquer's reflection. It sits on top of the
+      // pigment in its own near-white, instead of being tinted red by it.
+      `
+        float gloss = smoothstep(0.6, 1.0, matcapColor.g);
+        vec3 outgoingLight = diffuseColor.rgb * matcapColor.rgb * 1.45 + vec3(1.0, 0.9, 0.82) * gloss * 0.7;
+      `,
     )
   }
 
@@ -190,7 +357,7 @@ function canUseWebGL(): boolean {
 
 /**
  * Interactive Three.js 3D Synaptic Path emblem extruded directly from `brand-geometry.json`.
- * Features aurora enamel and polished bevels, shaded from baked matcaps,
+ * Features domed, flowing enamel and polished rims, shaded from baked matcaps,
  * gentle orbital motion, and pointer-responsive tilt, with automatic 2D vector fallback.
  */
 export function BrandIcon3D({
@@ -217,7 +384,7 @@ export function BrandIcon3D({
     if (!canvas || !canUseWebGL()) return
 
     let renderer: THREE.WebGLRenderer | null = null
-    let emblemGeo: THREE.ExtrudeGeometry | null = null
+    let emblemGeo: THREE.BufferGeometry | null = null
     const materials: THREE.Material[] = []
     let frameId = 0
     let disposed = false

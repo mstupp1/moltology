@@ -14,11 +14,42 @@ import { createBrandEmblemGeometry, emblemMaterials } from '../../src/components
 import { EMBLEM_SPIN, EMBLEM_TURNTABLE, emblemSpinPose, emblemTurntablePose } from '../../src/lib/emblem-light'
 
 const MATCAP_SIZE = 256
+/** Smallest turn, in radians, that earns the footer spin a new frame. */
+const SPIN_STEP = 0.02
 
-function darkStudio(): THREE.Scene {
+type Softbox = [color: number, intensity: number, w: number, h: number, x: number, y: number, z: number]
+type Light = [color: number, intensity: number, position: [number, number, number]]
+
+// Each light sits behind its softbox, so its pinpoint reflection hides inside the box's.
+/** The face's lacquer: a tall window high on the left, a thin one on the right, a low ember. */
+const FACE_BOXES: Softbox[] = [
+  [0xfff0e4, 13, 1.5, 3.4, -3.1, 2.3, 3.2],
+  [0xffe2cc, 6, 0.45, 4.4, 3.9, 0.9, 2.2],
+  [0xff7a45, 2.2, 4.5, 0.7, 0.4, -4.2, 2],
+]
+const FACE_LIGHTS: Light[] = [
+  [0xfff1e6, 1.35, [-31, 23, 32]],
+  [0xffc9b4, 0.35, [39, 9, 22]],
+  [0xff5a48, 0.4, [4, -42, 20]],
+]
+
+/** The rim: polished crimson metal with a warm key, a gold top light and one cyan edge. */
+const RIM_BOXES: Softbox[] = [
+  [0xffdbc6, 9, 3.2, 1.5, -1.8, 1.25, 4],
+  [0xffa764, 6, 0.8, 5, -4.2, -0.4, 1],
+  [0x00a8ff, 5, 1.1, 4.8, 3.6, -0.8, 1.8],
+  [0xffb642, 7, 5, 0.5, 0, 4, -1],
+]
+const RIM_LIGHTS: Light[] = [
+  [0xffeadf, 2.1, [-18, 12.5, 40]],
+  [0xffb8a8, 0.7, [36, -8, 18]],
+  [0xff7a45, 0.8, [-42, -4, 10]],
+]
+
+function studio(boxes: Softbox[]): THREE.Scene {
   const scene = new THREE.Scene()
   scene.background = new THREE.Color(0x020306)
-  const box = (color: number, intensity: number, w: number, h: number, x: number, y: number, z: number) => {
+  for (const [color, intensity, w, h, x, y, z] of boxes) {
     const mesh = new THREE.Mesh(
       new THREE.PlaneGeometry(w, h),
       new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(intensity), side: THREE.DoubleSide }),
@@ -27,20 +58,11 @@ function darkStudio(): THREE.Scene {
     mesh.lookAt(0, 0, 0)
     scene.add(mesh)
   }
-  box(0xffdbc6, 8, 3.2, 1.5, -1.8, 1.25, 4)
-  box(0x42ffed, 9, 1.15, 5, 3.3, -0.6, 1.8)
-  box(0xffb642, 6, 5, 0.4, 0, 4, -1)
   return scene
 }
 
-function addRig(scene: THREE.Scene) {
-  scene.add(new THREE.AmbientLight(0xffffff, 0.32))
-  const lights: [number, number, [number, number, number]][] = [
-    [0xffeadf, 2.1, [-50, 60, 85]],
-    [0xffb8a8, 0.6, [80, 15, 60]],
-    [0x48d8ed, 1.5, [85, -40, -25]],
-    [0xff453a, 0.5, [-30, -90, 40]],
-  ]
+function addRig(scene: THREE.Scene, lights: Light[], ambient: number) {
+  scene.add(new THREE.AmbientLight(0xffffff, ambient))
   for (const [color, intensity, pos] of lights) {
     const light = new THREE.DirectionalLight(color, intensity)
     light.position.set(...pos)
@@ -48,9 +70,13 @@ function addRig(scene: THREE.Scene) {
   }
 }
 
-function bakeMatcap(renderer: THREE.WebGLRenderer, material: THREE.MeshStandardMaterial, envMap: THREE.Texture, envStrength: number): string {
+function bakeMatcap(
+  renderer: THREE.WebGLRenderer,
+  material: THREE.MeshStandardMaterial,
+  { envMap, envStrength, lights, ambient }: { envMap: THREE.Texture; envStrength: number; lights: Light[]; ambient: number },
+): string {
   const scene = new THREE.Scene()
-  addRig(scene)
+  addRig(scene, lights, ambient)
   material.envMap = envMap
   material.envMapIntensity = envStrength
   scene.add(new THREE.Mesh(new THREE.SphereGeometry(1, 128, 64), material))
@@ -112,13 +138,21 @@ async function bakeMotion(renderer: THREE.WebGLRenderer, capUrl: string, bevelUr
 
   renderer.setSize(EMBLEM_SPIN.frameSize, EMBLEM_SPIN.frameSize, false)
   const spinFrames = EMBLEM_SPIN.fps * EMBLEM_SPIN.seconds
+  const spin: { url: string; start: number }[] = []
+  let shown = -Infinity
+  for (let i = 0; i < spinFrames; i++) {
+    // Facing the viewer the emblem barely moves, so hold a frame until the turn is worth a new
+    // one. The quick pass through edge-on keeps every frame.
+    const angle = emblemSpinPose(i / spinFrames).y
+    if (angle - shown < SPIN_STEP) continue
+    shown = angle
+    renderPose(emblemSpinPose, i / spinFrames, EMBLEM_SPIN.seconds)
+    spin.push({ url: renderer.domElement.toDataURL('image/png'), start: i / EMBLEM_SPIN.fps })
+  }
   return {
     strip: strip.toDataURL('image/webp', 0.82),
-    spin: Array.from({ length: spinFrames }, (_, i) => {
-      renderPose(emblemSpinPose, i / spinFrames, EMBLEM_SPIN.seconds)
-      return renderer.domElement.toDataURL('image/png')
-    }),
-    spinFps: EMBLEM_SPIN.fps,
+    spin,
+    spinSeconds: EMBLEM_SPIN.seconds,
     spinSize: EMBLEM_SPIN.frameSize,
   }
 }
@@ -128,35 +162,34 @@ async function run() {
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, preserveDrawingBuffer: true })
   renderer.setPixelRatio(1)
   const pmrem = new THREE.PMREMGenerator(renderer)
-  const env = pmrem.fromScene(darkStudio(), 0.03).texture
+  const faceEnv = pmrem.fromScene(studio(FACE_BOXES), 0.02).texture
+  const rimEnv = pmrem.fromScene(studio(RIM_BOXES), 0.03).texture
 
   const cap = bakeMatcap(
     renderer,
     new THREE.MeshPhysicalMaterial({
-      color: 0xe9e5ee,
+      color: 0xc9c2c6,
       emissive: 0xfff1e8,
-      emissiveIntensity: 0.12,
-      roughness: 0.36,
-      clearcoat: 0.68,
-      clearcoatRoughness: 0.25,
+      emissiveIntensity: 0.05,
+      roughness: 0.6,
+      clearcoat: 1,
+      clearcoatRoughness: 0.14,
     }),
-    env,
-    1.05,
+    { envMap: faceEnv, envStrength: 1, lights: FACE_LIGHTS, ambient: 0.45 },
   )
   const bevel = bakeMatcap(
     renderer,
     new THREE.MeshPhysicalMaterial({
-      color: 0x611431,
+      color: 0x5e1034,
       emissive: 0x3a0410,
-      emissiveIntensity: 0.15,
-      roughness: 0.23,
-      metalness: 0.22,
+      emissiveIntensity: 0.2,
+      roughness: 0.2,
+      metalness: 0.45,
       clearcoat: 1,
-      clearcoatRoughness: 0.15,
+      clearcoatRoughness: 0.12,
       reflectivity: 0.8,
     }),
-    env,
-    2.2,
+    { envMap: rimEnv, envStrength: 2.2, lights: RIM_LIGHTS, ambient: 0.35 },
   )
   const motion = await bakeMotion(renderer, cap, bevel)
   ;(window as unknown as { emblemBake: unknown }).emblemBake = { cap, bevel, ...motion }
