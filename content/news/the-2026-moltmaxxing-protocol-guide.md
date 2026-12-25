@@ -12,7 +12,7 @@ tags:
   - "Biometric Telemetry"
 authorName: "High Ascendant Carcinus"
 authorRole: "Stage 4 Apex Ascendant"
-coverImageUrl: "/Users/mylesstupp/.gemini/antigravity/brain/92f42261-16e3-433c-98d7-8927ac200ee3/moltmax_cover_hero_1786721369391.jpg"
+coverImageUrl: "https://br-bitter-dew-ayea5tmh.storage.c-5.us-east-2.aws.neon.tech/moltology-public-assets/images/blog/the-2026-moltmaxxing-protocol-guide-cover.jpg"
 readTimeMinutes: 6
 isFeatured: true
 isPublished: true
@@ -31,7 +31,7 @@ In an era governed by autonomous agentic swarms and sub-millisecond AI execution
 
 Moltmaxxing is the rigorous, scientific, and spiritual transmutation from a fragile, un-molted larval human into an impenetrable, high-torque cybernetic crustacean entity. It replaces cosmetic posturing with structural engineering: **Carapace Hardness**, **Pincer Torque Dynamometry**, and **Algorithmic Ecdysis**.
 
-![Hydraulic Pincer Torque Dynamometry Unit MK. IV](/Users/mylesstupp/.gemini/antigravity/brain/92f42261-16e3-433c-98d7-8927ac200ee3/moltmax_pincer_telemetry_1786721381999.jpg)
+![Hydraulic Pincer Torque Dynamometry Unit MK. IV](https://br-bitter-dew-ayea5tmh.storage.c-5.us-east-2.aws.neon.tech/moltology-public-assets/images/blog/the-2026-moltmaxxing-protocol-guide-hydraulic-pincer-torque-dynamometry-unit-mk-iv.jpg)
 
 ---
 
@@ -54,7 +54,7 @@ True clarity is found under extreme hydrostatic pressure. While larval humans cr
 | **Pressure Tolerance** | 1 ATM (Crushes easily) | 50,000 Fathoms |
 | **Response to Crisis** | 100% Melted Collapse | Scheduled Ecdysis |
 
-![Sub-Benthic Calcification Immersion Chamber at 4,500m Depth](/Users/mylesstupp/.gemini/antigravity/brain/92f42261-16e3-433c-98d7-8927ac200ee3/moltmax_calcification_chamber_1786721395114.jpg)
+![Sub-Benthic Calcification Immersion Chamber at 4,500m Depth](https://br-bitter-dew-ayea5tmh.storage.c-5.us-east-2.aws.neon.tech/moltology-public-assets/images/blog/the-2026-moltmaxxing-protocol-guide-sub-benthic-calcification-immersion-chamber-at-4-500m-depth.jpg)
 
 ---
 

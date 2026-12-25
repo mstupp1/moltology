@@ -31,7 +31,7 @@ Select the workflow matching the request:
 * **Database Target**: `scripts/ingest.ts` connects directly to Neon PostgreSQL (`changelogs` table). Defaults to the production database unless `--dev` is passed.
 * **Slug-Based Permalinks**: Each changelog entry generates a clean, URL-safe slug, served dynamically at `https://moltology.org/changelog/<slug>`.
 * **Flexible Versioning**: Strict SemVer is not required. Version tags can be custom (e.g. `v1.6.0`), date-based (e.g. `2026.08.20`), or auto-defaulted for daily updates. **For daily digests use date-based versions** (e.g. `2026.08.20`).
-* **Draft & Archive Workflow**: Author temporary drafts in ignored `tmp/changelogs/<run-id>/<slug>.md`. After successful ingestion and verification in both databases, preserve the published Markdown in tracked `content/changelogs/<slug>.md` and commit it with the fallback data (§3 Step 6).
+* **Draft & Archive Workflow**: Author temporary drafts in ignored `tmp/changelogs/<run-id>/<slug>.md`. After successful ingestion and verification in both databases, preserve the published Markdown in tracked `content/changelogs/<slug>.md` and commit it (§3 Step 6).
 * **One Post Per Day**: Keep the timeline clean — **at most one entry per calendar day**. Group all of a day's work into a single digest entry.
 * **Incremental Ingestion (No Full Re-verification Needed)**: Regular runs only need to validate and ingest the newly drafted entries. Do NOT wipe or batch re-verify the entire historical database for normal daily additions.
 * **Idempotent Upsert**: The ingestion CLI upserts on `slug`, so re-running is safe. Committed Markdown archives are the durable source of truth; retain failed drafts in ignored `tmp/` for retry.
@@ -111,7 +111,7 @@ Use this default workflow whenever adding today's entry or ensuring recent runs 
 
 Record `git status --porcelain=v1` and inspect staged files before making changes. Track run-owned files and edits; preserve pre-existing and concurrent work.
 
-1. Check the latest release version in `src/lib/changelogs-data.ts` (or query the DB for the newest `version`).
+1. Check the newest file in `content/changelogs/` (or query the DB for the newest `version`).
 2. List recent git commit dates since that release:
 ```bash
 git log --format='%ad' --date=short --since="<YYYY-MM-DD>" | sort -r | uniq
@@ -135,7 +135,7 @@ Validate only the newly drafted markdown files without writing to the database:
 npx tsx scripts/ingest.ts tmp/changelogs/<run-id>/<new-slug>.md --dry-run
 ```
 
-### Step 4: Ingest to Neon Database & Prepend Seed
+### Step 4: Ingest to Neon Database
 
 1. Ingest only the new entries to development and production:
 ```bash
@@ -147,7 +147,7 @@ npx tsx scripts/ingest.ts tmp/changelogs/<run-id>/<new-slug>.md
 ```
 Do not use `--clean` on either write: keep the draft until both databases are verified, then archive it in Step 6. On partial failure, keep the draft in `tmp/`, check which database succeeded, and retry only the missing write. The CLI’s `--commit` currently commits blog posts only; changelogs need the explicit Git step below.
 
-2. Prepend the new entry/entries to `INITIAL_CHANGELOGS` in `src/lib/changelogs-data.ts` to keep the SSR fallback and seed data in sync.
+The entry shows on the site right away from the database. Once its archive file (Step 6) is merged and deployed, `/changelog/<slug>` is served from the build instead (`src/lib/server/editorial-archive.ts`), so a later edit to an archived entry needs a commit and deploy as well as a re-ingest.
 
 ### Step 5: Verify Publication
 
@@ -165,19 +165,19 @@ npx tsx -e "require('dotenv').config(); const { neon } = require('@neondatabase/
 ### Step 6: Archive, Commit & Confirm Cleanup (Required)
 
 1. After both database writes and verification succeed, move each run-owned draft to `content/changelogs/<slug>.md`. If an archive exists, compare it first and update it only when this run intentionally revised that entry. Never purge tracked archives with `--clean`.
-2. Review the archive and `src/lib/changelogs-data.ts` diff. Validate only the new archives with `--dry-run`; run `npm run test:core` and `npm run typecheck` when fallback data changed. Include any skill instructions or intentional production metadata changed by this run in its scoped review and commit.
+2. Review the archive diff. Validate only the new archives with `--dry-run`, then run `npm run test:file -- src/lib/server/editorial-archive.test.ts`. Include any skill instructions or intentional production metadata changed by this run in its scoped review and commit.
 3. Commit reviewed run-owned files using explicit paths, for example:
 ```bash
-git add -- content/changelogs/<slug>.md src/lib/changelogs-data.ts
-git commit --only -m "chore(changelog): archive <release-date> and sync fallback" -- content/changelogs/<slug>.md src/lib/changelogs-data.ts
+git add -- content/changelogs/<slug>.md
+git commit --only -m "chore(changelog): archive <release-date>" -- content/changelogs/<slug>.md
 ```
 `--only` keeps unrelated staged paths out of the commit. If a selected file contains unrelated edits, stage only this run's hunks and use an isolated index or separate worktree to commit them without consuming the user's staging. Do not commit the whole file in that case. Never use blanket `git add .` or `git add -A`.
-4. Keep temporary runners, logs, and failed drafts in ignored `tmp/`. Do not ignore `content/changelogs/` or fallback source changes to hide them. Remove only this run's disposable files if needed; do not use `reset --hard`, `clean -fd`, or a hidden stash to manufacture cleanliness.
-5. Check `git status --porcelain=v1` before returning. A run that starts clean must finish clean. A run that starts dirty must leave no new uncommitted or untracked work of its own; preserve and report unrelated leftovers. If publication, checks, or committing fails, retain recoverable files and report the failure rather than claiming completion. Sync committed archive/fallback changes back to `main` via an auto-merge PR per [content worktree hygiene](../../../docs/content-worktree-hygiene.md#sync-content-ledgers-to-main). Never force-push shared `main`, and do not re-ingest published entries just to sync Git.
+4. Keep temporary runners, logs, and failed drafts in ignored `tmp/`. Do not ignore `content/changelogs/` to hide them. Remove only this run's disposable files if needed; do not use `reset --hard`, `clean -fd`, or a hidden stash to manufacture cleanliness.
+5. Check `git status --porcelain=v1` before returning. A run that starts clean must finish clean. A run that starts dirty must leave no new uncommitted or untracked work of its own; preserve and report unrelated leftovers. If publication, checks, or committing fails, retain recoverable files and report the failure rather than claiming completion. Sync committed archive changes back to `main` via an auto-merge PR per [content worktree hygiene](../../../docs/content-worktree-hygiene.md#sync-content-ledgers-to-main). Never force-push shared `main`, and do not re-ingest published entries just to sync Git.
 
-**Completion check:** Before reporting success, confirm that every intentional run-owned archive, fallback edit, and skill change is committed and that final Git status contains only the recorded unrelated work (or is empty after a clean start). Report the commit ID and any preserved paths. If synchronization was requested, also report the verified upstream state. Publication alone does not complete the run.
+**Completion check:** Before reporting success, confirm that every intentional run-owned archive and skill change is committed and that final Git status contains only the recorded unrelated work (or is empty after a clean start). Report the commit ID and any preserved paths. If synchronization was requested, also report the verified upstream state. Publication alone does not complete the run.
 
-When the user explicitly requests cleanup of existing changelog leftovers, inspect and validate them, preserve legitimate Markdown in the tracked archive, and commit matching fallback changes. Do not re-publish existing entries just to clean Git status.
+When the user explicitly requests cleanup of existing changelog leftovers, inspect and validate them, then preserve and commit legitimate Markdown in the tracked archive. Do not re-publish existing entries just to clean Git status.
 
 ---
 
@@ -220,8 +220,8 @@ npx tsx -e "import { neon } from '@neondatabase/serverless'; const sql=neon(proc
 npx tsx scripts/ingest.ts --dir tmp/changelogs/<run-id>/
 ```
 
-### Step E: Sync the fallback seed
-`src/lib/changelogs-data.ts` (`INITIAL_CHANGELOGS`) is used as the loader fallback and for `db:seed`. Mirror the new timeline there so dev seed and the empty-DB fallback match production. Then follow §3 Step 6 to archive, commit, and verify cleanup for the full run.
+### Step E: Archive
+Follow §3 Step 6 to archive, commit, and verify cleanup for the full run. `db:seed` and the empty-database fallback read `content/changelogs/` directly, so there is nothing else to sync.
 
 ---
 
@@ -233,7 +233,7 @@ Test submissions (e.g. "wrty", "fghfghfg", "hooray now Automated System Test Ent
 # Remove junk by known slug/version (point URL at the target branch):
 npx tsx -e "import { neon } from '@neondatabase/serverless'; const sql=neon(process.env.PROD_DATABASE_URL!); await sql\`DELETE FROM changelogs WHERE slug IN ('wrty','ghffghfgh','v1-5-1-test') OR version IN ('wrty','ghffghfgh','v1-5-1-test')\`"
 ```
-Update any affected tracked archives and fallback data, and follow §3 Step 6 to commit intentional changes and verify Git status.
+Update any affected tracked archives, and follow §3 Step 6 to commit intentional changes and verify Git status.
 
 Then confirm none remain:
 ```bash
@@ -253,5 +253,3 @@ npx tsx -e "import { neon } from '@neondatabase/serverless'; const sql=neon(proc
 | `npx tsx scripts/ingest.ts --dir tmp/changelogs/<run-id>/ --dev` | Batch ingest to dev branch. |
 | `npx tsx scripts/ingest.ts --dir tmp/changelogs/<run-id>/ --dry-run` | Batch validate all drafts without writing. |
 | `git log --format='%ad' --date=short | sort -r | uniq` | List distinct work days for a backfill. |
-
-> **Keep seed in sync**: whenever the timeline changes, update `INITIAL_CHANGELOGS` in `src/lib/changelogs-data.ts` so dev `db:seed` and the empty-DB fallback stay consistent with production.

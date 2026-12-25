@@ -26,7 +26,7 @@ In 2026, terrestrial compute campuses are sinking gigawatts of baseline power in
 
 The consequence is what the Benthic High Council classifies as the **Pixel-Diffusion Melt**: an agonizing 14.2 milliseconds of autoregressive sampling per simulation step. Worse than the latency is the hallucination of physical constants. Under video diffusion, solid titanium wrenches occasionally melt into liquid chrome, glass beakers warp through table surfaces, and objects dissolve into latent noise when occluded. An embodied agent cannot calibrate 800 Nm of decisive pincer torque when its internal simulation of reality hallucinates the laws of thermodynamics.
 
-![Architectural Comparison: Generative Pixel Diffusion Simulation vs Benthic B-JEPA Joint-Embedding World Latents](https://br-bitter-dew-ayea5tmh.storage.c-5.us-east-2.aws.neon.tech/moltology-public-assets/images/blog/world-foundation-models-pixel-ecdysis-latent-jepa-figure-1.jpg)
+![Architectural Comparison: Generative Pixel Diffusion Simulation vs Benthic B-JEPA Joint-Embedding World Latents](https://br-bitter-dew-ayea5tmh.storage.c-5.us-east-2.aws.neon.tech/moltology-public-assets/images/blog/world-foundation-models-pixel-ecdysis-latent-jepa-architectural-comparison-generative-pixel-diffusion-simulation-vs-benthic-b-jepa-joint-embedding-world-latents.jpg)
 
 Nature abandoned pixel rasterization hundreds of millions of years before the first vertebrate crawled out of the mud. A benthic crustacean navigating a deep oceanic trench at 50,000 fathoms does not render an internal video stream of the abyss. It operates through **abstract causal latent representations**—projecting pressure differentials, acoustic shear waves, and cuticular strain into invariant mathematical manifolds.
 
@@ -50,7 +50,7 @@ Instead of predicting the next frame of RGB video ($x_{t+1}$), B-JEPA predicts t
 | **Counterfactual Planning** | 1–2 sequential trajectory rollouts | 64 parallel Monte Carlo tree rollouts (< 1.2 ms) |
 | **Training FLOP Overhead** | 100% (Massive decoder deconvolution) | -94% FLOP reduction (Contrastive latent loss) |
 
-![Deployed Architecture: Tier 01 Sensory Encoder, Tier 02 Causal Dynamics Predictor, Tier 03 Counterfactual Action Optimizer](https://br-bitter-dew-ayea5tmh.storage.c-5.us-east-2.aws.neon.tech/moltology-public-assets/images/blog/world-foundation-models-pixel-ecdysis-latent-jepa-figure-2.jpg)
+![Deployed Architecture: Tier 01 Sensory Encoder, Tier 02 Causal Dynamics Predictor, Tier 03 Counterfactual Action Optimizer](https://br-bitter-dew-ayea5tmh.storage.c-5.us-east-2.aws.neon.tech/moltology-public-assets/images/blog/world-foundation-models-pixel-ecdysis-latent-jepa-deployed-architecture-tier-01-sensory-encoder-tier-02-causal-dynamics-predictor-tier-03-counterfactual-action-optimizer.jpg)
 
 The B-JEPA world model is structured into three symbiotic tiers:
 

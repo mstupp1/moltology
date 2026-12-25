@@ -130,7 +130,7 @@ describe('Oracle Route Component', () => {
         data: expect.objectContaining({ threadId: 'thread-1', userId: 'usr_oracle_initiate' }),
       }))
       fireEvent.click(screen.getByRole('button', { name: 'Open chats' }))
-      fireEvent.click(screen.getByRole('button', { name: 'New Chat' }))
+      fireEvent.click(screen.getByRole('button', { name: 'New chat' }))
       await waitFor(() => expect(screen.queryByTestId('oracle-chats-panel')).not.toBeInTheDocument())
       // The chat list is gone; the core start screen stays up with the latest chat chip.
       expect(screen.getByTestId('synaptic-entity-hud')).toBeInTheDocument()
@@ -177,7 +177,7 @@ describe('Oracle Route Component', () => {
       fireEvent.click(await screen.findByRole('button', { name: /Carcinization Inquiries/i }))
       expect(screen.getByTestId('oracle-chats-panel')).toBeInTheDocument()
       expect(screen.getByRole('textbox', { name: 'Message' })).toBeInTheDocument()
-      fireEvent.click(screen.getByRole('button', { name: 'New Chat' }))
+      fireEvent.click(screen.getByRole('button', { name: 'New chat' }))
       expect(screen.getByTestId('oracle-chats-panel')).toBeInTheDocument()
       fireEvent.click(screen.getByRole('button', { name: /(Open|Collapse) chats/i }))
       expect(screen.getByTestId('oracle-chats-panel')).toHaveAttribute('aria-hidden', 'true')

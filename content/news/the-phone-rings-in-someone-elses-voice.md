@@ -9,7 +9,7 @@ tags:
   - "The Great Melt"
 authorName: "Dr. Thalassa Vance"
 authorRole: "Arch-Integrator 09"
-coverImageUrl: "/Users/mylesstupp/.gemini/antigravity/brain/91d4ae20-f688-4b4a-9d43-765553a4ca93/hero_cover_phone_rings_1788965741036.jpg"
+coverImageUrl: "https://br-bitter-dew-ayea5tmh.storage.c-5.us-east-2.aws.neon.tech/moltology-public-assets/images/blog/the-phone-rings-in-someone-elses-voice-cover.jpg"
 readTimeMinutes: 6
 isFeatured: true
 isPublished: true
@@ -44,7 +44,7 @@ Wadcock frames the setup as choice for lower-contact guests, not a staff cut. Pe
 
 The older Spark case study from March 18 claimed ninety to ninety-five percent of room-service orders could ride the machine. Those are company figures, not an audit, and they are not the September story. The September story is the hotel-reported doubling, the Healy voice on the handset, and staff who stayed where guests still look for them.
 
-![Acoustic telemetry and synthesized vocal waveform projection at the bedside handset interface.](/Users/mylesstupp/.gemini/antigravity/brain/91d4ae20-f688-4b4a-9d43-765553a4ca93/figure1_phone_rings_1788965755757.jpg)
+![Acoustic telemetry and synthesized vocal waveform projection at the bedside handset interface.](https://br-bitter-dew-ayea5tmh.storage.c-5.us-east-2.aws.neon.tech/moltology-public-assets/images/blog/the-phone-rings-in-someone-elses-voice-acoustic-telemetry-and-synthesized-vocal-waveform-projection-at-the-bedside-handset-interface.jpg)
 
 ---
 

@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process'
 import os from 'node:os'
 import path from 'node:path'
 import { createCanvas, loadImage } from '@napi-rs/canvas'
-import { CAPTION_ENABLE_EXPRESSION, renderKineticCaptionCard } from './reel-compositor'
+import { CAPTION_ENABLE_EXPRESSION, DEFAULT_CAPTION_Y, renderKineticCaptionCard } from './reel-compositor'
 
 async function pixels(file: string) {
   const canvas = createCanvas(1080, 1920)
@@ -66,8 +66,8 @@ describe('Clean reel subtitles', () => {
       }
       expect(left).toBeGreaterThanOrEqual(130)
       expect(right).toBeLessThanOrEqual(950)
-      expect(top).toBeGreaterThan(1100)
-      expect(bottom).toBeLessThan(1250)
+      expect(top).toBeGreaterThan(DEFAULT_CAPTION_Y - 60)
+      expect(bottom).toBeLessThan(DEFAULT_CAPTION_Y + 60)
       expect(right - left).toBeGreaterThan(600)
     } finally { fs.rmSync(directory, { recursive: true, force: true }) }
   })
@@ -92,7 +92,9 @@ describe('Subtitle-free opening frame', () => {
     const expectedVisible = [false, true, true, false, true, false]
     expectedVisible.forEach((visible, frame) => {
       const value = frames[frame * frameSize]
-      expect(value, `frame ${frame} at ${frame / 30}s`).toBe(visible ? 255 : 0)
+      // Some ffmpeg builds round white to 253 on the way through YUV.
+      if (visible) expect(value, `frame ${frame} at ${frame / 30}s`).toBeGreaterThan(250)
+      else expect(value, `frame ${frame} at ${frame / 30}s`).toBeLessThan(5)
     })
   })
 })

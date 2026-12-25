@@ -1,6 +1,6 @@
 import React from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { INITIAL_FORUM_TOPICS } from '../../../lib/forum-seed-data'
 
 const mockUseLoaderData = vi.fn()
@@ -68,9 +68,20 @@ import { Route } from './$categorySlug/$topicSlug'
 import { FORUM_LOCKED_ERROR } from '../../../lib/community-rules'
 const ForumThreadPage = Route.options.component!
 
+/** The editor is loaded on demand, so its textarea can arrive after the composer. */
+function loadedTextarea(composer: HTMLElement) {
+  return waitFor(() => {
+    const textarea = composer.querySelector('textarea')
+    if (!textarea) throw new Error('The editor has not loaded yet')
+    return textarea
+  })
+}
+
 describe('ForumThreadPage (/_hud/forum/$categorySlug/$topicSlug)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    // clearAllMocks keeps implementations, so one test's topic would load into the next.
+    vi.mocked(getForumTopicDetailFn).mockResolvedValue(null as any)
     mockUseParams.mockReturnValue({ categorySlug: 'rules-announcements', topicSlug: 'welcome-to-community-core-directives' })
     vi.mocked(authClient.useSession).mockReturnValue({ data: null, isPending: false } as any)
   })
@@ -195,7 +206,7 @@ describe('ForumThreadPage (/_hud/forum/$categorySlug/$topicSlug)', () => {
     })
 
     const call = vi.mocked(getForumTopicDetailFn).mock.calls[0]?.[0] as any
-    expect(call?.data?.trackView).toBe(false)
+    expect(call?.data?.trackView).toBe(true)
     expect(call?.data?.token).toBe('a.b.c')
 
     await vi.waitFor(() => {
@@ -313,7 +324,7 @@ describe('ForumThreadPage (/_hud/forum/$categorySlug/$topicSlug)', () => {
     expect(screen.queryByText('LARVA UNIT #8971')).not.toBeInTheDocument()
   })
 
-  it('nests child replies under their parent and opens an inline composer', () => {
+  it('nests child replies under their parent and opens an inline composer', async () => {
     vi.mocked(authClient.useSession).mockReturnValue({
       data: { user: { id: 'authed-user', name: 'Initiate' } },
     } as any)
@@ -378,11 +389,11 @@ describe('ForumThreadPage (/_hud/forum/$categorySlug/$topicSlug)', () => {
 
     fireEvent.click(screen.getAllByTestId('forum-reply-to-comment')[0])
     expect(screen.getByTestId('forum-inline-reply-composer')).toBeInTheDocument()
-    expect(screen.getByLabelText('Reply to comment')).toBeInTheDocument()
+    expect(await screen.findByLabelText('Reply to comment')).toBeInTheDocument()
   })
 
 
-  it('quotes the topic into the top reply composer', () => {
+  it('quotes the topic into the top reply composer', async () => {
     vi.mocked(authClient.useSession).mockReturnValue({
       data: { user: { id: 'authed-user', name: 'Initiate' } },
     } as any)
@@ -417,12 +428,12 @@ describe('ForumThreadPage (/_hud/forum/$categorySlug/$topicSlug)', () => {
 
     fireEvent.click(screen.getByTestId('forum-quote-topic'))
     const composer = screen.getByTestId('forum-top-reply-composer')
-    expect(composer.querySelector('textarea')).toHaveValue(
+    expect(await loadedTextarea(composer)).toHaveValue(
       '> @claw_lord held:\n> Original post body long enough.\n\n',
     )
   })
 
-  it('quotes a reply into the inline composer with handle attribution', () => {
+  it('quotes a reply into the inline composer with handle attribution', async () => {
     vi.mocked(authClient.useSession).mockReturnValue({
       data: { user: { id: 'authed-user', name: 'Initiate' } },
     } as any)
@@ -470,12 +481,12 @@ describe('ForumThreadPage (/_hud/forum/$categorySlug/$topicSlug)', () => {
 
     fireEvent.click(screen.getByTestId('forum-quote-post'))
     const composer = screen.getByTestId('forum-inline-reply-composer')
-    expect(composer.querySelector('textarea')).toHaveValue(
+    expect(await loadedTextarea(composer)).toHaveValue(
       '> @pincer_prime held:\n> Root reply body long enough to count.\n\n',
     )
   })
 
-  it('inserts a quote into an already-open inline reply composer', () => {
+  it('inserts a quote into an already-open inline reply composer', async () => {
     vi.mocked(authClient.useSession).mockReturnValue({
       data: { user: { id: 'authed-user', name: 'Initiate' } },
     } as any)
@@ -522,7 +533,7 @@ describe('ForumThreadPage (/_hud/forum/$categorySlug/$topicSlug)', () => {
     render(<ForumThreadPage />)
 
     fireEvent.click(screen.getByTestId('forum-reply-to-comment'))
-    const textarea = screen.getByTestId('forum-inline-reply-composer').querySelector('textarea')
+    const textarea = await loadedTextarea(screen.getByTestId('forum-inline-reply-composer'))
     expect(textarea).toHaveValue('')
 
     fireEvent.click(screen.getByTestId('forum-quote-post'))

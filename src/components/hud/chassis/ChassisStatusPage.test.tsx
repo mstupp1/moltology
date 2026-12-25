@@ -113,7 +113,7 @@ describe('unified character workspace', () => {
   })
   it('lists only owned pieces and sends try-ons to the shop', async () => {
     await mount()
-    expect(screen.queryByRole('button', { name: /Oracle Dome Lattice/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Oracle dome lattice/i })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Try on' })).toBeNull()
     expect(screen.getByRole('link', { name: 'Try on more in the shop' })).toHaveAttribute(
       'href',
@@ -126,7 +126,7 @@ describe('unified character workspace', () => {
       allUnlocked: true,
     })
     await mount()
-    choose('Oracle Dome Lattice')
+    choose('Oracle dome lattice')
     fireEvent.click(screen.getByRole('button', { name: 'Equip on head' }))
     expect(screen.queryByRole('status')).toBeNull()
     expect(preview().equipment.head.visualKey).toBe('oracle-dome-lattice')

@@ -7,14 +7,13 @@ import { AuthModal } from '@/components/AuthModal'
 import { MoltNationFooter } from '@/components/news/MoltNationFooter'
 import { ChangelogFilterBar } from '@/components/changelog/ChangelogFilterBar'
 import { HudPagination } from '@/components/ui/HudPagination'
-import { INITIAL_CHANGELOGS } from '@/lib/changelogs-data'
-import type { ChangelogEntry } from '@/lib/changelogs-data'
+import type { ChangelogEntry } from '@/lib/changelogs'
 import { DashboardPanel, DASHBOARD_FOCUS } from '@/components/hud/dashboard/DashboardPanel'
 
 export function ChangelogIndexPage() {
   const loaderLogs = useLoaderData({ from: '/changelog/' }) as ChangelogEntry[]
   const navigate = useNavigate()
-  const [logs] = useState<ChangelogEntry[]>(loaderLogs || INITIAL_CHANGELOGS)
+  const [logs] = useState<ChangelogEntry[]>(loaderLogs || [])
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL')
   const [selectedTag, setSelectedTag] = useState<string | null>(null)
@@ -76,7 +75,6 @@ export function ChangelogIndexPage() {
         log.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
         log.summary.toLowerCase().includes(searchQuery.toLowerCase()) ||
         log.version.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        log.content.toLowerCase().includes(searchQuery.toLowerCase()) ||
         log.slug.toLowerCase().includes(searchQuery.toLowerCase()) ||
         (Array.isArray(log.tags) &&
           log.tags.some((t) => t.toLowerCase().includes(searchQuery.toLowerCase())))

@@ -7,8 +7,6 @@ import * as dotenv from 'dotenv'
 import * as schema from './schema'
 import { parseContentFile } from '../lib/ingest/parser'
 import { ingestContentItem } from '../lib/ingest/handlers'
-import { INITIAL_CHANGELOGS } from '../lib/changelogs-data'
-import { INITIAL_BLOG_POSTS } from '../lib/blog-data'
 import { INITIAL_FORUM_CATEGORIES, INITIAL_FORUM_TOPICS } from '../lib/forum-seed-data'
 import { ALL_EQUIPMENT_CATALOG, catalogSeedInsertValues } from '../lib/equipment-seed-data'
 import { seedAcademyCatalog } from './seed-academy'
@@ -347,55 +345,6 @@ export async function seedDatabase(databaseUrl?: string) {
     }
     console.log(`✓ Seeded ${MOCK_SEED_ROUTINES.length} routine entries`)
 
-    // 5. Seed Changelogs (Unique slug seed)
-    console.log('[SEED] Seeding system changelogs...')
-    for (const item of INITIAL_CHANGELOGS) {
-      const existing = await db
-        .select()
-        .from(schema.changelogs)
-        .where(eq(schema.changelogs.slug, item.slug))
-        .limit(1)
-
-      if (existing.length === 0) {
-        await db.insert(schema.changelogs).values({
-          slug: item.slug,
-          version: item.version,
-          title: item.title,
-          category: item.category,
-          summary: item.summary,
-          content: item.content,
-          isPublished: true,
-          releasedAt: item.releasedAt ? new Date(item.releasedAt) : new Date(),
-        })
-      }
-    }
-    // 6. Seed Blog Posts
-    console.log('[SEED] Seeding blog posts...')
-    for (const post of INITIAL_BLOG_POSTS) {
-      await db
-        .insert(schema.blogPosts)
-        .values({
-          slug: post.slug,
-          title: post.title,
-          summary: post.summary,
-          content: post.content,
-          coverImageUrl: post.coverImageUrl,
-          authorName: post.authorName,
-          authorAvatar: post.authorAvatar,
-          authorRole: post.authorRole || 'Stage 4 Ascendant',
-          category: post.category,
-          tags: post.tags,
-          readTimeMinutes: post.readTimeMinutes,
-          views: post.views || 42,
-          likes: post.likes || 12,
-          isFeatured: post.isFeatured || false,
-          isPublished: post.isPublished,
-          publishedAt: new Date(post.publishedAt),
-        })
-        .onConflictDoNothing({ target: schema.blogPosts.slug })
-    }
-    console.log(`✓ Seeded ${INITIAL_BLOG_POSTS.length} blog post entries`)
-
     // 8. Seed Forum Categories, Topics, and Posts
     console.log('[SEED] Seeding forum categories, topics & posts...')
     for (const cat of INITIAL_FORUM_CATEGORIES) {
@@ -496,27 +445,17 @@ export async function seedDatabase(databaseUrl?: string) {
     const merchCount = await seedMerchCatalog(db)
     console.log(`✓ Seeded ${merchCount} merch products`)
 
-    // 9. Ingest live markdown content from content/ repository
-    const contentDir = path.resolve(process.cwd(), 'content')
-    if (fs.existsSync(contentDir)) {
-      console.log('[SEED] Ingesting repository content files from content/...')
-      const entries = fs.readdirSync(contentDir, { withFileTypes: true, recursive: true })
-      let contentIngested = 0
-      for (const entry of entries) {
-        if (entry.isFile() && (entry.name.endsWith('.md') || entry.name.endsWith('.json'))) {
-          const lower = entry.name.toLowerCase()
-          if (lower === 'readme.md' || lower.startsWith('template')) continue
-          const parent = (entry as any).parentPath || contentDir
-          if (parent.includes('drafts')) continue
-          const fullPath = path.join(parent, entry.name)
-          const raw = fs.readFileSync(fullPath, 'utf-8')
-          const parsed = parseContentFile(fullPath, raw)
-          const res = await ingestContentItem(parsed, { silent: true }, db)
-          if (res.success) contentIngested++
-        }
+    // 9. News articles and changelog entries, from the same files the site builds in
+    let contentIngested = 0
+    for (const folder of ['content/news', 'content/changelogs']) {
+      for (const name of fs.readdirSync(folder)) {
+        if (!name.endsWith('.md') || name === 'template.md') continue
+        const file = path.join(folder, name)
+        const res = await ingestContentItem(parseContentFile(file, fs.readFileSync(file, 'utf-8')), { silent: true }, db)
+        if (res.success) contentIngested++
       }
-      console.log(`✓ Ingested ${contentIngested} content files from content/ repository`)
     }
+    console.log(`✓ Ingested ${contentIngested} news articles and changelog entries`)
 
     console.log('[SEED] ✓ All mock database seeding tasks completed successfully!')
 

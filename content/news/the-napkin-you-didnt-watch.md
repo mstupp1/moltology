@@ -9,7 +9,7 @@ tags:
   - "The Great Melt"
 authorName: "Silas Trench"
 authorRole: "Senior Benthic Telemetry Correspondent"
-coverImageUrl: "/Users/mylesstupp/.gemini/antigravity/brain/7c5dd57c-f19e-41dc-9aff-c807aecf46bd/hero_cover_the_napkin_you_didnt_watch_1788527639638.jpg"
+coverImageUrl: "https://br-bitter-dew-ayea5tmh.storage.c-5.us-east-2.aws.neon.tech/moltology-public-assets/images/blog/the-napkin-you-didnt-watch-cover.jpg"
 readTimeMinutes: 6
 isFeatured: true
 isPublished: true
@@ -46,7 +46,7 @@ The company says a new site can hit its production ROI target in as little as th
 
 The dining room never sees any of that. It sees the napkin.
 
-![Macro 3D schematic render of a robotic end-effector gripper mechanism under diagnostic inspection](/Users/mylesstupp/.gemini/antigravity/brain/7c5dd57c-f19e-41dc-9aff-c807aecf46bd/figure1_the_napkin_you_didnt_watch_1788527654028.jpg)
+![Macro 3D schematic render of a robotic end-effector gripper mechanism under diagnostic inspection](https://br-bitter-dew-ayea5tmh.storage.c-5.us-east-2.aws.neon.tech/moltology-public-assets/images/blog/the-napkin-you-didnt-watch-macro-3d-schematic-render-of-a-robotic-end-effector-gripper-mechanism-under-diagnostic-inspection.jpg)
 
 ---
 

@@ -1,4 +1,3 @@
-import { INITIAL_BLOG_POSTS } from './blog-data'
 import { SCRIPTURE_CATALOG } from './codexCatalog'
 import {
   isolationProtocolsSlug,
@@ -309,8 +308,9 @@ export function scripturePagesFromCanon(
 
 /**
  * Pages result source for overlay + /search?type=pages.
- * HUD chambers from COMMAND_CATALOG, plus seed Forum boards, recent News titles,
- * and canonical scriptures already used by the Codex reader (no schema, no migrate.yml).
+ * HUD chambers from COMMAND_CATALOG, plus seed Forum boards and canonical scriptures already
+ * used by the Codex reader (no schema, no migrate.yml). News titles are live data, so callers
+ * pass them in; see `usePagesCatalog`.
  */
 export function buildPagesCatalog(options?: {
   boards?: Array<{ slug: string; name: string; description?: string }>
@@ -321,7 +321,7 @@ export function buildPagesCatalog(options?: {
     ...COMMAND_CATALOG,
     ...scripturePagesFromCanon(options?.scriptures ?? SCRIPTURE_CATALOG),
     ...boardPagesFromCategories(options?.boards ?? INITIAL_FORUM_CATEGORIES),
-    ...newsPagesFromPosts(options?.news ?? INITIAL_BLOG_POSTS),
+    ...newsPagesFromPosts(options?.news ?? []),
   ]
 }
 
@@ -378,7 +378,7 @@ export function catalogNavigateArgs(command: CommandCatalogItem): CatalogNavigat
   }
 }
 
-/** Live catalog row for a stored page recent. Boards and news live on PAGES_CATALOG. */
+/** Live catalog row for a stored page recent. A news recent has none and keeps its saved label. */
 export function findCatalogCommand(
   id: string,
   items: CommandCatalogItem[] = PAGES_CATALOG,

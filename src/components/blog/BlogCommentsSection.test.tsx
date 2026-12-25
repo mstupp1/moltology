@@ -66,7 +66,7 @@ describe('BlogCommentsSection', () => {
   it('renders guest authorization lock box when user is unauthenticated', async () => {
     vi.mocked(authClient.useSession).mockReturnValue({ data: null, isPending: false } as any)
 
-    render(<ToastProvider><BlogCommentsSection postId="post-100" /></ToastProvider>)
+    render(<ToastProvider><BlogCommentsSection postSlug="post-100" /></ToastProvider>)
 
     expect(screen.getByRole('heading', { name: /Comments/ })).toBeInTheDocument()
 
@@ -82,7 +82,7 @@ describe('BlogCommentsSection', () => {
   it('holds the lock box for the first-paint empty session shape', async () => {
     vi.mocked(authClient.useSession).mockReturnValue({ data: null } as any)
 
-    render(<ToastProvider><BlogCommentsSection postId="post-100" /></ToastProvider>)
+    render(<ToastProvider><BlogCommentsSection postSlug="post-100" /></ToastProvider>)
 
     expect(screen.getByTestId('blog-comments-auth-skeleton')).toBeInTheDocument()
     expect(screen.queryByText('Sign in to join the discussion.')).not.toBeInTheDocument()
@@ -95,7 +95,7 @@ describe('BlogCommentsSection', () => {
       },
     } as any)
 
-    render(<ToastProvider><BlogCommentsSection postId="post-100" /></ToastProvider>)
+    render(<ToastProvider><BlogCommentsSection postSlug="post-100" /></ToastProvider>)
 
     fireEvent.click(await screen.findByTestId('blog-comment-open'))
 
@@ -112,7 +112,7 @@ describe('BlogCommentsSection', () => {
       },
     } as any)
 
-    render(<ToastProvider><BlogCommentsSection postId="post-100" /></ToastProvider>)
+    render(<ToastProvider><BlogCommentsSection postSlug="post-100" /></ToastProvider>)
 
     fireEvent.click(await screen.findByTestId('blog-comment-open'))
     const textarea = await screen.findByPlaceholderText('Write a comment...')
@@ -140,7 +140,7 @@ describe('BlogCommentsSection', () => {
       createdAt: new Date().toISOString(),
     })
 
-    render(<ToastProvider><BlogCommentsSection postId="post-100" /></ToastProvider>)
+    render(<ToastProvider><BlogCommentsSection postSlug="post-100" /></ToastProvider>)
 
     fireEvent.click(await screen.findByTestId('blog-comment-open'))
     const textarea = await screen.findByPlaceholderText('Write a comment...')
@@ -154,7 +154,7 @@ describe('BlogCommentsSection', () => {
     await waitFor(() => {
       expect(createBlogCommentFn).toHaveBeenCalledWith({
         data: expect.objectContaining({
-          postId: 'post-100',
+          postSlug: 'post-100',
           content: 'A thrilling bio-silicon perspective!',
           userId: 'usr-1',
           turnstileToken: 'turnstile-ok',
@@ -185,7 +185,7 @@ describe('BlogCommentsSection', () => {
       avatarConfig: { style: 'critters', seed: 'scribe-shell', race: 'crab', shellColor: 'jade' },
     } as any)
 
-    const { container } = render(<ToastProvider><BlogCommentsSection postId="post-100" /></ToastProvider>)
+    const { container } = render(<ToastProvider><BlogCommentsSection postSlug="post-100" /></ToastProvider>)
 
     const collapsedBtn = await screen.findByTestId('blog-comment-open')
     await waitFor(() => {

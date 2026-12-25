@@ -1,7 +1,7 @@
 import React from 'react'
 import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
-import { INITIAL_BLOG_POSTS } from '../../lib/blog-data'
+import { SAMPLE_POSTS } from '@/lib/__fixtures__/blog-posts'
 
 // Mock TanStack Router
 const mockUseLoaderData = vi.fn()
@@ -14,13 +14,14 @@ vi.mock('@tanstack/react-router', () => ({
   }),
   useLoaderData: () => mockUseLoaderData(),
   useNavigate: () => mockNavigate,
+  useRouter: () => ({ navigate: vi.fn(), preloadRoute: vi.fn(), invalidate: vi.fn() }),
   useLocation: () => ({ pathname: '/news' }),
   Link: ({ children, to, ...props }: any) => <a href={to} {...props}>{children}</a>,
 }))
 
 // Mock API functions
 vi.mock('@/lib/server/api', () => ({
-  getBlogPostsFn: vi.fn().mockResolvedValue(INITIAL_BLOG_POSTS),
+  getBlogPostsFn: vi.fn().mockResolvedValue(SAMPLE_POSTS),
 }))
 
 // Mock authClient
@@ -35,8 +36,8 @@ const NewsIndexPage = Route.options.component!
 
 // Enough posts to fill the lead, latest, more stories, and the archive list.
 const MANY_POSTS = [
-  ...INITIAL_BLOG_POSTS,
-  ...INITIAL_BLOG_POSTS.map((post) => ({ ...post, slug: `${post.slug}-archive` })),
+  ...SAMPLE_POSTS,
+  ...SAMPLE_POSTS.map((post) => ({ ...post, slug: `${post.slug}-archive` })),
 ]
 
 describe('NewsIndexPage (index.tsx) Route Component', () => {
@@ -47,7 +48,7 @@ describe('NewsIndexPage (index.tsx) Route Component', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
-    mockUseLoaderData.mockReturnValue(INITIAL_BLOG_POSTS)
+    mockUseLoaderData.mockReturnValue(SAMPLE_POSTS)
   })
 
   it('renders the newest story as the lead, followed by latest and more stories', async () => {
@@ -88,11 +89,11 @@ describe('NewsIndexPage (index.tsx) Route Component', () => {
     expect(flag.getAttribute('loading')).toBe('eager')
     expect(flag.getAttribute('fetchpriority')).toBe('high')
 
-    const lead = screen.getByAltText(INITIAL_BLOG_POSTS[0].title)
+    const lead = screen.getByAltText(SAMPLE_POSTS[0].title)
     expect(lead.getAttribute('loading')).toBe('eager')
     expect(lead.getAttribute('fetchpriority')).not.toBe('high')
 
-    const listingCovers = screen.getAllByAltText(INITIAL_BLOG_POSTS[1].title)
+    const listingCovers = screen.getAllByAltText(SAMPLE_POSTS[1].title)
     expect(listingCovers.length).toBeGreaterThan(0)
     listingCovers.forEach((img) => {
       expect(img.getAttribute('loading')).toBe('lazy')

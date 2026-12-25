@@ -21,13 +21,11 @@ function NewsPostRoute() {
 export const Route = createFileRoute('/news/$slug')({
   loader: async ({ params }) => {
     try {
-      const res = await getBlogPostBySlugFn({ data: params.slug })
-      if (res) return res
+      return (await getBlogPostBySlugFn({ data: params.slug })) ?? null
     } catch (e) {
       console.warn('Loader error fetching post:', e)
+      return null
     }
-    const { INITIAL_BLOG_POSTS } = await import('@/lib/blog-data')
-    return INITIAL_BLOG_POSTS.find((p) => p.slug === params.slug && p.isPublished === true) ?? null
   },
   head: ({ loaderData }) => {
     const post = loaderData as BlogPostData | null

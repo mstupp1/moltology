@@ -30,7 +30,7 @@ function commentDb(postRows: unknown[] = [{ id: 'p1' }]) {
 }
 
 const args = (db: ReturnType<typeof commentDb>, turnstileToken?: string) => ({
-  data: { postId: 'p1', content: 'The molt holds.', turnstileToken },
+  data: { postSlug: 'sample-story', content: 'The molt holds.', turnstileToken },
   context: { user: { sub: MEMBER }, db: db as never },
 })
 

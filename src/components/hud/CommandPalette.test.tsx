@@ -31,6 +31,7 @@ vi.mock('@/lib/jwt', () => ({
 vi.mock('@/lib/server/api', () => ({
   searchMembersFn: vi.fn(),
   getUserProfileFn: vi.fn().mockResolvedValue(null),
+  getBlogPostsFn: vi.fn(async () => [{ slug: 'fresh-story', title: 'A fresh news story', publishedAt: '2026-12-21T14:00:00Z' }]),
 }))
 
 vi.mock('@/components/hud/LobsterAvatarPortrait', () => ({
@@ -169,7 +170,7 @@ describe('CommandPalette Component', () => {
     expect(screen.getByText('Logic Atlas')).toBeInTheDocument()
   })
 
-  it('surfaces the shared chamber index for oracle, connections, and news', () => {
+  it('surfaces the shared chamber index for oracle, connections, and live news', async () => {
     render(<ToastProvider><CommandPalette /></ToastProvider>)
     fireEvent(window, new CustomEvent('open-command-palette'))
     const input = screen.getByPlaceholderText(/Search pages and members/i)
@@ -182,7 +183,7 @@ describe('CommandPalette Component', () => {
 
     fireEvent.change(input, { target: { value: 'news' } })
     expect(screen.getAllByText('News').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('News').length).toBeGreaterThan(1)
+    expect(await screen.findByText('A fresh news story')).toBeInTheDocument()
   })
 
   it('executes command action and navigates on click', () => {

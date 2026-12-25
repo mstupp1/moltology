@@ -7,7 +7,7 @@ import {
   generatePrivacyMarkdown,
   generateTermsMarkdown,
 } from './markdown-generator'
-import { INITIAL_BLOG_POSTS } from './blog-data'
+import { SAMPLE_POSTS } from '@/lib/__fixtures__/blog-posts'
 
 describe('Markdown Generator', () => {
   it('generates rich, structured markdown for the Codex', () => {
@@ -19,14 +19,14 @@ describe('Markdown Generator', () => {
   })
 
   it('generates news index markdown listing dispatches', () => {
-    const newsMd = generateNewsIndexMarkdown(INITIAL_BLOG_POSTS)
+    const newsMd = generateNewsIndexMarkdown(SAMPLE_POSTS)
     expect(newsMd).toContain('# MoltNation News')
-    expect(newsMd).toContain(INITIAL_BLOG_POSTS[0].title)
+    expect(newsMd).toContain(SAMPLE_POSTS[0].title)
     expect(newsMd).toContain('https://moltology.org/news/')
   })
 
   it('generates single post markdown correctly', () => {
-    const post = INITIAL_BLOG_POSTS[0]
+    const post = SAMPLE_POSTS[0]
     const postMd = generateSinglePostMarkdown(post)
     expect(postMd).toContain(`# ${post.title}`)
     expect(postMd).toContain(post.authorName)

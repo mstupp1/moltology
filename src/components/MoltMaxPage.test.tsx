@@ -11,6 +11,7 @@ const mockUpdateUserStats = vi.hoisted(() => vi.fn().mockResolvedValue({}))
 
 vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => mockNavigate,
+  useRouter: () => ({ navigate: vi.fn(), preloadRoute: vi.fn(), invalidate: vi.fn() }),
   useLocation: () => ({ pathname: '/moltmax' }),
   Link: ({ children, to, ...props }: any) => <a href={to} {...props}>{children}</a>,
 }))

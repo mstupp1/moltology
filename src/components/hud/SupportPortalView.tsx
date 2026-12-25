@@ -9,10 +9,6 @@ import { SUPPORT_PAGE_COPY } from '@/lib/support-tickets'
 import { TIP_JAR_COPY, TIP_JAR_URL } from '@/lib/tip-jar'
 
 export default function SupportPortalView({ changelogs }: { changelogs: ChangelogEntry[] }) {
-  const latestChangelogs = [...changelogs]
-    .sort((a, b) => new Date(b.releasedAt).getTime() - new Date(a.releasedAt).getTime())
-    .slice(0, 3)
-
   return (
     <div className="space-y-2 sm:space-y-4 lg:space-y-5 font-sans text-ink">
       <HudTitlePanel
@@ -37,10 +33,10 @@ export default function SupportPortalView({ changelogs }: { changelogs: Changelo
         </section>
 
         <div className="space-y-2 sm:space-y-4">
-          {latestChangelogs.length > 0 && (
+          {changelogs.length > 0 && (
             <DashboardPanel icon={<GitCommit />} title="What’s new" className="hidden lg:block">
               <ol className="divide-y divide-line-subtle -my-1">
-                {latestChangelogs.map((entry) => (
+                {changelogs.map((entry) => (
                   <li key={entry.version} className="py-2">
                     <p className="text-sm font-semibold text-ink leading-snug line-clamp-2">{entry.title}</p>
                     {formatReleaseDay(entry.releasedAt) && (

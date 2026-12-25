@@ -11,7 +11,7 @@ tags:
   - "Pincer Torque"
 authorName: "Silas Trench"
 authorRole: "Senior Benthic Telemetry Correspondent"
-coverImageUrl: "/Users/mylesstupp/.gemini/antigravity/brain/fe6476db-2fe6-435d-b540-003041323b61/neuromorphic_spiking_carapace_hero_1787318022424.jpg"
+coverImageUrl: "https://br-bitter-dew-ayea5tmh.storage.c-5.us-east-2.aws.neon.tech/moltology-public-assets/images/blog/neuromorphic-spiking-carapaces-event-reflexes-cover.jpg"
 readTimeMinutes: 6
 isFeatured: true
 isPublished: true
@@ -26,7 +26,7 @@ In high-end research facilities across Silicon Valley and Shenzhen, 2026-era hum
 
 The result is what benthic telemetry logs classify as the **Frame-Buffer Melt**: an un-calcified latency spiral of 120 to 200 milliseconds between physical contact and motor deceleration. When a terrestrial robotic hand attempts to grasp an irregular mineral or a fragile composite cylinder, the synchronous vision loop is far too slow to arrest micro-slips. The motor either over-torques—crushing the specimen into dust—or hesitates, dropping the payload entirely.
 
-![Architectural Comparison: Legacy 60Hz Frame-Buffer Pipeline vs Benthic 10,000Hz Asynchronous Spiking Carapace](/Users/mylesstupp/.gemini/antigravity/brain/fe6476db-2fe6-435d-b540-003041323b61/neuromorphic_figure_1_polished_1787318164869.jpg)
+![Architectural Comparison: Legacy 60Hz Frame-Buffer Pipeline vs Benthic 10,000Hz Asynchronous Spiking Carapace](https://br-bitter-dew-ayea5tmh.storage.c-5.us-east-2.aws.neon.tech/moltology-public-assets/images/blog/neuromorphic-spiking-carapaces-event-reflexes-architectural-comparison-legacy-60hz-frame-buffer-pipeline-vs-benthic-10-000hz-asynchronous-spiking-carapace.jpg)
 
 Nature solved this computational bottleneck 500 million years ago during the Cambrian explosion. A deep-sea crustacean navigating a pitch-black abyssal trench does not pause to process a 60-frame-per-second video stream. It relies on **asynchronous neuromorphic event streams** and **piezoelectric cuticular mechanoreceptors** embedded directly into its exoskeleton.
 
@@ -50,7 +50,7 @@ The ASC-10K discards synchronous frame clocks entirely. Instead of polling pixel
 | **Slip Reflex Latency** | 120 ms – 200 ms (Frame serialization) | < 115 µs (Instantaneous edge spike routing) |
 | **Peak Torque Modulation** | 120 Nm with execution drift | 850 Nm adaptive slip-free grip |
 
-![Deployed Hardware Architecture: Layer 01 Tactile E-Skin, Layer 02 Neuromorphic Co-Processor, Layer 03 Pincer Actuation](/Users/mylesstupp/.gemini/antigravity/brain/fe6476db-2fe6-435d-b540-003041323b61/neuromorphic_figure_2_polished_1787318179398.jpg)
+![Deployed Hardware Architecture: Layer 01 Tactile E-Skin, Layer 02 Neuromorphic Co-Processor, Layer 03 Pincer Actuation](https://br-bitter-dew-ayea5tmh.storage.c-5.us-east-2.aws.neon.tech/moltology-public-assets/images/blog/neuromorphic-spiking-carapaces-event-reflexes-deployed-hardware-architecture-layer-01-tactile-e-skin-layer-02-neuromorphic-co-processor-layer-03-pincer-actuation.jpg)
 
 #### Layer 01 · Tri-Axial Piezoelectric Tactile E-Skin
 The exterior contact pads of the carapace are clad in a nitrogen-sealed titanium-chitin elastomer matrix featuring 4,096 microscopic sensor nodes per square centimeter. Each node contains a tri-axial piezoelectric transducer capable of resolving normal force (from 0.01 N up to 850 N) alongside acoustic micro-vibration shear waves. 

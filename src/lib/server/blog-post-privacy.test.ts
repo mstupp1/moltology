@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
 import { PgDialect } from 'drizzle-orm/pg-core'
-import { INITIAL_BLOG_POSTS } from '../blog-data'
 import { getBlogPostBySlugHandler } from './db-services'
 
 function blogDb(rows: Array<{ slug: string; isPublished: boolean; [key: string]: unknown }> = []) {
@@ -31,8 +30,6 @@ const draftRecord = {
   category: 'Research',
   tags: [],
   readTimeMinutes: 1,
-  views: 0,
-  likes: 0,
   isFeatured: false,
   isPublished: false,
   publishedAt: null,
@@ -73,27 +70,5 @@ describe('getBlogPostBySlugHandler publication boundary', () => {
     })
 
     expect(result).toBeNull()
-  })
-
-  it('keeps explicitly published static fallback articles available and excludes unpublished ones', async () => {
-    const publishedSeed = INITIAL_BLOG_POSTS.find((post) => post.isPublished === true)
-    expect(publishedSeed).toBeDefined()
-    const publishedResult = await getBlogPostBySlugHandler({
-      data: publishedSeed!.slug,
-      context: { db: blogDb() as never },
-    })
-    expect(publishedResult).toMatchObject({ slug: publishedSeed!.slug, content: publishedSeed!.content, isPublished: true })
-
-    const privateSeed = { ...publishedSeed!, slug: 'private-static-fallback', isPublished: false }
-    INITIAL_BLOG_POSTS.push(privateSeed)
-    try {
-      const privateResult = await getBlogPostBySlugHandler({
-        data: privateSeed.slug,
-        context: { db: blogDb() as never },
-      })
-      expect(privateResult).toBeNull()
-    } finally {
-      INITIAL_BLOG_POSTS.pop()
-    }
   })
 })

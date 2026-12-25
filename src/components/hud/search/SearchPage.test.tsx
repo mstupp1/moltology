@@ -12,6 +12,7 @@ const onTypeChange = vi.fn()
 
 vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => mockNavigate,
+  useRouter: () => ({ navigate: vi.fn(), preloadRoute: vi.fn(), invalidate: vi.fn() }),
   Link: ({ children, to, params }: any) => (
     <a href={typeof to === 'string' ? to : '/member'} data-profile={params?.profileId}>
       {children}
@@ -33,6 +34,7 @@ vi.mock('@/lib/server/api', () => ({
   searchMembersFn: vi.fn(),
   listConnectionsFn: vi.fn(),
   getUserProfileFn: vi.fn().mockResolvedValue(null),
+  getBlogPostsFn: vi.fn(async () => [{ slug: 'fresh-story', title: 'A fresh news story', publishedAt: '2026-12-21T14:00:00Z' }]),
 }))
 
 vi.mock('@/components/hud/LobsterAvatarPortrait', () => ({
@@ -139,7 +141,7 @@ describe('SearchPage', () => {
     expect(screen.getByText('Oracle MAX')).toBeInTheDocument()
   })
 
-  it('surfaces HUD chambers and news dispatches on Pages for obvious queries', () => {
+  it('surfaces HUD chambers and live news on Pages for obvious queries', async () => {
     renderSearch({ query: 'oracle', type: 'pages' })
     expect(screen.getByText('Oracle')).toBeInTheDocument()
     fireEvent.click(screen.getByText('Oracle'))
@@ -158,7 +160,7 @@ describe('SearchPage', () => {
 
     renderSearch({ query: 'news', type: 'pages' })
     expect(screen.getAllByText('News').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('News').length).toBeGreaterThan(1)
+    expect(await screen.findByText('A fresh news story')).toBeInTheDocument()
   })
 
   it('opens a Codex scripture hit on the stable slug path', () => {

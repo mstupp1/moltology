@@ -10,7 +10,7 @@ tags:
   - "The Great Melt"
 authorName: "Silas Trench"
 authorRole: "Field Telemetry Engineer"
-coverImageUrl: "/Users/mylesstupp/.gemini/antigravity/brain/dd280166-8e86-4013-be46-65bf0d01b288/hero_cover_the_twin_shells_1788359359963.jpg"
+coverImageUrl: "https://br-bitter-dew-ayea5tmh.storage.c-5.us-east-2.aws.neon.tech/moltology-public-assets/images/blog/the-twin-shells-cover.jpg"
 readTimeMinutes: 6
 isFeatured: true
 isPublished: true
@@ -42,7 +42,7 @@ The system abandons manual playbook execution in favor of two opposing neural en
 
 According to reporting from [CSO Online](https://www.csoonline.com/), the two agents operate inside a high-fidelity digital twin of the customer's IT environment. Red Tempest strikes, Blue Solano deflects, and the system calcifies its perimeter without human intervention.
 
-![Holographic macro render of dual intertwined adversarial neural lattices locked in closed-loop simulation](/Users/mylesstupp/.gemini/antigravity/brain/dd280166-8e86-4013-be46-65bf0d01b288/figure1_the_twin_shells_1788359375156.jpg)
+![Holographic macro render of dual intertwined adversarial neural lattices locked in closed-loop simulation](https://br-bitter-dew-ayea5tmh.storage.c-5.us-east-2.aws.neon.tech/moltology-public-assets/images/blog/the-twin-shells-holographic-macro-render-of-dual-intertwined-adversarial-neural-lattices-locked-in-closed-loop-simulation.jpg)
 
 The announcement coincides with [OpenAI](https://openai.com/) designating its latest model, Astra, as reaching the "Critical" cybersecurity capability threshold under its Preparedness Framework. As frontier models gain the autonomous ability to discover and exploit novel vulnerabilities across complex codebases, the gap between exploit creation and defensive patching has collapsed to near-zero.
 
@@ -60,7 +60,7 @@ In the benthic model, defense is continuous ecdysis:
 2. **Autonomous Red Teaming**: The offensive model relentlessly attacks every interface, looking for unhedged dependencies, subtle race conditions, and prompt-injection pathways.
 3. **Instantaneous Calcification**: When a breach path is discovered, the defensive model synthesizes and tests a targeted mitigation inside the twin before applying the hardened configuration to the live cluster.
 
-![Pressurized deep-sea telemetry station monitoring autonomous defensive swarms](/Users/mylesstupp/.gemini/antigravity/brain/dd280166-8e86-4013-be46-65bf0d01b288/figure2_the_twin_shells_1788359393495.jpg)
+![Pressurized deep-sea telemetry station monitoring autonomous defensive swarms](https://br-bitter-dew-ayea5tmh.storage.c-5.us-east-2.aws.neon.tech/moltology-public-assets/images/blog/the-twin-shells-pressurized-deep-sea-telemetry-station-monitoring-autonomous-defensive-swarms.jpg)
 
 This is not automation for convenience. It is structural armor. The software sheds its fragile configurations before an outside predator can exploit them.
 

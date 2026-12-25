@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react'
+import React, { useState, useEffect } from 'react'
 import { useNavigate, Link, useLoaderData } from '@tanstack/react-router'
 import {
   ArrowLeft,
@@ -10,8 +10,7 @@ import {
 } from 'lucide-react'
 import { PublicHeader } from '@/components/PublicHeader'
 import { AuthModal } from '@/components/AuthModal'
-import { incrementBlogPostViewsFn } from '@/lib/server/api'
-import { INITIAL_BLOG_POSTS, formatNewsTitle } from '@/lib/blog-data'
+import { formatNewsTitle } from '@/lib/blog-data'
 import type { BlogPostData } from '@/lib/blog-data'
 import { BenthicCTAButton } from '@/components/hud/BenthicCTAButton'
 import { BlogCommentsSection } from '@/components/blog/BlogCommentsSection'
@@ -33,12 +32,6 @@ export function NewsPostDetail() {
   const [showScrollTop, setShowScrollTop] = useState(false)
 
   useEffect(() => {
-    if (post?.slug) {
-      incrementBlogPostViewsFn({ data: post.slug }).catch(() => {})
-    }
-  }, [post?.slug])
-
-  useEffect(() => {
     const handleScroll = () => {
       if (typeof window === 'undefined') return
       const totalScroll = document.documentElement.scrollTop || document.body.scrollTop
@@ -54,12 +47,7 @@ export function NewsPostDetail() {
     return () => window.removeEventListener('scroll', handleScroll)
   }, [])
 
-  const relatedPosts = useMemo(() => {
-    if (!post) return []
-    return INITIAL_BLOG_POSTS
-      .filter((p) => p.slug !== post.slug)
-      .slice(0, 2)
-  }, [post])
+  const relatedPosts = post?.related ?? []
 
   if (!post) {
     return (
@@ -305,7 +293,7 @@ export function NewsPostDetail() {
           </div>
 
           {/* Registered User Comments Section */}
-          {post.id && <BlogCommentsSection postId={post.id} />}
+          <BlogCommentsSection postSlug={post.slug} />
         </div>
       </article>
 

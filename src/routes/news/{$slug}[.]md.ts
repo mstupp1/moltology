@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { generateSinglePostMarkdown } from '@/lib/markdown-generator'
 import { getBlogPostBySlugFn } from '@/lib/server/api'
-import { INITIAL_BLOG_POSTS, type BlogPostData } from '@/lib/blog-data'
+import type { BlogPostData } from '@/lib/blog-data'
 import { markdownDocumentResponse } from '@/lib/server/document-feeds'
 
 export const Route = createFileRoute('/news/{$slug}.md')({
@@ -29,10 +29,6 @@ export const Route = createFileRoute('/news/{$slug}.md')({
           if (res) post = res as BlogPostData
         } catch (error) {
           console.warn('Error fetching post for markdown route:', error)
-        }
-
-        if (!post) {
-          post = INITIAL_BLOG_POSTS.find((candidate) => candidate.slug === slug && candidate.isPublished === true) ?? null
         }
 
         if (!post) {

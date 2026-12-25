@@ -10,6 +10,7 @@ import {
 import { useAuthSession } from '@/hooks/useAuthSession'
 import { useHiddenPageAccess } from '@/hooks/useHiddenPageAccess'
 import { useMemberSearch } from '@/hooks/useMemberSearch'
+import { usePagesCatalog } from '@/hooks/usePagesCatalog'
 import { CommandCatalogIcon } from '@/components/hud/CommandCatalogIcon'
 import { LobsterAvatarPortrait } from '@/components/hud/LobsterAvatarPortrait'
 import {
@@ -80,14 +81,15 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ initialOpen = fa
     if (includeHidden) return true
     return !isHiddenPagePath(destination)
   })
+  const pagesCatalog = usePagesCatalog(isOpen && trimmed.length > 0)
   const showRecents = signedIn && !trimmed && visibleRecents.length > 0
 
   const filteredCommands = useMemo(
     () =>
       trimmed
-        ? filterCommandCatalog(query, undefined, { includeHidden, includeAdminOnly })
+        ? filterCommandCatalog(query, pagesCatalog, { includeHidden, includeAdminOnly })
         : filterCommandCatalog('', goToCommands(), { includeHidden, includeAdminOnly }),
-    [query, trimmed, includeHidden, includeAdminOnly],
+    [query, trimmed, pagesCatalog, includeHidden, includeAdminOnly],
   )
 
   const rows: PaletteRow[] = useMemo(() => {
