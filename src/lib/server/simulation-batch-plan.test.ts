@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dedupeBatchTasks, isBatchPlan } from './simulation-batch-plan'
+import { dedupeBatchTasks, isBatchPlan, waveTickRange } from './simulation-batch-plan'
 import type { SimulationPlanTask } from './simulation-engine'
 
 const reply = (id: string, authorId: string, targetPostId: string | null, topicId = 'topic-1') =>
@@ -8,13 +8,27 @@ const spawn = (id: string) => ({ id, kind: 'spawn_persona' }) as unknown as Simu
 const topic = (id: string) => ({ id, kind: 'forum_topic' }) as unknown as SimulationPlanTask
 
 describe('dedupeBatchTasks', () => {
-  it('drops a repeat reply by the same member to the same post', () => {
+  it('drops a repeat reply by the same member to the same thread across ticks', () => {
     const out = dedupeBatchTasks(
-      [[reply('r1', 'a', 'p1')], [reply('r1', 'a', 'p1'), reply('r2', 'b', 'p1')]],
+      [[reply('r1', 'a', 'p1')], [reply('r1', 'a', 'p2'), reply('r2', 'b', 'p1')]],
       5
     )
     expect(out[0]).toHaveLength(1)
     expect(out[1].map((t) => t.id)).toEqual(['t2-r2'])
+  })
+
+  it('caps new forum topics and blog comments per article across ticks', () => {
+    const cappedTopics = dedupeBatchTasks([[topic('ft1')], [topic('ft2')], [topic('ft3')]], 0, { maxTopics: 2 })
+    expect(cappedTopics.flat().filter((t) => t.kind === 'forum_topic')).toHaveLength(2)
+
+    const comment = (authorId: string) => ({ ...topic('c'), kind: 'blog_comment', authorId, postId: 'article' }) as SimulationPlanTask
+    const cappedComments = dedupeBatchTasks([[comment('a'), comment('b')], [comment('c')]], 0, { maxBlogCommentsPerArticle: 2 })
+    expect(cappedComments.flat()).toHaveLength(2)
+  })
+
+  it('splits 7 weekly ticks into waves of 4 and 3', () => {
+    expect(waveTickRange(1, 7)).toEqual([0, 4])
+    expect(waveTickRange(2, 7)).toEqual([4, 7])
   })
 
   it('falls back to the topic when there is no target post', () => {

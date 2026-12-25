@@ -184,24 +184,20 @@ describe('Simulation Engine', () => {
   })
 
   describe('getTieredSpawnProbability', () => {
-    it('returns 0.4 for population under 8', () => {
-      expect(getTieredSpawnProbability(0, 30)).toBe(0.4)
-      expect(getTieredSpawnProbability(7, 30)).toBe(0.4)
-    })
-
-    it('returns 0.2 for population between 8 and 19', () => {
-      expect(getTieredSpawnProbability(8, 30)).toBe(0.2)
-      expect(getTieredSpawnProbability(19, 30)).toBe(0.2)
-    })
-
-    it('returns 0.1 for population between 20 and 29', () => {
-      expect(getTieredSpawnProbability(20, 30)).toBe(0.1)
-      expect(getTieredSpawnProbability(29, 30)).toBe(0.1)
+    it('targets ~1 year growth from 30 to 100 and tapers with real members', () => {
+      expect(getTieredSpawnProbability(0, 100, { ticksPerWeek: 7 })).toBeCloseTo(2.5 / 7, 3)
+      expect(getTieredSpawnProbability(20, 100, { ticksPerWeek: 7 })).toBeCloseTo(2.0 / 7, 3)
+      expect(getTieredSpawnProbability(35, 100, { ticksPerWeek: 7 })).toBeCloseTo(1.8 / 7, 3)
+      expect(getTieredSpawnProbability(60, 100, { ticksPerWeek: 7 })).toBeCloseTo(1.3 / 7, 3)
+      expect(getTieredSpawnProbability(85, 100, { ticksPerWeek: 7 })).toBeCloseTo(0.95 / 7, 3)
+      expect(getTieredSpawnProbability(35, 100, { ticksPerWeek: 7, realMemberCount: 60 })).toBeLessThan(
+        getTieredSpawnProbability(35, 100, { ticksPerWeek: 7, realMemberCount: 5 }),
+      )
     })
 
     it('returns 0 when at or above max capacity', () => {
-      expect(getTieredSpawnProbability(30, 30)).toBe(0)
-      expect(getTieredSpawnProbability(35, 30)).toBe(0)
+      expect(getTieredSpawnProbability(100, 100)).toBe(0)
+      expect(getTieredSpawnProbability(105, 100)).toBe(0)
     })
   })
 
@@ -343,12 +339,12 @@ describe('Simulation Engine', () => {
       expect(res.completed).toBeGreaterThan(0)
       expect(mockDb.insert).toHaveBeenCalled()
       expect(mockDb.update).toHaveBeenCalled()
-      // Gems go through the ledger, one row per simulated liturgy.
+      // Gems go through the ledger, compacted to one daily row (15 per completed liturgy).
       const { awardGems } = await import('./gems')
       expect(vi.mocked(awardGems)).toHaveBeenCalledWith(
         mockDb,
         'sim-user-1',
-        expect.arrayContaining([expect.objectContaining({ source: 'simulation', amount: 15 })]),
+        [expect.objectContaining({ source: 'simulation', amount: res.actions[0].tasks.length * 15 })],
       )
       // XP lands on the same ledger as real members, for the leaderboard.
       const { awardSimulatedTaskXp } = await import('./simulation-xp')
@@ -545,18 +541,18 @@ describe('Simulation Engine', () => {
 
       const mockMembers = [
         {
-          id: 'author-1',
-          handle: 'Architect_Vaelen',
-          stage: 3,
-          isSimulated: true,
-          simulatedPersona: { archetype: 'Architect', tone: 'Analytical' },
-        },
-        {
           id: 'author-2',
           handle: 'Larva_Initiate',
           stage: 1,
           isSimulated: true,
           simulatedPersona: { archetype: 'Larva', tone: 'Eager' },
+        },
+        {
+          id: 'author-1',
+          handle: 'Architect_Vaelen',
+          stage: 3,
+          isSimulated: true,
+          simulatedPersona: { archetype: 'Architect', tone: 'Analytical' },
         },
       ]
 
@@ -633,18 +629,18 @@ describe('Simulation Engine', () => {
 
       const mockMembers = [
         {
-          id: 'author-1',
-          handle: 'Vaelen',
-          stage: 3,
-          isSimulated: true,
-          simulatedPersona: { archetype: 'Architect', tone: 'Analytical' },
-        },
-        {
           id: 'author-2',
           handle: 'ReefCrafter',
           stage: 2,
           isSimulated: true,
           simulatedPersona: { archetype: 'Pilot', tone: 'Direct' },
+        },
+        {
+          id: 'author-1',
+          handle: 'Vaelen',
+          stage: 3,
+          isSimulated: true,
+          simulatedPersona: { archetype: 'Architect', tone: 'Analytical' },
         },
       ]
 
@@ -945,48 +941,16 @@ describe('Simulation Engine', () => {
   })
 
   describe('simulateForumRevision', () => {
-    it('appends an Edit: update note to an eligible post', async () => {
-      const mockMembers = [{ id: 'user-1', handle: 'Vaelen', larvaId: 'L1', stage: 3 }]
-      const mockPosts = [
-        {
-          id: 'post-1',
-          userId: 'user-1',
-          authorName: 'Vaelen',
-          content: 'Initial post content discussing cold plunge.',
-          createdAt: new Date(),
-        },
-      ]
-
-      const mockDb: any = {
-        select: vi.fn().mockReturnThis(),
-        from: vi.fn((table: any) => {
-          if (table === profiles || table?._?.name === 'profiles') {
-            return { where: vi.fn().mockResolvedValue(mockMembers) }
-          }
-          return {
-            where: vi.fn().mockReturnValue({
-              orderBy: vi.fn().mockReturnValue({
-                limit: vi.fn().mockResolvedValue(mockPosts),
-              }),
-            }),
-          }
-        }),
-        update: vi.fn().mockReturnValue({
-          set: vi.fn().mockReturnValue({
-            where: vi.fn().mockResolvedValue([]),
-          }),
-        }),
-      }
-
+    it('is retired and never appends canned Edit: footers', async () => {
+      const mockDb: any = { select: vi.fn(), update: vi.fn() }
       const res = await simulateForumRevision(mockDb, DEFAULT_GROWTH_CONFIG, {
         force: true,
         dryRun: false,
       })
 
-      expect(res.revised).toBe(true)
-      expect(res.postId).toBe('post-1')
-      expect(res.note).toContain('Edit:')
-      expect(mockDb.update).toHaveBeenCalled()
+      expect(res.revised).toBe(false)
+      expect(res.reason).toContain('retired')
+      expect(mockDb.update).not.toHaveBeenCalled()
     })
   })
 
@@ -1061,7 +1025,7 @@ describe('Simulation Engine', () => {
       })
 
       expect(res.connected).toBe(true)
-      expect(res.handles).toEqual(['Acolyte_a', 'Acolyte_b'])
+      expect([...(res.handles ?? [])].sort()).toEqual(['Acolyte_a', 'Acolyte_b'])
       expect(mockDb.insert).not.toHaveBeenCalled()
     })
   })
@@ -1350,21 +1314,29 @@ describe('Simulation Engine', () => {
         meta: { simulatedMemberCount: 1, tasksCount: 1 },
       }
 
+      const profileRows = [
+        {
+          id: 'u1',
+          handle: 'Acolyte_1',
+          stage: 1,
+          isSimulated: true,
+          simulatedPersona: { archetype: 'Pilot', tone: 'Direct', affinities: {} },
+        },
+      ]
+      const makeChain = (rows: unknown[]) => {
+        const promise = Promise.resolve(rows)
+        const chain: any = { then: promise.then.bind(promise) }
+        for (const m of ['where', 'orderBy', 'limit']) chain[m] = vi.fn(() => chain)
+        return chain
+      }
       const mockDb: any = {
         select: vi.fn().mockReturnThis(),
-        from: vi.fn().mockReturnThis(),
-        where: vi.fn().mockResolvedValue([
-          {
-            id: 'u1',
-            handle: 'Acolyte_1',
-            stage: 1,
-            simulatedPersona: { archetype: 'Pilot', tone: 'Direct', affinities: {} },
-          },
-        ]),
-        orderBy: vi.fn().mockReturnThis(),
-        limit: vi.fn().mockResolvedValue([]),
+        from: vi.fn((table: any) =>
+          table === profiles ? makeChain(profileRows) : makeChain([]),
+        ),
         update: vi.fn().mockReturnThis(),
         set: vi.fn().mockReturnThis(),
+        where: vi.fn().mockResolvedValue([]),
       }
 
       const results = await applySimulationPlan(validPlan, { dryRun: true, dbClient: mockDb })

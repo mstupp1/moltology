@@ -157,7 +157,7 @@ rules:
   - id: economy.simulated-gem-grants
     title: Simulated members earn and spend Gems
     kind: flow
-    statement: Simulated members earn 15 Gems per liturgy through the same ledger. Each simulation tick, a simulated member has a 12% chance to buy one piece and an 8% chance to change outfit. It buys only when its Gems cover the whole price, so it never spends Credits.
+    statement: Simulated members earn 15 Gems per liturgy through one compacted daily ledger row. Each simulation tick samples up to 4 simulated members (`WARDROBE_ACTORS_PER_TICK`), each with a 25% chance to buy one piece and a 20% chance to change outfit. It buys only when its Gems cover the whole price, so it never spends Credits.
     dependsOn: [economy.gem-ledger, economy.market-purchases]
     anchors:
       - file: src/lib/server/simulation-engine.ts

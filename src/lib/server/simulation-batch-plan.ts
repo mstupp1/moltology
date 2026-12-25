@@ -3,6 +3,7 @@ import path from 'node:path'
 import {
   DEFAULT_GROWTH_CONFIG,
   applySimulationPlan,
+  loadSimulationWaveSnapshot,
   prepareSimulationPlan,
   type PrepareSimulationPlanOptions,
   type SimulationPlan,
@@ -10,15 +11,23 @@ import {
   type SimulationPlanTask,
 } from './simulation-engine'
 import { WEEKLY_TICKS, buildTickSchedule } from '../simulation-schedule'
+import { BLOG_COMMENT_CHANCE_PER_TICK, MAX_SIM_BLOG_COMMENTS_PER_ARTICLE } from './simulation-blog'
 
 /**
  * A weekly simulation is generated in two waves so replies can answer threads that
- * already exist: wave 1 covers the first half of the week, wave 2 (prepared after
- * wave 1 is applied) covers the second half and can reply to wave 1's topics.
+ * already exist: wave 1 covers the first half of the week (4 ticks), wave 2 (prepared
+ * after wave 1 is applied) covers the second half (3 ticks) and can reply to wave 1's topics.
  */
 export const WEEKLY_WAVES = 2
-export const TICKS_PER_WAVE = WEEKLY_TICKS / WEEKLY_WAVES
+export const TICKS_PER_WAVE = Math.ceil(WEEKLY_TICKS / WEEKLY_WAVES)
+export const MAX_NEW_TOPICS_PER_WAVE = 2
 export const DEFAULT_WEEK_SCHEDULE_PATH = 'tmp/simulation-week-schedule.json'
+
+export function waveTickRange(wave: number, totalTicks: number = WEEKLY_TICKS): [number, number] {
+  const firstWave = Math.ceil(totalTicks / WEEKLY_WAVES)
+  if (wave === 1) return [0, firstWave]
+  return [firstWave, totalTicks]
+}
 
 export interface SimulationBatchTick {
   index: number
@@ -49,6 +58,9 @@ type PrepareOptions = Pick<
   | 'mutationsOnly'
   | 'socialOnly'
   | 'moltmatchOnly'
+  | 'pokesOnly'
+  | 'arcadeOnly'
+  | 'qotdOnly'
   | 'reviewOnly'
   | 'wardrobeOnly'
 >
@@ -63,16 +75,21 @@ export function listBatchTasks(plan: SimulationBatchPlan): SimulationPlanTask[] 
 }
 
 /**
- * Drop plan tasks that repeat across ticks. Every tick is planned against the same
- * database snapshot, so without this two ticks could have the same member reply to the
- * same post, and a burst of spawns could overshoot the population cap.
+ * Drop plan tasks that repeat across ticks. Every tick in a wave is planned against the same
+ * database snapshot, so without this two ticks could have the same member reply twice in the
+ * same thread, flood a blog article, open too many topics, or overshoot spawn capacity.
  */
 export function dedupeBatchTasks(
   tickTasks: SimulationPlanTask[][],
-  spawnCapacity: number
+  spawnCapacity: number,
+  options: { maxTopics?: number; maxBlogCommentsPerArticle?: number } = {},
 ): SimulationPlanTask[][] {
   const seenReplies = new Set<string>()
+  const seenTopicAuthor = new Set<string>()
+  const blogCounts = new Map<string, number>()
   let spawnsLeft = Math.max(0, spawnCapacity)
+  let topicsLeft = options.maxTopics ?? Infinity
+  const maxBlogPerArticle = options.maxBlogCommentsPerArticle ?? MAX_SIM_BLOG_COMMENTS_PER_ARTICLE
   return tickTasks.map((tasks, tickIndex) =>
     tasks
       .filter((task) => {
@@ -81,16 +98,26 @@ export function dedupeBatchTasks(
           spawnsLeft -= 1
           return true
         }
+        if (task.kind === 'forum_topic') {
+          if (topicsLeft <= 0) return false
+          topicsLeft -= 1
+          return true
+        }
         if (task.kind === 'blog_comment') {
           const key = `blog|${task.authorId}|${task.postId}`
           if (seenReplies.has(key)) return false
+          const used = blogCounts.get(task.postId) ?? 0
+          if (used >= maxBlogPerArticle) return false
           seenReplies.add(key)
+          blogCounts.set(task.postId, used + 1)
         }
         if (task.kind === 'forum_reply') {
           const reply = task as SimulationPlanForumReplyTask
           const key = `${reply.authorId}|${reply.targetPostId ?? reply.topicId}`
-          if (seenReplies.has(key)) return false
+          const topicKey = `${reply.authorId}|${reply.topicId}`
+          if (seenReplies.has(key) || seenTopicAuthor.has(topicKey)) return false
           seenReplies.add(key)
+          seenTopicAuthor.add(topicKey)
         }
         return true
       })
@@ -98,7 +125,7 @@ export function dedupeBatchTasks(
   )
 }
 
-/** Plan several ticks against the current database state. No LLM calls are made. */
+/** Plan several ticks against ONE database snapshot. No LLM calls are made. */
 export async function prepareSimulationBatchPlan(
   options: PrepareOptions & {
     schedule: Date[]
@@ -107,15 +134,27 @@ export async function prepareSimulationBatchPlan(
   }
 ): Promise<SimulationBatchPlan> {
   const { schedule, wave, outPath, ...prepareOptions } = options
+  const latestAt = schedule[schedule.length - 1] ?? new Date()
+  const snapshot = await loadSimulationWaveSnapshot(undefined, { at: latestAt, dryRun: prepareOptions.dryRun })
   const plans: SimulationPlan[] = []
   for (let i = 0; i < schedule.length; i++) {
-    plans.push(await prepareSimulationPlan({ ...prepareOptions, at: schedule[i] }))
+    plans.push(
+      await prepareSimulationPlan({
+        ...prepareOptions,
+        at: schedule[i],
+        snapshot,
+        blogChance: BLOG_COMMENT_CHANCE_PER_TICK,
+      }),
+    )
   }
 
   const memberCount = plans[0]?.meta.simulatedMemberCount ?? 0
+  const remainingCap = Math.max(0, DEFAULT_GROWTH_CONFIG.maxSimulatedUsers - memberCount)
+  const waveSpawnCap = Math.min(DEFAULT_GROWTH_CONFIG.maxSpawnsPerWave ?? 1, remainingCap)
   const deduped = dedupeBatchTasks(
     plans.map((plan) => plan.tasks),
-    DEFAULT_GROWTH_CONFIG.maxSimulatedUsers - memberCount
+    waveSpawnCap,
+    { maxTopics: MAX_NEW_TOPICS_PER_WAVE, maxBlogCommentsPerArticle: MAX_SIM_BLOG_COMMENTS_PER_ARTICLE },
   )
 
   const batch: SimulationBatchPlan = {
@@ -220,6 +259,6 @@ export function resolveWeeklyWaveSchedule(options: {
     full = saved.schedule.map((iso) => new Date(iso))
   }
 
-  const start = (options.wave - 1) * TICKS_PER_WAVE
-  return full.slice(start, start + TICKS_PER_WAVE)
+  const [start, end] = waveTickRange(options.wave, full.length)
+  return full.slice(start, end)
 }

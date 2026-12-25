@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { runSimulationBatch, WEEKLY_TICKS } from './simulation-batch'
 
 describe('daily simulation batch', () => {
-  it('runs two sequential ticks and retains both summaries', async () => {
+  it('runs a single tick for a daily batch', async () => {
     let committed = 0
     const runTick = vi.fn(async () => {
       const previous = committed
@@ -10,16 +10,16 @@ describe('daily simulation batch', () => {
       committed = previous + 1
       return { committed }
     })
-    expect(await runSimulationBatch(runTick)).toEqual({ ticks: [{ committed: 1 }, { committed: 2 }] })
-    expect(runTick).toHaveBeenCalledTimes(2)
+    expect(await runSimulationBatch(runTick)).toEqual({ ticks: [{ committed: 1 }] })
+    expect(runTick).toHaveBeenCalledTimes(1)
   })
 
-  it('runs fourteen sequential ticks for a weekly batch', async () => {
+  it('runs seven sequential ticks for a weekly batch', async () => {
     const runTick = vi.fn(async () => ({ ok: true }))
     const { ticks } = await runSimulationBatch(runTick, WEEKLY_TICKS)
-    expect(WEEKLY_TICKS).toBe(14)
-    expect(ticks).toHaveLength(14)
-    expect(runTick).toHaveBeenCalledTimes(14)
+    expect(WEEKLY_TICKS).toBe(7)
+    expect(ticks).toHaveLength(7)
+    expect(runTick).toHaveBeenCalledTimes(7)
   })
 
   it('passes each tick its scheduled time in order', async () => {
@@ -37,7 +37,7 @@ describe('daily simulation batch', () => {
 
   it('does not repeat the first tick when the second fails', async () => {
     const runTick = vi.fn().mockResolvedValueOnce({ topicId: 'committed' }).mockRejectedValueOnce(new Error('failed'))
-    await expect(runSimulationBatch(runTick)).rejects.toThrow('failed')
+    await expect(runSimulationBatch(runTick, 2)).rejects.toThrow('failed')
     expect(runTick).toHaveBeenCalledTimes(2)
   })
 

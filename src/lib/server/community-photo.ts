@@ -2,7 +2,7 @@
  * The forum's group photo. The server never draws it: it says when the stored photo should be
  * retaken and stores the one a visitor's browser drew. See src/lib/community-photo.ts.
  */
-import { asc, eq, isNotNull } from 'drizzle-orm'
+import { asc, desc, eq, isNotNull, sql } from 'drizzle-orm'
 import { getDb } from '../../db'
 import { communityPhotos, profiles } from '../../db/schema'
 import { webpSize } from '../avatar-still'
@@ -30,7 +30,7 @@ import { resolveWriteAuth, type WriteAuthContext } from './write-auth'
 
 type Db = ReturnType<typeof getDb>
 
-/** Everyone with a saved character, earliest to join first, as other members see them. */
+/** Everyone with a saved character, real members first then recently active simulated members. */
 export async function loadCast(db: Db): Promise<CastMember[]> {
   const rows = await db
     .select({
@@ -44,7 +44,7 @@ export async function loadCast(db: Db): Promise<CastMember[]> {
     })
     .from(profiles)
     .where(isNotNull(profiles.avatarConfig))
-    .orderBy(asc(profiles.createdAt), asc(profiles.id))
+    .orderBy(asc(profiles.isSimulated), desc(profiles.updatedAt), asc(profiles.createdAt), asc(profiles.id))
     .limit(MAX_CAST * 2)
   const cast: CastMember[] = []
   for (const row of rows) {
@@ -93,7 +93,16 @@ export async function getCommunityPhotoHandler(_args?: unknown, db?: Db): Promis
 
   const run = async (): Promise<CommunityPhotoState> => {
     const targetDb = db ?? getDb()
-    const [cast, row] = await Promise.all([loadCast(targetDb), loadPhoto(targetDb)])
+    const loadTotalMembers = async (): Promise<number | null> => {
+      try {
+        const res = await targetDb.select({ count: sql<number>`count(*)::int` }).from(profiles)
+        const n = Number((res as Array<{ count?: number | string }> | undefined)?.[0]?.count)
+        return Number.isFinite(n) && n >= 0 ? n : null
+      } catch {
+        return null
+      }
+    }
+    const [cast, row, totalMembers] = await Promise.all([loadCast(targetDb), loadPhoto(targetDb), loadTotalMembers()])
     const hash = castHash(cast)
     const due = cast.length > 0 && photoDue(row, hash)
     const members = new Map(cast.map((m) => [m.id, m]))
@@ -112,7 +121,13 @@ export async function getCommunityPhotoHandler(_args?: unknown, db?: Db): Promis
           }),
         }
       : null
-    const value = { photo, due, castHash: hash, cast: due ? cast : undefined }
+    const value: CommunityPhotoState = {
+      photo,
+      due,
+      castHash: hash,
+      cast: due ? cast : undefined,
+      memberCount: totalMembers ?? cast.length,
+    }
     if (!bypassCache) {
       communityPhotoCache = { value, expiresAt: Date.now() + COMMUNITY_PHOTO_TTL_MS }
     }

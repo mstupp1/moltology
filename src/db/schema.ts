@@ -117,6 +117,10 @@ export interface SimulatedPersonaConfig {
   drive?: SimulatedDrive
   /** Pairwise affinity in [-1, 1]. Positive = ally, negative = methods rivalry. */
   affinities?: Record<string, number>
+  /** Distinct topic area this member gravitates toward. */
+  focus?: string
+  /** Distinct voice register so simulated members do not all sound alike. */
+  writingStyle?: string
 }
 
 // Moltology Cult User Profiles Table (extends Better Auth user id with domain stats)
@@ -182,6 +186,8 @@ export const profiles = pgTable('profiles', {
   index('profiles_referred_by_idx').on(table.referredByUserId),
   index('profiles_xp_created_idx').on(table.xp, table.createdAt, table.id),
   index('profiles_stage_xp_idx').on(table.stage, table.xp),
+  index('profiles_is_simulated_updated_idx').on(table.isSimulated, table.updatedAt),
+  index('profiles_updated_at_idx').on(table.updatedAt),
   uniqueIndex('profiles_stripe_customer_uidx').on(table.stripeCustomerId),
   uniqueIndex('profiles_stripe_subscription_uidx').on(table.stripeSubscriptionId),
   pgPolicy('profiles_isolation_policy', {
@@ -1813,3 +1819,22 @@ export const storeOutbox = pgTable('store_outbox', {
   lastError: text('lastError'),
   createdAt: timestamp('createdAt').defaultNow().notNull(),
 }, (t) => [index('store_outbox_ready').on(t.sentAt, t.availableAt), pgPolicy('store_outbox_server_only', { for: 'all', using: merchServerOnly, withCheck: merchServerOnly })]).enableRLS()
+
+const leaderboardServerOnly = sql`NULLIF(current_setting('request.jwt.claims', true), '') IS NULL`
+
+/** Persisted top-3 weekly leaderboard placings so cold starts never rescan the full XP ledger. */
+export const leaderboardWeeklyHonors = pgTable('leaderboard_weekly_honors', {
+  weekStart: timestamp('weekStart').notNull(),
+  rank: smallint('rank').notNull(),
+  userId: text('userId').notNull().references(() => profiles.id, { onDelete: 'cascade' }),
+  xp: integer('xp').notNull(),
+  settledAt: timestamp('settledAt').defaultNow().notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.weekStart, table.rank] }),
+  index('leaderboard_weekly_honors_user_idx').on(table.userId),
+  pgPolicy('leaderboard_weekly_honors_server_only', {
+    for: 'all',
+    using: leaderboardServerOnly,
+    withCheck: leaderboardServerOnly,
+  }),
+]).enableRLS()

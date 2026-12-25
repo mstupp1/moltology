@@ -135,9 +135,9 @@ rules:
         symbol: storedStillUrl
     tests: [src/lib/avatar-still.test.ts]
   - id: data.community-photo
-    title: Group photo retakes at most daily
+    title: Group photo retakes at most weekly
     kind: flow
-    statement: The forum group photo shows up to 48 members with a saved character. When the cast or a look changes and the stored photo is at least a day old, a signed-in visitor's browser draws a new photo and uploads it. The server stores it only when it is still due, matches the current cast exactly, and is a 1800 by 720 WebP of at most 1.5 MB.
+    statement: The forum group photo shows up to 48 characters, real members first then recently active simulated ones. When the cast changes and the photo is at least 7 days old, a signed-in visitor's browser uploads a new 3600×1200 WebP (≤2 MB) and 1800×600 copy (≤800 KB) if it matches the live cast.
     dependsOn: [data.saved-portraits, access.write-auth]
     anchors:
       - file: src/lib/community-photo.ts

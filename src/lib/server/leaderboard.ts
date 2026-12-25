@@ -1,9 +1,10 @@
 import { and, desc, eq, gt, gte, inArray, lt, notInArray, or, sql } from 'drizzle-orm'
 import { getDb } from '../../db'
-import { profiles, xpTransactions } from '../../db/schema'
+import { leaderboardWeeklyHonors, profiles, xpTransactions } from '../../db/schema'
 import {
   LEADERBOARD_EXCLUDED_SOURCES,
   LEADERBOARD_PAGE_SIZE,
+  addWeeks,
   compareTotals,
   isCrestRank,
   leaderboardWeeks,
@@ -12,6 +13,7 @@ import {
   type CrestRank,
   type CrestRecord,
   type LeaderboardWindow,
+  type WeekPlacing,
   type WeeklyTotal,
 } from '../leaderboard'
 import { resolveMemberPublicName } from '../member-handle'
@@ -67,8 +69,8 @@ const publicAvatarConfig = sql<LobsterAvatarConfig | null>`CASE WHEN ${profiles.
 
 const weekColumn = sql<string>`to_char(date_trunc('week', ${xpTransactions.createdAt}), 'YYYY-MM-DD"T"00:00:00.000"Z"')`
 
-/** XP per member per week for every week before `before`. */
-async function weeklyTotals(db: Db, before: Date): Promise<WeeklyTotal[]> {
+/** XP per member per week for finished weeks in `[after, before)`. */
+async function weeklyTotals(db: Db, before: Date, after?: Date | null): Promise<WeeklyTotal[]> {
   const rows = await db
     .select({
       userId: xpTransactions.userId,
@@ -80,6 +82,7 @@ async function weeklyTotals(db: Db, before: Date): Promise<WeeklyTotal[]> {
     .where(
       and(
         notInArray(xpTransactions.source, [...LEADERBOARD_EXCLUDED_SOURCES]),
+        after ? gte(xpTransactions.createdAt, after) : undefined,
         lt(xpTransactions.createdAt, before),
       ),
     )
@@ -93,10 +96,7 @@ async function weeklyTotals(db: Db, before: Date): Promise<WeeklyTotal[]> {
   }))
 }
 
-function honorsFrom(totals: WeeklyTotal[], now: Date): RankHonors {
-  const { currentStart, crestWeekStart } = leaderboardWeeks(now)
-  const finishedAt = currentStart.toISOString()
-  const placings = placeWeeks(totals.filter((t) => t.weekStart < finishedAt))
+function buildRankHonors(placings: WeekPlacing[], crestWeekStart: Date): RankHonors {
   const crestKey = crestWeekStart.toISOString()
   return {
     crestWeekStart: crestKey,
@@ -106,6 +106,82 @@ function honorsFrom(totals: WeeklyTotal[], now: Date): RankHonors {
       .map(({ userId, rank, xp }) => ({ userId, rank, xp })),
     records: tallyRecords(placings),
   }
+}
+
+async function loadSettledHonors(db: Db, now: Date): Promise<RankHonors> {
+  const { currentStart, crestWeekStart } = leaderboardWeeks(now)
+  const finishedAt = currentStart.toISOString()
+
+  let settledRows: Array<{ weekStart: Date; rank: number; userId: string; xp: number }> = []
+  let canUseTable = true
+  try {
+    settledRows = await db
+      .select({
+        weekStart: leaderboardWeeklyHonors.weekStart,
+        rank: leaderboardWeeklyHonors.rank,
+        userId: leaderboardWeeklyHonors.userId,
+        xp: leaderboardWeeklyHonors.xp,
+      })
+      .from(leaderboardWeeklyHonors)
+      .where(lt(leaderboardWeeklyHonors.weekStart, currentStart))
+  } catch {
+    canUseTable = false
+  }
+
+  if (!canUseTable) {
+    const totals = await weeklyTotals(db, currentStart)
+    return buildRankHonors(placeWeeks(totals.filter((t) => t.weekStart < finishedAt)), crestWeekStart)
+  }
+
+  const placings: WeekPlacing[] = settledRows
+    .filter((row) => isCrestRank(row.rank))
+    .map((row) => ({
+      weekStart: (row.weekStart instanceof Date ? row.weekStart : new Date(row.weekStart)).toISOString(),
+      rank: row.rank as CrestRank,
+      userId: row.userId,
+      xp: Number(row.xp) || 0,
+    }))
+
+  let latestSettled: Date | null = null
+  for (const row of settledRows) {
+    const week = row.weekStart instanceof Date ? row.weekStart : new Date(row.weekStart)
+    if (!latestSettled || week.getTime() > latestSettled.getTime()) {
+      latestSettled = week
+    }
+  }
+
+  if (!latestSettled || latestSettled.getTime() < crestWeekStart.getTime()) {
+    const settleFrom = latestSettled ? addWeeks(latestSettled, 1) : null
+    const freshTotals = await weeklyTotals(db, currentStart, settleFrom)
+    const newPlacings = placeWeeks(freshTotals.filter((t) => t.weekStart < finishedAt))
+    if (newPlacings.length > 0) {
+      try {
+        await db
+          .insert(leaderboardWeeklyHonors)
+          .values(
+            newPlacings.map((p) => ({
+              weekStart: new Date(p.weekStart),
+              rank: p.rank,
+              userId: p.userId,
+              xp: p.xp,
+            })),
+          )
+          .onConflictDoNothing()
+      } catch (err) {
+        console.warn('[leaderboard] could not persist weekly honors:', err)
+      }
+      const seenKeys = new Set(placings.map((p) => `${p.weekStart}|${p.rank}`))
+      for (const p of newPlacings) {
+        const key = `${p.weekStart}|${p.rank}`
+        if (!seenKeys.has(key)) {
+          seenKeys.add(key)
+          placings.push(p)
+        }
+      }
+    }
+  }
+
+  return buildRankHonors(placings, crestWeekStart)
 }
 
 const RANK_HONORS_TTL_MS = 60 * 60 * 1000
@@ -134,7 +210,7 @@ export async function getRankHonors(options: { db?: Db; now?: Date } = {}): Prom
 
   const run = async (): Promise<RankHonors> => {
     try {
-      const value = honorsFrom(await weeklyTotals(db, currentStart), now)
+      const value = await loadSettledHonors(db, now)
       if (!bypassCache) {
         rankHonorsCache = { key: cacheKey, value, expiresAt: Date.now() + RANK_HONORS_TTL_MS }
       }

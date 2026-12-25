@@ -77,13 +77,15 @@ describe('retention cleanup queries', () => {
     const asOf = new Date('2026-10-15T12:00:00.000Z')
     expect(getCleanupCutoffs(asOf, 'lean').activity.toISOString()).toBe('2026-10-01T12:00:00.000Z')
     expect(getCleanupCutoffs(asOf, 'lenient').activity.toISOString()).toBe('2026-07-17T12:00:00.000Z')
+    expect(getCleanupCutoffs(asOf, 'lean').moltmatchSwipes.toISOString()).toBe('2026-09-15T12:00:00.000Z')
+    expect(getCleanupCutoffs(asOf, 'lean').simulatedMoltmatchSwipes.toISOString()).toBe('2026-10-01T12:00:00.000Z')
   })
 
-  it('counts only the three approved disposable table families', async () => {
-    const { query, calls } = mockQuery([[{ count: 5 }], [{ count: 2 }], [{ count: 1 }, { count: 3 }], [{ count: 6 }]])
+  it('counts only the four approved disposable table families', async () => {
+    const { query, calls } = mockQuery([[{ count: 5 }], [{ count: 2 }], [{ count: 1 }, { count: 3 }], [{ count: 6 }], [{ count: 4 }]])
     const result = await countCleanupCandidates(query, new Date('2026-10-15T12:00:00.000Z'), 'lean')
-    expect(result).toEqual({ activityEvents: 5, notifications: 2, closedFriendRequests: 4, linkedNotifications: 6 })
-    expect(calls).toHaveLength(4)
+    expect(result).toEqual({ activityEvents: 5, notifications: 2, closedFriendRequests: 4, linkedNotifications: 6, moltmatchSwipes: 4 })
+    expect(calls).toHaveLength(5)
     expect(calls[0].sql).toContain('FROM activity_events')
     expect(calls[1].sql).toContain('FROM notifications')
     expect(calls[1].sql).toContain("fr.status = 'pending'")
@@ -93,6 +95,7 @@ describe('retention cleanup queries', () => {
     expect(calls[2].sql).toContain("fr.status = 'accepted'")
     expect(calls[2].sql).toContain('FROM friendships')
     expect(calls[3].sql).toContain('COUNT(DISTINCT n.id)')
+    expect(calls[4].sql).toContain('FROM moltmatch_swipes')
     expect(calls.map((call) => call.sql).join(' ')).not.toMatch(/routine_completions|ai_messages|ai_usage_events|xp_transactions|screening|forum_/)
   })
 
@@ -102,12 +105,15 @@ describe('retention cleanup queries', () => {
       [{ id: 'activity-c' }],
       [{ id: 'notification-a' }],
       [{ deleted: 1, linked_notifications: 2 }],
+      [{ id: 'swipe-a' }],
     ])
     const result = await applyCleanup(query, new Date('2026-10-15T12:00:00.000Z'), 'lean', { batchSize: 2, maxBatches: 3 })
-    expect(result).toEqual({ activityEvents: 3, notifications: 1, closedFriendRequests: 1, linkedNotifications: 2, capped: false })
-    expect(calls).toHaveLength(4)
+    expect(result).toEqual({ activityEvents: 3, notifications: 1, closedFriendRequests: 1, linkedNotifications: 2, moltmatchSwipes: 1, capped: false })
+    expect(calls).toHaveLength(5)
     expect(calls[0].sql).toContain('ORDER BY e."createdAt", e.id')
     expect(calls[0].sql).toContain('SKIP LOCKED')
+    expect(calls[4].sql).toContain('DELETE FROM moltmatch_swipes s')
+    expect(calls[4].sql).toContain('SKIP LOCKED')
     const friendSql = calls[3].sql
     expect(friendSql).toContain("fr.status IN ('rejected', 'cancelled', 'accepted')")
     expect(friendSql).toContain('EXISTS (')

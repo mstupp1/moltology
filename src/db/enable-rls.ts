@@ -810,6 +810,15 @@ async function applyRLS() {
     );`
     console.log('✓ RLS policies configured for daily_questions and daily_question_attempts')
 
+    await sql`ALTER TABLE IF EXISTS leaderboard_weekly_honors ENABLE ROW LEVEL SECURITY;`
+    await sql`DROP POLICY IF EXISTS leaderboard_weekly_honors_server_only ON leaderboard_weekly_honors;`
+    await sql`CREATE POLICY leaderboard_weekly_honors_server_only ON leaderboard_weekly_honors FOR ALL USING (
+      NULLIF(current_setting('request.jwt.claims', true), '') IS NULL
+    ) WITH CHECK (
+      NULLIF(current_setting('request.jwt.claims', true), '') IS NULL
+    );`
+    console.log('✓ RLS policies configured for leaderboard_weekly_honors')
+
     await applyPremiumColumnGuard()
 
     console.log('✓ Row Level Security (RLS) policies successfully created!')

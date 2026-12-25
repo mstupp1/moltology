@@ -7,14 +7,14 @@ import type { LogicAtlas } from '../logic-atlas/types'
 
 export const LOGIC_ATLAS: LogicAtlas = {
   "version": 1,
-  "syncedAt": "2026-12-19",
+  "syncedAt": "2026-12-25",
   "repoUrl": "https://github.com/mstupp1/moltology",
   "stats": {
     "domains": 12,
     "rules": 143,
     "decisions": 67,
     "anchors": 304,
-    "drifted": 41,
+    "drifted": 43,
     "flagged": 8
   },
   "canvas": {
@@ -488,18 +488,18 @@ export const LOGIC_ATLAS: LogicAtlas = {
         {
           "file": "src/db/schema.ts",
           "symbol": "profiles.moltCredits",
-          "line": 133,
+          "line": 137,
           "value": "decimal('moltCredits', { precision: 12, scale: 2 }).default('0.00').notNull()",
           "drift": "ok",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/db/schema.ts#L133"
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/db/schema.ts#L137"
         },
         {
           "file": "src/db/schema.ts",
           "symbol": "profiles.chitinGems",
-          "line": 135,
+          "line": 139,
           "value": "integer('chitinGems').default(0).notNull()",
           "drift": "ok",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/db/schema.ts#L135"
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/db/schema.ts#L139"
         },
         {
           "file": "src/lib/gems.ts",
@@ -1011,31 +1011,31 @@ export const LOGIC_ATLAS: LogicAtlas = {
       "title": "Simulated members earn and spend Gems",
       "kind": "flow",
       "status": "active",
-      "statement": "Simulated members earn 15 Gems per liturgy through the same ledger. Each simulation tick, a simulated member has a 12% chance to buy one piece and an 8% chance to change outfit. It buys only when its Gems cover the whole price, so it never spends Credits.",
+      "statement": "Simulated members earn 15 Gems per liturgy through one compacted daily ledger row. Each simulation tick samples up to 4 simulated members (`WARDROBE_ACTORS_PER_TICK`), each with a 25% chance to buy one piece and a 20% chance to change outfit. It buys only when its Gems cover the whole price, so it never spends Credits.",
       "anchors": [
         {
           "file": "src/lib/server/simulation-engine.ts",
           "symbol": "simulateDailyRoutines",
-          "line": 660,
+          "line": 890,
           "value": "simulateDailyRoutines(dbClient, config, options)",
-          "drift": "changed",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/simulation-engine.ts#L660"
+          "drift": "ok",
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/simulation-engine.ts#L890"
         },
         {
           "file": "src/lib/server/simulation-wardrobe.ts",
           "symbol": "WARDROBE_SHOP_CHANCE",
-          "line": 26,
-          "value": "0.12",
+          "line": 28,
+          "value": "0.25",
           "drift": "ok",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/simulation-wardrobe.ts#L26"
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/simulation-wardrobe.ts#L28"
         },
         {
           "file": "src/lib/server/simulation-wardrobe.ts",
           "symbol": "runMemberWardrobe",
-          "line": 200,
+          "line": 202,
           "value": "runMemberWardrobe(db, member, rng, options)",
           "drift": "ok",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/simulation-wardrobe.ts#L200"
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/simulation-wardrobe.ts#L202"
         }
       ],
       "tests": [
@@ -1058,7 +1058,7 @@ export const LOGIC_ATLAS: LogicAtlas = {
         "x": 1117,
         "y": 864
       },
-      "drift": "changed"
+      "drift": "ok"
     },
     {
       "id": "economy.cosmetics-no-stats",
@@ -1284,10 +1284,10 @@ export const LOGIC_ATLAS: LogicAtlas = {
         {
           "file": "src/lib/avatar3d/character.ts",
           "symbol": "buildCharacter",
-          "line": 359,
+          "line": 378,
           "value": "buildCharacter(look, castIndex)",
           "drift": "changed",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/avatar3d/character.ts#L359"
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/avatar3d/character.ts#L378"
         }
       ],
       "tests": [
@@ -1518,10 +1518,10 @@ export const LOGIC_ATLAS: LogicAtlas = {
         {
           "file": "src/db/schema.ts",
           "symbol": "xpTransactions",
-          "line": 425,
+          "line": 431,
           "value": "pgTable('xp_transactions', { id: uuid('id').defaultRandom().primaryKey(), userId: text('userId').notNull().references(() => profiles.id, { onDelete: 'cascade' …",
           "drift": "changed",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/db/schema.ts#L425"
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/db/schema.ts#L431"
         },
         {
           "file": "src/lib/server/db-services.ts",
@@ -2080,10 +2080,10 @@ export const LOGIC_ATLAS: LogicAtlas = {
         {
           "file": "src/db/schema.ts",
           "symbol": "profiles.role",
-          "line": 125,
+          "line": 129,
           "value": "text('role').default('user').notNull()",
           "drift": "ok",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/db/schema.ts#L125"
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/db/schema.ts#L129"
         }
       ],
       "tests": [],
@@ -2215,10 +2215,10 @@ export const LOGIC_ATLAS: LogicAtlas = {
         {
           "file": "src/db/schema.ts",
           "symbol": "profiles",
-          "line": 123,
+          "line": 127,
           "value": "pgTable('profiles', { id: text('id').primaryKey(), role: text('role').default('user').notNull(), // 'user' | 'admin' larvaId: text('larvaId').default('LARVA UN…",
           "drift": "changed",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/db/schema.ts#L123"
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/db/schema.ts#L127"
         }
       ],
       "tests": [],
@@ -3922,10 +3922,10 @@ export const LOGIC_ATLAS: LogicAtlas = {
         {
           "file": "src/db/schema.ts",
           "symbol": "profiles.hasPurchasedPremium",
-          "line": 166,
+          "line": 170,
           "value": "boolean('hasPurchasedPremium').default(false).notNull()",
           "drift": "ok",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/db/schema.ts#L166"
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/db/schema.ts#L170"
         }
       ],
       "tests": [
@@ -4353,10 +4353,10 @@ export const LOGIC_ATLAS: LogicAtlas = {
         {
           "file": "src/db/enable-rls.ts",
           "symbol": "applyPremiumColumnGuard",
-          "line": 841,
+          "line": 839,
           "value": "applyPremiumColumnGuard()",
           "drift": "ok",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/db/enable-rls.ts#L841"
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/db/enable-rls.ts#L839"
         }
       ],
       "tests": [],
@@ -6429,10 +6429,10 @@ export const LOGIC_ATLAS: LogicAtlas = {
         {
           "file": "src/db/schema.ts",
           "symbol": "profiles.handle",
-          "line": 128,
+          "line": 132,
           "value": "text('handle')",
           "drift": "ok",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/db/schema.ts#L128"
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/db/schema.ts#L132"
         }
       ],
       "tests": [
@@ -6520,10 +6520,10 @@ export const LOGIC_ATLAS: LogicAtlas = {
         {
           "file": "src/db/schema.ts",
           "symbol": "profiles.handleChangedAt",
-          "line": 130,
+          "line": 134,
           "value": "timestamp('handleChangedAt')",
           "drift": "ok",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/db/schema.ts#L130"
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/db/schema.ts#L134"
         }
       ],
       "tests": [
@@ -6607,10 +6607,10 @@ export const LOGIC_ATLAS: LogicAtlas = {
         {
           "file": "src/lib/server/activity-log.ts",
           "symbol": "listActivityFeed",
-          "line": 397,
+          "line": 401,
           "value": "listActivityFeed(dbClient, viewerId, query, now)",
-          "drift": "ok",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/activity-log.ts#L397"
+          "drift": "changed",
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/activity-log.ts#L401"
         }
       ],
       "tests": [
@@ -6649,10 +6649,10 @@ export const LOGIC_ATLAS: LogicAtlas = {
         {
           "file": "src/lib/server/activity-log.ts",
           "symbol": "listActivityFeed",
-          "line": 397,
+          "line": 401,
           "value": "listActivityFeed(dbClient, viewerId, query, now)",
-          "drift": "ok",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/activity-log.ts#L397"
+          "drift": "changed",
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/activity-log.ts#L401"
         }
       ],
       "tests": [],
@@ -6669,7 +6669,7 @@ export const LOGIC_ATLAS: LogicAtlas = {
         "x": 612,
         "y": 232
       },
-      "drift": "ok"
+      "drift": "changed"
     },
     {
       "id": "social.suggestions",
@@ -7144,7 +7144,7 @@ export const LOGIC_ATLAS: LogicAtlas = {
           "symbol": "buildTablePolicies",
           "line": 106,
           "value": "buildTablePolicies(windows)",
-          "drift": "ok",
+          "drift": "changed",
           "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/data-retention.ts#L106"
         }
       ],
@@ -7162,7 +7162,7 @@ export const LOGIC_ATLAS: LogicAtlas = {
         "x": 320,
         "y": 1120
       },
-      "drift": "ok"
+      "drift": "changed"
     },
     {
       "id": "data.public-article-privacy",
@@ -7354,10 +7354,10 @@ export const LOGIC_ATLAS: LogicAtlas = {
         {
           "file": "src/lib/avatar3d-portrait-queue.ts",
           "symbol": "requestStill3D",
-          "line": 144,
+          "line": 207,
           "value": "requestStill3D(config, px, shot, signal)",
-          "drift": "ok",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/avatar3d-portrait-queue.ts#L144"
+          "drift": "changed",
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/avatar3d-portrait-queue.ts#L207"
         }
       ],
       "tests": [
@@ -7386,7 +7386,7 @@ export const LOGIC_ATLAS: LogicAtlas = {
         "x": 612,
         "y": 364
       },
-      "drift": "ok"
+      "drift": "changed"
     },
     {
       "id": "data.saved-portraits",
@@ -7407,18 +7407,18 @@ export const LOGIC_ATLAS: LogicAtlas = {
         {
           "file": "src/lib/avatar-still.ts",
           "symbol": "avatarStillHash",
-          "line": 49,
+          "line": 52,
           "value": "avatarStillHash(config)",
           "drift": "ok",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/avatar-still.ts#L49"
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/avatar-still.ts#L52"
         },
         {
           "file": "src/lib/avatar-still.ts",
           "symbol": "storedStillUrl",
-          "line": 68,
+          "line": 81,
           "value": "storedStillUrl(config)",
           "drift": "ok",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/avatar-still.ts#L68"
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/avatar-still.ts#L81"
         }
       ],
       "tests": [
@@ -7446,34 +7446,34 @@ export const LOGIC_ATLAS: LogicAtlas = {
     {
       "id": "data.community-photo",
       "domain": "data",
-      "title": "Group photo retakes at most daily",
+      "title": "Group photo retakes at most weekly",
       "kind": "flow",
       "status": "active",
-      "statement": "The forum group photo shows up to 48 members with a saved character. When the cast or a look changes and the stored photo is at least a day old, a signed-in visitor's browser draws a new photo and uploads it. The server stores it only when it is still due, matches the current cast exactly, and is a 1800 by 720 WebP of at most 1.5 MB.",
+      "statement": "The forum group photo shows up to 48 characters, real members first then recently active simulated ones. When the cast changes and the photo is at least 7 days old, a signed-in visitor's browser uploads a new 3600×1200 WebP (≤2 MB) and 1800×600 copy (≤800 KB) if it matches the live cast.",
       "anchors": [
         {
           "file": "src/lib/community-photo.ts",
           "symbol": "photoDue",
-          "line": 97,
+          "line": 99,
           "value": "photoDue(photo, hash, now)",
           "drift": "ok",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/community-photo.ts#L97"
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/community-photo.ts#L99"
         },
         {
           "file": "src/lib/community-photo.ts",
           "symbol": "RETAKE_AFTER_MS",
           "line": 27,
-          "value": "24 * 60 * 60 * 1000",
+          "value": "7 * 24 * 60 * 60 * 1000",
           "drift": "ok",
           "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/community-photo.ts#L27"
         },
         {
           "file": "src/lib/server/community-photo.ts",
           "symbol": "saveCommunityPhotoHandler",
-          "line": 165,
+          "line": 180,
           "value": "saveCommunityPhotoHandler({ data, context }, upload, db)",
-          "drift": "changed",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/community-photo.ts#L165"
+          "drift": "ok",
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/lib/server/community-photo.ts#L180"
         }
       ],
       "tests": [
@@ -7494,7 +7494,7 @@ export const LOGIC_ATLAS: LogicAtlas = {
         "x": 612,
         "y": 676
       },
-      "drift": "changed"
+      "drift": "ok"
     },
     {
       "id": "data.character-atomic-save",
@@ -7567,10 +7567,10 @@ export const LOGIC_ATLAS: LogicAtlas = {
         {
           "file": "src/components/UserAvatar.tsx",
           "symbol": "UserAvatar",
-          "line": 41,
-          "value": "React.memo( ({ user, config, src, name, email, fallbackSrc, fallbackLetter, size = 'md', className = '', alt, borderless = false, glass = true, pending = false…",
+          "line": 43,
+          "value": "React.memo( ({ user, config, src, name, email, fallbackSrc, fallbackLetter, size = 'md', className = '', alt, borderless = false, glass = true, eager = false, …",
           "drift": "changed",
-          "url": "https://github.com/mstupp1/moltology/blob/main/src/components/UserAvatar.tsx#L41"
+          "url": "https://github.com/mstupp1/moltology/blob/main/src/components/UserAvatar.tsx#L43"
         },
         {
           "file": "src/components/forum/ForumAvatar.tsx",

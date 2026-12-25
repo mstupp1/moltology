@@ -18,7 +18,7 @@ const rateLimitMap = new Map<string, RateLimitRecord>()
 
 // Clean up stale rate limit records every 5 minutes
 if (typeof setInterval !== 'undefined') {
-  setInterval(() => {
+  const timer = setInterval(() => {
     const now = Date.now()
     for (const [key, record] of rateLimitMap.entries()) {
       if (record.resetAt <= now) {
@@ -26,6 +26,7 @@ if (typeof setInterval !== 'undefined') {
       }
     }
   }, 5 * 60 * 1000)
+  timer.unref?.()
 }
 
 export interface GuardrailResult {

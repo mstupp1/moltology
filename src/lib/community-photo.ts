@@ -24,7 +24,7 @@ export const PHOTO_HEIGHT = 1200
 export const PHOTO_SMALL_WIDTH = 1800
 export const PHOTO_SMALL_HEIGHT = 600
 /** A photo is retaken at most this often, however often the cast changes. */
-export const RETAKE_AFTER_MS = 24 * 60 * 60 * 1000
+export const RETAKE_AFTER_MS = 7 * 24 * 60 * 60 * 1000
 /** A 3600×1200 WebP of the group is well under a megabyte; the cap leaves room for a big cast. */
 export const MAX_PHOTO_BYTES = 2_000_000
 /** The half size copy. Both together stay under the 4.5 MB request limit once base64 encoded. */
@@ -70,6 +70,8 @@ export interface CommunityPhotoState {
   due: boolean
   castHash: string
   cast?: CastMember[]
+  /** Total member profiles in the community (may exceed MAX_CAST shown in the photo). */
+  memberCount?: number
 }
 
 /** Friendly poses for the photo, one per member, the same every time. */

@@ -202,7 +202,13 @@ export function CommunityPhoto() {
         <h2 id="community-photo-heading" className="text-xs font-medium text-ink">
           Community
         </h2>
-        <span className="text-2xs text-ink-muted">{photo.spots.length === 1 ? '1 member' : `${photo.spots.length} members`}</span>
+        <span className="text-2xs text-ink-muted">
+          {data?.memberCount && data.memberCount > photo.spots.length
+            ? `${photo.spots.length} shown · ${data.memberCount} members`
+            : photo.spots.length === 1
+              ? '1 member'
+              : `${photo.spots.length} members`}
+        </span>
       </div>
     </section>
   )
