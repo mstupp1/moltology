@@ -123,7 +123,7 @@ export function shoes(kit: Kit, wear: Wearable): void {
       // curved line of stitching where the vamp joins the toe box.
       band('seam', [[0.655, -0.002], [0.648, 0.007], [0.626, 0.007], [0.619, -0.002]])
       const loop = roundedFrame(0.041, 0.081, 0.014, 0.008)
-      kit.add(leg, 'plate', loop.rotateX(-0.24).translate(0, -shin * (top + 0.031), -r - 0.017))
+      kit.add(leg, 'plate', loop.translate(0, -shin * (top + (n >= 1 ? 0.2 : 0.06)), -r - 0.012))
       if (!heavy) {
         const seam = Array.from({ length: 25 }, (_, i) => {
           const a = Math.PI * i / 24

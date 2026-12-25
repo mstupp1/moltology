@@ -5,8 +5,9 @@
  */
 import type { BufferGeometry, Vector3 } from 'three'
 import { roundedFrame } from './gear-detail'
+import { printFabric } from './gear-fabric'
 import { Kit, SIDES, piping, smooth, stud, tube, v, type Tone } from './gear-kit'
-import { keySampler } from './loft'
+import { keySampler, type Loft } from './loft'
 import { surfacePatch } from './parts'
 import type { Wearable } from './rig'
 
@@ -74,6 +75,27 @@ export function dressForm(wear: Wearable, neck: (phi: number) => number, hem: nu
   return { at, normal, weigh }
 }
 
+/** How far a crab's neckline stays below its mouth line. */
+const MOUTH_CLEAR = 0.115
+
+/** Where a garment's neckline runs: round the top of the torso, or on a crab round the lower shell under the face. */
+export interface Neckline {
+  host: Loft
+  bone: string
+  /** Height of the neckline at an angle from the front. */
+  y: (phi: number) => number
+}
+
+export function collarLine(wear: Wearable, low = false): Neckline {
+  if (wear.race !== 'crab') return { host: wear.torso.loft, bone: wear.torso.bone, y: () => wear.torso.top - 0.015 }
+  const { eyeY, eyeRadius, mouthY, loft: host, bone } = wear.head
+  // Under the face, and always well clear of the mouth: a round or small head puts the mouth
+  // lower, and cloth lifted off the underside of the dome reads higher than it sits.
+  const front = Math.min(eyeY - eyeRadius * 2.25, mouthY - MOUTH_CLEAR)
+  const back = front + (low ? 0.1 : 0.2)
+  return { host, bone, y: (phi) => front + (back - front) * smooth(0.5, 2.3, phi) }
+}
+
 const path = (n: number, point: (t: number) => Vector3) => Array.from({ length: n + 1 }, (_, i) => point(i / n))
 
 export function tailoredJacket(kit: Kit, wear: Wearable, neck: (phi: number) => number, hem: number) {
@@ -82,6 +104,7 @@ export function tailoredJacket(kit: Kit, wear: Wearable, neck: (phi: number) => 
   const blazer = motif === 'blazer'
   const suit = motif === 'jacket' && construction >= 3
   const { at, normal, weigh } = dressForm(wear, neck, hem)
+  const height = neck(Math.PI) - hem
   const add = (tone: Tone, geo: BufferGeometry) => kit.addBending(tone, geo, weigh)
   const fold = 0.4
   const edge = (t: number) => 0.56 * Math.max(0, (t - fold) / (1 - fold)) ** 0.84
@@ -96,6 +119,13 @@ export function tailoredJacket(kit: Kit, wear: Wearable, neck: (phi: number) => 
   const ring = (t: number) => path(48, (u) => at(u * TAU, t)).slice(1)
   add('fabric', piping(ring(0.02), 0.009))
   add('fabric', tube(path(54, u => at(0.56 + u * (TAU - 1.12), 1)), 0.015, 100))
+
+  // A print covers the cut of the jacket and stops short of the open front.
+  if (kit.visual.print) {
+    const clear = (phi: number, t: number) => Math.min(phi, TAU - phi) > edge(t) + 0.03
+    printFabric(kit.visual.print, (phi, t, lift) => at(phi, 0.05 + 0.9 * t, lift), add, at(Math.PI / 2, 0.5).x, height * 0.9, false,
+      (phi, t) => clear(((phi % TAU) + TAU) % TAU, 0.05 + 0.9 * t))
+  }
 
   // Folded lapels widen up the V and turn in at the collar. The piping
   // tracks the actual cut, so it follows the fabric through a turn.

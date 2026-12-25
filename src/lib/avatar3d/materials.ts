@@ -159,12 +159,12 @@ const GEAR_SURFACE_LOOK: Record<GearSurface, { freq: number; bump: number; pits:
   metal: { freq: 4, bump: 0.0012, pits: 0.06, rough: 0.15 },
   cloth: { freq: 4.5, bump: 0.0032, pits: 0.14, rough: 0.1, threads: 40 },
   leather: { freq: 3.5, bump: 0.006, pits: 0.14, rough: 0.15 },
-  coral: { freq: 2.5, bump: 0.009, pits: 0.22, rough: 0.2 },
+  coral: { freq: 3.2, bump: 0.003, pits: 0.09, rough: 0.14 },
   bone: { freq: 2, bump: 0.003, pits: 0.06, rough: 0.12 },
   // Garment cloths (gear-kit.ts uses these for fabric when a piece names one).
   knit: { freq: 4, bump: 0.0075, pits: 0.1, rough: 0.12, threads: 36 },
   denim: { freq: 4.8, bump: 0.0018, pits: 0.085, rough: 0.1, threads: 52 },
-  velvet: { freq: 5, bump: 0.003, pits: 0.04, rough: 0.06 },
+  velvet: { freq: 7, bump: 0.0011, pits: 0.03, rough: 0.05 },
   fleece: { freq: 5, bump: 0.01, pits: 0.2, rough: 0.14 },
   nylon: { freq: 5, bump: 0.003, pits: 0.04, rough: 0.05, threads: 64 },
 }
