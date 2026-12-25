@@ -251,7 +251,7 @@ async function main() {
           await page.waitForFunction(() => !Array.from(document.querySelectorAll('[data-testid="gear-icon"]')).some((icon) => {
             const { top, bottom, left, right } = icon.getBoundingClientRect()
             if (top >= innerHeight || bottom <= 0 || left >= innerWidth || right <= 0 || !icon.checkVisibility()) return false
-            const image = icon.querySelector<HTMLImageElement>('[data-testid="character-still"]')
+            const image = icon.querySelector<HTMLImageElement>('img')
             return !image?.complete || image.naturalWidth === 0 || image.classList.contains('opacity-0')
           }), undefined, { timeout: 30000 })
         }
@@ -357,7 +357,7 @@ async function clipRegion(page: Page, clip: NonNullable<CaptureTarget['clip']>, 
  */
 const CAPTURE_CSS = [
   '* { scrollbar-width: none !important; } ::-webkit-scrollbar { display: none !important; }',
-  '[aria-label="Open Oracle AI Popout"], [aria-label="Open Oracle AI Tray"], [aria-label="Jump to latest"] { visibility: hidden !important; }',
+  '[aria-label="Open Oracle AI Popout"], [aria-label="Open Oracle AI Tray"], [data-mobile-oracle-launcher], [aria-label="Jump to latest"] { visibility: hidden !important; }',
   '[data-phone-top-bar] { display: none !important; }',
 ].join('\n')
 
@@ -404,7 +404,7 @@ async function stageOracleConversation(page: Page, exchanges: number, now: Date)
     // Messages are keyed by time, so each turn needs its own minute on the pinned clock.
     await page.clock.setFixedTime(new Date(now.getTime() + index * 60_000))
     await input.fill(sample.question)
-    await input.press('Enter')
+    await page.getByRole('button', { name: 'Send message' }).first().click()
     await page.getByText(sample.answer.split('\n')[0]).first().waitFor({ timeout: 15000 })
   }
   // A short viewport scrolls to the latest reply; start the shot at the first question instead.

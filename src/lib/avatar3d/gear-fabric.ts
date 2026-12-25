@@ -2,7 +2,7 @@
  * garment. A printed stripe is a thin patch of colour, not a rope. */
 import { CircleGeometry, SphereGeometry, TorusGeometry, type BufferGeometry, type Vector3 } from 'three'
 import type { Print } from '../gear/types'
-import { turned } from './gear-detail'
+import { plush, turned } from './gear-detail'
 import { Kit, SIDES, smooth, v, type Tone } from './gear-kit'
 import { loftDetail } from './loft'
 import { surfacePatch } from './parts'
@@ -15,7 +15,7 @@ type Add = (tone: Tone, g: BufferGeometry) => void
 
 /** From cuff to shoulder or hem to collar. Use the physical width and
  * height for a consistent size of print across arms and short torsos. */
-export function printFabric(print: Print, at: Surface, add: Add, radius: number, height: number, sleeve = false) {
+export function printFabric(print: Print, at: Surface, add: Add, radius: number, height: number, sleeve = false, keep: (phi: number, t: number) => boolean = () => true) {
   const cols = Math.max(22, Math.round((sleeve ? 32 : 72) * loftDetail()))
   const band = (t: number, width: number, tone: Tone) => {
     const row = (u: number, d: number) => at((2 * u - 1) * Math.PI, t + (d - 0.5) * width / height, 0.0045)
@@ -53,6 +53,7 @@ export function printFabric(print: Print, at: Surface, add: Add, radius: number,
     const t = (i + 0.5) / rows
     for (let j = 0; j < count; j++) {
       const phi = TAU * (j + (i % 2 ? 0.77 : 0.27)) / count
+      if (!keep(phi, t)) continue
       const mark = (r: number, petals: boolean, lift: number) => {
         const disc = new CircleGeometry(1, petals ? 30 : 10)
         const p = disc.attributes.position
@@ -129,6 +130,11 @@ export function sleeves(kit: Kit, wear: Wearable) {
           p.setXYZ(i, p.getX(i) * rib, p.getY(i), p.getZ(i) * rib)
         }
         cuff.computeVertexNormals()
+      }
+      if (fur) {
+        const roll = Array.from({ length: 16 }, (_, i) => v((R - 0.022) * Math.sin(i * TAU / 16), h * 0.45 - length, (R - 0.022) * Math.cos(i * TAU / 16)))
+        add(tone, plush(roll, h * 0.52, true))
+        continue
       }
       add(tone, cuff.translate(0, -length, 0))
       const rim = (y: number, width: number, colour: Tone) =>

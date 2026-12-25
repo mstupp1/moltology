@@ -1,19 +1,19 @@
 {
   "dashboard": {
-    "key": "images/email/welcome-dashboard-09c1de074ced.jpg",
-    "revision": "09c1de074ced",
+    "key": "images/email/welcome-dashboard-b73ad5723343.jpg",
+    "revision": "b73ad5723343",
     "width": 860,
     "height": 430
   },
   "oracle": {
-    "key": "images/email/welcome-oracle-cbe8a7cd495e.jpg",
-    "revision": "cbe8a7cd495e",
+    "key": "images/email/welcome-oracle-5e10b434eaf6.jpg",
+    "revision": "5e10b434eaf6",
     "width": 860,
     "height": 430
   },
   "forum": {
-    "key": "images/email/welcome-forum-36531f0703e7.jpg",
-    "revision": "36531f0703e7",
+    "key": "images/email/welcome-forum-3049bf405168.jpg",
+    "revision": "3049bf405168",
     "width": 860,
     "height": 430
   }

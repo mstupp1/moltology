@@ -31,6 +31,7 @@ import {
   type GearItemState,
 } from '../../src/lib/chassis-loadout'
 import { VECTOR_KEYS, resolveVectorBase } from '../../src/lib/vectors'
+import { equipmentAppearance } from '../../src/lib/character-appearance'
 import { getStageLabel, type ConnectionMemberSummary, type ConnectionsListView } from '../../src/lib/connections'
 import {
   buildConnectionAcceptedCopy,
@@ -159,6 +160,7 @@ const SHOWCASE_AVATAR = {
   mouth: 'smile',
   eyeColor: 'amber',
   gaze: 'ahead',
+  stage: SHOWCASE_STAGE,
 }
 
 export function showcaseMarket(): MarketPayload {
@@ -252,9 +254,37 @@ export function showcaseActivity(now: Date): ActivityFeedPage {
   }
 }
 
+export function showcaseProfile() {
+  const chassis = showcaseChassis()
+  return {
+    id: SHOWCASE_USER_ID,
+    handle: 'coral_drift',
+    larvaId: '4108',
+    role: 'member',
+    stage: SHOWCASE_STAGE,
+    xp: SHOWCASE_XP,
+    experiments: [],
+    avatarConfig: {
+      ...SHOWCASE_AVATAR,
+      stage: SHOWCASE_STAGE,
+      equipment: equipmentAppearance(chassis.items, chassis.catalog),
+    },
+  }
+}
+
+export function showcaseWallet() {
+  return {
+    gems: 340,
+    credits: 0,
+    creditsLive: false,
+  }
+}
+
 /** Server function export name (as TanStack Start encodes it in the URL) to its staged reply. */
 export function showcaseFixtures(now: Date): Record<string, unknown> {
   return {
+    getUserProfileFn: showcaseProfile(),
+    getWalletBalancesFn: showcaseWallet(),
     getDailyAlignmentFn: showcaseAlignment(now),
     getAIThreadsFn: showcaseThreads(now),
     getMarketFn: showcaseMarket(),

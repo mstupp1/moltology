@@ -403,65 +403,154 @@ export const RIPPLES = 6
 /** Sizes the water in its own units: across is x * SPREAD / depth, away from the viewer REACH / depth. */
 export const WATER_SPREAD = 0.6
 export const WATER_REACH = 275
+/** Rows of the sea's surface, drawn from the horizon toward the viewer. */
+export const SEA_ROWS = 320
 
 /**
- * Night water below the horizon. Sixteen layered waves, each shorter and turned from the last,
- * give the surface its slope; that slope decides what every patch reflects: the dark sky, the
- * haze at the horizon, the moon, the shell's own light, and the shell itself, sampled from the
- * layer it was just drawn into. Waves too small to see from here fade out instead of flickering.
+ * The swell: long waves with real height, rolling in toward the viewer. Both water shaders work it
+ * out from the same resting point, so the lighting matches the shape exactly.
+ */
+const SWELL = `
+const float EYE = ${WATER_SPREAD.toFixed(2)};     // how high the viewer is above still water
+const float FOCAL = ${(WATER_REACH / WATER_SPREAD).toFixed(2)};
+// Wave number, heading (0 is straight at the viewer) and height.
+const vec3 SWELLS[6] = vec3[6](
+  vec3(0.62, 0.14, 0.105), vec3(1.25, -0.32, 0.088), vec3(2.05, 0.44, 0.058),
+  vec3(3.20, -0.14, 0.038), vec3(4.70, 0.78, 0.023), vec3(6.60, -0.62, 0.016));
+// Moves a resting point (across, away) to where the swell carries it: across, up, away.
+vec3 swell(vec2 p, float cover, float time, out vec3 normal, out float pinch) {
+  vec3 at = vec3(p.x, 0.0, p.y);
+  normal = vec3(0.0, 1.0, 0.0);
+  pinch = 0.0;
+  // Waves come in sets: some stretches heave while others rest.
+  float set = 0.8 + 0.34 * sin(p.x * 0.31 + p.y * 0.23 + time * 0.16) * sin(p.y * 0.17 - p.x * 0.13 + time * 0.11 + 1.3);
+  // Lower right under the viewer, so nothing sweeps over the camera.
+  set *= smoothstep(0.25, 2.2, p.y);
+  for (int i = 0; i < 6; i++) {
+    float k = SWELLS[i].x;
+    vec2 dir = vec2(sin(SWELLS[i].y), cos(SWELLS[i].y));
+    // A wave shorter than a couple of rows fades out rather than flicker.
+    float high = SWELLS[i].z * set * (1.0 - smoothstep(0.5, 2.8, k * cover));
+    // Long waves outrun short ones, as they do at sea. The bend keeps crests from ruling straight lines.
+    float phase = dot(dir, p) * k + 0.55 * sin(p.x * 0.37 * k + float(i) * 2.1) + time * 1.02 * sqrt(k) + float(i) * 1.7;
+    float c = cos(phase);
+    float s = sin(phase);
+    at += vec3(dir.x * c * 1.25, s, dir.y * c * 1.25) * high;
+    normal -= vec3(dir.x * c, 1.25 * s, dir.y * c) * high * k;
+    pinch += s * high * k;
+  }
+  return at;
+}
+`
+
+/**
+ * The sea as rows of a sheet spaced evenly on screen. There is no vertex data: each row is one
+ * instance, and since they are drawn far to near, a wave covers the trough behind it without a
+ * depth buffer.
+ */
+export const WATER_VERTEX = `
+uniform vec2 uWater;     // water strip in CSS px
+uniform float uColumns;
+uniform float uTime;
+out vec2 vRest;          // where this bit of sea rests on screen, in CSS px
+out vec2 vScreen;        // where the swell has moved it
+${SWELL}
+void main() {
+  float row = (float(gl_InstanceID) + float(gl_VertexID & 1)) / ${SEA_ROWS.toFixed(1)};
+  float column = float(gl_VertexID >> 1) / uColumns;
+  float deep = uWater.y * 1.5;
+  float dn = 0.4 + deep * pow(row, 1.8);
+  // Wider than the screen, as the swell also pushes sideways.
+  float x = (column - 0.5) * uWater.x * 1.3;
+  vec2 p = vec2(x * EYE, EYE * FOCAL) / dn;
+  vec3 normal;
+  float pinch;
+  vec3 at = swell(p, EYE * FOCAL / (dn * dn), uTime, normal, pinch);
+  float away = max(at.z, 0.2);
+  vRest = vec2(x, dn);
+  vScreen = vec2(uWater.x * 0.5 + at.x * FOCAL / away, (EYE - at.y) * FOCAL / away);
+  // The farthest row closes the gap to the horizon.
+  if (row == 0.0) vScreen.y = -1.0;
+  gl_Position = vec4(vScreen / uWater * vec2(2.0, -2.0) + vec2(-1.0, 1.0), 0.0, 1.0);
+}
+`
+
+/**
+ * Lights the sea. On top of the swell's own slope come up to twelve smaller waves, each shorter
+ * than the last and fanned around the wind. That slope decides what every patch reflects: the dark
+ * sky, the haze at the horizon, the moon, the shell's own light, and the shell itself, sampled from
+ * the layer it was just drawn into. Waves too small to see from here fade out instead of flickering.
  */
 export const WATER_FRAGMENT = `
-in vec2 vUv;
+in vec2 vRest;
+in vec2 vScreen;
 uniform vec2 uWater;     // water strip in CSS px
 uniform float uTime;
 uniform vec4 uShellBox;  // the shell layer: left, bottom edge above the horizon, width, height
 uniform vec4 uGlow;      // shell x, warmth, flash, how much shell there is to shine
 uniform vec2 uMoon;      // moon x, strength
-uniform float uWaves;    // how many of the waves to draw
+uniform float uWaves;    // how many of the small waves to draw
 uniform vec4 uRipples[${RIPPLES}]; // x, away, age, strength
 uniform sampler2D uTex;
 out vec4 outColor;
+${SWELL}
+float grain(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = p - i;
+  f = f * f * (3.0 - 2.0 * f);
+  vec4 h = fract(sin(vec4(0.0, 1.0, 57.0, 58.0) + mod(dot(i, vec2(1.0, 57.0)), 4096.0)) * 43758.5453);
+  return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y);
+}
 vec3 mirror(vec2 at) {
   vec2 uv = vec2((at.x - uShellBox.x) / uShellBox.z, (at.y - uShellBox.y) / uShellBox.w);
   vec2 e = min(uv, 1.0 - uv);
   return texture(uTex, uv).rgb * smoothstep(0.0, 0.05, min(e.x, e.y));
 }
 void main() {
-  float dn = vUv.y * uWater.y;
-  float x = vUv.x * uWater.x;
-  float depth = dn + 2.0;
-  vec2 p = vec2((x - uWater.x * 0.5) * ${WATER_SPREAD.toFixed(2)} / depth, ${WATER_REACH.toFixed(1)} / depth);
+  float dn = vScreen.y;
+  float x = vScreen.x;
+  float alpha = smoothstep(-0.5, 0.8, dn) * (1.0 - smoothstep(uWater.y * 0.6, uWater.y, dn));
+  float depth = vRest.y;
+  vec2 p = vec2(vRest.x * EYE, EYE * FOCAL) / depth;
+  vec2 across = dFdx(p);
+  vec2 down = dFdy(p);
+  if (alpha <= 0.0) discard;
   // How much water one pixel covers, across and away.
-  vec2 pixel = vec2(${WATER_SPREAD.toFixed(2)} / depth, ${WATER_REACH.toFixed(1)} / (depth * depth));
+  vec2 pixel = vec2(EYE, EYE * FOCAL / depth) / depth;
+  vec3 big;
+  float pinch;
+  float lift = swell(p, pixel.y, uTime, big, pinch).y;
+  // Where a wave is seen edge-on, a pixel covers far more of it than of flat sea.
+  pixel = max(pixel, (abs(across) + abs(down)) * 0.8);
+  // The side of a wave turned to the viewer is seen squarely, so its ripples show; its back isn't.
+  float facing = big.z / big.y;
 
   vec2 slope = vec2(0.0);
-  float crest = 0.0;
   float lost = 0.0;
-  float freq = 1.1;
-  float steep = 0.1;
-  float turn = 0.6;
-  // Bend the long crests, so far water never lines up into stripes.
-  vec2 q = p + vec2(0.35, 0.8) * sin(p.yx * vec2(0.41, 0.9) + vec2(uTime * 0.07, sin(p.y * 0.6)));
-  for (int i = 0; i < 16; i++) {
+  float freq = 5.2;
+  float steep = 0.15;
+  float turn = 0.0;
+  vec2 q = p;
+  for (int i = 0; i < 12; i++) {
     if (float(i) >= uWaves) break;
+    // Fanned around the wind, never against it.
+    turn = 0.12 + 1.05 * sin(float(i) * 2.399 + 0.8);
     vec2 dir = vec2(sin(turn), cos(turn));
-    float phase = dot(dir, q) * freq + uTime * 0.85 * sqrt(freq) + turn * 7.0;
+    float phase = dot(dir, q) * freq + uTime * 0.95 * sqrt(freq) + float(i) * 4.1;
     // Sharp crests and wide troughs, like water rather than a sine.
     float e = exp(sin(phase) - 1.0);
     float d = e * cos(phase);
     float seen = 1.0 - smoothstep(0.2, 1.1, freq * dot(abs(dir), pixel));
     slope += dir * d * steep * seen;
-    crest += e * steep / freq * seen;
     lost += steep * (1.0 - seen);
     // Each wave pushes the smaller ones along with it.
     q -= dir * d * steep / freq * 0.6;
-    freq *= 1.29;
+    freq *= 1.27;
     steep *= 0.985;
-    turn += 2.399;
   }
-  // Calm and rough patches drift past, so the surface isn't the same everywhere.
-  float gust = 0.72 + 0.4 * sin(p.x * 0.7 + uTime * 0.12 + sin(p.y * 0.33 - uTime * 0.09) * 1.7);
-  slope *= gust;
+  // Wind roughens some patches, and the tops of the swell more than the troughs.
+  float gust = 0.75 + 0.35 * sin(p.x * 0.7 + uTime * 0.12 + sin(p.y * 0.33 - uTime * 0.09) * 1.7);
+  slope *= gust * (1.0 + 1.1 * clamp(pinch, -0.4, 0.6));
   float ringLight = 0.0;
   for (int i = 0; i < ${RIPPLES}; i++) {
     vec4 r = uRipples[i];
@@ -475,25 +564,35 @@ void main() {
     ringLight += max(wave, 0.0);
   }
 
-  vec3 N = normalize(vec3(-slope.x, 1.0, -slope.y));
+  vec3 N = normalize(big + vec3(-slope.x, 0.0, -slope.y));
   vec3 V = normalize(vec3(-(x - uWater.x * 0.5) / 760.0, 0.05 + dn / 760.0, -1.0));
+  // Seen edge-on, a crest has no steady slope to light, so its highlights ease off before the rim.
+  float square = smoothstep(0.0, 0.1, dot(normalize(big), V));
   vec3 R = reflect(-V, N);
   R.y = abs(R.y);
   // Water mirrors at a glancing angle and lets you see into it from above.
-  float fresnel = 0.1 + 0.9 * pow(1.0 - max(dot(N, V), 0.0), 3.6);
-  vec3 sky = mix(vec3(0.085, 0.215, 0.29), vec3(0.022, 0.05, 0.1), smoothstep(0.02, 0.6, R.y));
-  vec3 col = mix(vec3(0.005, 0.03, 0.05), sky, fresnel);
+  float fresnel = 0.06 + 0.94 * pow(1.0 - max(dot(N, V), 0.0), 3.6) * (0.35 + 0.65 * square);
+  vec3 sky = mix(vec3(0.1, 0.25, 0.33), vec3(0.018, 0.045, 0.09), smoothstep(0.02, 0.62, R.y));
+  vec3 col = mix(vec3(0.006, 0.036, 0.056), sky, fresnel);
+  // Light scattered back out of the water: faces turned up to the sky are a shade lighter.
+  col += vec3(0.004, 0.034, 0.046) * smoothstep(0.7, 1.0, N.y) * (0.6 + 0.8 * smoothstep(-0.2, 0.2, lift));
   // Moonlight passing through the thin tops of the waves.
-  col += vec3(0.0, 0.07, 0.085) * smoothstep(0.16, 0.34, crest * gust) * (0.35 + 0.65 * smoothstep(20.0, 160.0, dn));
+  float top = smoothstep(0.05, 0.42, pinch) * smoothstep(-0.02, 0.16, lift);
+  col += vec3(0.008, 0.12, 0.14) * top * (0.45 + 0.55 * clamp(-facing * 2.0 + 0.4, 0.0, 1.0));
+  // The moon is high and off to the side, so it grazes every ridge, not only the path under it.
+  float ridge = max(dot(N, normalize(vec3(0.34, 0.62, 0.7))), 0.0);
+  col += vec3(0.16, 0.32, 0.4) * pow(ridge, 10.0) * 0.5;
 
   // The shell, upside down. A tilted patch looks somewhere else along it, mostly up and down.
   vec3 flatR = reflect(-V, vec3(0.0, 1.0, 0.0));
-  vec2 bend = (R.xy - flatR.xy) * (34.0 + dn * 0.75);
+  // Mostly the small waves break it up: a whole swell acting as a mirror would stretch it into blobs.
+  vec3 rough = reflect(-V, normalize(vec3(big.x * 0.3 - slope.x, 1.0, big.z * 0.3 - slope.y)));
+  vec2 bend = (rough.xy - flatR.xy) * (34.0 + dn * 0.75);
   // Pulled up toward the horizon, so it lands on the open water above the device preview.
   vec2 at = vec2(x + bend.x * 2.2, dn * 1.85 + bend.y * 1.5);
   float smear = 1.5 + dn * 0.03 + lost * 4.0;
   vec3 refl = mirror(at) * 0.4 + (mirror(at + vec2(0.0, smear)) + mirror(at - vec2(0.0, smear))) * 0.2 + (mirror(at + vec2(0.0, smear * 2.3)) + mirror(at - vec2(0.0, smear * 2.3))) * 0.1;
-  col += refl * (0.5 + 0.3 * fresnel);
+  col += refl * (0.3 + 0.5 * fresnel);
 
   // Glitter: patches that happen to tilt a light into view. Far off they merge into a sheen.
   vec3 warm = mix(vec3(0.24, 0.78, 1.0), vec3(1.0, 0.48, 0.26), uGlow.y);
@@ -501,8 +600,8 @@ void main() {
   vec2 spread = vec2(0.055, 0.05) + lost * vec2(0.012, 0.07);
   vec2 toShell = (aim - vec2((uGlow.x - uWater.x * 0.5) / 760.0, 0.24)) / (spread * vec2(2.6, 1.6));
   vec2 toMoon = (aim - vec2((uMoon.x - uWater.x * 0.5) / 760.0, 0.25)) / spread;
-  float shellHit = exp(-dot(toShell, toShell));
-  float moonHit = exp(-dot(toMoon, toMoon));
+  float shellHit = exp(-dot(toShell, toShell)) * square;
+  float moonHit = exp(-dot(toMoon, toMoon)) * square;
   col += warm * shellHit * (0.1 + 0.4 * uGlow.z) * uGlow.w;
   col += vec3(0.86, 0.93, 1.0) * moonHit * 0.9 * uMoon.y;
   col += mix(vec3(0.3, 0.6, 0.7), warm, 0.5) * ringLight * 0.16;
@@ -510,10 +609,14 @@ void main() {
   float pool = (x - uGlow.x) / (170.0 + dn * 0.8);
   col += warm * exp(-pool * pool) * (0.018 + 0.05 * uGlow.z) * (0.4 + 3.0 * fresnel) * uGlow.w;
 
+  // Whitecaps: where the swell bunches up, its crest tears into streaks of foam.
+  float torn = grain(q * vec2(9.0, 15.0) + vec2(0.0, uTime * 0.5)) * 0.6 + grain(q * vec2(27.0, 40.0)) * 0.4;
+  float foam = smoothstep(0.24, 0.5, pinch + (torn - 0.5) * 0.4) * smoothstep(0.35, 0.75, torn);
+  col += vec3(0.3, 0.44, 0.5) * foam * 0.8;
+
   // Haze takes the far water into the sky, so the horizon is a soft edge.
   float glow = exp(-pow((x - uGlow.x) / 460.0, 2.0));
-  col = mix(col, mix(vec3(0.045, 0.125, 0.18), vec3(0.075, 0.25, 0.33), glow), exp(-dn / 11.0) * 0.95);
-  float alpha = smoothstep(-0.5, 0.8, dn) * (1.0 - smoothstep(uWater.y * 0.6, uWater.y, dn));
+  col = mix(col, mix(vec3(0.045, 0.125, 0.18), vec3(0.075, 0.25, 0.33), glow), exp(-dn / 7.0) * 0.96);
   outColor = vec4(col * alpha, alpha);
 }
 `
