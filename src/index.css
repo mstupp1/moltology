@@ -663,11 +663,6 @@
   color: rgba(130, 196, 214, 0.26);
   mask-image: radial-gradient(ellipse 24% 100% at 50% 0%, #000, transparent 92%);
 }
-.home-hero-water {
-  opacity: 0;
-  transition: opacity 1200ms ease-out;
-}
-.home-hero-water[data-ready='true'] { opacity: 1; }
 /* First paint is calm water that matches the WebGL water, so its fade-in reads as the sea coming
    alive. The ripples only fade in once the field reports the WebGL water isn't coming. */
 .home-hero-sea-ripples,
@@ -731,6 +726,12 @@
 .home-shell-companion[data-visible='true'] {
   opacity: 1;
   transform: none;
+}
+.home-shell-companion-gauge {
+  opacity: 0.75;
+  stroke-dasharray: 1;
+  stroke-dashoffset: calc(1 - var(--grown, 0));
+  transition: stroke-dashoffset 900ms cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 @media (prefers-reduced-motion: reduce) {
   .home-shell-companion {

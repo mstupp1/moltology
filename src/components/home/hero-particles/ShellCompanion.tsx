@@ -20,12 +20,12 @@ export const ShellCompanion: React.FC = () => {
       // Only mount when the side margin can hold the whole shell.
       if (cancelled || getComputedStyle(frame).display === 'none') return
       import('./companion')
-        .then(({ startShellCompanion }) => {
+        .then(async ({ startShellCompanion }) => {
           if (cancelled) return
           const sections = Array.from(document.querySelectorAll('main section[aria-labelledby]')).filter(
             (el) => (el as HTMLElement).offsetParent !== null,
           )
-          handle = startShellCompanion({
+          const started = await startShellCompanion({
             canvas,
             frame,
             hero: document.querySelector('section[aria-labelledby="home-hero-title"]'),
@@ -33,6 +33,8 @@ export const ShellCompanion: React.FC = () => {
             footer: document.querySelector('footer'),
             reducedMotion,
           })
+          if (cancelled) started?.destroy()
+          else handle = started
         })
         .catch(() => {})
     }
@@ -53,7 +55,12 @@ export const ShellCompanion: React.FC = () => {
       className="home-shell-companion fixed bottom-5 left-5 z-30 hidden min-[1660px]:block pointer-events-none"
       aria-hidden="true"
     >
-      <canvas ref={canvasRef} className="h-[132px] w-[132px]" />
+      {/* How much of the shell has grown so far. */}
+      <svg viewBox="0 0 132 132" fill="none" strokeWidth="1.5" className="absolute inset-0 -rotate-90" focusable="false">
+        <circle cx="66" cy="66" r="63" className="stroke-line-subtle" />
+        <circle cx="66" cy="66" r="63" pathLength={1} strokeLinecap="round" className="home-shell-companion-gauge stroke-cyan-glow" />
+      </svg>
+      <canvas ref={canvasRef} className="relative h-[132px] w-[132px]" />
     </div>
   )
 }
