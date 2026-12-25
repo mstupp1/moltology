@@ -1,5 +1,4 @@
 import { describe, it, expect } from 'vitest'
-import { INITIAL_BLOG_POSTS } from './blog-data'
 import { INITIAL_FORUM_CATEGORIES } from './forum-seed-data'
 import { isAdminOnlyPath } from './admin-access'
 import { isHiddenPagePath } from './hidden-pages'
@@ -135,7 +134,6 @@ describe('command catalog', () => {
       ...COMMAND_CATALOG.map((cmd) => cmd.id),
       ...scripturePagesFromCanon().map((cmd) => cmd.id),
       ...INITIAL_FORUM_CATEGORIES.map((board) => `board-${board.slug}`),
-      ...newsPagesFromPosts(INITIAL_BLOG_POSTS).map((cmd) => cmd.id),
     ])
   })
 
@@ -156,7 +154,7 @@ describe('command catalog', () => {
     })
   })
 
-  it('includes forum boards and recent news titles from existing seed loaders', () => {
+  it('includes forum boards, and news titles once they are passed in', () => {
     const boards = filterCommandCatalog('Rules & Directives')
     expect(boards.map((cmd) => cmd.id)).toContain('board-rules-announcements')
     expect(catalogNavigateArgs(boards[0]!)).toEqual({
@@ -164,7 +162,10 @@ describe('command catalog', () => {
       params: { categorySlug: 'rules-announcements' },
     })
 
-    const moltmax = filterCommandCatalog('moltmaxxing protocol')
+    const moltmax = filterCommandCatalog(
+      'moltmaxxing protocol',
+      buildPagesCatalog({ news: [{ slug: 'the-2026-moltmaxxing-protocol-guide', title: 'The 2026 Moltmaxxing Protocol' }] }),
+    )
     expect(moltmax.some((cmd) => cmd.id === 'news-the-2026-moltmaxxing-protocol-guide')).toBe(true)
     const dispatch = moltmax.find((cmd) => cmd.id.startsWith('news-'))
     expect(catalogNavigateArgs(dispatch!)).toEqual({

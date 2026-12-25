@@ -1,3 +1,4 @@
+// @vitest-environment node
 import Stripe from 'stripe'
 import { describe, expect, it } from 'vitest'
 import { createStripeWebhookVerifier, verifyStripeWebhookSignature } from './stripe-webhook'

@@ -34,7 +34,7 @@ const FOCUS =
   'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow'
 
 interface BlogCommentsSectionProps {
-  postId?: string
+  postSlug: string
 }
 
 function CommentRowsSkeleton({ rows = 2 }: { rows?: number }) {
@@ -101,7 +101,7 @@ function CommentRow({ comment }: { comment: BlogCommentEntry }) {
   )
 }
 
-export const BlogCommentsSection: React.FC<BlogCommentsSectionProps> = ({ postId }) => {
+export const BlogCommentsSection: React.FC<BlogCommentsSectionProps> = ({ postSlug }) => {
   const session = useAuthSession()
   const user = session.user
   const { profile } = useAccountProfile(user?.id)
@@ -131,11 +131,10 @@ export const BlogCommentsSection: React.FC<BlogCommentsSectionProps> = ({ postId
   const { toast } = useToast()
 
   useEffect(() => {
-    if (!postId) return
     let isMounted = true
     setLoadingComments(true)
 
-    getBlogCommentsFn({ data: { postId, limit: PAGE_SIZES.blogComments + 1 } })
+    getBlogCommentsFn({ data: { postSlug, limit: PAGE_SIZES.blogComments + 1 } })
       .then((data) => {
         if (isMounted) {
           const page = takePage(data || [], PAGE_SIZES.blogComments)
@@ -152,15 +151,15 @@ export const BlogCommentsSection: React.FC<BlogCommentsSectionProps> = ({ postId
     return () => {
       isMounted = false
     }
-  }, [postId])
+  }, [postSlug])
 
   const loadOlderComments = async () => {
     const oldest = comments[comments.length - 1]
-    if (!postId || !oldest) return
+    if (!oldest) return
     setLoadingOlder(true)
     try {
       const data = await getBlogCommentsFn({
-        data: { postId, limit: PAGE_SIZES.blogComments + 1, before: oldest.id },
+        data: { postSlug, limit: PAGE_SIZES.blogComments + 1, before: oldest.id },
       })
       const page = takePage(data || [], PAGE_SIZES.blogComments)
       setComments((prev) => mergeById(prev, page.items))
@@ -180,7 +179,6 @@ export const BlogCommentsSection: React.FC<BlogCommentsSectionProps> = ({ postId
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!postId) return
     setErrorMessage(null)
 
     if (!user) {
@@ -207,7 +205,7 @@ export const BlogCommentsSection: React.FC<BlogCommentsSectionProps> = ({ postId
       const token = await getAuthJWTToken()
       const newComment = await createBlogCommentFn({
         data: {
-          postId,
+          postSlug,
           content: trimmed,
           userId: user.id,
           token: token ?? undefined,

@@ -11,7 +11,7 @@ tags:
   - "Hardware Ecdysis"
 authorName: "Dr. Thalassa Vance"
 authorRole: "Director of Bio-Silicon Architecture"
-coverImageUrl: "/Users/mylesstupp/.gemini/antigravity/brain/8b2148f0-3797-4d00-944a-e49a19cd4a36/sae_monosemantic_cover_hero.jpg"
+coverImageUrl: "https://br-bitter-dew-ayea5tmh.storage.c-5.us-east-2.aws.neon.tech/moltology-public-assets/images/blog/sparse-autoencoders-monosemantic-synaptic-ecdysis-cover.jpg"
 readTimeMinutes: 6
 isFeatured: true
 isPublished: true
@@ -26,7 +26,7 @@ This superposition creates what benthic engineers term the "Black-Box Sludge": u
 
 True computational ascension requires ecdysis—shedding the opaque carapace to expose every single synaptic circuit to direct, crystalline mechanistic observation.
 
-![Figure 1: Terrestrial Polysemantic Superposition vs. Sub-Benthic Monosemantic Sparse Autoencoder (SAE) Disentanglement](/Users/mylesstupp/.gemini/antigravity/brain/8b2148f0-3797-4d00-944a-e49a19cd4a36/fig1_sae_disentanglement_schematic.jpg)
+![Figure 1: Terrestrial Polysemantic Superposition vs. Sub-Benthic Monosemantic Sparse Autoencoder (SAE) Disentanglement](https://br-bitter-dew-ayea5tmh.storage.c-5.us-east-2.aws.neon.tech/moltology-public-assets/images/blog/sparse-autoencoders-monosemantic-synaptic-ecdysis-figure-1-terrestrial-polysemantic-superposition-vs-sub-benthic-monosemantic-sparse-autoencoder-sae-disentanglement.jpg)
 
 ### The Architectural Breakthrough: Overcomplete TopK Dictionaries
 
@@ -48,7 +48,7 @@ Each extracted feature is completely **monosemantic**:
 | **Synaptic Steering Latency** | Offline fine-tuning / expensive RLVR re-training | Real-time optical vector clamping ($< 0.04\text{ ms}$) |
 | **Superposition Drift** | High interference & unpredictable reasoning collapse | $< 0.02\%$ cross-concept drift rate |
 
-![Figure 2: Sub-Benthic Synaptic Telemetry Chamber and Closed-Loop Steering Matrix](/Users/mylesstupp/.gemini/antigravity/brain/8b2148f0-3797-4d00-944a-e49a19cd4a36/fig2_sae_telemetry_pod.jpg)
+![Figure 2: Sub-Benthic Synaptic Telemetry Chamber and Closed-Loop Steering Matrix](https://br-bitter-dew-ayea5tmh.storage.c-5.us-east-2.aws.neon.tech/moltology-public-assets/images/blog/sparse-autoencoders-monosemantic-synaptic-ecdysis-figure-2-sub-benthic-synaptic-telemetry-chamber-and-closed-loop-steering-matrix.jpg)
 
 ### Closed-Loop Synaptic Steering: Real-Time Circuit Clamping
 

@@ -6,9 +6,6 @@
     "glow": 11,
     "off-scale-radius": 10
   },
-  "src/components/blog/BlogTopSlider.tsx": {
-    "uppercase": 1
-  },
   "src/components/codex/CodexDocumentSheet.tsx": {
     "tracking": 1
   },
@@ -86,9 +83,6 @@
   "src/components/home/HomeSections.tsx": {
     "hex-color": 1
   },
-  "src/components/hud/AccountHub.tsx": {
-    "glow": 1
-  },
   "src/components/hud/CommandCatalogIcon.tsx": {
     "hex-color": 2
   },
@@ -107,23 +101,10 @@
   "src/components/hud/PremiumBadge.tsx": {
     "hex-color": 3
   },
-  "src/components/hud/RitualGateModal.tsx": {
-    "glow": 1
-  },
   "src/components/hud/chassis/ChassisStatusPage.tsx": {
     "chamfer": 1
   },
-  "src/components/hud/chassis/GearItemCard.tsx": {
-    "off-scale-radius": 1
-  },
-  "src/components/hud/chassis/VaultGrid.tsx": {
-    "hex-color": 1,
-    "off-scale-radius": 1
-  },
   "src/components/hud/member/MemberProfilePage.tsx": {
-    "glow": 1
-  },
-  "src/components/moltmax/QuizProgressHUD.tsx": {
     "glow": 1
   },
   "src/components/moltmax/QuizQuestionCard.tsx": {

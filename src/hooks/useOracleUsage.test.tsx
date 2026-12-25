@@ -27,16 +27,16 @@ describe('shared Oracle usage', () => {
     await act(async () => { await first.result.current.refresh() })
     expect(second.result.current.snapshot?.fiveHours.remaining).toBe(14)
   })
-  it('refreshes on focus and once per minute only while visible', async () => {
+  it('refreshes on focus only while visible, and never on a repeating timer', async () => {
     renderHook(() => useOracleUsage('member'))
     await flush()
     await act(async () => { window.dispatchEvent(new Event('focus')) })
     expect(getOracleUsageFn).toHaveBeenCalledTimes(2)
-    await act(async () => { vi.advanceTimersByTime(60_000) })
-    expect(getOracleUsageFn).toHaveBeenCalledTimes(3)
+    await act(async () => { vi.advanceTimersByTime(60 * 60_000) })
+    expect(getOracleUsageFn).toHaveBeenCalledTimes(2)
     vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
-    await act(async () => { vi.advanceTimersByTime(60_000) })
-    expect(getOracleUsageFn).toHaveBeenCalledTimes(3)
+    await act(async () => { window.dispatchEvent(new Event('focus')) })
+    expect(getOracleUsageFn).toHaveBeenCalledTimes(2)
     vi.restoreAllMocks()
   })
   it('retains the last reading on failure and does not confirm a stale block', async () => {

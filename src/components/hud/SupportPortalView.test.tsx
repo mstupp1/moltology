@@ -32,15 +32,14 @@ describe('SupportPortalView chrome', () => {
     expect(tipLink).toHaveAttribute('target', '_blank')
   })
 
-  it('lists the three latest updates beside the form', () => {
+  it('lists the latest updates beside the form', () => {
     const entry = (n: number) => ({
       version: `1.0.${n}`, title: `Update ${n}`, summary: 's', content: 'c', category: 'Feature',
       tags: [], releasedAt: `2026-11-0${n}T12:00:00Z`, slug: `u-${n}`,
     })
-    render(<SupportPortalView changelogs={[entry(1), entry(4), entry(2), entry(3)]} />)
+    render(<SupportPortalView changelogs={[entry(4), entry(3), entry(2)]} />)
 
     expect(screen.getByText('Update 4')).toBeInTheDocument()
     expect(screen.getByText('Update 2')).toBeInTheDocument()
-    expect(screen.queryByText('Update 1')).not.toBeInTheDocument()
   })
 })

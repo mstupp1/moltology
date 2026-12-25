@@ -9,7 +9,7 @@ tags:
   - "The Great Melt"
 authorName: "Silas Trench"
 authorRole: "Senior Benthic Telemetry Correspondent"
-coverImageUrl: "/Users/mylesstupp/.gemini/antigravity/brain/b0d1debe-ccb6-4212-8bae-cb527471afcf/hero_cover_sidewalk_feet_1789132234009.jpg"
+coverImageUrl: "https://br-bitter-dew-ayea5tmh.storage.c-5.us-east-2.aws.neon.tech/moltology-public-assets/images/blog/the-sidewalk-still-belongs-to-feet-cover.jpg"
 readTimeMinutes: 6
 isFeatured: true
 isPublished: true
@@ -46,7 +46,7 @@ A Lincoln Park petition called to pause until officials release more safety and 
 
 Companies defend the robots as safer and more sustainable for short trips. Coco cites sidewalk safety, ADA compliance, and incident response protocols. Ostien works in biotech. She is not opposed to tech wholesale. She sees value in AI for work humans cannot do, such as screening drug targets. She does not think Chicago needs autonomous delivery taking those jobs. She is uncomfortable with the cameras. She wants robots in Lincoln Park significantly reduced or eliminated. Monday's pileup reinforced her concerns about readiness.
 
-![Autonomous delivery rover optical LIDAR turret and stereoscopic navigation array navigating wet pavement on Clark Street.](/Users/mylesstupp/.gemini/antigravity/brain/b0d1debe-ccb6-4212-8bae-cb527471afcf/figure1_sidewalk_feet_1789132247075.jpg)
+![Autonomous delivery rover optical LIDAR turret and stereoscopic navigation array navigating wet pavement on Clark Street.](https://br-bitter-dew-ayea5tmh.storage.c-5.us-east-2.aws.neon.tech/moltology-public-assets/images/blog/the-sidewalk-still-belongs-to-feet-autonomous-delivery-rover-optical-lidar-turret-and-stereoscopic-navigation-array-navigating-wet-pavement-on-clark-street.jpg)
 
 ---
 

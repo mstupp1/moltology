@@ -227,7 +227,6 @@ Do **not** TTL canonical community/content tables. High-churn HUD telemetry (`ac
 | `src/lib/server/write-auth.ts` | Write auth resolution |
 | `src/lib/jwt.ts` | `getAuthJWTToken` / JWKS verify |
 | `.github/workflows/migrate.yml` | Prod migrate + RLS |
-| `.github/workflows/db-retention-report.yml` | Weekly dry-run storage inventory |
 | `src/components/ui/HudGhostLoader.tsx` | Ghost loader primitives + `HudGhostWidget` |
 | `src/components/hud/HudGhostSkeletons.tsx` | Page/widget ghost composites |
 | `src/components/hud/HudTitlePanel.tsx` | Shared page title banner (use for every new HUD page header) |

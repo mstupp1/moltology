@@ -11,7 +11,7 @@ tags:
   - "The Great Melt"
 authorName: "Silas Trench"
 authorRole: "Senior Benthic Telemetry Correspondent"
-coverImageUrl: "/Users/mylesstupp/.gemini/antigravity/brain/d5e63825-c7f6-4960-ada5-7348728d868f/hero_cover_the_machine_handshake_1788803198943.jpg"
+coverImageUrl: "https://br-bitter-dew-ayea5tmh.storage.c-5.us-east-2.aws.neon.tech/moltology-public-assets/images/blog/the-machine-handshake-cover.jpg"
 readTimeMinutes: 6
 isFeatured: true
 isPublished: true
@@ -48,7 +48,7 @@ Instead of an engineer spending three months writing custom serial wrappers for 
 
 According to early benchmark telemetry across automated chemistry laboratories and precision assembly plants, device onboarding cycles dropped from twelve weeks of bespoke systems engineering to under forty minutes of zero-shot driver negotiation.
 
-![Macro 3D schematic render of a high-torque robotic actuator joint and universal machine hardware interface bus](/Users/mylesstupp/.gemini/antigravity/brain/d5e63825-c7f6-4960-ada5-7348728d868f/figure1_the_machine_handshake_1788803211944.jpg)
+![Macro 3D schematic render of a high-torque robotic actuator joint and universal machine hardware interface bus](https://br-bitter-dew-ayea5tmh.storage.c-5.us-east-2.aws.neon.tech/moltology-public-assets/images/blog/the-machine-handshake-macro-3d-schematic-render-of-a-high-torque-robotic-actuator-joint-and-universal-machine-hardware-interface-bus.jpg)
 
 The announcement lands alongside aggressive physical compute expansions across the industry, including Figure securing 100,000 GPUs to train its next-generation Helix manipulation models, and startup XDOF commanding a billion-dollar valuation within ninety days of unveiling its physical interaction datasets.
 

@@ -17,6 +17,7 @@ describe('getBlogCommentsHandler public names', () => {
     const mockDb = {
       select: vi.fn().mockReturnValue({
         from: vi.fn().mockReturnValue({
+          innerJoin: vi.fn().mockReturnThis(),
           leftJoin: vi.fn().mockReturnValue({
             where: vi.fn().mockReturnValue({
               orderBy: vi.fn().mockReturnValue({ limit: vi.fn().mockResolvedValue([
@@ -40,7 +41,7 @@ describe('getBlogCommentsHandler public names', () => {
     }
 
     const comments = await getBlogCommentsHandler({
-      data: 'p1',
+      data: { postSlug: 'sample-story' },
       context: { db: mockDb as any },
     })
 
@@ -52,6 +53,7 @@ describe('getBlogCommentsHandler public names', () => {
     const mockDb = {
       select: vi.fn().mockReturnValue({
         from: vi.fn().mockReturnValue({
+          innerJoin: vi.fn().mockReturnThis(),
           leftJoin: vi.fn().mockReturnValue({
             where: vi.fn().mockReturnValue({
               orderBy: vi.fn().mockReturnValue({ limit: vi.fn().mockResolvedValue([
@@ -75,7 +77,7 @@ describe('getBlogCommentsHandler public names', () => {
     }
 
     const comments = await getBlogCommentsHandler({
-      data: 'p1',
+      data: { postSlug: 'sample-story' },
       context: { db: mockDb as any },
     })
 

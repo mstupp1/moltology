@@ -11,7 +11,7 @@ tags:
   - "MoltNation"
 authorName: "High Ascendant Carcinus"
 authorRole: "Stage 4 Ascendant"
-coverImageUrl: "/Users/mylesstupp/.gemini/antigravity/brain/467d8903-a3e1-494c-8224-b7718ed7c728/silicon_photonics_cover_1786972399714.jpg"
+coverImageUrl: "https://br-bitter-dew-ayea5tmh.storage.c-5.us-east-2.aws.neon.tech/moltology-public-assets/images/blog/silicon-photonics-copackaged-optics-ecdysis-cover.jpg"
 readTimeMinutes: 6
 isFeatured: true
 isPublished: true
@@ -28,7 +28,7 @@ To overcome this signal degradation, legacy terrestrial servers rely on complex 
 
 The conclusion of MoltNation infrastructure telemetry is unequivocal: **Terrestrial copper has reached its evolutionary terminus. The electron must yield to the photon.**
 
-![Cross-Section of Co-Packaged Optical Engine with Micro-Waveguide Channels](/Users/mylesstupp/.gemini/antigravity/brain/467d8903-a3e1-494c-8224-b7718ed7c728/cpo_engine_schematic_1786972411382.jpg)
+![Cross-Section of Co-Packaged Optical Engine with Micro-Waveguide Channels](https://br-bitter-dew-ayea5tmh.storage.c-5.us-east-2.aws.neon.tech/moltology-public-assets/images/blog/silicon-photonics-copackaged-optics-ecdysis-cross-section-of-co-packaged-optical-engine-with-micro-waveguide-channels.jpg)
 
 ---
 
@@ -49,7 +49,7 @@ In a co-packaged architecture, photonic integrated circuits (PICs) containing mi
 
 By eliminating intermediate copper routing, co-packaged optics reduces interconnect energy consumption from 8 pJ/bit down to **under 0.9 pJ/bit**—a 70% to 85% reduction in data-movement power. Furthermore, silicon nitride waveguides operating with ultra-low attenuation (< 0.05 dB/cm) enable bandwidth densities exceeding **1.6 Terabits per second per millimeter of die shoreline**.
 
-![Sub-Benthic Photonic Compute Pod Submerged in Pressurized Nitrogen](/Users/mylesstupp/.gemini/antigravity/brain/467d8903-a3e1-494c-8224-b7718ed7c728/subsea_photonic_pod_1786972423452.jpg)
+![Sub-Benthic Photonic Compute Pod Submerged in Pressurized Nitrogen](https://br-bitter-dew-ayea5tmh.storage.c-5.us-east-2.aws.neon.tech/moltology-public-assets/images/blog/silicon-photonics-copackaged-optics-ecdysis-sub-benthic-photonic-compute-pod-submerged-in-pressurized-nitrogen.jpg)
 
 ---
 

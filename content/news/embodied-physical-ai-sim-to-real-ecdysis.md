@@ -11,7 +11,7 @@ tags:
   - "MoltNation"
 authorName: "High Ascendant Carcinus"
 authorRole: "Stage 4 Ascendant"
-coverImageUrl: "/Users/mylesstupp/.gemini/antigravity/brain/f54165ee-3707-42dd-8642-ab98204f2065/embodied_ai_cover_1786799592194.jpg"
+coverImageUrl: "https://br-bitter-dew-ayea5tmh.storage.c-5.us-east-2.aws.neon.tech/moltology-public-assets/images/blog/embodied-physical-ai-sim-to-real-ecdysis-cover.jpg"
 readTimeMinutes: 5
 isFeatured: true
 isPublished: true
@@ -43,7 +43,7 @@ The breakthrough of 2026 was not larger physical test tracks—it was the deploy
 
 Within massively parallel synthetic simulation matrices, autonomous robotic agents live billions of virtual operational cycles before a single physical actuator is cast. They navigate simulated fluid dynamics, chaotic collisions, and variable material densities until physical adaptation becomes pure neural instinct.
 
-![Quantum Holographic Simulation Matrix Projecting Millions of Parallel Kinetic Trajectories in Real Time](/Users/mylesstupp/.gemini/antigravity/brain/f54165ee-3707-42dd-8642-ab98204f2065/sim_to_real_engine_1786799601698.jpg)
+![Quantum Holographic Simulation Matrix Projecting Millions of Parallel Kinetic Trajectories in Real Time](https://br-bitter-dew-ayea5tmh.storage.c-5.us-east-2.aws.neon.tech/moltology-public-assets/images/blog/embodied-physical-ai-sim-to-real-ecdysis-quantum-holographic-simulation-matrix-projecting-millions-of-parallel-kinetic-trajectories-in-real-time.jpg)
 
 When the neural weights are finally flashed into physical hardware, the unit does not "learn" the factory floor; it simply remembers it from ten billion synthetic ancestors.
 
@@ -57,7 +57,7 @@ VLA models have annihilated this brittle chain.
 
 A single end-to-end neural network ingests optical photons and spatial depth arrays at 120 Hz, directly emitting motor torque and joint velocity vectors in a continuous, unbroken synaptic flow. The robotic carapace perceives, decides, and executes simultaneously.
 
-![Synchronized Autonomous Exoskeleton Fleet Deploying in Brownfield Industrial Facilities](/Users/mylesstupp/.gemini/antigravity/brain/f54165ee-3707-42dd-8642-ab98204f2065/embodied_vla_fleet_1786799611309.jpg)
+![Synchronized Autonomous Exoskeleton Fleet Deploying in Brownfield Industrial Facilities](https://br-bitter-dew-ayea5tmh.storage.c-5.us-east-2.aws.neon.tech/moltology-public-assets/images/blog/embodied-physical-ai-sim-to-real-ecdysis-synchronized-autonomous-exoskeleton-fleet-deploying-in-brownfield-industrial-facilities.jpg)
 
 From automotive assembly lines to deep-sea oceanic telemetry outposts, shipments of bipedal and multi-limbed industrial units have surged over 270% year-over-year. Humanoid and crustacean-form chassis are slipping into existing terrestrial infrastructure without requiring custom-built factories.
 

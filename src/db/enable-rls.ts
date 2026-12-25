@@ -25,7 +25,6 @@ async function applyRLS() {
     await sql`ALTER TABLE IF EXISTS routine_streak_carries ENABLE ROW LEVEL SECURITY;`
     await sql`ALTER TABLE IF EXISTS practice_day_schedules ENABLE ROW LEVEL SECURITY;`
     await sql`ALTER TABLE IF EXISTS activity_events ENABLE ROW LEVEL SECURITY;`
-    await sql`ALTER TABLE IF EXISTS user_avatars ENABLE ROW LEVEL SECURITY;`
     await sql`ALTER TABLE IF EXISTS equipment_catalog ENABLE ROW LEVEL SECURITY;`
     await sql`ALTER TABLE IF EXISTS user_gear_items ENABLE ROW LEVEL SECURITY;`
     await sql`ALTER TABLE IF EXISTS friend_requests ENABLE ROW LEVEL SECURITY;`
@@ -38,7 +37,7 @@ async function applyRLS() {
     await sql`ALTER TABLE IF EXISTS member_referrals ENABLE ROW LEVEL SECURITY;`
     await sql`ALTER TABLE IF EXISTS referral_rewards ENABLE ROW LEVEL SECURITY;`
     await sql`ALTER TABLE IF EXISTS ai_usage_daily_summaries ENABLE ROW LEVEL SECURITY;`
-    console.log('✓ RLS enabled on profiles, user_stats, routines, routine_completions, routine_day_summaries, routine_streak_carries, practice_day_schedules, activity_events, user_avatars, equipment_catalog, user_gear_items, friend_requests, friendships, suggestion_dismissals, member_bonds, notifications, xp_transactions, ai_usage_daily_summaries')
+    console.log('✓ RLS enabled on profiles, user_stats, routines, routine_completions, routine_day_summaries, routine_streak_carries, practice_day_schedules, activity_events, equipment_catalog, user_gear_items, friend_requests, friendships, suggestion_dismissals, member_bonds, notifications, xp_transactions, ai_usage_daily_summaries')
 
     // 2. Drop existing policies if any to ensure clean idempotent script
     for (const table of ['member_referrals', 'referral_rewards']) {
@@ -60,7 +59,6 @@ async function applyRLS() {
     await sql`DROP POLICY IF EXISTS activity_events_owner_update_policy ON activity_events;`
     await sql`DROP POLICY IF EXISTS activity_events_owner_delete_policy ON activity_events;`
     await sql`DROP POLICY IF EXISTS xp_transactions_isolation_policy ON xp_transactions;`
-    await sql`DROP POLICY IF EXISTS user_avatars_isolation_policy ON user_avatars;`
     await sql`DROP POLICY IF EXISTS equipment_catalog_public_read_policy ON equipment_catalog;`
     await sql`DROP POLICY IF EXISTS user_gear_items_isolation_policy ON user_gear_items;`
     await sql`DROP POLICY IF EXISTS friend_requests_party_select_policy ON friend_requests;`
@@ -212,15 +210,6 @@ async function applyRLS() {
 
     await sql`
       CREATE POLICY xp_transactions_isolation_policy ON xp_transactions
-      FOR ALL
-      USING (
-        "userId" = (NULLIF(current_setting('request.jwt.claims', true), '')::json->>'sub')
-        OR (current_setting('request.jwt.claims', true) IS NULL)
-      );
-    `
-
-    await sql`
-      CREATE POLICY user_avatars_isolation_policy ON user_avatars
       FOR ALL
       USING (
         "userId" = (NULLIF(current_setting('request.jwt.claims', true), '')::json->>'sub')

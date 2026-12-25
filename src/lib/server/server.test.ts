@@ -8,7 +8,7 @@ import {
   getChangelogBySlugHandler,
   toggleDailyAlignmentTaskHandler,
 } from './db-services'
-import type { ChangelogEntry } from '../changelogs-data'
+import type { ChangelogEntry } from '../changelogs'
 
 describe('Server Error & Formatting', () => {
   it('should instantiate ServerError with custom status and code', () => {

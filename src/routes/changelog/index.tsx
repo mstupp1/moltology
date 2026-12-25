@@ -1,7 +1,7 @@
 import React, { Suspense, lazy } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { getPublicChangelogsFn } from '@/lib/server/api'
-import type { ChangelogEntry } from '@/lib/changelogs-data'
+import type { ChangelogEntry } from '@/lib/changelogs'
 import { seo } from '@/lib/seo'
 import { getAssetUrl } from '@/lib/assets'
 import { HUDPageLoader } from '@/components/ui/HUDPageLoader'
@@ -21,13 +21,11 @@ function ChangelogIndexRoute() {
 export const Route = createFileRoute('/changelog/')({
   loader: async () => {
     try {
-      const logs = await getPublicChangelogsFn()
-      if (logs && logs.length > 0) return logs as ChangelogEntry[]
+      return ((await getPublicChangelogsFn()) ?? []) as ChangelogEntry[]
     } catch (e) {
       console.warn('Loader error fetching changelogs:', e)
+      return []
     }
-    const { INITIAL_CHANGELOGS } = await import('@/lib/changelogs-data')
-    return INITIAL_CHANGELOGS
   },
   head: () => ({
     meta: [

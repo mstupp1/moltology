@@ -673,8 +673,6 @@ export const blogPosts = pgTable('blog_posts', {
   category: text('category').default('SACRED DOCTRINE').notNull(),
   tags: jsonb('tags').$type<string[]>().default([]).notNull(),
   readTimeMinutes: integer('readTimeMinutes').default(5).notNull(),
-  views: integer('views').default(0).notNull(),
-  likes: integer('likes').default(0).notNull(),
   isFeatured: boolean('isFeatured').default(false).notNull(),
   isPublished: boolean('isPublished').default(true).notNull(),
   publishedAt: timestamp('publishedAt').defaultNow().notNull(),
@@ -945,26 +943,6 @@ export const forumBoardVisits = pgTable('forum_board_visits', {
     for: 'delete',
     using: forumVisitOwner,
   }),
-])
-
-// User Custom Mutated Avatars Vault Table
-export const userAvatars = pgTable('user_avatars', {
-  id: uuid('id').defaultRandom().primaryKey(),
-  userId: text('userId').notNull().references(() => profiles.id, { onDelete: 'cascade' }),
-  name: text('name').default('Carcinized Unit').notNull(),
-  stage: integer('stage').default(1).notNull(), // 1 to 4
-  carcinizationLevel: integer('carcinizationLevel').default(50).notNull(), // 0-100
-  cyberneticsLevel: integer('cyberneticsLevel').default(50).notNull(), // 0-100
-  cosmetics: jsonb('cosmetics').$type<string[]>().default([]).notNull(), // array of equipped item IDs
-  imageUrl: text('imageUrl').notNull(),
-  isActive: boolean('isActive').default(false).notNull(),
-  createdAt: timestamp('createdAt').defaultNow().notNull(),
-  updatedAt: timestamp('updatedAt').defaultNow().notNull(),
-}, (table) => [
-  pgPolicy('user_avatars_isolation_policy', {
-    for: 'all',
-    using: sql`"userId" = (NULLIF(current_setting('request.jwt.claims', true), '')::json->>'sub') OR (current_setting('request.jwt.claims', true) IS NULL)`
-  })
 ])
 
 /** Chassis equipment categories (equip slots). */

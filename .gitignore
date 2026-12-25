@@ -12,6 +12,7 @@ dist
 *.log
 coverage
 scratch
+__pycache__
 content/drafts
 tmp
 *.mp4
