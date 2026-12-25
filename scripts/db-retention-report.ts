@@ -96,6 +96,7 @@ async function main() {
     { bucket: 'activity_events eligible for hot cleanup (unique rows)', rows: hotDelete.activityEvents },
     { bucket: 'notifications eligible for cleanup (pending request alerts preserved)', rows: hotDelete.notifications },
     { bucket: 'friend_requests eligible for cleanup (accepted requires friendship)', rows: hotDelete.closedFriendRequests },
+    { bucket: 'moltmatch_swipes eligible for hot cleanup', rows: hotDelete.moltmatchSwipes },
     { bucket: 'routine_completions past per-task hot window', rows: completionsPastHot },
     { bucket: 'routine_completions past daily-summary window', rows: completionsPastSummary },
     { bucket: `ai_threads archived for ${CHAT_ARCHIVE_RETENTION_DAYS}+ days (thread/message deletion)`, rows: expiredArchivedChats },

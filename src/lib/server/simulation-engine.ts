@@ -3,10 +3,24 @@ import { awardSimulatedTaskXp } from './simulation-xp'
 import fs from 'node:fs'
 import path from 'node:path'
 import { generateText } from 'ai'
-import { eq, desc, or, inArray, sql, and, ne } from 'drizzle-orm'
+import { eq, desc, or, inArray, sql, and } from 'drizzle-orm'
 import { getDb } from '../../db'
-import { prepareBlogCommentTasks, applyBlogCommentTask, type SimulationPlanBlogCommentTask } from './simulation-blog'
+import {
+  BLOG_COMMENT_CHANCE_PER_TICK,
+  prepareBlogCommentTasks,
+  applyBlogCommentTask,
+  type BlogSimulationSnapshot,
+  type SimulationPlanBlogCommentTask,
+} from './simulation-blog'
 import { backdateSimulationTick } from './simulation-backdate'
+import {
+  MOLTMAX_AUDIT_ADOPTION_RATE,
+  rollSimulatedMoltmaxAudit,
+  simulateArcadeRuns,
+  simulateDailyQuestions,
+  simulatePokes,
+} from './simulation-features'
+import { WEEKLY_TICKS } from '../simulation-schedule'
 import {
   profiles,
   userStats,
@@ -20,6 +34,11 @@ import {
   memberBonds,
   moltmatchSwipes,
   suggestionDismissals,
+  arcadeRuns,
+  blogComments,
+  blogPosts,
+  equipmentCatalog,
+  userGearItems,
   type MemberJoinSource,
   type SimulatedPersonaConfig,
 } from '../../db/schema'
@@ -98,6 +117,14 @@ import {
   pickClusteredForumVote,
   computeTopicFeatures,
   AFFINITY_VOTE_DELTA,
+  presentBondLabel,
+  sampleActivityCadence,
+  sampleFocus,
+  sampleWritingStyle,
+  sampleReplyShape,
+  formatReplyShapeDirective,
+  formatSafeMention,
+  formatSocialContextHints,
   type ForumPostCandidate,
   type ForumReplyStance,
   type PlannerMember,
@@ -156,6 +183,9 @@ export async function generateSimulationText(options: {
 
 export interface SimulationGrowthConfig {
   maxSimulatedUsers: number
+  maxSpawnsPerWeek?: number
+  maxSpawnsPerWave?: number
+  routinesPerTick?: number
   userCooldownHours: number
   stageWeights: {
     stage1: number
@@ -187,7 +217,10 @@ export interface SimulationGrowthConfig {
 }
 
 export const DEFAULT_GROWTH_CONFIG: SimulationGrowthConfig = {
-  maxSimulatedUsers: 30,
+  maxSimulatedUsers: 100,
+  maxSpawnsPerWeek: 2,
+  maxSpawnsPerWave: 1,
+  routinesPerTick: 5,
   userCooldownHours: 36,
   stageWeights: {
     stage1: 0.6,
@@ -213,7 +246,7 @@ export const DEFAULT_GROWTH_CONFIG: SimulationGrowthConfig = {
   forumMentionChance: DEFAULT_FORUM_MENTION_CHANCE,
   forumTopicVoteRatio: DEFAULT_FORUM_TOPIC_VOTE_RATIO,
   forumEditChance: DEFAULT_FORUM_EDIT_CHANCE,
-  forumVoteCount: 3,
+  forumVoteCount: 5,
 }
 
 export function assertAiGatewayKey(): string {
@@ -238,13 +271,25 @@ export function sampleStage(weights: SimulationGrowthConfig['stageWeights']): nu
 }
 
 /**
- * Computes spawn probability based on current simulated population size.
+ * Computes per-tick spawn probability calibrated to roughly a ~1-year glide path from 30 → 100
+ * simulated members (~1.35/week average), tapering further as real members join.
  */
-export function getTieredSpawnProbability(currentCount: number, maxUsers: number): number {
+export function getTieredSpawnProbability(
+  currentCount: number,
+  maxUsers: number,
+  options: { ticksPerWeek?: number; realMemberCount?: number } = {},
+): number {
   if (currentCount >= maxUsers) return 0
-  if (currentCount < 8) return 0.4
-  if (currentCount < 20) return 0.2
-  return 0.1
+  let weeklyRate = 0.95
+  if (currentCount < 15) weeklyRate = 2.5
+  else if (currentCount < 30) weeklyRate = 2.0
+  else if (currentCount < 55) weeklyRate = 1.8
+  else if (currentCount < 80) weeklyRate = 1.3
+
+  const realCount = options.realMemberCount ?? 0
+  const taper = realCount > 15 ? Math.max(0.2, 1 - (realCount - 15) / 120) : 1
+  const ticksPerWeek = Math.max(1, options.ticksPerWeek ?? WEEKLY_TICKS)
+  return Math.min(0.6, Number(((weeklyRate * taper) / ticksPerWeek).toFixed(4)))
 }
 
 /**
@@ -275,19 +320,23 @@ export function calculateTasksForStage(
   return shuffled.slice(0, taskCount)
 }
 
-export function formatSpawnPersonaPrompt(stage: number): string {
+export function formatSpawnPersonaPrompt(stage: number, existingHandles: string[] = []): string {
   const stageTitles: Record<number, string> = {
     1: 'Stage 1 Larva (eager beginner, mastering daily habits and discipline)',
     2: 'Stage 2 Soft-Shed (intermediate practitioner navigating the vulnerable soft-shell window)',
     3: 'Stage 3 Architect (senior biomechanical operator, optimizing pincer torque and systems)',
     4: 'Stage 4 Ascendant (revered cult elder, liturgical, commanding, guardian of core directives)',
   }
+  const takenNote = existingHandles.length > 0
+    ? `\n- Do NOT reuse or closely echo any existing handle: ${existingHandles.slice(0, 25).join(', ')}.`
+    : ''
 
   return `Generate a unique persona for a member of the Moltology community.
 The member is at ${stageTitles[stage] || stageTitles[1]}.
 
 Rules:
-- The handle must be 1-2 words, optionally with numbers or an underscore (e.g. ChitinForge_42, AbyssalDrifter, ReefCrafter, CarapacePilot, Vaelen_77). Never use spaces in handle.
+- The handle must be 1-2 words, optionally with numbers or an underscore (e.g. Saltline_19, TideWatch, ReefScribe, BrineRunner, CoralKettle). Never use spaces or # in handle.
+- Vary naming roots — avoid overusing prefixes like Benthic*, Molt*, Larva*, or Chitin*.${takenNote}
 - The archetype is a 2-4 word descriptor (e.g. Deep-Sea Biohacker, Relentless Grinder, Carapace Philosopher).
 - The tone describes how they speak in the forum (e.g. Inquisitive, enthusiastic, respectful; or Analytical, concise, metric-focused).
 - The bio is a 1-2 sentence in-character summary of their current focus and progress.
@@ -311,8 +360,11 @@ ${input.directives}
 ${input.contextStr}
 
 Hard rules:
-- Stay completely in-character in the Moltology world (chitin, molting, ecdysis, discipline, carapace, deep-sea pressure).
+- Stay completely in-character in the Moltology world (chitin, molting, ecdysis, discipline, carapace, deep-sea pressure, arcade games, gear, daily alignment).
 - Keep disagreement civil: challenge methods and metrics, never the person. No insults, shame, or mockery.
+- Vary sentence length and openings naturally. Never begin with robotic praise like "What a sharp refinement" or "Thank you for sharing".
+- Do NOT repeat points already made in the thread transcript; react to the whole exchange or advance it.
+- Only prefix a name with @ if it is a single token with no spaces (letters, numbers, _ or -).
 - NEVER use decorative diamond glyphs (◈).
 - NEVER use ALL-CAPS screaming header lines.
 - NEVER leak technical stacks or talk about coding libraries (no React, Vercel, Postgres, LLM).
@@ -327,18 +379,22 @@ export function formatForumTopicPrompt(input: {
   categoryName: string
   categoryDescription?: string | null
   drive?: string | null
+  recentTitles?: string[]
 }): string {
+  const recentBlock = input.recentTitles && input.recentTitles.length > 0
+    ? `\nRecent thread titles (do NOT repeat or rephrase these topics):\n${input.recentTitles.slice(0, 10).map((t) => `- ${t}`).join('\n')}\n`
+    : ''
   return `You are ${input.authorPublicName} (Stage ${input.stage}).
 ${formatPersonaVoiceBlock(input.simulatedPersona)}
 
 Generate a thoughtful new forum discussion thread for the "${input.categoryName}" category (${input.categoryDescription || ''}).
-${formatNewThreadDirective((input.drive as any) || undefined)}
+${formatNewThreadDirective((input.drive as any) || undefined)}${recentBlock}
 
 Hard rules:
-- Provide a clear, engaging discussion question or tip (3-5 sentences total).
+- Provide a clear, engaging discussion question or tip (2-4 sentences total).
 - The title must use sentence case: capitalize only the first word and proper names ("Is the evening salt-soak protocol worth it?"). No Title Case, no all caps.
 - DO NOT use decorative diamond glyphs (◈).
-- Strictly adhere to Moltology themes (chitin, molting, ecdysis, discipline, biometric stats, habits).
+- Strictly adhere to Moltology themes (chitin, molting, ecdysis, discipline, biometric stats, habits, gear, arcade games, Question of the Day).
 - NEVER leak technical stacks (no React, Vercel, Postgres, AI, LLM).
 - NEVER mention drives, factions, planners, or that you are simulated.
 - Challenge methods, not people, if you raise a disagreement.
@@ -348,7 +404,7 @@ Hard rules:
 /**
  * Generates an in-character persona using the AI Gateway.
  */
-export async function generateSimulatedPersona(stage: number): Promise<{
+export async function generateSimulatedPersona(stage: number, existingHandles: string[] = []): Promise<{
   handle: string
   archetype: string
   tone: string
@@ -356,7 +412,7 @@ export async function generateSimulatedPersona(stage: number): Promise<{
 }> {
   assertAiGatewayKey()
 
-  const prompt = formatSpawnPersonaPrompt(stage)
+  const prompt = formatSpawnPersonaPrompt(stage, existingHandles)
   const response = await generateSimulationText({
     prompt,
     temperature: 0.8,
@@ -394,6 +450,162 @@ async function listSimulatedMembers(dbClient: DbClient) {
     })
     .from(profiles)
     .where(eq(profiles.isSimulated, true))
+}
+
+async function ensureUniqueHandle(dbClient: DbClient, desired: string): Promise<string> {
+  const base = desired.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 24) || `Member_${Math.floor(Math.random() * 9000 + 1000)}`
+  let candidate = base
+  for (let attempt = 0; attempt < 6; attempt++) {
+    try {
+      const [hit] = await dbClient
+        .select({ id: profiles.id })
+        .from(profiles)
+        .where(sql`lower(${profiles.handle}) = ${candidate.toLowerCase()}`)
+        .limit(1)
+      if (!hit) return candidate
+    } catch {
+      return candidate
+    }
+    const suffix = `_${Math.floor(Math.random() * 899 + 100)}`
+    candidate = `${base.slice(0, 24 - suffix.length)}${suffix}`
+  }
+  return candidate
+}
+
+async function countRealMembers(dbClient: DbClient): Promise<number> {
+  try {
+    const [row] = await dbClient
+      .select({ count: sql<number>`count(*)::int` })
+      .from(profiles)
+      .where(eq(profiles.isSimulated, false))
+    return Number((row as { count?: number | string } | undefined)?.count) || 0
+  } catch {
+    return 0
+  }
+}
+
+async function loadRealMemberIds(dbClient: DbClient): Promise<Set<string>> {
+  try {
+    const rows = await dbClient
+      .select({ id: profiles.id, isSimulated: profiles.isSimulated })
+      .from(profiles)
+      .where(eq(profiles.isSimulated, false))
+    return new Set((rows || []).filter((r) => r.isSimulated === false).map((r) => r.id))
+  } catch {
+    return new Set()
+  }
+}
+
+async function buildSocialContextForReply(
+  dbClient: DbClient,
+  input: {
+    actor: { id: string; handle?: string | null; simulatedPersona?: SimulatedPersonaConfig | null }
+    targetUserId?: string | null
+    targetHandle?: string | null
+    targetName?: string | null
+    currentTopicId: string
+    allTopics: Array<{ id: string; title: string }>
+    allPosts: Array<{
+      id: string
+      topicId?: string | null
+      userId?: string | null
+      authorName?: string | null
+      content: string
+    }>
+  },
+): Promise<string> {
+  let bondHint: string | null = null
+  let isFriend = false
+  const actorFacts: string[] = []
+  const targetId = input.targetUserId
+
+  if (targetId && targetId !== input.actor.id) {
+    try {
+      const [userAId, userBId] = normalizeFriendPair(input.actor.id, targetId)
+      const [friendRows, bondRows] = await Promise.all([
+        dbClient
+          .select({ id: friendships.id })
+          .from(friendships)
+          .where(and(eq(friendships.userAId, userAId), eq(friendships.userBId, userBId)))
+          .limit(1),
+        dbClient
+          .select({
+            fromUserId: memberBonds.fromUserId,
+            toUserId: memberBonds.toUserId,
+            kind: memberBonds.kind,
+          })
+          .from(memberBonds)
+          .where(
+            or(
+              and(eq(memberBonds.fromUserId, input.actor.id), eq(memberBonds.toUserId, targetId)),
+              and(eq(memberBonds.fromUserId, targetId), eq(memberBonds.toUserId, input.actor.id)),
+            ),
+          )
+          .limit(1),
+      ])
+      isFriend = Array.isArray(friendRows) && friendRows.length > 0
+      const bond = Array.isArray(bondRows) ? bondRows[0] : null
+      if (bond && input.targetName) {
+        bondHint = presentBondLabel(bond.kind, input.targetName, bond.fromUserId === input.actor.id)
+      }
+    } catch {
+      // Minimal unit-test mocks may not stub social tables.
+    }
+  }
+
+  try {
+    const [statRows, gearRows, runRows] = await Promise.all([
+      dbClient
+        .select({ clearance: userStats.moltmaxClearance })
+        .from(userStats)
+        .where(eq(userStats.userId, input.actor.id))
+        .limit(1),
+      dbClient
+        .select({ name: equipmentCatalog.name })
+        .from(userGearItems)
+        .innerJoin(equipmentCatalog, eq(userGearItems.catalogItemId, equipmentCatalog.id))
+        .where(and(eq(userGearItems.userId, input.actor.id), sql`${userGearItems.equippedSlot} IS NOT NULL`))
+        .limit(1),
+      dbClient
+        .select({ game: arcadeRuns.game, score: arcadeRuns.score })
+        .from(arcadeRuns)
+        .where(and(eq(arcadeRuns.userId, input.actor.id), sql`${arcadeRuns.score} IS NOT NULL`))
+        .orderBy(desc(arcadeRuns.finishedAt))
+        .limit(1),
+    ])
+    const clearance = Array.isArray(statRows) ? statRows[0]?.clearance : null
+    if (clearance) actorFacts.push(`Moltmax clearance ${clearance}`)
+    const gearName = Array.isArray(gearRows) ? gearRows[0]?.name : null
+    if (gearName) actorFacts.push(`wearing ${gearName}`)
+    const latestRun = Array.isArray(runRows) ? runRows[0] : null
+    if (latestRun?.game && typeof latestRun.score === 'number') {
+      actorFacts.push(`recent ${latestRun.game} score ${latestRun.score}`)
+    }
+  } catch {
+    // Non-fatal in unit tests or minimal mocks.
+  }
+
+  const topicTitleById = new Map(input.allTopics.map((t) => [t.id, t.title]))
+  const crossThreadMemory = targetId
+    ? input.allPosts
+        .filter((p) => p.topicId && p.topicId !== input.currentTopicId && (p.userId === targetId || p.userId === input.actor.id))
+        .slice(0, 2)
+        .map((p) => ({
+          topicTitle: topicTitleById.get(p.topicId!) || 'recent thread',
+          authorName: p.userId === input.actor.id ? 'You' : p.authorName || input.targetName || 'them',
+          snippet: p.content.replace(/\s+/g, ' ').slice(0, 110),
+        }))
+    : []
+
+  return formatSocialContextHints({
+    bondHint,
+    isFriend,
+    affinity: targetId ? getAffinity(input.actor.simulatedPersona, targetId) : undefined,
+    targetHandle: input.targetHandle,
+    targetName: input.targetName,
+    crossThreadMemory,
+    actorFacts,
+  })
 }
 
 async function ensureFriendship(dbClient: DbClient, leftId: string, rightId: string) {
@@ -534,17 +746,23 @@ export async function spawnSimulatedUser(
 ) {
   const existingMembers = await listSimulatedMembers(dbClient)
   const currentCount = existingMembers.length
-  const spawnProb = getTieredSpawnProbability(currentCount, config.maxSimulatedUsers)
+  const realMemberCount = await countRealMembers(dbClient)
+  const spawnProb = getTieredSpawnProbability(currentCount, config.maxSimulatedUsers, {
+    ticksPerWeek: WEEKLY_TICKS,
+    realMemberCount,
+  })
 
   if (!options.force && Math.random() > spawnProb) {
     return {
       spawned: false,
-      reason: `Spawn roll skipped (population: ${currentCount}/${config.maxSimulatedUsers}, prob: ${(spawnProb * 100).toFixed(0)}%)`,
+      reason: `Spawn roll skipped (population: ${currentCount}/${config.maxSimulatedUsers}, prob: ${(spawnProb * 100).toFixed(1)}%)`,
     }
   }
 
   const stage = sampleStage(config.stageWeights)
-  const persona = await generateSimulatedPersona(stage)
+  const existingHandles = existingMembers.map((m) => m.handle).filter((h): h is string => Boolean(h))
+  const persona = await generateSimulatedPersona(stage, existingHandles)
+  const uniqueHandle = options.dryRun ? persona.handle : await ensureUniqueHandle(dbClient, persona.handle)
 
   const userId = crypto.randomUUID()
   const larvaId = resolveMemberLarvaId(userId)
@@ -563,12 +781,13 @@ export async function spawnSimulatedUser(
   }
   const curr = currencyMap[stage] || currencyMap[1]
 
-
   const simulatedPersona: SimulatedPersonaConfig = {
     archetype: persona.archetype,
     tone: persona.tone,
     bio: persona.bio,
-    activityCadence: 'normal',
+    activityCadence: sampleActivityCadence(),
+    focus: sampleFocus(),
+    writingStyle: sampleWritingStyle(),
     lastSimulatedAt: new Date().toISOString(),
     drive: sampleDrive(),
     affinities: {},
@@ -581,7 +800,7 @@ export async function spawnSimulatedUser(
       spawned: true,
       dryRun: true,
       userId,
-      handle: persona.handle,
+      handle: uniqueHandle,
       stage,
       persona: simulatedPersona,
       joinSource,
@@ -594,7 +813,7 @@ export async function spawnSimulatedUser(
     .insert(profiles)
     .values({
       id: userId,
-      handle: persona.handle,
+      handle: uniqueHandle,
       larvaId,
       stage,
       isSimulated: true,
@@ -613,16 +832,26 @@ export async function spawnSimulatedUser(
   ])
   await dressNewSimulatedMember(dbClient, userId)
 
+  const audit = rollChance(MOLTMAX_AUDIT_ADOPTION_RATE) ? rollSimulatedMoltmaxAudit(stage) : null
   await dbClient
     .insert(userStats)
     .values({
       userId,
-      pincerTorque: 50 + stage * 12,
-      shellHardness: 40 + stage * 15,
-      processingPower: 60 + stage * 10,
-      durability: 55 + stage * 10,
-      clawStrength: 50 + stage * 12,
-      submergenceDepthRating: 1000 * stage,
+      pincerTorque: audit?.pincerTorque ?? 50 + stage * 12,
+      shellHardness: audit?.shellHardness ?? 40 + stage * 15,
+      processingPower: audit?.processingPower ?? 60 + stage * 10,
+      durability: audit?.durability ?? 55 + stage * 10,
+      clawStrength: audit?.clawStrength ?? 50 + stage * 12,
+      submergenceDepthRating: audit?.submergenceDepthRating ?? 1000 * stage,
+      ...(audit
+        ? {
+            moltmaxScore: audit.moltmaxScore,
+            moltmaxClearance: audit.moltmaxClearance,
+            moltmaxStage: audit.moltmaxStage,
+            moltmaxDimensionScores: audit.moltmaxDimensionScores,
+            moltmaxCompletedAt: new Date(),
+          }
+        : {}),
     })
     .onConflictDoNothing()
 
@@ -634,7 +863,7 @@ export async function spawnSimulatedUser(
         await recordConnectionAcceptedEvents(
           dbClient,
           { id: sponsor.id, handle: sponsor.handle, larvaId: sponsor.larvaId },
-          { id: userId, handle: persona.handle, larvaId: newProfile?.larvaId }
+          { id: userId, handle: uniqueHandle, larvaId: newProfile?.larvaId }
         )
       } catch (err) {
         console.warn('[SimulationEngine] recordConnectionAcceptedEvents error:', err)
@@ -646,7 +875,7 @@ export async function spawnSimulatedUser(
     spawned: true,
     dryRun: false,
     profile: newProfile,
-    handle: persona.handle,
+    handle: uniqueHandle,
     stage,
     joinSource,
     referredByUserId,
@@ -655,18 +884,25 @@ export async function spawnSimulatedUser(
 }
 
 /**
- * Simulates daily routine completions for 1-3 eligible simulated members.
+ * Simulates daily routine completions for a bounded cadence-weighted batch of simulated members.
+ * Compacts gems/XP to one daily ledger row per bot-day so permanent tables stay lean at 100 bots.
  */
 export async function simulateDailyRoutines(
   dbClient: ReturnType<typeof getDb>,
   config = DEFAULT_GROWTH_CONFIG,
   options: { userCount?: number; dryRun?: boolean; at?: Date } = {}
 ) {
-  const targetCount = options.userCount ?? 2
+  const targetCount = options.userCount ?? config.routinesPerTick ?? 5
 
-  // Query simulated users
+  // Query only the columns needed for scheduling and persona touch.
   const simulatedMembers = await dbClient
-    .select()
+    .select({
+      id: profiles.id,
+      handle: profiles.handle,
+      stage: profiles.stage,
+      xp: profiles.xp,
+      simulatedPersona: profiles.simulatedPersona,
+    })
     .from(profiles)
     .where(eq(profiles.isSimulated, true))
 
@@ -674,21 +910,24 @@ export async function simulateDailyRoutines(
     return { completed: 0, actions: [], reason: 'No simulated members exist.' }
   }
 
-  const now = Date.now()
-  const cooldownMs = config.userCooldownHours * 60 * 60 * 1000
+  const nowMs = (options.at ?? new Date()).getTime()
+  const pool = [...simulatedMembers]
+  const selectedUsers: typeof simulatedMembers = []
+  while (selectedUsers.length < targetCount && pool.length > 0) {
+    const weights = pool.map((member) => actorSelectionWeight(toPlannerMember(member), nowMs))
+    const total = weights.reduce((sum, w) => sum + w, 0)
+    let cursor = Math.random() * (total || pool.length)
+    let idx = 0
+    for (let i = 0; i < pool.length; i++) {
+      cursor -= total > 0 ? weights[i]! : 1
+      if (cursor <= 0) {
+        idx = i
+        break
+      }
+    }
+    selectedUsers.push(pool.splice(idx, 1)[0]!)
+  }
 
-  // Sort by who hasn't acted in longest time
-  const eligible = [...simulatedMembers].sort((a, b) => {
-    const aTime = a.simulatedPersona?.lastSimulatedAt
-      ? new Date(a.simulatedPersona.lastSimulatedAt).getTime()
-      : 0
-    const bTime = b.simulatedPersona?.lastSimulatedAt
-      ? new Date(b.simulatedPersona.lastSimulatedAt).getTime()
-      : 0
-    return aTime - bTime
-  })
-
-  const selectedUsers = eligible.slice(0, targetCount)
   const today = (options.at ?? new Date()).toISOString().split('T')[0]
   const actions: Array<{ userId: string; handle: string | null; tasks: string[] }> = []
 
@@ -697,17 +936,20 @@ export async function simulateDailyRoutines(
     const taskKeys = tasksToComplete.map((t) => t.key)
 
     if (!options.dryRun) {
-      for (const task of tasksToComplete) {
-        await dbClient
-          .insert(routineCompletions)
-          .values({
+      await dbClient
+        .insert(routineCompletions)
+        .values(
+          tasksToComplete.map((task) => ({
             userId: user.id,
             taskKey: task.key,
             completedOn: today,
             ...(options.at ? { completedAt: options.at } : {}),
-          })
-          .onConflictDoNothing()
+          })),
+        )
+        .onConflictDoNothing()
 
+      // Emit at most 2 Circle events per bot-day to avoid flooding feeds.
+      for (const task of tasksToComplete.slice(0, 2)) {
         try {
           await recordRoutineCompletedEvent(dbClient, user.id, task.key, today)
         } catch (eventErr) {
@@ -715,18 +957,16 @@ export async function simulateDailyRoutines(
         }
       }
 
-      // Simulated members earn gems through the same ledger (+15 per liturgy)
-      await awardGems(
-        dbClient,
-        user.id,
-        tasksToComplete.map((task) => ({
-          amount: 15,
-          source: 'simulation' as const,
-          sourceKey: `simulation:${task.key}:${today}`,
-          description: 'Simulated liturgy',
-        })),
-      )
-      // XP on the same ledger as real members, so simulated members appear on the leaderboard.
+      // Compact daily gem ledger write (+15 per completed liturgy).
+      await awardGems(dbClient, user.id, [
+        {
+          amount: tasksToComplete.length * 15,
+          source: 'simulation',
+          sourceKey: `simulation:daily:${today}`,
+          description: `Simulated liturgies (${tasksToComplete.length})`,
+        },
+      ])
+      // Compact daily XP write on the real ledger so active bots appear on the leaderboard.
       try {
         await awardSimulatedTaskXp(dbClient, user.id, taskKeys, today, options.at)
       } catch (xpErr) {
@@ -870,10 +1110,12 @@ export async function simulateForumActivity(
     }
   }
 
+  const realMemberIds = await loadRealMemberIds(dbClient)
   const decision = planForumAction({
     members: simulatedMembers.map(toPlannerMember),
     topics: recentTopics,
     postsByTopic,
+    realMemberIds,
   })
 
   if (decision.action === 'none') {
@@ -985,6 +1227,7 @@ export async function simulateForumActivity(
         maxDepth: SIMULATION_MAX_REPLY_DEPTH,
         affinityBias: affinityBiasForDrive(author.simulatedPersona?.drive),
         affinities: author.simulatedPersona?.affinities,
+        realMemberIds,
       }
     )
     const replyStance: ForumReplyStance = decision.isOpFollowUp || isOpFollowUp ? 'op_follow_up' : plannedStance
@@ -1025,15 +1268,15 @@ export async function simulateForumActivity(
       )
     }
 
-    const pairMemory = targetPost?.userId
-      ? selectPairMemory(postCandidates, author.id, targetPost.userId, 2)
-      : []
-    const relationshipHint = targetPost?.userId
-      ? formatRelationshipHint(
-          getAffinity(author.simulatedPersona, targetPost.userId),
-          targetPost.authorHandle || memberById.get(targetPost.userId)?.handle
-        )
-      : null
+    const socialContextBlock = await buildSocialContextForReply(dbClient, {
+      actor: author,
+      targetUserId: targetPost?.userId ?? topic.userId,
+      targetHandle: targetPost?.authorHandle ?? (topic.userId ? memberById.get(topic.userId)?.handle : null),
+      targetName: targetPost?.authorName ?? topic.authorName,
+      currentTopicId: topic.id,
+      allTopics: recentTopics,
+      allPosts: existingPosts,
+    })
     const canonCitation =
       replyStance === 'cite_canon'
         ? pickCanonCitation(
@@ -1052,29 +1295,29 @@ export async function simulateForumActivity(
       larvaId: author.larvaId,
     })
 
-    // Construct contextual prompt
+    // Construct contextual prompt with full recent thread transcript
     let contextStr = `Thread Title: "${topic.title}"\nOriginal Post: "${topic.content}"`
-    if (isOpFollowUp && targetPost) {
-      contextStr += `\n\nYou are the Original Poster (OP). You are following up on this comment by ${targetPost.authorHandle ? `@${targetPost.authorHandle}` : targetPost.authorName}:\n"${targetPost.content}"`
-    } else if (targetPost) {
-      contextStr += `\n\nYou are replying directly to this comment by ${targetPost.authorHandle ? `@${targetPost.authorHandle}` : targetPost.authorName}:\n"${targetPost.content}"`
-    } else if (postCandidates.length > 0) {
-      const recent = postCandidates.slice(0, 2).map((p) => `${p.authorName}: ${p.content}`).join('\n')
-      contextStr += `\n\nRecent replies in thread:\n${recent}`
-    }
-    if (pairMemory.length > 0 && targetPost) {
-      const memoryLines = pairMemory
-        .map((post) => `${post.authorHandle || post.authorName}: ${post.content}`)
+    if (postCandidates.length > 0) {
+      const transcript = [...postCandidates]
+        .slice(0, 6)
+        .reverse()
+        .map((p) => `${formatSafeMention(p.authorHandle, p.authorName || 'Member')}: ${p.content.replace(/\s+/g, ' ').slice(0, 140)}`)
         .join('\n')
-      contextStr += `\n\nRecent exchange with this member:\n${memoryLines}`
+      contextStr += `\n\nRecent thread transcript (oldest to newest):\n${transcript}`
+    }
+    if (isOpFollowUp && targetPost) {
+      contextStr += `\n\nYou are the Original Poster (OP). You are following up on this comment by ${formatSafeMention(targetPost.authorHandle, targetPost.authorName || 'Member')}:\n"${targetPost.content}"`
+    } else if (targetPost) {
+      contextStr += `\n\nYou are replying directly to this comment by ${formatSafeMention(targetPost.authorHandle, targetPost.authorName || 'Member')}:\n"${targetPost.content}"`
+    }
+    if (socialContextBlock) {
+      contextStr += socialContextBlock
     }
 
-    let directives = `Write a concise forum reply (2 to 4 sentences) to this thread. ${formatForumStanceDirective(replyStance)}`
+    const replyShape = sampleReplyShape(replyStance)
+    let directives = `${formatReplyShapeDirective(replyShape)} ${formatForumStanceDirective(replyStance)}`
     if (targetPost && replyStance !== 'op_follow_up') {
       directives += ` Engage directly with the specific point made in their comment.`
-    }
-    if (relationshipHint) {
-      directives += ` ${relationshipHint}`
     }
     if (canonCitation) {
       directives += ` ${formatCanonCitationDirective(canonCitation)}`
@@ -1083,7 +1326,7 @@ export async function simulateForumActivity(
       directives += ` Address this quoted statement: "${quoteSnippet}". Do not write blockquote lines yourself; the quote header is formatted automatically.`
     }
     if (mentionCandidate) {
-      directives += ` You may naturally address or mention @${mentionCandidate.handle} in conversational flow.`
+      directives += ` You may naturally address or mention @${mentionCandidate.handle} if it fits.`
     }
 
     const prompt = formatForumReplyPrompt({
@@ -1269,6 +1512,7 @@ export async function simulateForumActivity(
     categoryName: targetCategory.name,
     categoryDescription: targetCategory.description,
     drive: author.simulatedPersona?.drive,
+    recentTitles: recentTopics.map((t) => t.title),
   })
 
   const aiRes = await generateSimulationText({
@@ -1437,19 +1681,35 @@ export async function simulateForumReactions(
     return { votesCast: 0, actions: [] }
   }
 
-  // Fetch existing votes for simulated members if available
+  // Pick voters FIRST so forum_votes reads stay strictly bounded to active voters & candidate IDs.
+  const voters = Array.from(
+    { length: voteTargetCount },
+    () => simulatedMembers[Math.floor(Math.random() * simulatedMembers.length)]!,
+  )
   const existingVoteKeys = new Set<string>()
   try {
-    const simIds = simulatedMembers.map((m) => m.id)
-    const existingRows = await dbClient
-      .select({ userId: forumVotes.userId, topicId: forumVotes.topicId, postId: forumVotes.postId })
-      .from(forumVotes)
-      .where(inArray(forumVotes.userId, simIds))
+    const voterIds = [...new Set(voters.map((v) => v.id))]
+    const candidateTopicIds = recentTopics.map((t) => t.id)
+    const candidatePostIds = (Array.isArray(recentPosts) ? recentPosts : []).map((p) => p.id)
+    const targetFilters = []
+    if (candidateTopicIds.length > 0) targetFilters.push(inArray(forumVotes.topicId, candidateTopicIds))
+    if (candidatePostIds.length > 0) targetFilters.push(inArray(forumVotes.postId, candidatePostIds))
+    if (voterIds.length > 0 && targetFilters.length > 0) {
+      const existingRows = await dbClient
+        .select({ userId: forumVotes.userId, topicId: forumVotes.topicId, postId: forumVotes.postId })
+        .from(forumVotes)
+        .where(
+          and(
+            inArray(forumVotes.userId, voterIds),
+            targetFilters.length === 1 ? targetFilters[0]! : or(...targetFilters),
+          ),
+        )
 
-    if (Array.isArray(existingRows)) {
-      for (const row of existingRows) {
-        if (row.topicId) existingVoteKeys.add(`${row.userId}:topic:${row.topicId}`)
-        if (row.postId) existingVoteKeys.add(`${row.userId}:post:${row.postId}`)
+      if (Array.isArray(existingRows)) {
+        for (const row of existingRows) {
+          if (row.topicId) existingVoteKeys.add(`${row.userId}:topic:${row.topicId}`)
+          if (row.postId) existingVoteKeys.add(`${row.userId}:post:${row.postId}`)
+        }
       }
     }
   } catch {
@@ -1475,8 +1735,7 @@ export async function simulateForumReactions(
     ])
   )
 
-  for (let i = 0; i < voteTargetCount; i++) {
-    const voter = simulatedMembers[Math.floor(Math.random() * simulatedMembers.length)]
+  for (const voter of voters) {
 
     // Build voter-specific existing keys
     const voterExistingKeys = new Set<string>()
@@ -1576,87 +1835,15 @@ export async function simulateForumReactions(
 }
 
 /**
- * Mild chance a simulated member revises their recent forum reply with an update note.
+ * Canned revision footers are retired because hardcoded edits read unmistakably like bots.
+ * Kept as a safe no-op export so existing callers/tests stay compatible.
  */
 export async function simulateForumRevision(
-  dbClient: ReturnType<typeof getDb>,
-  config = DEFAULT_GROWTH_CONFIG,
-  options: { force?: boolean; dryRun?: boolean } = {}
+  _dbClient: ReturnType<typeof getDb>,
+  _config = DEFAULT_GROWTH_CONFIG,
+  _options: { force?: boolean; dryRun?: boolean } = {}
 ) {
-  if (!options.force && !rollChance(config.forumEditChance ?? DEFAULT_FORUM_EDIT_CHANCE)) {
-    return { revised: false, reason: 'Revision roll skipped.' }
-  }
-
-  const simulatedMembers = await listSimulatedMembers(dbClient)
-  if (simulatedMembers.length === 0) {
-    return { revised: false, reason: 'No simulated members exist.' }
-  }
-
-  const simIds = simulatedMembers.map((m) => m.id)
-
-  let recentPosts: Array<{
-    id: string
-    userId: string | null
-    authorName: string
-    content: string
-    updatedAt?: Date | null
-  }> = []
-
-  try {
-    const fetched = await dbClient
-      .select({
-        id: forumPosts.id,
-        userId: forumPosts.userId,
-        authorName: forumPosts.authorName,
-        content: forumPosts.content,
-        updatedAt: forumPosts.updatedAt,
-      })
-      .from(forumPosts)
-      .where(inArray(forumPosts.userId, simIds))
-      .orderBy(desc(forumPosts.createdAt))
-      .limit(8)
-    if (Array.isArray(fetched)) {
-      recentPosts = fetched
-    }
-  } catch {
-    recentPosts = []
-  }
-
-  const eligiblePosts = recentPosts.filter(
-    (p) => p.content && !p.content.includes('Edit:') && !p.content.includes('Update:')
-  )
-
-  if (eligiblePosts.length === 0) {
-    return { revised: false, reason: 'No eligible posts for revision.' }
-  }
-
-  const target = eligiblePosts[Math.floor(Math.random() * eligiblePosts.length)]
-  const revisionNotes = [
-    'Edit: Recalibrated telemetry logs — the shell density gain held steady at +14% after the second cold window.',
-    'Edit: Clarification: make sure the morning liturgy is logged before initiation; otherwise the streak bonus is forfeited.',
-    'Edit: Confirmed with the elders — carapace thickness rating increases linearly with daily discipline.',
-    'Edit: Update: The soft-shed window stabilized at 48 hours after adhering strictly to the evening salt bath.',
-  ]
-  const note = revisionNotes[Math.floor(Math.random() * revisionNotes.length)]
-  const updatedContent = `${target.content.trim()}\n\n${note}`
-
-  if (!options.dryRun) {
-    await dbClient
-      .update(forumPosts)
-      .set({
-        content: updatedContent,
-        updatedAt: new Date(),
-      })
-      .where(eq(forumPosts.id, target.id))
-  }
-
-  return {
-    revised: true,
-    dryRun: Boolean(options.dryRun),
-    postId: target.id,
-    authorName: target.authorName,
-    note,
-  }
+  return { revised: false, reason: 'Canned revisions retired.' }
 }
 
 /**
@@ -1877,6 +2064,25 @@ export async function simulateMoltmatchSwipes(
   const simById = new Map(members.map((m) => [m.id, m]))
   const passCutoff = moltmatchPassCutoff()
 
+  // Pick actors BEFORE querying friendships/swipes/dismissals so reads stay bounded at 100 bots.
+  const maxActors = Math.min(members.length, options.maxActors ?? DEFAULT_MOLTMATCH_SWIPERS_PER_TICK)
+  const pool = [...members]
+  const chosenActors: typeof members = []
+  while (chosenActors.length < maxActors && pool.length > 0) {
+    const total = pool.reduce((sum, m) => sum + actorSelectionWeight(m), 0)
+    let cursor = rng() * (total || pool.length)
+    let pickedIdx = 0
+    for (let i = 0; i < pool.length; i++) {
+      cursor -= total > 0 ? actorSelectionWeight(pool[i]!) : 1
+      if (cursor <= 0) {
+        pickedIdx = i
+        break
+      }
+    }
+    chosenActors.push(pool.splice(pickedIdx, 1)[0]!)
+  }
+  const actorIds = chosenActors.map((a) => a.id)
+
   const realQuery = dbClient
     .select({
       id: profiles.id,
@@ -1892,7 +2098,7 @@ export async function simulateMoltmatchSwipes(
     dbClient
       .select({ userAId: friendships.userAId, userBId: friendships.userBId })
       .from(friendships)
-      .where(or(inArray(friendships.userAId, simIds), inArray(friendships.userBId, simIds))),
+      .where(or(inArray(friendships.userAId, actorIds), inArray(friendships.userBId, actorIds))),
     dbClient
       .select({
         id: friendRequests.id,
@@ -1903,7 +2109,7 @@ export async function simulateMoltmatchSwipes(
       .where(
         and(
           eq(friendRequests.status, 'pending'),
-          or(inArray(friendRequests.senderId, simIds), inArray(friendRequests.recipientId, simIds)),
+          or(inArray(friendRequests.senderId, actorIds), inArray(friendRequests.recipientId, simIds)),
         ),
       ),
     dbClient
@@ -1914,14 +2120,14 @@ export async function simulateMoltmatchSwipes(
         createdAt: moltmatchSwipes.createdAt,
       })
       .from(moltmatchSwipes)
-      .where(inArray(moltmatchSwipes.viewerId, simIds)),
+      .where(inArray(moltmatchSwipes.viewerId, actorIds)),
     dbClient
       .select({
         viewerId: suggestionDismissals.viewerId,
         dismissedUserId: suggestionDismissals.dismissedUserId,
       })
       .from(suggestionDismissals)
-      .where(inArray(suggestionDismissals.viewerId, simIds)),
+      .where(inArray(suggestionDismissals.viewerId, actorIds)),
     typeof realQuery?.limit === 'function'
       ? realQuery.orderBy(desc(profiles.updatedAt)).limit(40)
       : realQuery,
@@ -2017,24 +2223,7 @@ export async function simulateMoltmatchSwipes(
     }
   }
 
-  // Phase B: Fresh discovery swipes
-  const maxActors = Math.min(members.length, options.maxActors ?? DEFAULT_MOLTMATCH_SWIPERS_PER_TICK)
-  const pool = [...members]
-  const chosenActors: typeof members = []
-  while (chosenActors.length < maxActors && pool.length > 0) {
-    const total = pool.reduce((sum, m) => sum + actorSelectionWeight(m), 0)
-    let cursor = rng() * (total || pool.length)
-    let pickedIdx = 0
-    for (let i = 0; i < pool.length; i++) {
-      cursor -= total > 0 ? actorSelectionWeight(pool[i]!) : 1
-      if (cursor <= 0) {
-        pickedIdx = i
-        break
-      }
-    }
-    chosenActors.push(pool.splice(pickedIdx, 1)[0]!)
-  }
-
+  // Phase B: Fresh discovery swipes (chosenActors already picked before DB reads)
   let simToRealAttempted = false
   for (const actor of chosenActors) {
     const candidates: Array<{ id: string; stage: number; isSimulated: boolean }> = []
@@ -2119,7 +2308,7 @@ export async function simulateMoltmatchSwipes(
 }
 
 function shouldRunPhase(
-  phase: 'blog' | 'spawn' | 'routines' | 'forum' | 'votes' | 'mutations' | 'social' | 'moltmatch' | 'review' | 'wardrobe',
+  phase: 'blog' | 'spawn' | 'routines' | 'forum' | 'votes' | 'mutations' | 'social' | 'moltmatch' | 'pokes' | 'arcade' | 'qotd' | 'review' | 'wardrobe',
   options: {
     spawnOnly?: boolean
     routinesOnly?: boolean
@@ -2129,6 +2318,9 @@ function shouldRunPhase(
     mutationsOnly?: boolean
     socialOnly?: boolean
     moltmatchOnly?: boolean
+    pokesOnly?: boolean
+    arcadeOnly?: boolean
+    qotdOnly?: boolean
     reviewOnly?: boolean
     wardrobeOnly?: boolean
   }
@@ -2142,6 +2334,9 @@ function shouldRunPhase(
       options.mutationsOnly ||
       options.socialOnly ||
       options.moltmatchOnly ||
+      options.pokesOnly ||
+      options.arcadeOnly ||
+      options.qotdOnly ||
       options.reviewOnly ||
       options.wardrobeOnly
   )
@@ -2155,11 +2350,14 @@ function shouldRunPhase(
   if (phase === 'votes') return Boolean(options.votesOnly)
   if (phase === 'mutations') return Boolean(options.mutationsOnly)
   if (phase === 'moltmatch') return Boolean(options.moltmatchOnly || options.socialOnly)
+  if (phase === 'pokes') return Boolean(options.pokesOnly || options.socialOnly)
+  if (phase === 'arcade') return Boolean(options.arcadeOnly)
+  if (phase === 'qotd') return Boolean(options.qotdOnly)
   return Boolean(options.socialOnly)
 }
 
 /**
- * Single-tick simulation orchestrator. The daily CLI runs two ticks sequentially.
+ * Single-tick simulation orchestrator. Weekly runs execute 7 daily ticks sequentially.
  */
 export async function runSimulationCycle(options: {
   dryRun?: boolean
@@ -2172,6 +2370,9 @@ export async function runSimulationCycle(options: {
   mutationsOnly?: boolean
   socialOnly?: boolean
   moltmatchOnly?: boolean
+  pokesOnly?: boolean
+  arcadeOnly?: boolean
+  qotdOnly?: boolean
   reviewOnly?: boolean
   wardrobeOnly?: boolean
   /** Simulated moment for this tick. Rows written are backdated to land at or before it. */
@@ -2255,16 +2456,15 @@ export async function runSimulationCycle(options: {
     }
     results.forum = forumActions.length === 1 ? forumActions[0] : forumActions
 
-    // Revision check
-    const revisionRes = await simulateForumRevision(dbClient, DEFAULT_GROWTH_CONFIG, { dryRun: options.dryRun })
-    results.revision = revisionRes
-    if (revisionRes.revised) {
-      console.log(`[SimulationCycle] ✓ Revised post ${revisionRes.postId} by ${revisionRes.authorName}`)
-    }
+    // Revision check (retired canned edits; kept as explicit no-op in result shape)
+    results.revision = await simulateForumRevision(dbClient, DEFAULT_GROWTH_CONFIG, { dryRun: options.dryRun })
   }
 
   if (shouldRunPhase('blog', options)) {
-    const tasks = await prepareBlogCommentTasks(dbClient, { at: options.at })
+    const tasks = await prepareBlogCommentTasks(dbClient, {
+      at: options.at,
+      chance: BLOG_COMMENT_CHANCE_PER_TICK,
+    })
     const comments = []
     for (const task of tasks) {
       task.generated = (await generateSimulationText({ prompt: task.prompt, temperature: 0.8 })).text
@@ -2350,6 +2550,26 @@ export async function runSimulationCycle(options: {
     )
   }
 
+  if (shouldRunPhase('pokes', options)) {
+    const pokesRes = await simulatePokes(dbClient, { dryRun: options.dryRun, at: options.at })
+    results.pokes = pokesRes
+    console.log(
+      `[SimulationCycle] ✓ Pokes: ${pokesRes.reciprocatedReal} real reciprocated, ${pokesRes.reciprocatedSim} sim reciprocated, ${pokesRes.freshSim} fresh sim`
+    )
+  }
+
+  if (shouldRunPhase('arcade', options)) {
+    const arcadeRes = await simulateArcadeRuns(dbClient, { dryRun: options.dryRun, at: options.at })
+    results.arcade = arcadeRes
+    console.log(`[SimulationCycle] ✓ Arcade: ${arcadeRes.runs.length} runs recorded.`)
+  }
+
+  if (shouldRunPhase('qotd', options)) {
+    const qotdRes = await simulateDailyQuestions(dbClient, { dryRun: options.dryRun, at: options.at })
+    results.qotd = qotdRes
+    console.log(`[SimulationCycle] ✓ Question of the Day: ${qotdRes.answered} answers (${qotdRes.correct} correct).`)
+  }
+
   // 7. Member post review: scores real members' new posts and adjusts Standing.
   if (shouldRunPhase('review', options)) {
     console.log('[SimulationCycle] Reviewing new posts from members...')
@@ -2414,6 +2634,10 @@ export interface SimulationPlanForumReplyTask {
   kind: 'forum_reply'
   topicId: string
   topicTitle: string
+  topicSlug?: string | null
+  topicAuthorUserId?: string | null
+  categorySlug?: string | null
+  categoryName?: string | null
   targetPostId?: string | null
   parentId?: string | null
   isOpFollowUp?: boolean
@@ -2461,6 +2685,121 @@ export type SimulationPlanTask =
   | SimulationPlanForumReplyTask
   | SimulationPlanForumTopicTask
 
+export interface SimulationWaveSnapshot {
+  simulatedMembers: Array<{
+    id: string
+    handle: string | null
+    larvaId: string
+    stage: number
+    simulatedPersona: SimulatedPersonaConfig | null
+  }>
+  realMemberIds: Set<string>
+  categories: Array<{ id: string; slug: string; name: string; description: string | null }>
+  recentTopics: Array<{
+    id: string
+    categoryId: string | null
+    userId: string | null
+    title: string
+    slug: string
+    content: string
+    repliesCount: number | null
+  }>
+  existingPosts: Array<{
+    id: string
+    userId: string | null
+    parentId: string | null
+    authorName: string | null
+    content: string
+    createdAt: string | Date | null
+    topicId: string | null
+  }>
+  blogSnapshot?: BlogSimulationSnapshot
+}
+
+/**
+ * Loads shared read-only state once per weekly batch wave so preparing 3-4 ticks
+ * does not repeat identical database scans.
+ */
+export async function loadSimulationWaveSnapshot(
+  dbClient: DbClient = getDb(),
+  options: { at?: Date; dryRun?: boolean } = {},
+): Promise<SimulationWaveSnapshot> {
+  const at = options.at ?? new Date()
+  const [simulatedMembers, realMemberIds, categories, recentTopics, rawBlogMembers, articles] = await Promise.all([
+    listSimulatedMembers(dbClient).then((rows) => ensureMemberDrives(dbClient, rows, options.dryRun)),
+    loadRealMemberIds(dbClient),
+    dbClient
+      .select({
+        id: forumCategories.id,
+        slug: forumCategories.slug,
+        name: forumCategories.name,
+        description: forumCategories.description,
+      })
+      .from(forumCategories),
+    dbClient
+      .select({
+        id: forumTopics.id,
+        categoryId: forumTopics.categoryId,
+        userId: forumTopics.userId,
+        title: forumTopics.title,
+        slug: forumTopics.slug,
+        content: forumTopics.content,
+        repliesCount: forumTopics.repliesCount,
+      })
+      .from(forumTopics)
+      .where(eq(forumTopics.isLocked, false))
+      .orderBy(desc(forumTopics.createdAt))
+      .limit(12),
+    dbClient.select().from(profiles).where(eq(profiles.isSimulated, true)),
+    dbClient
+      .select()
+      .from(blogPosts)
+      .where(and(eq(blogPosts.isPublished, true), sql`${blogPosts.publishedAt} <= ${at.toISOString()}`))
+      .orderBy(desc(blogPosts.publishedAt))
+      .limit(30),
+  ])
+
+  const topicIds = recentTopics.map((t) => t.id)
+  const existingPosts = topicIds.length > 0
+    ? await dbClient
+        .select({
+          id: forumPosts.id,
+          userId: forumPosts.userId,
+          parentId: forumPosts.parentId,
+          authorName: forumPosts.authorName,
+          content: forumPosts.content,
+          createdAt: forumPosts.createdAt,
+          topicId: forumPosts.topicId,
+        })
+        .from(forumPosts)
+        .where(topicIds.length === 1 ? eq(forumPosts.topicId, topicIds[0]!) : inArray(forumPosts.topicId, topicIds))
+        .orderBy(desc(forumPosts.createdAt))
+        .limit(100)
+    : []
+
+  const articleIds = articles.map((a) => a.id)
+  const comments = articleIds.length > 0
+    ? await dbClient
+        .select({
+          postId: blogComments.postId,
+          userId: blogComments.userId,
+          authorName: blogComments.authorName,
+          content: blogComments.content,
+        })
+        .from(blogComments)
+        .where(inArray(blogComments.postId, articleIds))
+    : []
+
+  return {
+    simulatedMembers,
+    realMemberIds,
+    categories,
+    recentTopics,
+    existingPosts,
+    blogSnapshot: { members: rawBlogMembers, articles, comments },
+  }
+}
+
 export interface SimulationPlan {
   version: 1
   createdAt: string
@@ -2475,6 +2814,9 @@ export interface SimulationPlan {
     mutationsOnly?: boolean
     socialOnly?: boolean
     moltmatchOnly?: boolean
+    pokesOnly?: boolean
+    arcadeOnly?: boolean
+    qotdOnly?: boolean
     reviewOnly?: boolean
     wardrobeOnly?: boolean
   }
@@ -2496,12 +2838,17 @@ export interface PrepareSimulationPlanOptions {
   mutationsOnly?: boolean
   socialOnly?: boolean
   moltmatchOnly?: boolean
+  pokesOnly?: boolean
+  arcadeOnly?: boolean
+  qotdOnly?: boolean
   reviewOnly?: boolean
   wardrobeOnly?: boolean
   config?: SimulationGrowthConfig
   at?: Date
   outPath?: string
   dbClient?: DbClient
+  snapshot?: SimulationWaveSnapshot
+  blogChance?: number
 }
 
 /**
@@ -2514,25 +2861,32 @@ export async function prepareSimulationPlan(
   const dbClient = options.dbClient || getDb()
   const config = options.config || DEFAULT_GROWTH_CONFIG
 
-  const existingMembers = await ensureMemberDrives(
-    dbClient,
-    await listSimulatedMembers(dbClient),
-    options.dryRun
-  )
+  const existingMembers = options.snapshot
+    ? options.snapshot.simulatedMembers
+    : await ensureMemberDrives(
+        dbClient,
+        await listSimulatedMembers(dbClient),
+        options.dryRun
+      )
+  const realMemberIds = options.snapshot?.realMemberIds ?? await loadRealMemberIds(dbClient)
   const memberById = new Map(existingMembers.map((m) => [m.id, m]))
+  const existingHandles = existingMembers.map((m) => m.handle).filter((h): h is string => Boolean(h))
 
   const tasks: SimulationPlanTask[] = []
 
   // 1. Spawner check
   if (shouldRunPhase('spawn', options)) {
     const currentCount = existingMembers.length
-    const spawnProb = getTieredSpawnProbability(currentCount, config.maxSimulatedUsers)
+    const spawnProb = getTieredSpawnProbability(currentCount, config.maxSimulatedUsers, {
+      ticksPerWeek: WEEKLY_TICKS,
+      realMemberCount: realMemberIds.size,
+    })
     if (options.forceSpawn || Math.random() <= spawnProb) {
       const stage = sampleStage(config.stageWeights)
       const origin = sampleJoinOrigin(existingMembers.length, config.joinSourceWeights)
       const sponsor = origin.needsSponsor ? pickWeightedSponsor(existingMembers) : null
       const joinSource: MemberJoinSource = sponsor ? origin.source : 'organic'
-      const prompt = formatSpawnPersonaPrompt(stage)
+      const prompt = formatSpawnPersonaPrompt(stage, existingHandles)
 
       tasks.push({
         id: 'spawn-acolyte',
@@ -2546,7 +2900,7 @@ export async function prepareSimulationPlan(
         },
         prompt,
         outputSchema: {
-          handle: 'string (1-2 words, optionally numbers/underscore, e.g. ChitinForge_42. No spaces)',
+          handle: 'string (1-2 words, optionally numbers/underscore, e.g. Saltline_19. No spaces or #)',
           archetype: 'string (2-4 words, e.g. Deep-Sea Biohacker)',
           tone: 'string (e.g. Analytical, concise, metric-focused)',
           bio: 'string (1-2 sentences in-character summary adhering to Moltology lore)',
@@ -2559,27 +2913,34 @@ export async function prepareSimulationPlan(
   // 2. Forum discussion check
   if (shouldRunPhase('forum', options) && existingMembers.length > 0) {
     const actionCount = config.forumActionsPerCycle || 2
-    const categories = await dbClient
-      .select({
-        id: forumCategories.id,
-        slug: forumCategories.slug,
-        name: forumCategories.name,
-        description: forumCategories.description,
-      })
-      .from(forumCategories)
+    const categories = options.snapshot
+      ? options.snapshot.categories
+      : await dbClient
+          .select({
+            id: forumCategories.id,
+            slug: forumCategories.slug,
+            name: forumCategories.name,
+            description: forumCategories.description,
+          })
+          .from(forumCategories)
+    const categoryById = new Map(categories.map((c) => [c.id, c]))
 
-    const recentTopics = await dbClient
-      .select({
-        id: forumTopics.id,
-        userId: forumTopics.userId,
-        title: forumTopics.title,
-        content: forumTopics.content,
-        repliesCount: forumTopics.repliesCount,
-      })
-      .from(forumTopics)
-      .where(eq(forumTopics.isLocked, false))
-      .orderBy(desc(forumTopics.createdAt))
-      .limit(10)
+    const recentTopics = options.snapshot
+      ? options.snapshot.recentTopics
+      : await dbClient
+          .select({
+            id: forumTopics.id,
+            categoryId: forumTopics.categoryId,
+            userId: forumTopics.userId,
+            title: forumTopics.title,
+            slug: forumTopics.slug,
+            content: forumTopics.content,
+            repliesCount: forumTopics.repliesCount,
+          })
+          .from(forumTopics)
+          .where(eq(forumTopics.isLocked, false))
+          .orderBy(desc(forumTopics.createdAt))
+          .limit(10)
 
     let existingPosts: Array<{
       id: string
@@ -2589,9 +2950,9 @@ export async function prepareSimulationPlan(
       content: string
       createdAt: string | Date | null
       topicId: string | null
-    }> = []
+    }> = options.snapshot ? options.snapshot.existingPosts : []
 
-    if (recentTopics.length > 0) {
+    if (!options.snapshot && recentTopics.length > 0) {
       try {
         const topicIds = recentTopics.map((topic) => topic.id)
         const postsQuery = await dbClient
@@ -2651,6 +3012,8 @@ export async function prepareSimulationPlan(
         members: existingMembers.map(toPlannerMember),
         topics: plannerTopics,
         postsByTopic,
+        realMemberIds,
+        now: options.at?.getTime(),
       })
 
       if (decision.action === 'none' || decision.action === 'ignore' || decision.action === 'upvote') {
@@ -2666,6 +3029,7 @@ export async function prepareSimulationPlan(
 
       if (shouldReply) {
         const topic = recentTopics.find((row) => row.id === decision.topicId) || recentTopics[0]
+        const topicCat = topic.categoryId ? categoryById.get(topic.categoryId) : undefined
         const postCandidates = postsByTopic.get(topic.id) || []
         const author = plannedAuthor
         const plannedStance: ForumReplyStance =
@@ -2686,6 +3050,7 @@ export async function prepareSimulationPlan(
             maxDepth: SIMULATION_MAX_REPLY_DEPTH,
             affinityBias: affinityBiasForDrive(author.simulatedPersona?.drive),
             affinities: author.simulatedPersona?.affinities,
+            realMemberIds,
           }
         )
         const replyStance: ForumReplyStance = decision.isOpFollowUp || isOpFollowUp ? 'op_follow_up' : plannedStance
@@ -2723,15 +3088,15 @@ export async function prepareSimulationPlan(
           )
         }
 
-        const pairMemory = targetPost?.userId
-          ? selectPairMemory(postCandidates, author.id, targetPost.userId, 2)
-          : []
-        const relationshipHint = targetPost?.userId
-          ? formatRelationshipHint(
-              getAffinity(author.simulatedPersona, targetPost.userId),
-              targetPost.authorHandle || memberById.get(targetPost.userId)?.handle
-            )
-          : null
+        const socialContextBlock = await buildSocialContextForReply(dbClient, {
+          actor: author,
+          targetUserId: targetPost?.userId ?? topic.userId,
+          targetHandle: targetPost?.authorHandle ?? (topic.userId ? memberById.get(topic.userId)?.handle : null),
+          targetName: targetPost?.authorName ?? null,
+          currentTopicId: topic.id,
+          allTopics: recentTopics,
+          allPosts: existingPosts,
+        })
         const canonCitation =
           replyStance === 'cite_canon'
             ? pickCanonCitation(
@@ -2751,27 +3116,27 @@ export async function prepareSimulationPlan(
         })
 
         let contextStr = `Thread Title: "${topic.title}"\nOriginal Post: "${topic.content}"`
-        if (isOpFollowUp && targetPost) {
-          contextStr += `\n\nYou are the Original Poster (OP). You are following up on this comment by ${targetPost.authorHandle ? `@${targetPost.authorHandle}` : targetPost.authorName}:\n"${targetPost.content}"`
-        } else if (targetPost) {
-          contextStr += `\n\nYou are replying directly to this comment by ${targetPost.authorHandle ? `@${targetPost.authorHandle}` : targetPost.authorName}:\n"${targetPost.content}"`
-        } else if (postCandidates.length > 0) {
-          const recent = postCandidates.slice(0, 2).map((p) => `${p.authorName}: ${p.content}`).join('\n')
-          contextStr += `\n\nRecent replies in thread:\n${recent}`
-        }
-        if (pairMemory.length > 0 && targetPost) {
-          const memoryLines = pairMemory
-            .map((post) => `${post.authorHandle || post.authorName}: ${post.content}`)
+        if (postCandidates.length > 0) {
+          const transcript = [...postCandidates]
+            .slice(0, 6)
+            .reverse()
+            .map((p) => `${formatSafeMention(p.authorHandle, p.authorName || 'Member')}: ${p.content.replace(/\s+/g, ' ').slice(0, 140)}`)
             .join('\n')
-          contextStr += `\n\nRecent exchange with this member:\n${memoryLines}`
+          contextStr += `\n\nRecent thread transcript (oldest to newest):\n${transcript}`
+        }
+        if (isOpFollowUp && targetPost) {
+          contextStr += `\n\nYou are the Original Poster (OP). You are following up on this comment by ${formatSafeMention(targetPost.authorHandle, targetPost.authorName || 'Member')}:\n"${targetPost.content}"`
+        } else if (targetPost) {
+          contextStr += `\n\nYou are replying directly to this comment by ${formatSafeMention(targetPost.authorHandle, targetPost.authorName || 'Member')}:\n"${targetPost.content}"`
+        }
+        if (socialContextBlock) {
+          contextStr += socialContextBlock
         }
 
-        let directives = `Write a concise forum reply (2 to 4 sentences) to this thread. ${formatForumStanceDirective(replyStance)}`
+        const replyShape = sampleReplyShape(replyStance)
+        let directives = `${formatReplyShapeDirective(replyShape)} ${formatForumStanceDirective(replyStance)}`
         if (targetPost && replyStance !== 'op_follow_up') {
           directives += ` Engage directly with the specific point made in their comment.`
-        }
-        if (relationshipHint) {
-          directives += ` ${relationshipHint}`
         }
         if (canonCitation) {
           directives += ` ${formatCanonCitationDirective(canonCitation)}`
@@ -2780,7 +3145,7 @@ export async function prepareSimulationPlan(
           directives += ` Address this quoted statement: "${quoteSnippet}". Do not write blockquote lines yourself; the quote header is formatted automatically.`
         }
         if (mentionCandidate) {
-          directives += ` You may naturally address or mention @${mentionCandidate.handle} in conversational flow.`
+          directives += ` You may naturally address or mention @${mentionCandidate.handle} if it fits.`
         }
 
         const prompt = formatForumReplyPrompt({
@@ -2803,6 +3168,10 @@ export async function prepareSimulationPlan(
           kind: 'forum_reply',
           topicId: topic.id,
           topicTitle: topic.title,
+          topicSlug: topic.slug ?? null,
+          topicAuthorUserId: topic.userId ?? null,
+          categorySlug: topicCat?.slug ?? null,
+          categoryName: topicCat?.name ?? null,
           targetPostId: targetPost?.id ?? null,
           parentId,
           isOpFollowUp: Boolean(isOpFollowUp),
@@ -2815,7 +3184,7 @@ export async function prepareSimulationPlan(
           affinityDelta,
           prompt,
           outputSchema: {
-            content: 'string (2 to 4 sentence in-character forum reply adhering to Moltology lore)',
+            content: 'string (natural in-character forum reply matching the requested shape & length)',
           },
           generated: null,
         })
@@ -2842,6 +3211,7 @@ export async function prepareSimulationPlan(
           categoryName: targetCategory.name,
           categoryDescription: targetCategory.description,
           drive: author.simulatedPersona?.drive,
+          recentTitles: recentTopics.map((t) => t.title),
         })
 
         tasks.push({
@@ -2857,8 +3227,8 @@ export async function prepareSimulationPlan(
           authorStage: author.stage,
           prompt,
           outputSchema: {
-            title: 'string (engaging title in sentence/title case, NO ALL CAPS, no decorative diamond glyphs)',
-            content: 'string (3 to 5 sentence engaging discussion question or tip adhering to Moltology themes)',
+            title: 'string (engaging title in sentence case, NO ALL CAPS, no decorative diamond glyphs)',
+            content: 'string (2 to 4 sentence engaging discussion question or tip adhering to Moltology themes)',
           },
           generated: null,
         })
@@ -2867,7 +3237,11 @@ export async function prepareSimulationPlan(
   }
 
   if (shouldRunPhase('blog', options)) {
-    tasks.push(...await prepareBlogCommentTasks(dbClient, { at: options.at }))
+    tasks.push(...await prepareBlogCommentTasks(dbClient, {
+      at: options.at,
+      chance: options.blogChance ?? BLOG_COMMENT_CHANCE_PER_TICK,
+      snapshot: options.snapshot?.blogSnapshot,
+    }))
   }
 
   const plan: SimulationPlan = {
@@ -2884,6 +3258,9 @@ export async function prepareSimulationPlan(
       mutationsOnly: Boolean(options.mutationsOnly),
       socialOnly: Boolean(options.socialOnly),
       moltmatchOnly: Boolean(options.moltmatchOnly),
+      pokesOnly: Boolean(options.pokesOnly),
+      arcadeOnly: Boolean(options.arcadeOnly),
+      qotdOnly: Boolean(options.qotdOnly),
       reviewOnly: Boolean(options.reviewOnly),
       wardrobeOnly: Boolean(options.wardrobeOnly),
     },
@@ -2955,7 +3332,8 @@ export async function applySimulationPlan(
       }
     }
     const personaObj = rawGen as { handle: string; archetype: string; tone: string; bio: string }
-    const cleanHandle = String(personaObj.handle || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 24) || `Acolyte_${Math.floor(Math.random() * 9000 + 1000)}`
+    const rawHandle = String(personaObj.handle || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 24) || `Acolyte_${Math.floor(Math.random() * 9000 + 1000)}`
+    const cleanHandle = dryRun ? rawHandle : await ensureUniqueHandle(dbClient, rawHandle)
     const bio = String(personaObj.bio || '').slice(0, 200)
     const archetype = String(personaObj.archetype || '').slice(0, 60)
     const tone = String(personaObj.tone || '').slice(0, 100)
@@ -2985,7 +3363,9 @@ export async function applySimulationPlan(
       archetype,
       tone,
       bio,
-      activityCadence: 'normal',
+      activityCadence: sampleActivityCadence(),
+      focus: sampleFocus(),
+      writingStyle: sampleWritingStyle(),
       lastSimulatedAt: new Date().toISOString(),
       drive: sampleDrive(),
       affinities: {},
@@ -3025,14 +3405,24 @@ export async function applySimulationPlan(
         { amount: curr.gems, source: 'simulation', sourceKey: 'simulation:seed', description: 'Simulated starting balance' },
       ])
       await dressNewSimulatedMember(dbClient, userId)
+      const audit = rollChance(MOLTMAX_AUDIT_ADOPTION_RATE) ? rollSimulatedMoltmaxAudit(stage) : null
       await dbClient.insert(userStats).values({
         userId,
-        pincerTorque: 50 + stage * 12,
-        shellHardness: 40 + stage * 15,
-        processingPower: 60 + stage * 10,
-        durability: 55 + stage * 10,
-        clawStrength: 50 + stage * 12,
-        submergenceDepthRating: 1000 * stage,
+        pincerTorque: audit?.pincerTorque ?? 50 + stage * 12,
+        shellHardness: audit?.shellHardness ?? 40 + stage * 15,
+        processingPower: audit?.processingPower ?? 60 + stage * 10,
+        durability: audit?.durability ?? 55 + stage * 10,
+        clawStrength: audit?.clawStrength ?? 50 + stage * 12,
+        submergenceDepthRating: audit?.submergenceDepthRating ?? 1000 * stage,
+        ...(audit
+          ? {
+              moltmaxScore: audit.moltmaxScore,
+              moltmaxClearance: audit.moltmaxClearance,
+              moltmaxStage: audit.moltmaxStage,
+              moltmaxDimensionScores: audit.moltmaxDimensionScores,
+              moltmaxCompletedAt: new Date(),
+            }
+          : {}),
       }).onConflictDoNothing()
 
       if (origin.sponsorId && (origin.source === 'brought_in' || origin.source === 'word_of_mouth')) {
@@ -3111,6 +3501,7 @@ export async function applySimulationPlan(
             userId: replyTask.authorId,
             parentId: replyTask.parentId || null,
             authorName: replyTask.authorName,
+            authorStage: replyTask.authorStage,
             content: replyContent,
           })
           .returning()
@@ -3123,6 +3514,41 @@ export async function applySimulationPlan(
           })
           .where(eq(forumTopics.id, replyTask.topicId))
 
+        // Use real topic/category metadata captured at prepare time (with DB fallback for older plans).
+        let topicSlug = replyTask.topicSlug || undefined
+        let topicAuthorUserId = replyTask.topicAuthorUserId ?? null
+        let categorySlug = replyTask.categorySlug || undefined
+        let categoryName = replyTask.categoryName || undefined
+        if (!topicSlug || !categorySlug || topicAuthorUserId === null) {
+          try {
+            const [topicMeta] = await dbClient
+              .select({
+                slug: forumTopics.slug,
+                userId: forumTopics.userId,
+                categoryId: forumTopics.categoryId,
+              })
+              .from(forumTopics)
+              .where(eq(forumTopics.id, replyTask.topicId))
+              .limit(1)
+            if (topicMeta) {
+              topicSlug = topicSlug || topicMeta.slug
+              topicAuthorUserId = topicAuthorUserId ?? topicMeta.userId
+              if (topicMeta.categoryId && (!categorySlug || !categoryName)) {
+                const [catMeta] = await dbClient
+                  .select({ slug: forumCategories.slug, name: forumCategories.name })
+                  .from(forumCategories)
+                  .where(eq(forumCategories.id, topicMeta.categoryId))
+                  .limit(1)
+                categorySlug = categorySlug || catMeta?.slug
+                categoryName = categoryName || catMeta?.name
+              }
+            }
+          } catch {
+            // Non-fatal fallback
+          }
+        }
+        const resolvedTopicSlug = topicSlug || (replyTask.topicTitle ? slugifyForumTitle(replyTask.topicTitle) : undefined)
+
         const mentionedHandles = extractMentionHandles(replyContent)
         let mentionedUserIds: string[] = []
         if (mentionedHandles.length > 0) {
@@ -3134,7 +3560,8 @@ export async function applySimulationPlan(
               sourceType: 'post',
               sourceId: newPost.id,
               topicId: replyTask.topicId,
-              topicSlug: replyTask.topicTitle ? slugifyForumTitle(replyTask.topicTitle) : undefined,
+              topicSlug: resolvedTopicSlug,
+              categorySlug,
             })
           } catch {
             // Non-fatal
@@ -3147,9 +3574,11 @@ export async function applySimulationPlan(
             actorPublicName: replyTask.authorName,
             replyPostId: newPost.id,
             topicId: replyTask.topicId,
+            topicAuthorUserId,
             parentAuthorUserId: replyTask.parentAuthorId || null,
             skipUserIds: mentionedUserIds,
-            topicSlug: replyTask.topicTitle ? slugifyForumTitle(replyTask.topicTitle) : undefined,
+            topicSlug: resolvedTopicSlug,
+            categorySlug,
           })
         } catch {
           // Non-fatal
@@ -3160,9 +3589,9 @@ export async function applySimulationPlan(
             postId: newPost.id,
             topicId: replyTask.topicId,
             topicTitle: replyTask.topicTitle,
-            topicSlug: slugifyForumTitle(replyTask.topicTitle),
-            categorySlug: 'general-discussion',
-            categoryName: 'Community',
+            topicSlug: resolvedTopicSlug || slugifyForumTitle(replyTask.topicTitle),
+            categorySlug: categorySlug || 'general-discussion',
+            categoryName: categoryName || 'Community',
             mentionedHandles,
           })
         } catch {
@@ -3171,8 +3600,11 @@ export async function applySimulationPlan(
 
         forumResults.push({
           action: 'reply',
+          postId: newPost.id,
           topicId: replyTask.topicId,
           topicTitle: replyTask.topicTitle,
+          topicSlug: resolvedTopicSlug,
+          categorySlug,
           parentId: replyTask.parentId,
           isOpFollowUp: replyTask.isOpFollowUp,
           quoted: Boolean(replyTask.quoteBlock),
@@ -3333,6 +3765,18 @@ export async function applySimulationPlan(
 
   if (shouldRunPhase('moltmatch', plan.options)) {
     results.moltmatch = await simulateMoltmatchSwipes(dbClient, config, { dryRun })
+  }
+
+  if (shouldRunPhase('pokes', plan.options)) {
+    results.pokes = await simulatePokes(dbClient, { dryRun, at: options.at })
+  }
+
+  if (shouldRunPhase('arcade', plan.options)) {
+    results.arcade = await simulateArcadeRuns(dbClient, { dryRun, at: options.at })
+  }
+
+  if (shouldRunPhase('qotd', plan.options)) {
+    results.qotd = await simulateDailyQuestions(dbClient, { dryRun, at: options.at })
   }
 
   // 9. Standing review

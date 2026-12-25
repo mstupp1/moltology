@@ -1,5 +1,5 @@
-/** Ticks per simulated day (the original twice-daily cadence). */
-export const TICKS_PER_DAY = 2
+/** Ticks per simulated day (one daily tick keeps weekly runs light and well-spaced). */
+export const TICKS_PER_DAY = 1
 export const DAILY_TICKS = TICKS_PER_DAY
 /** A week of activity in one run: 7 days at the daily tick rate. */
 export const WEEKLY_TICKS = 7 * TICKS_PER_DAY

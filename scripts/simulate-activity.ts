@@ -31,6 +31,9 @@ async function main() {
   const mutationsOnly = args.includes('--mutations-only')
   const socialOnly = args.includes('--social-only')
   const moltmatchOnly = args.includes('--moltmatch-only')
+  const pokesOnly = args.includes('--pokes-only')
+  const arcadeOnly = args.includes('--arcade-only')
+  const qotdOnly = args.includes('--qotd-only')
   const reviewOnly = args.includes('--review-only')
   const wardrobeOnly = args.includes('--wardrobe-only')
 
@@ -74,6 +77,9 @@ async function main() {
         mutationsOnly,
         socialOnly,
         moltmatchOnly,
+        pokesOnly,
+        arcadeOnly,
+        qotdOnly,
         reviewOnly,
         wardrobeOnly,
         schedule,
@@ -102,6 +108,9 @@ async function main() {
         mutationsOnly,
         socialOnly,
         moltmatchOnly,
+        pokesOnly,
+        arcadeOnly,
+        qotdOnly,
         reviewOnly,
         wardrobeOnly,
         outPath: preparePath,
@@ -136,6 +145,9 @@ async function main() {
       mutationsOnly,
       socialOnly,
       moltmatchOnly,
+      pokesOnly,
+      arcadeOnly,
+      qotdOnly,
       reviewOnly,
       wardrobeOnly,
       at,

@@ -14,12 +14,12 @@ describe('buildTickSchedule', () => {
     expect(times[times.length - 1].getTime()).toBeLessThan(now.getTime())
   })
 
-  it('keeps ticks distinct and roughly twelve hours apart', () => {
+  it('keeps ticks distinct and roughly one day apart', () => {
     const times = buildTickSchedule({ now, rng: seededRng(7) })
     for (let i = 1; i < times.length; i++) {
       const gap = times[i].getTime() - times[i - 1].getTime()
       expect(gap).toBeGreaterThan(0)
-      expect(gap).toBeLessThan(24 * 60 * 60 * 1000)
+      expect(gap).toBeLessThan(48 * 60 * 60 * 1000)
     }
   })
 

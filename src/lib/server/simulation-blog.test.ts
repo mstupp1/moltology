@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { applyBlogCommentTask, pickRecentArticle, prepareBlogCommentTasks, validateBlogComment, type SimulationPlanBlogCommentTask } from './simulation-blog'
+import { applyBlogCommentTask, BLOG_PROMPT_EXCERPT_CHARS, MAX_SIM_BLOG_COMMENTS_PER_ARTICLE, pickRecentArticle, prepareBlogCommentTasks, validateBlogComment, type SimulationPlanBlogCommentTask } from './simulation-blog'
 
 // A queue of query results keeps each database read independently controllable.
 function mockDb(rows: unknown[][]) {
@@ -48,6 +48,21 @@ describe('simulation blog comments', () => {
   it('skips articles the available members already commented on', async () => {
     const db = mockDb([[member], [article], [{ userId: member.id, postId: article.id }]])
     expect(await prepareBlogCommentTasks(db as any)).toEqual([])
+  })
+
+  it('caps simulated comments per article and includes existing comments while trimming excerpt length', async () => {
+    const members = Array.from({ length: 6 }, (_, i) => ({ ...member, id: `m-${i}`, handle: `Reader_${i}` }))
+    const longArticle = { ...article, content: 'A'.repeat(BLOG_PROMPT_EXCERPT_CHARS + 5000) }
+    const existing = Array.from({ length: MAX_SIM_BLOG_COMMENTS_PER_ARTICLE }, (_, i) => ({
+      userId: `m-${i}`, postId: longArticle.id, authorName: `Reader_${i}`, content: `Point ${i}`,
+    }))
+    expect(await prepareBlogCommentTasks(mockDb([members, [longArticle], existing]) as any)).toEqual([])
+
+    const partial = existing.slice(0, 2)
+    const [taskOut] = await prepareBlogCommentTasks(mockDb([members, [longArticle], partial]) as any)
+    expect(taskOut.prompt).toContain('<existing_comments>')
+    expect(taskOut.prompt).toContain('Reader_0: Point 0')
+    expect(taskOut.prompt.length).toBeLessThan(BLOG_PROMPT_EXCERPT_CHARS + 1600)
   })
 
   it('handles missing members and articles without tasks', async () => {

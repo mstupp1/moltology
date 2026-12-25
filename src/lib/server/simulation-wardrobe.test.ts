@@ -3,7 +3,7 @@ import { seededRandom } from '../avatar/traits'
 import { ALL_EQUIPMENT_CATALOG, STARTER_EQUIPMENT_CATALOG_IDS } from '../equipment-seed-data'
 import { GEAR_PRICES } from '../gear-variants'
 import { equipSlotCategory, type EquipSlotId } from '../chassis-loadout'
-import { pickOutfit, pickOutfitStyle, pickPurchase, starterOutfit, type WardrobePiece } from './simulation-wardrobe'
+import { pickOutfit, pickOutfitStyle, pickPurchase, simulateWardrobes, starterOutfit, WARDROBE_ACTORS_PER_TICK, type WardrobePiece } from './simulation-wardrobe'
 
 const byId = new Map(ALL_EQUIPMENT_CATALOG.map((c) => [c.id, c]))
 const starter: WardrobePiece[] = [...new Set(STARTER_EQUIPMENT_CATALOG_IDS)].map((id) => {
@@ -60,5 +60,18 @@ describe('simulation wardrobe', () => {
       expect(GEAR_PRICES[pick!.rarity]).toBeLessThanOrEqual(200)
       expect(pick!.id).not.toBe(bought.id)
     }
+  })
+
+  it('caps the number of simulated members sampled per tick', async () => {
+    const members = Array.from({ length: 12 }, (_, i) => ({ id: `sim-${i}`, handle: `Bot${i}` }))
+    const db = {
+      select: () => ({
+        from: () => ({
+          where: async () => members,
+        }),
+      }),
+    }
+    const res = await simulateWardrobes(db as never, { dryRun: true, rng: () => 0.99 })
+    expect(res.sampled).toBe(WARDROBE_ACTORS_PER_TICK)
   })
 })

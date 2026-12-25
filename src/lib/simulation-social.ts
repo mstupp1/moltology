@@ -26,11 +26,145 @@ export const DEFAULT_CONNECTION_CHANCE = 0.22
 export const DEFAULT_BOND_CHANCE = 0.1
 export const DEFAULT_MAX_BONDS_PER_MEMBER = 4
 
-export const DEFAULT_MOLTMATCH_SWIPERS_PER_TICK = 3
+export const DEFAULT_MOLTMATCH_SWIPERS_PER_TICK = 4
 export const DEFAULT_MOLTMATCH_SWIPES_PER_ACTOR = 2
 export const MAX_SIM_PENDING_REQUESTS_PER_REAL_MEMBER = 2
 export const MOLTMATCH_SIM_RECIPROCATE_BASE_CHANCE = 0.72
 export const MOLTMATCH_SIM_LIKE_BASE_CHANCE = 0.58
+
+export const MAX_SIM_REPLIES_PER_MEMBER_PER_THREAD = 3
+export const THREAD_SATURATION_REPLIES = 7
+export const THREAD_STALE_HOURS = 14 * 24
+
+/** Distinct niches so simulated members talk about different parts of Moltology. */
+export const SIMULATED_FOCUS_CATALOG = [
+  'morning alignment rituals',
+  'soft-shell recovery and rest days',
+  'gear builds and Benthic Market finds',
+  'Riptide arcade runs',
+  'Vent Hopper climbs',
+  'Current Runner streaks',
+  'Reef Rush timing and shells',
+  'Moltmax audit biometrics',
+  'minimalist HUD setups',
+  'late-night deep work blocks',
+  'rebuilding broken streaks',
+  'Codex doctrine and history',
+  'Question of the Day trivia',
+  'welcoming new larvae and Moltmatch intros',
+  'trimming bloated routines',
+  'practical pincer-torque checklists',
+] as const
+
+/** Distinct human voice registers so replies do not sound like one template. */
+export const SIMULATED_WRITING_STYLES = [
+  'terse and direct; often says the point in one short sentence',
+  'casual and warm, like a regular chatting between tasks',
+  'skeptical and empirical; wants to see if a tip actually holds up',
+  'dry, understated humor without trying to be a comedian',
+  'curious question-asker who notices small details',
+  'practical tinkerer who trades one concrete tweak at a time',
+  'calm and brief, rarely writes more than two sentences',
+  'candid about slip-ups and imperfect weeks',
+  'matter-of-fact note-taker focused on habits over slogans',
+  'friendly peer who skips fluff and jumps straight into the thread',
+  'thoughtful contrarian who tests popular advice gently',
+  'encouraging mentor who asks more than they lecture',
+] as const
+
+export function sampleActivityCadence(rng: Rng = Math.random): SimulatedActivityCadence {
+  const roll = rng()
+  if (roll < 0.5) return 'low'
+  if (roll < 0.88) return 'normal'
+  return 'high'
+}
+
+export function sampleFocus(rng: Rng = Math.random): string {
+  const idx = Math.min(SIMULATED_FOCUS_CATALOG.length - 1, Math.floor(rng() * SIMULATED_FOCUS_CATALOG.length))
+  return SIMULATED_FOCUS_CATALOG[idx] ?? SIMULATED_FOCUS_CATALOG[0]
+}
+
+export function sampleWritingStyle(rng: Rng = Math.random): string {
+  const idx = Math.min(SIMULATED_WRITING_STYLES.length - 1, Math.floor(rng() * SIMULATED_WRITING_STYLES.length))
+  return SIMULATED_WRITING_STYLES[idx] ?? SIMULATED_WRITING_STYLES[0]
+}
+
+/** Only prefix `@` when the handle is a valid mention token without spaces or `#`. */
+export function formatSafeMention(handle: string | null | undefined, fallbackName: string): string {
+  const trimmed = handle?.trim()
+  if (trimmed && /^[a-zA-Z0-9_-]+$/.test(trimmed)) return `@${trimmed}`
+  return fallbackName.trim() || 'Initiate'
+}
+
+export type ReplyShape =
+  | 'terse_quip'
+  | 'conversational'
+  | 'skeptical_pushback'
+  | 'slip_or_experiment'
+  | 'canon_callback'
+
+export function sampleReplyShape(stance: ForumReplyStance, rng: Rng = Math.random): ReplyShape {
+  if (stance === 'challenging') return 'skeptical_pushback'
+  if (stance === 'cite_canon') return 'canon_callback'
+  const roll = rng()
+  if (roll < 0.25) return 'terse_quip'
+  if (roll < 0.6) return 'conversational'
+  if (roll < 0.8) return 'skeptical_pushback'
+  if (roll < 0.9) return 'slip_or_experiment'
+  return 'canon_callback'
+}
+
+export function formatReplyShapeDirective(shape: ReplyShape): string {
+  const antiTemplate =
+    'Never open with sycophantic praise (no "What a sharp refinement", "Thank you for sharing", "Hearing another initiate", or "<Gerund> is a great idea, @Name"). Jump straight into the real thought.'
+  if (shape === 'terse_quip') {
+    return `Reply length & shape: 1 short, natural sentence (under 22 words) — a quick reaction, observation, or pointed follow-up question. ${antiTemplate}`
+  }
+  if (shape === 'skeptical_pushback') {
+    return `Reply length & shape: 1 to 3 sentences offering polite skepticism, a tradeoff, or a simpler counter-example. ${antiTemplate}`
+  }
+  if (shape === 'slip_or_experiment') {
+    return `Reply length & shape: 2 sentences sharing a small concrete mistake you made or a quick test you ran. ${antiTemplate}`
+  }
+  if (shape === 'canon_callback') {
+    return `Reply length & shape: 2 to 3 sentences tying one brief lore idea to a practical everyday habit. No liturgy dumps. ${antiTemplate}`
+  }
+  return `Reply length & shape: 2 to 3 casual, grounded sentences reacting to the thread as a whole. ${antiTemplate}`
+}
+
+export interface SocialContextHintsInput {
+  bondHint?: string | null
+  isFriend?: boolean
+  affinity?: number
+  targetHandle?: string | null
+  targetName?: string | null
+  crossThreadMemory?: Array<{ topicTitle: string; authorName: string; snippet: string }>
+  actorFacts?: string[]
+}
+
+export function formatSocialContextHints(input: SocialContextHintsInput): string {
+  const lines: string[] = []
+  const targetLabel = formatSafeMention(input.targetHandle, input.targetName || '')
+  if (input.bondHint) {
+    lines.push(`- Relationship: ${input.bondHint}`)
+  } else if (input.isFriend && input.targetName) {
+    lines.push(`- Relationship: You are already connected with ${targetLabel}.`)
+  }
+  if (typeof input.affinity === 'number' && input.targetHandle) {
+    const rel = formatRelationshipHint(input.affinity, input.targetHandle)
+    if (rel) lines.push(`- History: ${rel}`)
+  }
+  if (input.crossThreadMemory && input.crossThreadMemory.length > 0) {
+    for (const mem of input.crossThreadMemory.slice(0, 2)) {
+      lines.push(`- Earlier thread "${mem.topicTitle}": ${mem.authorName} said "${mem.snippet}"`)
+    }
+  }
+  if (input.actorFacts && input.actorFacts.length > 0) {
+    lines.push(`- Your recent state (reference casually only if relevant): ${input.actorFacts.join('; ')}`)
+  }
+  if (lines.length === 0) return ''
+  return `\nSocial & personal context (use naturally if it fits, never announce it mechanically):\n${lines.join('\n')}`
+}
 
 export function computeSimulatedSwipeLikeChance(input: {
   actorStage: number
@@ -235,6 +369,21 @@ export function pickUnconnectedPair<T extends { id: string }>(
 ): [T, T] | null {
   if (members.length < 2) return null
   const taken = new Set(existingPairKeys)
+
+  // Fast O(1) random pair probing first so large populations never allocate O(N^2) pairs.
+  const maxProbes = 64
+  for (let probe = 0; probe < maxProbes; probe++) {
+    const i = Math.floor(rng() * members.length)
+    let j = Math.floor(rng() * (members.length - 1))
+    if (j >= i) j += 1
+    const left = members[i]
+    const right = members[j]
+    if (!taken.has(friendshipPairKey(left.id, right.id))) {
+      return [left, right]
+    }
+  }
+
+  // Fallback exact scan only for small populations or nearly complete graphs.
   const candidates: Array<[T, T]> = []
   for (let i = 0; i < members.length; i++) {
     for (let j = i + 1; j < members.length; j++) {
@@ -314,15 +463,18 @@ export function formatPersonaVoiceBlock(persona: SimulatedPersonaConfig | null |
     traitLabels.length > 0
       ? `Distinct traits: ${traitLabels.join('; ')}. Let those traits flavor word choice without naming them.`
       : 'Distinct traits: none yet.'
-  return `Persona Archetype: ${archetype}\nTone: ${tone}\n${traitLine}`
+  const extras: string[] = []
+  if (persona?.focus) extras.push(`Focus area: ${persona.focus}.`)
+  if (persona?.writingStyle) extras.push(`Writing style: ${persona.writingStyle}.`)
+  return [`Persona Archetype: ${archetype}`, `Tone: ${tone}`, traitLine, ...extras].join('\n')
 }
 
 export const DEFAULT_FORUM_ACTIONS_PER_CYCLE = 2
 export const DEFAULT_FORUM_NESTED_REPLY_CHANCE = 0.55
-export const DEFAULT_FORUM_QUOTE_CHANCE = 0.22
-export const DEFAULT_FORUM_MENTION_CHANCE = 0.25
+export const DEFAULT_FORUM_QUOTE_CHANCE = 0.18
+export const DEFAULT_FORUM_MENTION_CHANCE = 0.15
 export const DEFAULT_FORUM_TOPIC_VOTE_RATIO = 0.45
-export const DEFAULT_FORUM_EDIT_CHANCE = 0.08
+export const DEFAULT_FORUM_EDIT_CHANCE = 0
 export const SIMULATION_MAX_REPLY_DEPTH = 4
 
 export interface ForumPostCandidate {
@@ -380,6 +532,7 @@ export function chooseForumReplyTarget(
     rng?: Rng
     affinityBias?: 'allies' | 'rivals' | 'none'
     affinities?: Record<string, number>
+    realMemberIds?: ReadonlySet<string>
   } = {}
 ): {
   parentId: string | null
@@ -391,6 +544,7 @@ export function chooseForumReplyTarget(
   const nestedChance = options.nestedChance ?? DEFAULT_FORUM_NESTED_REPLY_CHANCE
   const affinityBias = options.affinityBias ?? 'none'
   const affinities = options.affinities ?? {}
+  const realMemberIds = options.realMemberIds
 
   if (posts.length === 0) {
     return { parentId: null, targetPost: null, isOpFollowUp: false }
@@ -398,12 +552,23 @@ export function chooseForumReplyTarget(
 
   const isAuthorOp = Boolean(topic.userId && topic.userId === authorUserId)
   const parentMap = new Map<string, string | null>()
+  const repliedParentIds = new Set<string>()
+  const simRepliesPerParent = new Map<string, number>()
+
   for (const p of posts) {
     parentMap.set(p.id, p.parentId ?? null)
+    if (p.parentId) {
+      if (p.userId === authorUserId) repliedParentIds.add(p.parentId)
+      if (!realMemberIds || (p.userId && !realMemberIds.has(p.userId))) {
+        simRepliesPerParent.set(p.parentId, (simRepliesPerParent.get(p.parentId) ?? 0) + 1)
+      }
+    }
   }
 
-  // Eligible posts for nesting: depth < maxDepth and not authored by the reply author (unless OP has no others)
+  // Never reply twice to the same parent post or to our own comment.
   const eligiblePosts = posts.filter((p) => {
+    if (p.userId === authorUserId) return false
+    if (repliedParentIds.has(p.id)) return false
     const depth = calculatePostDepth(p.id, parentMap)
     return depth < maxDepth
   })
@@ -412,14 +577,14 @@ export function chooseForumReplyTarget(
     return { parentId: null, targetPost: null, isOpFollowUp: false }
   }
 
-  // OP Follow-up: If OP is replying and other members have commented, OP replies to a commenter.
+  // OP Follow-up: only reply to a commenter post OP has not answered yet.
   if (isAuthorOp) {
-    const commenterPosts = eligiblePosts.filter((p) => p.userId !== authorUserId)
-    if (commenterPosts.length > 0) {
-      // Pick the most recent commenter post or a random one
-      const target = commenterPosts[Math.floor(rng() * commenterPosts.length)]
-      return { parentId: target.id, targetPost: target, isOpFollowUp: true }
-    }
+    const unanswered = eligiblePosts.filter((p) => (simRepliesPerParent.get(p.id) ?? 0) < 2)
+    const pool = unanswered.length > 0 ? unanswered : eligiblePosts
+    const realPool = realMemberIds ? pool.filter((p) => p.userId && realMemberIds.has(p.userId)) : []
+    const targetPool = realPool.length > 0 ? realPool : pool
+    const target = targetPool[Math.floor(rng() * targetPool.length)]
+    return { parentId: target.id, targetPost: target, isOpFollowUp: true }
   }
 
   // Non-OP member deciding between top-level and nested reply
@@ -428,10 +593,14 @@ export function chooseForumReplyTarget(
     return { parentId: null, targetPost: null, isOpFollowUp: false }
   }
 
-  // Prefer posts authored by others
-  const othersPosts = eligiblePosts.filter((p) => p.userId !== authorUserId)
-  const candidates = othersPosts.length > 0 ? othersPosts : eligiblePosts
-  const chosen = pickAffinityBiasedPost(candidates, affinities, affinityBias, rng)
+  // Prefer unanswered real-member comments (without dogpiling) and avoid piling onto busy subthreads.
+  const uncrowded = eligiblePosts.filter((p) => (simRepliesPerParent.get(p.id) ?? 0) < 2)
+  const candidates = uncrowded.length > 0 ? uncrowded : eligiblePosts
+  const realCandidates = realMemberIds
+    ? candidates.filter((p) => p.userId && realMemberIds.has(p.userId) && (simRepliesPerParent.get(p.id) ?? 0) < 2)
+    : []
+  const finalPool = realCandidates.length > 0 && rollChance(0.6, rng) ? realCandidates : candidates
+  const chosen = pickAffinityBiasedPost(finalPool, affinities, affinityBias, rng)
 
   return { parentId: chosen.id, targetPost: chosen, isOpFollowUp: false }
 }
@@ -489,11 +658,14 @@ export function pickMentionCandidate(
   targetPostAuthor?: { userId?: string | null; handle?: string | null } | null,
   rng: Rng = Math.random
 ): { userId: string; handle: string } | null {
-  // If target post author has a handle and is not self, 60% chance to mention them directly
+  const isValidHandle = (h: string | null | undefined): h is string =>
+    Boolean(h?.trim() && /^[a-zA-Z0-9_-]+$/.test(h.trim()))
+
+  // If target post author has a mentionable handle and is not self, 60% chance to mention them directly
   if (
     targetPostAuthor?.userId &&
     targetPostAuthor.userId !== authorUserId &&
-    targetPostAuthor.handle?.trim() &&
+    isValidHandle(targetPostAuthor.handle) &&
     rng() < 0.6
   ) {
     return {
@@ -504,13 +676,13 @@ export function pickMentionCandidate(
 
   // Combine other participants and bonded members
   const pool = [...participants, ...bonds].filter(
-    (p) => p.userId !== authorUserId && Boolean(p.handle?.trim())
+    (p) => p.userId !== authorUserId && isValidHandle(p.handle)
   )
 
   if (pool.length === 0) return null
 
   const chosen = pool[Math.floor(rng() * pool.length)]
-  return chosen.handle ? { userId: chosen.userId, handle: chosen.handle.trim() } : null
+  return isValidHandle(chosen.handle) ? { userId: chosen.userId, handle: chosen.handle.trim() } : null
 }
 
 /**
@@ -564,7 +736,7 @@ export const DEFAULT_DRIVE_WEIGHTS: Record<SimulatedDrive, number> = {
   archivist: 0.3,
 }
 
-export const DEFAULT_FORUM_OP_FOLLOW_UP_CHANCE = 0.35
+export const DEFAULT_FORUM_OP_FOLLOW_UP_CHANCE = 0.25
 export const AFFINITY_MIN = -1
 export const AFFINITY_MAX = 1
 export const AFFINITY_REPLY_SUPPORTIVE_DELTA = 0.08
@@ -834,16 +1006,24 @@ export function computeTopicFeatures(
 }
 
 export function scoreTopicForDrive(drive: SimulatedDrive | undefined, features: TopicHeatFeatures): number {
+  let score = 0
   if (drive === 'contrarian') {
-    return 0.2 + features.consensus * 1.4 + features.heat * 0.3
-  }
-  if (drive === 'archivist') {
+    score = 0.2 + features.consensus * 1.4 + features.heat * 0.3
+  } else if (drive === 'archivist') {
     const uncited = features.citesCanon ? 0.35 : 1.2
-    return uncited + features.heat * 0.4
+    score = uncited + features.heat * 0.4
+  } else {
+    // status_seeker and unknown: chase visible heat, especially thin threads that still need replies
+    const needsReplies = features.repliesCount < 4 ? 0.6 : 0
+    score = 0.3 + features.heat * 1.2 + needsReplies
   }
-  // status_seeker and unknown: chase visible heat, especially thin threads that still need replies
-  const needsReplies = features.repliesCount < 4 ? 0.6 : 0
-  return 0.3 + features.heat * 1.2 + needsReplies
+  if (features.repliesCount >= THREAD_SATURATION_REPLIES) {
+    score *= 0.25
+  }
+  if (features.hoursSinceLastActivity > THREAD_STALE_HOURS) {
+    score *= 0.15
+  }
+  return Math.max(0.01, score)
 }
 
 export function actionWeightsForDrive(
@@ -926,11 +1106,12 @@ export function formatRelationshipHint(
 ): string | null {
   const tag = handle?.trim()
   if (!tag) return null
+  const label = /^[a-zA-Z0-9_-]+$/.test(tag) ? `@${tag}` : tag
   if (affinity >= RELATIONSHIP_HINT_THRESHOLD) {
-    return `You usually back @${tag}'s methods and build on them.`
+    return `You usually back ${label}'s methods and build on them.`
   }
   if (affinity <= -RELATIONSHIP_HINT_THRESHOLD) {
-    return `You have a running methods disagreement with @${tag}. Contest the protocol, not the person.`
+    return `You have a running methods disagreement with ${label}. Contest the protocol, not the person.`
   }
   return null
 }
@@ -995,10 +1176,14 @@ export function planForumAction(input: {
   rng?: Rng
   now?: number
   opFollowUpChance?: number
+  realMemberIds?: ReadonlySet<string>
+  maxRepliesPerMemberPerThread?: number
 }): ForumPlannerDecision | { action: 'none'; reason: string } {
   const rng = input.rng ?? Math.random
   const now = input.now ?? Date.now()
   const postsByTopic = input.postsByTopic ?? new Map<string, ForumPostCandidate[]>()
+  const realMemberIds = input.realMemberIds
+  const maxPerThread = input.maxRepliesPerMemberPerThread ?? MAX_SIM_REPLIES_PER_MEMBER_PER_THREAD
 
   if (input.members.length === 0) {
     return { action: 'none', reason: 'No simulated members exist.' }
@@ -1006,13 +1191,28 @@ export function planForumAction(input: {
 
   const driveById = new Map(input.members.map((member) => [member.id, member.drive]))
 
+  // Helper: check if `actorId` has already replied to a post or hit the per-thread cap.
+  const canAuthorReplyInTopic = (topic: PlannerTopic, actorId: string): boolean => {
+    const posts = postsByTopic.get(topic.id) || []
+    if (posts.length === 0) return true
+    const authored = posts.filter((post) => post.userId === actorId)
+    if (authored.length >= maxPerThread) return false
+    // Turn-taking: avoid posting twice in a row with no one else in between.
+    if (posts[0]?.userId === actorId) return false
+    return true
+  }
+
   const followUpChance = input.opFollowUpChance ?? DEFAULT_FORUM_OP_FOLLOW_UP_CHANCE
   if (input.topics.length > 0) {
     const opCandidates = input.topics.filter((topic) => {
       if (!topic.userId) return false
       if (!driveById.has(topic.userId)) return false
+      if (!canAuthorReplyInTopic(topic, topic.userId)) return false
       const posts = postsByTopic.get(topic.id) || []
-      return posts.some((post) => post.userId && post.userId !== topic.userId)
+      const repliedParents = new Set(
+        posts.filter((p) => p.userId === topic.userId && p.parentId).map((p) => p.parentId!)
+      )
+      return posts.some((post) => post.userId && post.userId !== topic.userId && !repliedParents.has(post.id))
     })
     if (opCandidates.length > 0 && rollChance(followUpChance, rng)) {
       const topic = opCandidates[Math.min(opCandidates.length - 1, Math.floor(rng() * opCandidates.length))]
@@ -1048,9 +1248,29 @@ export function planForumAction(input: {
     }
   }
 
-  const scoredTopics = input.topics.map((topic) => {
-    const features = computeTopicFeatures(topic, postsByTopic.get(topic.id) || [], driveById, now)
-    return { topic, features, score: scoreTopicForDrive(actor.drive, features) }
+  const eligibleTopics = input.topics.filter((topic) => canAuthorReplyInTopic(topic, actor.id))
+  if (eligibleTopics.length === 0) {
+    return {
+      actorId: actor.id,
+      action: rollChance(0.35, rng) ? 'start_thread' : 'ignore',
+      reason: 'No eligible threads remaining for turn-taking.',
+    }
+  }
+
+  const scoredTopics = eligibleTopics.map((topic) => {
+    const posts = postsByTopic.get(topic.id) || []
+    const features = computeTopicFeatures(topic, posts, driveById, now)
+    let score = scoreTopicForDrive(actor.drive, features)
+    // Gently prioritize threads from real members that still have fewer than 2 bot replies.
+    if (realMemberIds) {
+      const botReplies = posts.filter((p) => p.userId && !realMemberIds.has(p.userId)).length
+      const realAuthor = Boolean(topic.userId && realMemberIds.has(topic.userId))
+      const realLastPost = Boolean(posts[0]?.userId && realMemberIds.has(posts[0].userId))
+      if ((realAuthor || realLastPost) && botReplies < 2) {
+        score *= 1.8
+      }
+    }
+    return { topic, features, score }
   })
   const pickedTopic = pickWeightedItem(scoredTopics, (row) => row.score, rng)
   const topicRow = pickedTopic ?? scoredTopics[0]

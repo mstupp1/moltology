@@ -42,6 +42,7 @@ export type CleanupCounts = {
   notifications: number
   closedFriendRequests: number
   linkedNotifications: number
+  moltmatchSwipes: number
 }
 
 const ZERO_COUNTS = (): CleanupCounts => ({
@@ -49,6 +50,7 @@ const ZERO_COUNTS = (): CleanupCounts => ({
   notifications: 0,
   closedFriendRequests: 0,
   linkedNotifications: 0,
+  moltmatchSwipes: 0,
 })
 
 export function parseCleanupArgs(args: string[], profileRaw?: string | null): CleanupArgResult {
@@ -143,6 +145,8 @@ export function getCleanupCutoffs(asOf: Date, profile: RetentionProfile) {
     notificationsRead: cutoffDate(asOf, windows.notificationsReadDays),
     notificationsUnread: cutoffDate(asOf, windows.notificationsUnreadDays),
     friendRequests: cutoffDate(asOf, windows.friendRequestClosedDays),
+    moltmatchSwipes: cutoffDate(asOf, windows.moltmatchSwipesHotDays),
+    simulatedMoltmatchSwipes: cutoffDate(asOf, windows.simulatedTelemetryDays),
   }
 }
 
@@ -152,7 +156,7 @@ export async function countCleanupCandidates(
   profile: RetentionProfile
 ): Promise<CleanupCounts> {
   const cutoffs = getCleanupCutoffs(asOf, profile)
-  const [activityRows, notificationRows, friendRows, linkedNotificationRows] = await Promise.all([
+  const [activityRows, notificationRows, friendRows, linkedNotificationRows, swipeRows] = await Promise.all([
     query`
       SELECT COUNT(*)::int AS count
       FROM activity_events e
@@ -218,6 +222,13 @@ export async function countCleanupCandidates(
           )
         )
     `,
+    query`
+      SELECT COUNT(*)::int AS count
+      FROM moltmatch_swipes s
+      LEFT JOIN profiles p ON p.id = s."viewerId"
+      WHERE (p."isSimulated" = true AND s."createdAt" < ${cutoffs.simulatedMoltmatchSwipes.toISOString()})
+         OR (COALESCE(p."isSimulated", false) = false AND s."createdAt" < ${cutoffs.moltmatchSwipes.toISOString()})
+    `,
   ])
   const count = (rows: Array<Record<string, unknown>>) => Number(rows[0]?.count ?? 0)
   return {
@@ -225,6 +236,7 @@ export async function countCleanupCandidates(
     notifications: count(notificationRows),
     closedFriendRequests: friendRows.reduce((sum, row) => sum + Number(row.count ?? 0), 0),
     linkedNotifications: count(linkedNotificationRows),
+    moltmatchSwipes: count(swipeRows),
   }
 }
 
@@ -359,6 +371,25 @@ export async function applyCleanup(
         (SELECT COUNT(*)::int FROM linked_notifications) AS linked_notifications
     `,
     'closedFriendRequests'
+  )
+  await drain(
+    () => query`
+      WITH batch AS MATERIALIZED (
+        SELECT s.id
+        FROM moltmatch_swipes s
+        LEFT JOIN profiles p ON p.id = s."viewerId"
+        WHERE (p."isSimulated" = true AND s."createdAt" < ${cutoffs.simulatedMoltmatchSwipes.toISOString()})
+           OR (COALESCE(p."isSimulated", false) = false AND s."createdAt" < ${cutoffs.moltmatchSwipes.toISOString()})
+        ORDER BY s."createdAt", s.id
+        LIMIT ${batchSize}
+        FOR UPDATE OF s SKIP LOCKED
+      )
+      DELETE FROM moltmatch_swipes s
+      USING batch
+      WHERE s.id = batch.id
+      RETURNING s.id
+    `,
+    'moltmatchSwipes'
   )
   return { ...counts, capped }
 }

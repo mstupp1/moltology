@@ -44,6 +44,13 @@ import {
   inferPostStance,
   selectPairMemory,
   computeSimulatedSwipeLikeChance,
+  sampleActivityCadence,
+  sampleFocus,
+  sampleWritingStyle,
+  sampleReplyShape,
+  formatReplyShapeDirective,
+  formatSafeMention,
+  formatSocialContextHints,
 } from './simulation-social'
 
 describe('simulation social helpers', () => {
@@ -587,6 +594,82 @@ Mastering the 06:00 Priority Pincer Lock was the turning point. It stabilized my
       expect(sameStageRecip).toBeCloseTo(0.92, 4)
       expect(distantCold).toBeGreaterThanOrEqual(0.15)
       expect(sameStageRecip).toBeGreaterThan(distantCold)
+    })
+  })
+
+  describe('anti-spam, turn-taking, and voice variety', () => {
+    it('prevents replying twice to the same parent post or OP answering the same comment again', () => {
+      const topic = { id: 't1', userId: 'op', title: 'Test', content: 'Body' }
+      const posts = [
+        { id: 'p1', userId: 'other', parentId: null, content: 'First comment' },
+        { id: 'p2', userId: 'op', parentId: 'p1', content: 'OP already replied here' },
+      ]
+      expect(chooseForumReplyTarget(topic, posts, 'op').parentId).toBeNull()
+      expect(chooseForumReplyTarget(topic, [posts[0], { id: 'p3', userId: 'bot', parentId: 'p1', content: 'Already answered' }], 'bot', { nestedChance: 1 }).parentId).not.toBe('p1')
+    })
+
+    it('enforces turn-taking and skips topics where the actor wrote the latest reply', () => {
+      const decision = planForumAction({
+        members: [{ id: 'bot-a', drive: 'status_seeker', activityCadence: 'high' }],
+        topics: [{ id: 't1', userId: 'other', repliesCount: 1, lastReplyAt: new Date() }],
+        postsByTopic: new Map([
+          ['t1', [{ id: 'p-latest', userId: 'bot-a', content: 'I just posted here.' }]],
+        ]),
+        rng: () => 0.9,
+      })
+      expect(decision.action).toBe('ignore')
+    })
+
+    it('handles mention formatting safely for handles with spaces or #', () => {
+      expect(formatSafeMention('ChitinPilot_42', 'ChitinPilot_42')).toBe('@ChitinPilot_42')
+      expect(formatSafeMention('Architect Vaelen', 'Architect Vaelen')).toBe('Architect Vaelen')
+      expect(formatSafeMention('Larva Unit #8971', 'Larva Unit #8971')).toBe('Larva Unit #8971')
+      expect(
+        pickMentionCandidate('u1', [{ userId: 'u2', handle: 'Architect Vaelen' }], [], null, () => 0.1),
+      ).toBeNull()
+    })
+
+    it('samples cadence, focus, writing style, and reply shapes', () => {
+      expect(sampleActivityCadence(() => 0.2)).toBe('low')
+      expect(sampleActivityCadence(() => 0.6)).toBe('normal')
+      expect(sampleActivityCadence(() => 0.95)).toBe('high')
+      expect(sampleFocus(() => 0.1).length).toBeGreaterThan(3)
+      expect(sampleWritingStyle(() => 0.2).length).toBeGreaterThan(3)
+      expect(sampleReplyShape('supportive', () => 0.1)).toBe('terse_quip')
+      expect(formatReplyShapeDirective('terse_quip')).toContain('under 22 words')
+      const voice = formatPersonaVoiceBlock({
+        archetype: 'Tinkerer',
+        tone: 'Dry',
+        focus: 'Riptide arcade runs',
+        writingStyle: 'terse and direct',
+      })
+      expect(voice).toContain('Focus area: Riptide arcade runs.')
+      expect(voice).toContain('Writing style: terse and direct.')
+      const ctx = formatSocialContextHints({
+        bondHint: 'Nest-mate of Vaelen',
+        actorFacts: ['Best Riptide run: 14'],
+        crossThreadMemory: [{ topicTitle: 'Cold plunges', authorName: 'Juno', snippet: 'Keep it short.' }],
+      })
+      expect(ctx).toContain('Nest-mate of Vaelen')
+      expect(ctx).toContain('Best Riptide run: 14')
+      expect(ctx).toContain('Cold plunges')
+    })
+
+    it('boosts unanswered real-member threads without letting bots dogpile past 2 replies', () => {
+      const realSet = new Set(['real-1'])
+      const hot = computeTopicFeatures({ id: 't1', userId: 'sim-1', repliesCount: 3, lastReplyAt: new Date() }, [])
+      const saturated = computeTopicFeatures({ id: 't2', userId: 'sim-1', repliesCount: 10, lastReplyAt: new Date() }, [])
+      expect(scoreTopicForDrive('status_seeker', saturated)).toBeLessThan(scoreTopicForDrive('status_seeker', hot))
+
+      const decision = planForumAction({
+        members: [{ id: 'bot-a', drive: 'status_seeker', activityCadence: 'high' }],
+        topics: [{ id: 't-real', userId: 'real-1', repliesCount: 0, lastReplyAt: new Date() }],
+        postsByTopic: new Map([['t-real', []]]),
+        realMemberIds: realSet,
+        rng: () => 0.1,
+      })
+      expect(decision.action).toBe('reply_supportive')
+      if (decision.action !== 'none') expect(decision.topicId).toBe('t-real')
     })
   })
 })

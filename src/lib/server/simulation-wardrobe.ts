@@ -22,10 +22,12 @@ import { buyGear } from './market'
 type Db = ReturnType<typeof getDb>
 type Rng = () => number
 
-/** Per member, per tick. A weekly run is 14 ticks, so a bot shops about 1.7 times a week when it can afford something. */
-export const WARDROBE_SHOP_CHANCE = 0.12
-/** Per member, per tick: changes outfit without buying anything. */
-export const WARDROBE_RESTYLE_CHANCE = 0.08
+/** Fixed per-tick actor cap so wardrobe DB load stays flat as the population grows toward 100. */
+export const WARDROBE_ACTORS_PER_TICK = 4
+/** Chance per sampled actor, per tick, to buy one affordable gear piece with gems. */
+export const WARDROBE_SHOP_CHANCE = 0.25
+/** Chance per sampled actor, per tick, to change outfit without buying anything. */
+export const WARDROBE_RESTYLE_CHANCE = 0.2
 /** After a purchase, how often the bot puts the new piece on straight away. */
 export const WEAR_NEW_PIECE_CHANCE = 0.75
 
@@ -211,15 +213,17 @@ export async function runMemberWardrobe(
   const market = options.market ?? (await loadMarket(db))
   const action: WardrobeAction = { userId: member.id, handle: member.handle }
   let wearNow: string | undefined
+  let owned: WardrobePiece[] | null = null
 
   if (shop) {
-    const owned = await loadOwned(db, member.id, market)
+    owned = await loadOwned(db, member.id, market)
     const pick = pickPurchase(rng, await gemLedger(db, member.id), market.filter((c) => !STARTER_IDS.has(c.id)), new Set(owned.map((p) => p.id)))
     if (pick) {
       const price = GEAR_PRICES[pick.rarity]
       if (!options.dryRun) {
         const res = await buyGear(db, member.id, pick.id)
         if (!res.ok) return { ...action, skipped: res.error ?? 'Purchase failed.' }
+        owned.push({ id: pick.id, name: pick.name, category: pick.category, rarity: pick.rarity, copies: 1, bought: true })
       }
       action.bought = { id: pick.id, name: pick.name, rarity: pick.rarity, price }
       if (rng() < WEAR_NEW_PIECE_CHANCE) wearNow = pick.id
@@ -227,11 +231,11 @@ export async function runMemberWardrobe(
   }
 
   if (restyle || wearNow) {
-    const owned = await loadOwned(db, member.id, market)
-    if (options.dryRun && action.bought)
-      owned.push({ id: action.bought.id, name: action.bought.name, rarity: action.bought.rarity, category: market.find((c) => c.id === action.bought!.id)!.category, copies: 1, bought: true })
+    const wardrobe = owned ?? (await loadOwned(db, member.id, market))
+    if (options.dryRun && action.bought && !wardrobe.some((p) => p.id === action.bought!.id))
+      wardrobe.push({ id: action.bought.id, name: action.bought.name, rarity: action.bought.rarity, category: market.find((c) => c.id === action.bought!.id)!.category, copies: 1, bought: true })
     const style = pickOutfitStyle(rng)
-    const outfit = pickOutfit(rng, owned, style, wearNow)
+    const outfit = pickOutfit(rng, wardrobe, style, wearNow)
     if (!options.dryRun) {
       const res = await dressSimulatedMember(db, member.id, outfit)
       if (!res.dressed) return { ...action, skipped: res.reason }
@@ -241,17 +245,25 @@ export async function runMemberWardrobe(
   return action.bought || action.outfit ? action : null
 }
 
-/** Simulation phase: every simulated member with a saved character gets a turn. */
-export async function simulateWardrobes(db: Db, options: { dryRun?: boolean; rng?: Rng } = {}) {
+/** Simulation phase: samples a bounded subset of simulated members so DB work stays flat at scale. */
+export async function simulateWardrobes(db: Db, options: { dryRun?: boolean; rng?: Rng; maxActors?: number } = {}) {
+  const rng = options.rng ?? Math.random
   const members = await db
     .select({ id: profiles.id, handle: profiles.handle })
     .from(profiles)
     .where(and(eq(profiles.isSimulated, true), sql`${profiles.avatarConfig} IS NOT NULL`))
+  const maxActors = Math.max(0, options.maxActors ?? WARDROBE_ACTORS_PER_TICK)
+  const pool = [...members]
+  const sampled: typeof members = []
+  while (sampled.length < maxActors && pool.length > 0) {
+    const idx = Math.floor(rng() * pool.length)
+    sampled.push(pool.splice(idx, 1)[0]!)
+  }
   const market = await loadMarket(db)
   const actions: WardrobeAction[] = []
-  for (const member of members) {
+  for (const member of sampled) {
     try {
-      const action = await runMemberWardrobe(db, member, options.rng, { dryRun: options.dryRun, market })
+      const action = await runMemberWardrobe(db, member, rng, { dryRun: options.dryRun, market })
       if (action) actions.push(action)
     } catch (err) {
       actions.push({ userId: member.id, handle: member.handle, skipped: err instanceof Error ? err.message : String(err) })
@@ -259,6 +271,7 @@ export async function simulateWardrobes(db: Db, options: { dryRun?: boolean; rng
   }
   return {
     dryRun: Boolean(options.dryRun),
+    sampled: sampled.length,
     purchases: actions.filter((a) => a.bought).length,
     restyles: actions.filter((a) => a.outfit).length,
     actions,

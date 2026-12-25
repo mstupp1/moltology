@@ -7,6 +7,15 @@ import { validateInputGuardrails } from '../ai/guardrails'
 
 type DbClient = ReturnType<typeof getDb>
 export const DEFAULT_BLOG_COMMENTS_PER_CYCLE = 1
+export const MAX_SIM_BLOG_COMMENTS_PER_ARTICLE = 4
+export const BLOG_COMMENT_CHANCE_PER_TICK = 0.55
+export const BLOG_PROMPT_EXCERPT_CHARS = 2800
+
+export interface BlogSimulationSnapshot {
+  members: Array<typeof profiles.$inferSelect>
+  articles: Array<typeof blogPosts.$inferSelect>
+  comments: Array<{ postId: string; userId: string | null; authorName?: string | null; content?: string | null }>
+}
 
 export interface SimulationPlanBlogCommentTask {
   id: string
@@ -32,27 +41,63 @@ export function pickRecentArticle<T extends { publishedAt: Date }>(
 }
 
 export async function prepareBlogCommentTasks(
-  db: DbClient, options: { at?: Date; count?: number } = {}
+  db: DbClient,
+  options: { at?: Date; count?: number; chance?: number; snapshot?: BlogSimulationSnapshot; maxPerArticle?: number } = {},
 ): Promise<SimulationPlanBlogCommentTask[]> {
   const at = options.at ?? new Date()
-  const members = await db.select().from(profiles).where(eq(profiles.isSimulated, true))
+  const chance = options.chance ?? 1
+  if (chance <= 0 || (chance < 1 && Math.random() > chance)) return []
+
+  const members = options.snapshot?.members ?? await db.select().from(profiles).where(eq(profiles.isSimulated, true))
   if (!members.length) return []
-  const articles = await db.select().from(blogPosts)
-    .where(and(eq(blogPosts.isPublished, true), lte(blogPosts.publishedAt, at)))
-    .orderBy(desc(blogPosts.publishedAt)).limit(30)
+  const simIds = new Set(members.map((member) => member.id))
+  const articles = (
+    options.snapshot?.articles ??
+    await db.select().from(blogPosts)
+      .where(and(eq(blogPosts.isPublished, true), lte(blogPosts.publishedAt, at)))
+      .orderBy(desc(blogPosts.publishedAt)).limit(30)
+  ).filter((article) => !article.publishedAt || article.publishedAt <= at)
   if (!articles.length) return []
-  const comments = await db.select({ postId: blogComments.postId, userId: blogComments.userId })
-    .from(blogComments).where(inArray(blogComments.postId, articles.map((article) => article.id)))
+  const comments = options.snapshot?.comments ?? await db.select({
+    postId: blogComments.postId,
+    userId: blogComments.userId,
+    authorName: blogComments.authorName,
+    content: blogComments.content,
+  }).from(blogComments).where(inArray(blogComments.postId, articles.map((article) => article.id)))
   const seen = new Set(comments.map((comment) => `${comment.userId}|${comment.postId}`))
+  const simCounts = new Map<string, number>()
+  const existingByPost = new Map<string, Array<{ authorName: string; content: string }>>()
+  for (const comment of comments) {
+    if (comment.userId && simIds.has(comment.userId)) {
+      simCounts.set(comment.postId, (simCounts.get(comment.postId) ?? 0) + 1)
+    }
+    if (comment.content) {
+      const list = existingByPost.get(comment.postId) ?? []
+      if (list.length < 3) {
+        list.push({ authorName: comment.authorName || 'Member', content: comment.content.slice(0, 180) })
+      }
+      existingByPost.set(comment.postId, list)
+    }
+  }
+  const maxPerArticle = options.maxPerArticle ?? MAX_SIM_BLOG_COMMENTS_PER_ARTICLE
   const tasks: SimulationPlanBlogCommentTask[] = []
   for (let i = 0; i < (options.count ?? DEFAULT_BLOG_COMMENTS_PER_CYCLE); i++) {
-    const eligible = articles.filter((article) => members.some((member) => !seen.has(`${member.id}|${article.id}`)))
+    const eligible = articles.filter(
+      (article) =>
+        (simCounts.get(article.id) ?? 0) < maxPerArticle &&
+        members.some((member) => !seen.has(`${member.id}|${article.id}`)),
+    )
     const article = pickRecentArticle(eligible, at)
     if (!article) break
     const authors = members.filter((member) => !seen.has(`${member.id}|${article.id}`))
     const author = authors[Math.floor(Math.random() * authors.length)]
     const authorName = resolveMemberPublicName({ userId: author.id, handle: author.handle, larvaId: author.larvaId })
     seen.add(`${author.id}|${article.id}`)
+    simCounts.set(article.id, (simCounts.get(article.id) ?? 0) + 1)
+    const prior = existingByPost.get(article.id) ?? []
+    const existingBlock = prior.length > 0
+      ? `\n<existing_comments>\n${prior.map((c) => `${c.authorName}: ${c.content}`).join('\n')}\n</existing_comments>\nDo not repeat what an earlier commenter already said; pick a different detail or ask a fresh follow-up.`
+      : ''
     tasks.push({
       id: `blog-comment-${i + 1}`, kind: 'blog_comment', postId: article.id,
       postSlug: article.slug, authorId: author.id, authorName,
@@ -62,8 +107,8 @@ Respond to one concrete point in the article with a thoughtful observation or qu
 <article>
 Title: ${article.title}
 Summary: ${article.summary}
-${article.content.slice(0, 16000)}
-</article>`,
+${article.content.slice(0, BLOG_PROMPT_EXCERPT_CHARS)}
+</article>${existingBlock}`,
       outputSchema: { content: 'string' }, generated: null,
     })
   }

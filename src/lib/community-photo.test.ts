@@ -141,13 +141,16 @@ describe('community photo server', () => {
     const hash = castHash(cast)
 
     const empty = await getCommunityPhotoHandler(undefined, fakeDb(null).db)
-    expect(empty).toMatchObject({ photo: null, due: true, castHash: hash })
+    expect(empty).toMatchObject({ photo: null, due: true, castHash: hash, memberCount: 2 })
     expect(empty.cast).toHaveLength(2)
+
+    expect(RETAKE_AFTER_MS).toBe(7 * 24 * 60 * 60 * 1000)
 
     const current = { castHash: hash, imageKey: photoKey(hash), width: PHOTO_WIDTH, height: PHOTO_HEIGHT, takenAt: new Date(), spots: [{ id: 'a', x: 0.3, y: 0.4, r: 0.03 }, { id: 'gone', x: 0.6, y: 0.4, r: 0.03 }] }
     const fresh = await getCommunityPhotoHandler(undefined, fakeDb(current).db)
     expect(fresh.due).toBe(false)
     expect(fresh.cast).toBeUndefined()
+    expect(fresh.memberCount).toBe(2)
     expect(fresh.photo?.url).toBe(`/media/${photoKey(hash)}`)
     expect(fresh.photo?.smallUrl).toBe(`/media/${photoSmallKey(hash)}`)
     // An older photo, drawn before the half size copy existed, has none.
@@ -155,6 +158,30 @@ describe('community photo server', () => {
     expect(older.photo?.smallUrl).toBeUndefined()
     // A member who has gone is no longer named.
     expect(fresh.photo?.spots).toEqual([{ id: 'a', x: 0.3, y: 0.4, r: 0.03, name: 'Ada', profile: 'Ada' }])
+  })
+
+  it('orders real members before simulated members and reports total memberCount', async () => {
+    const orderBy = vi.fn(() => ({ limit: async () => members }))
+    const db = {
+      select: (cols?: Record<string, unknown>) => ({
+        from: (table: unknown) => {
+          if (table === profiles && cols && 'count' in cols) {
+            return Promise.resolve([{ count: 75 }])
+          }
+          return {
+            where: () =>
+              table === profiles
+                ? { orderBy }
+                : { limit: async () => [] },
+          }
+        },
+      }),
+    }
+    const { getCommunityPhotoHandler } = await import('./server/community-photo')
+    const state = await getCommunityPhotoHandler(undefined, db as never)
+    expect(orderBy).toHaveBeenCalledTimes(1)
+    expect(orderBy.mock.calls[0]).toHaveLength(4)
+    expect(state.memberCount).toBe(75)
   })
 
   it('stores a photo only for the cast it shows, while a retake is due', async () => {

@@ -2,14 +2,19 @@ import { and, gte, inArray, sql } from 'drizzle-orm'
 import type { getDb } from '../../db'
 import {
   activityEvents,
+  arcadeRuns,
+  dailyQuestionAttempts,
   forumPosts,
   forumTopics,
   forumVotes,
   friendRequests,
   friendships,
+  gearUnlocks,
+  gemTransactions,
   memberBonds,
   moltmatchSwipes,
   notifications,
+  pokes,
   profiles,
 } from '../../db/schema'
 
@@ -100,6 +105,34 @@ export async function backdateSimulationTick(
     .update(profiles)
     .set({ createdAt: sql`${profiles.createdAt} - ${shift}` })
     .where(and(gte(profiles.createdAt, since), inArray(profiles.id, ids)))
+
+  await dbClient
+    .update(gemTransactions)
+    .set({ createdAt: sql`${gemTransactions.createdAt} - ${shift}` })
+    .where(and(gte(gemTransactions.createdAt, since), inArray(gemTransactions.userId, ids)))
+
+  await dbClient
+    .update(gearUnlocks)
+    .set({ createdAt: sql`${gearUnlocks.createdAt} - ${shift}` })
+    .where(and(gte(gearUnlocks.createdAt, since), inArray(gearUnlocks.userId, ids)))
+
+  await dbClient
+    .update(arcadeRuns)
+    .set({
+      startedAt: sql`${arcadeRuns.startedAt} - ${shift}`,
+      finishedAt: sql`${arcadeRuns.finishedAt} - ${shift}`,
+    })
+    .where(and(gte(arcadeRuns.finishedAt, since), inArray(arcadeRuns.userId, ids)))
+
+  await dbClient
+    .update(pokes)
+    .set({ updatedAt: sql`${pokes.updatedAt} - ${shift}` })
+    .where(and(gte(pokes.updatedAt, since), inArray(pokes.lastPokerId, ids)))
+
+  await dbClient
+    .update(dailyQuestionAttempts)
+    .set({ answeredAt: sql`${dailyQuestionAttempts.answeredAt} - ${shift}` })
+    .where(and(gte(dailyQuestionAttempts.answeredAt, since), inArray(dailyQuestionAttempts.userId, ids)))
 
   return { shiftedMs: shiftMs }
 }

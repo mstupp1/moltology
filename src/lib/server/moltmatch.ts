@@ -346,7 +346,7 @@ export const getMoltmatchDeckHandler = async ({
     moltmaxCompletedAt: userStats.moltmaxCompletedAt,
   }
 
-  const excludePool = [...excluded, ...eligibleIncomingIds]
+  const clientExcludeIds = (data?.excludeIds ?? []).filter(Boolean)
 
   const [incomingRows, generalRows] = await Promise.all([
     eligibleIncomingIds.length > 0
@@ -365,7 +365,36 @@ export const getMoltmatchDeckHandler = async ({
       .select(selectFields)
       .from(profiles)
       .leftJoin(userStats, eq(profiles.id, userStats.userId))
-      .where(excludePool.length > 0 ? notInArray(profiles.id, excludePool) : ne(profiles.id, viewerId))
+      .where(
+        and(
+          ne(profiles.id, viewerId),
+          clientExcludeIds.length > 0 ? notInArray(profiles.id, clientExcludeIds) : undefined,
+          sql`NOT EXISTS (
+            SELECT 1 FROM friendships f
+            WHERE (f."userAId" = ${viewerId} AND f."userBId" = ${profiles.id})
+               OR (f."userBId" = ${viewerId} AND f."userAId" = ${profiles.id})
+          )`,
+          sql`NOT EXISTS (
+            SELECT 1 FROM suggestion_dismissals d
+            WHERE d."viewerId" = ${viewerId}
+              AND d."dismissedUserId" = ${profiles.id}
+          )`,
+          sql`NOT EXISTS (
+            SELECT 1 FROM friend_requests fr
+            WHERE fr."status" = 'pending'
+              AND (
+                (fr."senderId" = ${viewerId} AND fr."recipientId" = ${profiles.id})
+                OR (fr."recipientId" = ${viewerId} AND fr."senderId" = ${profiles.id})
+              )
+          )`,
+          sql`NOT EXISTS (
+            SELECT 1 FROM moltmatch_swipes ms
+            WHERE ms."viewerId" = ${viewerId}
+              AND ms."targetId" = ${profiles.id}
+              AND (ms."direction" <> 'pass' OR ms."createdAt" >= ${passCutoff.toISOString()})
+          )`,
+        ),
+      )
       .orderBy(
         sql`CASE WHEN (${profiles.avatarConfig}->>'seed') IS NOT NULL THEN 0 ELSE 1 END`,
         sql`CASE
