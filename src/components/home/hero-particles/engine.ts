@@ -10,11 +10,13 @@ import {
   QUAD_FRAGMENT,
   QUAD_VERTEX,
   RIPPLES,
+  SEA_ROWS,
   SHELL_FRAGMENT,
   SHELL_VERTEX,
   WATER_FRAGMENT,
   WATER_REACH,
   WATER_SPREAD,
+  WATER_VERTEX,
 } from './shaders'
 import { createShellPass, MODE, rotation, type ShellLook } from './shell-pass'
 import { drawStillShell } from './still'
@@ -29,7 +31,7 @@ import { drawStillShell } from './still'
  * One WebGL 2 context, no library and no media. Motion lives in the shaders (see shaders.ts), so
  * a frame costs the page's main thread a few uniform updates. Each frame:
  *   1. shell, husk and static into their own multisampled layer, sized to the shell
- *   2. the water at half resolution, reflecting a small copy of that layer
+ *   2. the water, a sheet moved by the swell, reflecting a small copy of that layer
  *   3. water, shell layer, motes and badges onto the canvas
  *
  * The loop stops while the hero is off screen or the tab is hidden, and draws at most about 60
@@ -187,7 +189,7 @@ export async function startHeroScene(opts: HeroSceneOptions): Promise<HeroSceneH
       dust: [DUST_VERTEX, DUST_FRAGMENT],
       mote: [MOTE_VERTEX, MOTE_FRAGMENT],
       quad: [QUAD_VERTEX, QUAD_FRAGMENT],
-      water: [QUAD_VERTEX, WATER_FRAGMENT],
+      water: [WATER_VERTEX, WATER_FRAGMENT],
     },
     ATTRIBUTES,
   )
@@ -232,7 +234,8 @@ export async function startHeroScene(opts: HeroSceneOptions): Promise<HeroSceneH
   const quad = vertexArray(gl, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), [2])
   const layer = new Target(gl, true)
   const mirror = new Target(gl)
-  const water = new Target(gl)
+  // Smooth crests against the water behind them; rows drawn in order need no depth.
+  const water = new Target(gl, true, false)
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true)
   gl.enable(gl.BLEND)
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
@@ -253,7 +256,7 @@ export async function startHeroScene(opts: HeroSceneOptions): Promise<HeroSceneH
     const [lw, lh] = [EXTENT[0] * 2 * scale, EXTENT[1] * 2 * scale]
     layer.resize(lw * layerRatio, lh * layerRatio)
     mirror.resize(Math.min(420, lw * 0.6), Math.min(360, lh * 0.6))
-    const waterRatio = Math.max(0.5, 0.7 * dpr * q)
+    const waterRatio = Math.max(0.5, Math.max(1, 0.7 * dpr) * q)
     water.resize(width * waterRatio, (height - horizon) * waterRatio)
   }
 
@@ -428,24 +431,27 @@ export async function startHeroScene(opts: HeroSceneOptions): Promise<HeroSceneH
 
     // 2. The water, which reflects it. Struggling devices redraw it every other frame.
     const waterHeight = height - horizon
+    const columns = Math.round(Math.min(360, Math.max(64, width / (quality < 2 ? 5 : 9))))
     if (quality < 2 || frame % 2 === 0 || !ready) {
       layer.shrinkInto(mirror)
       water.begin()
       const w = programs!.water
       w.use()
       gl!.bindTexture(gl!.TEXTURE_2D, mirror.texture)
-      gl!.uniform4f(w.u.uRect, 0, 0, width, waterHeight)
-      gl!.uniform2f(w.u.uSize, width, waterHeight)
       gl!.uniform2f(w.u.uWater, width, waterHeight)
-      gl!.uniform1f(w.u.uFlip, 0)
+      gl!.uniform1f(w.u.uColumns, columns)
       gl!.uniform1f(w.u.uTime, time)
       gl!.uniform4f(w.u.uShellBox, lx, horizon - (ly + lh), lw, lh)
       gl!.uniform4f(w.u.uGlow, cx, Math.min(1, fresh * 0.25 + flash * 0.6), Math.min(1, flash), 0.45 + 0.55 * Math.min(1, front))
-      gl!.uniform1f(w.u.uWaves, quality < 2 ? 16 : 11)
+      gl!.uniform1f(w.u.uWaves, quality < 2 ? 12 : 7)
       ripples.forEach((ring, i) => rippleData.set([ring.x, ring.away, ring.age, ring.age < 5 ? ring.strength : 0], i * 4))
       gl!.uniform4fv(w.u['uRipples[0]'], rippleData)
       gl!.uniform2f(w.u.uMoon, moonX, moonOn)
-      gl!.drawArrays(gl!.TRIANGLE_STRIP, 0, 4)
+      // Nearer rows replace the ones behind them, faded edges included.
+      gl!.disable(gl!.BLEND)
+      gl!.drawArraysInstanced(gl!.TRIANGLE_STRIP, 0, (columns + 1) * 2, SEA_ROWS)
+      gl!.enable(gl!.BLEND)
+      water.end()
     }
 
     // 3. Everything onto the page.
