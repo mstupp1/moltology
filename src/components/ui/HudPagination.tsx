@@ -70,14 +70,14 @@ export function HudPagination({
 
       {/* Page Navigation Buttons */}
       {totalPages > 1 && (
-        <div className="flex items-center gap-1">
+        <div className="flex flex-wrap items-center justify-center gap-1 max-w-full">
           {/* First Page Button */}
           <button
             type="button"
             onClick={() => onPageChange(1)}
             disabled={currentPage === 1}
             aria-label="Go to first page"
-            className="min-h-8 min-w-8 flex items-center justify-center bg-surface-1 border border-line hover:border-line-strong text-ink-body hover:text-ink disabled:opacity-30 disabled:pointer-events-none rounded-control transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow"
+            className="hidden sm:flex min-h-8 min-w-8 items-center justify-center bg-surface-1 border border-line hover:border-line-strong text-ink-body hover:text-ink disabled:opacity-30 disabled:pointer-events-none rounded-control transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow"
             title="First Page"
           >
             <ChevronsLeft className="w-3.5 h-3.5" />
@@ -89,10 +89,10 @@ export function HudPagination({
             onClick={() => onPageChange(currentPage - 1)}
             disabled={currentPage === 1}
             aria-label="Go to previous page"
-            className="min-h-8 px-2.5 bg-surface-1 border border-line hover:border-line-strong text-ink-body hover:text-ink disabled:opacity-30 disabled:pointer-events-none rounded-control transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow flex items-center gap-1 font-grotesk font-semibold"
+            className="min-h-8 px-2 sm:px-2.5 bg-surface-1 border border-line hover:border-line-strong text-ink-body hover:text-ink disabled:opacity-30 disabled:pointer-events-none rounded-control transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow flex items-center gap-1 font-sans font-medium"
           >
             <ChevronLeft className="w-3.5 h-3.5" />
-            <span className="hidden xs:inline">PREV</span>
+            <span className="hidden sm:inline">Prev</span>
           </button>
 
           {/* Numbered Page Buttons & Ellipses */}
@@ -102,7 +102,7 @@ export function HudPagination({
                 return (
                   <span
                     key={`ellipsis-${idx}`}
-                    className="px-2 py-1 text-ink-muted"
+                    className="px-1.5 sm:px-2 py-1 text-ink-muted"
                     aria-hidden="true"
                   >
                     …
@@ -111,22 +111,34 @@ export function HudPagination({
               }
 
               const isActive = p === currentPage
+              const isEdgeOrNear = p === 1 || p === totalPages || Math.abs(p - currentPage) <= 1
+              const prev = pageNumbers[idx - 1]
+              const showMobileGapBefore =
+                isEdgeOrNear &&
+                typeof prev === 'number' &&
+                !(prev === 1 || prev === totalPages || Math.abs(prev - currentPage) <= 1)
 
               return (
-                <button
-                  key={p}
-                  type="button"
-                  onClick={() => onPageChange(p)}
-                  aria-current={isActive ? 'page' : undefined}
-                  aria-label={`Page ${p}`}
-                  className={`min-w-8 h-8 px-2 text-xs font-semibold tabular-nums rounded-control transition-colors flex items-center justify-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow ${
-                    isActive
-                      ? 'bg-cyan-glow text-abyss'
-                      : 'bg-surface-1 text-ink-body hover:text-ink border border-line hover:border-line-strong'
-                  }`}
-                >
-                  {p}
-                </button>
+                <React.Fragment key={p}>
+                  {showMobileGapBefore && (
+                    <span className="sm:hidden px-1.5 py-1 text-ink-muted" aria-hidden="true">
+                      …
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => onPageChange(p)}
+                    aria-current={isActive ? 'page' : undefined}
+                    aria-label={`Page ${p}`}
+                    className={`${isEdgeOrNear ? 'flex' : 'hidden sm:flex'} min-w-8 h-8 px-2 text-xs font-semibold tabular-nums rounded-control transition-colors items-center justify-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow ${
+                      isActive
+                        ? 'bg-cyan-glow text-abyss'
+                        : 'bg-surface-1 text-ink-body hover:text-ink border border-line hover:border-line-strong'
+                    }`}
+                  >
+                    {p}
+                  </button>
+                </React.Fragment>
               )
             })}
           </div>
@@ -137,9 +149,9 @@ export function HudPagination({
             onClick={() => onPageChange(currentPage + 1)}
             disabled={currentPage === totalPages}
             aria-label="Go to next page"
-            className="min-h-8 px-2.5 bg-surface-1 border border-line hover:border-line-strong text-ink-body hover:text-ink disabled:opacity-30 disabled:pointer-events-none rounded-control transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow flex items-center gap-1 font-grotesk font-semibold"
+            className="min-h-8 px-2 sm:px-2.5 bg-surface-1 border border-line hover:border-line-strong text-ink-body hover:text-ink disabled:opacity-30 disabled:pointer-events-none rounded-control transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow flex items-center gap-1 font-sans font-medium"
           >
-            <span className="hidden xs:inline">NEXT</span>
+            <span className="hidden sm:inline">Next</span>
             <ChevronRight className="w-3.5 h-3.5" />
           </button>
 
@@ -149,7 +161,7 @@ export function HudPagination({
             onClick={() => onPageChange(totalPages)}
             disabled={currentPage === totalPages}
             aria-label="Go to last page"
-            className="min-h-8 min-w-8 flex items-center justify-center bg-surface-1 border border-line hover:border-line-strong text-ink-body hover:text-ink disabled:opacity-30 disabled:pointer-events-none rounded-control transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow"
+            className="hidden sm:flex min-h-8 min-w-8 items-center justify-center bg-surface-1 border border-line hover:border-line-strong text-ink-body hover:text-ink disabled:opacity-30 disabled:pointer-events-none rounded-control transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow"
             title="Last Page"
           >
             <ChevronsRight className="w-3.5 h-3.5" />

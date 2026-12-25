@@ -51,7 +51,7 @@ describe('MoltNationFooter Component', () => {
   it('renders copyright and legal compliance links', () => {
     render(<MoltNationFooter />)
 
-    expect(screen.getByText(/© 2026 MOLTNATION MEDIA GROUP. ALL RIGHTS RESERVED./i)).toBeInTheDocument()
+    expect(screen.getByText(/© 2026 MoltNation Media Group. All rights reserved./i)).toBeInTheDocument()
     expect(screen.getByText('Privacy Policy')).toBeInTheDocument()
     expect(screen.getByText('Terms of Service')).toBeInTheDocument()
   })

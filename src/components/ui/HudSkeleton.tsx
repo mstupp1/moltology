@@ -20,9 +20,9 @@ export const HudSkeleton = React.forwardRef<HTMLDivElement, HudSkeletonProps>(
     ref
   ) => {
     const variantStyles = {
-      cyan: 'bg-gradient-to-r from-surface-1 via-cyan-glow/20 to-surface-1 border border-cyan-glow/20 shadow-[0_0_8px_rgba(0,195,255,0.1)]',
-      crimson: 'bg-gradient-to-r from-surface-1 via-crimson-aggro/20 to-surface-1 border border-crimson-aggro/20 shadow-[0_0_8px_rgba(255,69,58,0.1)]',
-      neutral: 'bg-gradient-to-r from-surface-1 via-[#262b2b] to-surface-1 border border-line-subtle/30',
+      cyan: 'bg-surface-2 border border-line-subtle',
+      crimson: 'bg-surface-crimson border border-crimson-aggro/20',
+      neutral: 'bg-surface-2 border border-line-subtle/60',
     }[variant]
 
     const inlineStyles: React.CSSProperties = {
@@ -36,14 +36,12 @@ export const HudSkeleton = React.forwardRef<HTMLDivElement, HudSkeletonProps>(
         ref={ref}
         style={inlineStyles}
         className={cn(
-          'relative rounded-none animate-pulse overflow-hidden select-none',
+          'relative rounded-control animate-pulse motion-reduce:animate-none overflow-hidden select-none',
           variantStyles,
           className
         )}
         {...props}
-      >
-        <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/5 to-transparent -translate-x-full animate-[scanline_2s_infinite]" />
-      </div>
+      />
     )
   }
 )

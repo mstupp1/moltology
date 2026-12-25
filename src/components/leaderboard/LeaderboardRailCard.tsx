@@ -21,7 +21,7 @@ export function LeaderboardRailCard({ className }: { className?: string }) {
       <div className="flex items-center justify-between gap-2">
         <h2
           id="leaderboard-rail-heading"
-          className="eyebrow flex items-center gap-1.5"
+          className="font-grotesk text-sm font-semibold text-ink flex items-center gap-1.5"
         >
           <Trophy className="w-3.5 h-3.5 text-cyan-glow" aria-hidden="true" />
           Top members this week

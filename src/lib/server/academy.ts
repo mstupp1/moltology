@@ -80,6 +80,25 @@ function isDuplicate(error: unknown): boolean {
   return code === '23505' || /duplicate key/i.test(message)
 }
 
+function normalizeOutcomes(outcomes: unknown): string[] {
+  if (!Array.isArray(outcomes)) return []
+  return outcomes
+    .map((item) => {
+      if (item && typeof item === 'object' && !Array.isArray(item)) {
+        const entries = Object.entries(item as Record<string, unknown>)
+        if (entries.length === 1) {
+          const [key, val] = entries[0]
+          const formatted = `${key}: ${String(val ?? '').trim()}`.trim()
+          return formatted === ':' ? '' : formatted
+        }
+        return ''
+      }
+      const str = String(item ?? '').trim()
+      return str === '[object Object]' ? '' : str
+    })
+    .filter(Boolean)
+}
+
 function mapTrack(row: typeof academyTracks.$inferSelect): AcademyTrackRow {
   return {
     id: row.id,
@@ -89,7 +108,7 @@ function mapTrack(row: typeof academyTracks.$inferSelect): AcademyTrackRow {
     description: row.description,
     level: asLevel(row.level),
     estimatedHours: row.estimatedHours,
-    outcomes: row.outcomes ?? [],
+    outcomes: normalizeOutcomes(row.outcomes),
     coverImageUrl: row.coverImageUrl,
     sortOrder: row.sortOrder,
   }
@@ -108,7 +127,7 @@ function mapCourse(row: typeof academyCourses.$inferSelect): AcademyCourseRow {
     instructorName: row.instructorName,
     instructorTitle: row.instructorTitle,
     estimatedMinutes: row.estimatedMinutes,
-    outcomes: row.outcomes ?? [],
+    outcomes: normalizeOutcomes(row.outcomes),
     coverImageUrl: row.coverImageUrl,
     sortOrder: row.sortOrder,
     comingSoon: row.status === 'soon',

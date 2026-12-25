@@ -4,7 +4,7 @@ import { useNavigate, Link, useLoaderData } from '@tanstack/react-router'
 import { GitCommit, ArrowRight, ChevronRight } from 'lucide-react'
 import { PublicHeader } from '@/components/PublicHeader'
 import { AuthModal } from '@/components/AuthModal'
-import { MoltNationFooter } from '@/components/news/MoltNationFooter'
+import { MainFooter } from '@/components/MainFooter'
 import { ChangelogFilterBar } from '@/components/changelog/ChangelogFilterBar'
 import { HudPagination } from '@/components/ui/HudPagination'
 import type { ChangelogEntry } from '@/lib/changelogs'
@@ -35,7 +35,7 @@ export function ChangelogIndexPage() {
     const extraCats = Object.keys(counts).filter((c) => !standardOrder.includes(c))
 
     return [
-      { label: 'All', count: logs.length },
+      { label: 'ALL', count: logs.length },
       ...[...orderedCats, ...extraCats].map((cat) => ({
         label: cat,
         count: counts[cat] || 0,
@@ -171,7 +171,7 @@ export function ChangelogIndexPage() {
             onPageChange={(page) => { setCurrentPage(page); window.scrollTo({ top: 120, behavior: 'smooth' }) }} itemName="updates" />
         </DashboardPanel>
       </main>
-      <MoltNationFooter />
+      <MainFooter />
     </div>
   )
 }

@@ -17,7 +17,7 @@ export function CharacterBand({ current, className }: { current: CharacterSectio
   return (
     <div
       className={cn(
-        'hud-title-band hud-title-band-inline-tabs character-workspace-band relative flex flex-wrap items-stretch justify-between gap-x-2 border-b border-line-subtle bg-surface-2 md:gap-x-4',
+        'hud-title-band hud-title-band-inline-tabs character-workspace-band relative flex flex-wrap items-stretch justify-between gap-x-2 border-b border-line-subtle bg-surface-2 md:gap-x-4 max-md:pb-0',
         className,
       )}
       data-testid="character-band"
@@ -25,9 +25,9 @@ export function CharacterBand({ current, className }: { current: CharacterSectio
       <h1 className="sr-only">Character</h1>
       <CharacterSectionNav
         current={current}
-        className="max-sm:[&_ul]:gap-x-3"
+        className="max-md:order-2 max-md:w-full max-sm:[&_ul]:gap-x-3"
       />
-      <div className="min-w-0 self-center py-1.5">
+      <div className="min-w-0 self-center py-1.5 max-md:order-1 max-md:w-full max-md:pt-2 max-md:pb-1">
         <CharacterStats />
       </div>
     </div>

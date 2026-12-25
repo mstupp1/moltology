@@ -211,16 +211,16 @@ export const StatHud: React.FC<StatHudProps> = ({ sheet, preview, variant, class
       <div className={`stat-hud stat-hud-rail ${className}`} data-testid="stat-hud">
         <button
           type="button"
-          className="stat-hud-cell flex items-baseline justify-between w-full px-1.5 pt-1 pb-0.5 leading-none"
+          className="stat-hud-cell flex items-baseline justify-between gap-1 w-full px-1.5 pt-1 pb-0.5 leading-none"
           aria-label={`Moltmax rating ${sheet.rating.total}. Show what the stats mean`}
           aria-haspopup="dialog"
           onClick={() => show(null)}
         >
           <span className="inline-flex items-center gap-0.5 text-2xs font-semibold text-cyan-glow">
             MAX
-            <Info className="w-2.5 h-2.5" aria-hidden="true" />
+            <Info className="w-2.5 h-2.5 max-[379px]:hidden" aria-hidden="true" />
           </span>
-          <span className="font-grotesk text-md font-semibold text-ink tabular-nums stat-hud-glow">
+          <span className="font-grotesk text-md max-[379px]:text-sm font-semibold text-ink tabular-nums stat-hud-glow">
             {sheet.rating.total}
           </span>
         </button>

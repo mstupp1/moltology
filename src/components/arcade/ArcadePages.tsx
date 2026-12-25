@@ -66,7 +66,12 @@ function GameCard({ id, featured, userId, config }: {
           <div className="flex flex-wrap items-center gap-3 pt-1">
             <Link
               to={game.path}
-              className="inline-flex min-h-10 items-center gap-2 rounded-control bg-cyan-glow px-4 text-ui font-medium text-abyss hover:bg-cyan-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow"
+              className={cn(
+                'inline-flex min-h-10 items-center gap-2 rounded-control px-4 text-ui font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow',
+                featured
+                  ? 'bg-cyan-glow text-abyss hover:bg-cyan-hover'
+                  : 'border border-line bg-surface-2/85 backdrop-blur-md text-ink hover:bg-surface-3 hover:border-line-strong',
+              )}
             >
               <Play className="w-4 h-4" aria-hidden="true" />
               Play

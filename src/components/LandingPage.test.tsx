@@ -232,8 +232,8 @@ describe('LandingPage Component', () => {
 
     expect(within(footer).getByText('Moltmaxxing')).toBeInTheDocument()
     expect(within(footer).getByText('Field Manual')).toBeInTheDocument()
-    expect(within(footer).getByText('QUIZ')).toBeInTheDocument()
-    expect(within(footer).getByText('NEWS')).toBeInTheDocument()
+    expect(within(footer).getByText('Quiz')).toBeInTheDocument()
+    expect(within(footer).getByText('News')).toBeInTheDocument()
     expect(within(footer).getByText('Codex')).toBeInTheDocument()
     expect(within(footer).getByText('Company')).toBeInTheDocument()
     expect(within(footer).getByText('Store')).toBeInTheDocument()

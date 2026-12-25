@@ -12,7 +12,7 @@ import {
 } from 'lucide-react'
 import { PublicHeader } from '@/components/PublicHeader'
 import { AuthModal } from '@/components/AuthModal'
-import { MoltNationFooter } from '@/components/news/MoltNationFooter'
+import { MainFooter } from '@/components/MainFooter'
 import { NewsArticleBody } from '@/components/news/NewsArticleBody'
 import type { ChangelogEntry } from '@/lib/changelogs'
 
@@ -34,7 +34,7 @@ export function ChangelogDetailPage() {
             setIsAuthModalOpen(true)
           }}
         />
-        <div className="text-center rounded-card hud-sheen shadow-sheen-inset border border-line-subtle p-8 sm:p-12 rounded-control max-w-lg w-full my-auto">
+        <div className="text-center rounded-card bg-surface-1 hud-sheen shadow-sheen-inset border border-line-subtle p-8 sm:p-12 max-w-lg w-full my-auto">
           <Terminal className="w-12 h-12 text-red-500 mx-auto mb-4 animate-pulse" />
           <h2 className="font-grotesk text-xl sm:text-2xl font-semibold text-ink">
             Update not found
@@ -50,7 +50,7 @@ export function ChangelogDetailPage() {
             <span>Back to change log</span>
           </Link>
         </div>
-        <MoltNationFooter />
+        <MainFooter />
       </div>
     )
   }
@@ -207,7 +207,7 @@ export function ChangelogDetailPage() {
       </article>
 
       {/* Footer */}
-      <MoltNationFooter />
+      <MainFooter />
     </div>
   )
 }

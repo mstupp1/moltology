@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { EquipmentCategory, EquipmentRarity } from '@/db/schema'
+import { HorizontalScroll } from '@/components/ui/HorizontalScroll'
+import { pillTabClass } from '@/components/ui/pillTab'
 import { HudBottomSheet } from '@/components/ui/HudBottomSheet'
 import { HudPagination } from '@/components/ui/HudPagination'
 import { HudSelect } from '@/components/ui/HudSelect'
@@ -508,10 +510,7 @@ export function MarketShopPage() {
               role="tab"
               aria-selected={tab === t.id}
               onClick={() => chooseTab(t.id)}
-              className={cn(
-                'flex-1 sm:flex-none min-h-9 rounded-control px-4 text-2xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow',
-                tab === t.id ? 'bg-surface-3 shadow-nav-current text-ink' : 'text-ink-muted hover:text-ink hover:bg-surface-3/60',
-              )}
+              className={pillTabClass(tab === t.id, 'flex-1 sm:flex-none')}
             >
               {t.label}
             </button>
@@ -524,7 +523,7 @@ export function MarketShopPage() {
           <div className="space-y-3 min-w-0">
             {unfiltered ? <MarketFeatured pieces={market.pieces} onOpenPiece={openPiece} onOpenBundle={showBundle} /> : null}
             <div ref={gridTop} className="scroll-mt-4 flex flex-col gap-2 rounded-card border border-line-subtle bg-surface-1 p-2">
-              <div className="flex gap-1 overflow-x-auto" role="group" aria-label="Slot">
+              <HorizontalScroll as="div" className="flex gap-1 overflow-x-auto" role="group" aria-label="Slot">
                 <LitTile active={slot === null} onClick={() => updateFilters({ slot: null })}>
                   All slots
                 </LitTile>
@@ -533,25 +532,25 @@ export function MarketShopPage() {
                     {CATEGORY_LABELS[s]}
                   </LitTile>
                 ))}
-              </div>
-              <div className="grid grid-cols-2 sm:flex sm:items-center gap-2">
+              </HorizontalScroll>
+              <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center gap-2">
                 <HudSelect
                   aria-label="Rarity"
-                  className="min-h-9 text-ui sm:w-40"
+                  className="min-h-9 text-base sm:text-ui sm:w-40"
                   value={rarity ?? ''}
                   onChange={(e) => pickRarity((e.target.value || null) as EquipmentRarity | null)}
                   options={[{ value: '', label: 'Any rarity' }, ...RARITY_ORDER.map((r) => ({ value: r, label: RARITY_LABELS[r] }))]}
                 />
                 <HudSelect
                   aria-label="Collection"
-                  className="min-h-9 text-ui sm:w-44"
+                  className="min-h-9 text-base sm:text-ui sm:w-44"
                   value={collection ?? ''}
                   onChange={(e) => updateFilters({ collection: e.target.value || null })}
                   options={[{ value: '', label: 'Any collection' }, ...GEAR_COLLECTIONS.filter((c) => onSale.has(c.id)).map((c) => ({ value: c.id, label: c.name }))]}
                 />
                 <HudSelect
                   aria-label="Sort"
-                  className="min-h-9 text-ui sm:w-48"
+                  className="min-h-9 text-base sm:text-ui sm:w-48"
                   value={sort}
                   onChange={(e) => updateFilters({ sort: e.target.value as Sort })}
                   options={SORTS}
@@ -594,7 +593,7 @@ export function MarketShopPage() {
             ) : null}
           </div>
           {wide ? (
-            <aside className="sticky top-4 max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-card border border-line-subtle bg-surface-1 p-4">{detail}</aside>
+            <aside className="sticky top-4 max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-card border border-line-subtle bg-surface-1 p-4 pb-20">{detail}</aside>
           ) : (
             <HudBottomSheet
               isOpen={sheetOpen && Boolean(detail)}

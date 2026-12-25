@@ -1,10 +1,10 @@
 import React, { useRef, useState } from 'react'
 import { requestOneTap } from '@/lib/one-tap'
-import { ArrowDown, ArrowRight, BookOpen, CheckCircle2, Clock, ListChecks, Lock, Sparkles, Terminal } from 'lucide-react'
+import { ArrowRight, BookOpen, CheckCircle2, Clock, ListChecks, Lock, Sparkles, Terminal } from 'lucide-react'
 import { useNavigate } from '@tanstack/react-router'
 import { PublicHeader } from '@/components/PublicHeader'
 import { AuthModal } from '@/components/AuthModal'
-import { MoltNationFooter } from '@/components/news/MoltNationFooter'
+import { MainFooter } from '@/components/MainFooter'
 import { useAuthSession } from '@/hooks/useAuthSession'
 import { getAuthJWTToken } from '@/lib/jwt'
 import { updateUserStatsFn } from '@/lib/server/api'
@@ -31,9 +31,9 @@ const howItWorks = [
     bullets: ['No trick questions', 'Answer at your own pace', 'Revisit any answer'],
     image: '/images/moltmax/moltmax-how-it-works-answer-v2.webp',
     imageAlt: 'A friendly lobster at a reef workstation comparing small everyday scenarios',
-    accent: '#22d3ee',
+    accent: '#00c3ff',
     underlay: 'pbr-underlay-chitin',
-    cardClass: 'border-cyan-500/35 from-surface-1/95 via-surface-1/95 to-abyss/95 hover:border-cyan-400 hover:shadow-[0_0_40px_rgba(0,195,255,0.22)]',
+    cardClass: 'border-line-subtle hover:border-line-strong',
   },
   {
     eyebrow: 'Measure',
@@ -44,7 +44,7 @@ const howItWorks = [
     imageAlt: 'A friendly lobster examining its shell through an illuminated lens',
     accent: '#fbbf24',
     underlay: 'pbr-underlay-circuit',
-    cardClass: 'border-[#ffd700]/35 from-surface-1/95 via-abyss/95 to-abyss/95 hover:border-[#ffd700] hover:shadow-[0_0_40px_rgba(255,215,0,0.2)]',
+    cardClass: 'border-line-subtle hover:border-amber-500/50',
   },
   {
     eyebrow: 'Grow',
@@ -53,9 +53,9 @@ const howItWorks = [
     bullets: ['Instant score and archetype', 'Downloadable scorecard', 'Save results with a free account'],
     image: '/images/moltmax/moltmax-how-it-works-grow-v2.webp',
     imageAlt: 'A friendly lobster taking a first step along a softly lit underwater path',
-    accent: '#00ffcc',
+    accent: '#10b981',
     underlay: 'pbr-underlay-carbon',
-    cardClass: 'border-cyan-glow/35 from-surface-1/95 via-surface-1/95 to-abyss/95 hover:border-cyan-glow hover:shadow-[0_0_40px_rgba(0,255,204,0.22)]',
+    cardClass: 'border-line-subtle hover:border-emerald-500/50',
   },
 ]
 
@@ -344,7 +344,7 @@ export const MoltMaxPage: React.FC = () => {
 
       <PublicHeader activePage="moltmax" onOpenAuth={(auth) => { setAuthMode(auth); setIsAuthModalOpen(true) }} />
       {mode === 'hero' && <main className="relative z-10">
-        <section className="relative w-full overflow-hidden border-b border-cyan-900/40 bg-abyss px-4 pt-24 pb-12 sm:px-8 sm:pt-32 sm:pb-16 lg:flex lg:min-h-[100svh] lg:items-center lg:px-12 lg:pt-28">
+        <section className="relative w-full overflow-hidden border-b border-line-subtle bg-abyss px-4 pt-24 pb-12 sm:px-8 sm:pt-32 sm:pb-16 lg:flex lg:min-h-[100svh] lg:items-center lg:px-12 lg:pt-28">
           <HeroBackground
             leftWatermark="MOLTMAX · SHELL READING"
             rightWatermark="CARCINIZATION · FIVE-TRAIT AUDIT"
@@ -353,17 +353,17 @@ export const MoltMaxPage: React.FC = () => {
           <div className="relative z-10 mx-auto grid w-full max-w-[1440px] items-center gap-10 lg:grid-cols-[minmax(0,1fr)_440px] xl:grid-cols-[minmax(0,1fr)_520px] xl:gap-16">
             {/* Copy column */}
             <div className="min-w-0 text-left">
-              <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-cyan-glow/40 bg-cyan-glow/10 px-3.5 py-1.5 text-2xs font-semibold text-cyan-glow sm:text-xs">
+              <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-line-subtle bg-cyan-soft px-3.5 py-1.5 text-2xs font-semibold text-cyan-glow sm:text-xs">
                 <Sparkles className="h-3.5 w-3.5 text-cyan-glow" /> Official Moltmaxxing audit
               </div>
 
-              <h1 className="font-grotesk font-semibold text-white">
+              <h1 className="font-grotesk font-semibold text-ink">
                 <span className="block text-xl font-semibold tracking-tight text-ink sm:text-3xl lg:text-4xl">
                   Measure the shell.
                 </span>
                 <span className="mt-1 block text-[clamp(2.5rem,calc((100vw_-_2rem)/7.4),5rem)] leading-[0.95] tracking-[-0.03em] lg:text-[clamp(2.75rem,calc((100vw_-_620px)/7),6rem)] xl:text-[clamp(2.75rem,calc((100vw_-_740px)/7),6.5rem)]">
                   <span className="block">Master</span>
-                  <span className="block bg-gradient-to-r from-cyan-glow via-cyan-glow to-cyan-glow bg-clip-text pb-1 text-transparent drop-shadow-[0_0_40px_rgba(0,195,255,0.35)]">
+                  <span className="block text-cyan-glow pb-1">
                     Moltmaxxing
                   </span>
                 </span>
@@ -377,7 +377,7 @@ export const MoltMaxPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={beginAudit}
-                  className="group inline-flex min-h-[52px] items-center justify-center gap-3 rounded-md bg-cyan-glow px-7 font-grotesk text-sm font-semibold text-abyss shadow-[0_0_35px_rgba(0,195,255,0.35)] transition-all hover:bg-cyan-glow hover:shadow-[0_0_45px_rgba(0,255,204,0.45)] cursor-pointer"
+                  className="group inline-flex min-h-[48px] items-center justify-center gap-3 rounded-control bg-cyan-glow px-7 font-grotesk text-sm font-semibold text-abyss transition-colors hover:bg-cyan-hover cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow"
                 >
                   <span>Take the Moltmax Quiz</span>
                   <ArrowRight className="h-5 w-5 transition-transform group-hover:translate-x-1" />
@@ -386,7 +386,7 @@ export const MoltMaxPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => navigate({ to: '/moltmaxxing' })}
-                  className="group inline-flex min-h-[52px] items-center justify-center gap-2.5 rounded-md border border-cyan-glow/40 bg-cyan-glow/[0.06] px-6 font-grotesk text-sm font-semibold text-cyan-glow backdrop-blur-md transition-all hover:border-cyan-glow hover:bg-cyan-glow/15 cursor-pointer"
+                  className="group inline-flex min-h-[48px] items-center justify-center gap-2.5 rounded-control border border-line bg-surface-2/80 px-6 font-grotesk text-sm font-semibold text-ink backdrop-blur-md transition-colors hover:border-line-strong hover:bg-surface-3 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow"
                 >
                   <BookOpen className="h-4 w-4" />
                   <span>Read Moltmaxxing Guide</span>
@@ -404,7 +404,7 @@ export const MoltMaxPage: React.FC = () => {
                 type="button"
                 onClick={beginAudit}
                 aria-label="Start the quiz"
-                className="group relative mt-9 block w-full overflow-hidden rounded-2xl border border-cyan-glow/40 bg-surface-1 text-left shadow-[0_20px_50px_rgba(0,0,0,0.6),0_0_30px_rgba(0,195,255,0.12)] lg:hidden"
+                className="group relative mt-9 block w-full overflow-hidden rounded-panel border border-line-subtle bg-surface-1 text-left shadow-menu lg:hidden"
               >
                 <div className="relative aspect-[16/10] w-full overflow-hidden sm:aspect-[2/1]">
                   {fannedCards.map((card, idx) => (
@@ -417,16 +417,16 @@ export const MoltMaxPage: React.FC = () => {
                     />
                   ))}
                   <div className="absolute inset-0 bg-gradient-to-t from-surface-1 via-surface-1/40 to-transparent" />
-                  <span className="absolute right-3 top-3 inline-flex items-center gap-1.5 rounded-full border border-cyan-glow/40 bg-abyss/85 px-3 py-1.5 text-2xs font-semibold text-white backdrop-blur-md">
+                  <span className="absolute right-3 top-3 inline-flex items-center gap-1.5 rounded-full border border-line bg-abyss/85 px-3 py-1.5 text-2xs font-semibold text-ink backdrop-blur-md">
                     Tap to begin <ArrowRight className="h-3.5 w-3.5 text-cyan-glow" />
                   </span>
                 </div>
                 <div className="relative -mt-14 px-4 pb-4">
                   <div className="eyebrow">{activeCard.trait}</div>
-                  <p className="mt-1 font-grotesk text-base font-semibold leading-snug text-white sm:text-lg">{activeCard.prompt}</p>
+                  <p className="mt-1 font-grotesk text-base font-semibold leading-snug text-ink sm:text-lg">{activeCard.prompt}</p>
                   <div className="mt-3 flex gap-1.5" aria-hidden="true">
                     {fannedCards.map((card, idx) => (
-                      <span key={card.id} className={`h-1 rounded-full transition-all duration-300 ${idx === fannedActive ? 'w-6 bg-cyan-glow' : 'w-1.5 bg-white/20'}`} />
+                      <span key={card.id} className={`h-1 rounded-full transition-all duration-300 ${idx === fannedActive ? 'w-6 bg-cyan-glow' : 'w-1.5 bg-surface-3'}`} />
                     ))}
                   </div>
                 </div>
@@ -435,9 +435,7 @@ export const MoltMaxPage: React.FC = () => {
 
             {/* Desktop showcase: fanned scenario cards, click any to start */}
             <div className="relative hidden w-full items-center justify-center lg:flex">
-              <div className="absolute inset-4 rounded-full bg-cyan-glow/15 blur-[90px]" aria-hidden="true" />
-
-              <div className="relative h-[600px] w-full xl:h-[660px]">
+              <div className="relative h-[620px] w-full xl:h-[660px]">
                 {fannedCards.map((card, idx) => {
                   const isActive = idx === fannedActive
                   const rel = (idx - fannedActive + fannedCards.length) % fannedCards.length
@@ -455,49 +453,46 @@ export const MoltMaxPage: React.FC = () => {
                       tabIndex={isActive ? 0 : -1}
                       aria-hidden={!isActive}
                       aria-label={isActive ? `Start the quiz. First up: ${card.prompt}` : undefined}
-                      className={`group absolute inset-0 select-none text-left transition-all duration-500 ease-out cursor-pointer ${placement}`}
+                      className={`group absolute inset-0 select-none text-left transition-all duration-500 ease-out cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow rounded-panel ${placement}`}
                     >
-                      <div className={`flex h-full flex-col overflow-hidden rounded-2xl border p-5 backdrop-blur-md transition-colors duration-300 ${
+                      <div className={`flex h-full flex-col overflow-hidden rounded-panel border p-5 backdrop-blur-md transition-colors duration-300 ${
                         isActive
-                          ? 'border-cyan-glow/60 bg-surface-1/95 shadow-[0_25px_70px_rgba(0,0,0,0.85),0_0_40px_rgba(0,195,255,0.18)] group-hover:border-cyan-glow'
-                          : 'border-white/15 bg-surface-1/95 shadow-[0_15px_40px_rgba(0,0,0,0.7)]'
+                          ? 'border-line bg-surface-1/95 shadow-menu group-hover:border-line-strong'
+                          : 'border-line-subtle bg-surface-1/90 shadow-menu'
                       }`}>
-                        <div className="relative aspect-[4/3] w-full shrink-0 overflow-hidden rounded-xl border border-cyan-glow/25 bg-abyss">
+                        <div className="relative aspect-[16/10] w-full shrink-0 overflow-hidden rounded-card border border-line-subtle bg-abyss">
                           <img
                             src={card.image}
                             alt={card.imageAlt}
                             className="h-full w-full object-cover object-center transition-transform duration-700 group-hover:scale-[1.04]"
                           />
                           <div className="absolute inset-0 bg-gradient-to-t from-surface-1/70 via-transparent to-transparent" />
-                          <span className="absolute left-3 top-3 rounded-full border border-white/15 bg-abyss/85 px-3 py-1 text-2xs font-semibold text-cyan-glow backdrop-blur-md">
+                          <span className="absolute left-3 top-3 rounded-full border border-line-subtle bg-abyss/85 px-3 py-1 text-2xs font-semibold text-cyan-glow backdrop-blur-md">
                             {card.trait}
                           </span>
                         </div>
 
-                        <h3 className="mt-4 font-grotesk text-base font-semibold leading-snug text-white xl:text-lg">
+                        <h3 className="mt-4 font-grotesk text-base font-semibold leading-snug text-ink xl:text-lg">
                           {card.prompt}
                         </h3>
 
-                        <div className="relative mt-3 min-h-0 flex-1 overflow-hidden">
-                          <div className="grid grid-cols-2 gap-2">
-                            {card.options.map((opt, optIdx) => (
-                              <div
-                                key={opt.id}
-                                className="flex items-center gap-2.5 rounded-lg border border-white/10 bg-surface-1/80 p-2.5 transition-colors group-hover:border-cyan-glow/40"
-                              >
-                                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded border border-white/20 bg-white/5 text-2xs font-semibold text-ink-muted">
-                                  {['A', 'B', 'C', 'D'][optIdx]}
-                                </span>
-                                <span className="text-xs font-semibold leading-tight text-ink">{opt.label}</span>
-                              </div>
-                            ))}
-                          </div>
-                          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-surface-1 to-transparent" />
+                        <div className="mt-3 grid grid-cols-2 gap-2">
+                          {card.options.map((opt, optIdx) => (
+                            <div
+                              key={opt.id}
+                              className="flex items-start gap-2.5 rounded-control border border-line-subtle bg-surface-2/80 p-2.5 transition-colors group-hover:border-line"
+                            >
+                              <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-chip border border-line bg-surface-1 text-2xs font-semibold text-ink-muted">
+                                {['A', 'B', 'C', 'D'][optIdx]}
+                              </span>
+                              <span className="text-xs font-medium leading-tight text-ink">{opt.label}</span>
+                            </div>
+                          ))}
                         </div>
 
-                        <div className="mt-3 flex items-center justify-between border-t border-white/10 pt-3.5">
+                        <div className="mt-auto flex items-center justify-between border-t border-line-subtle pt-3.5">
                           <span className="text-xs text-ink-muted">One of 15 scenarios</span>
-                          <span className="inline-flex items-center gap-2 rounded-md bg-cyan-glow px-4 py-2 font-grotesk text-xs font-semibold text-abyss shadow-[0_0_15px_rgba(0,195,255,0.3)] transition-all group-hover:bg-cyan-glow">
+                          <span className="inline-flex items-center gap-2 rounded-control bg-cyan-glow px-4 py-2 font-grotesk text-xs font-semibold text-abyss transition-colors group-hover:bg-cyan-hover">
                             Start <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
                           </span>
                         </div>
@@ -518,8 +513,8 @@ export const MoltMaxPage: React.FC = () => {
                     >
                       <span className={`block h-1.5 rounded-full transition-all duration-300 ${
                         dotIdx === fannedActive
-                          ? 'w-8 bg-cyan-glow shadow-[0_0_10px_rgba(0,195,255,0.8)]'
-                          : 'w-2 bg-white/20 group-hover:bg-white/40'
+                          ? 'w-8 bg-cyan-glow'
+                          : 'w-2 bg-surface-3 group-hover:bg-line'
                       }`} />
                     </button>
                   ))}
@@ -527,11 +522,10 @@ export const MoltMaxPage: React.FC = () => {
               </div>
             </div>
           </div>
-          <div className="pointer-events-none absolute bottom-5 left-1/2 hidden -translate-x-1/2 text-ink-muted lg:block"><ArrowDown className="h-5 w-5 animate-bounce" /></div>
         </section>
 
         {/* How it works: cinematic header band */}
-        <section className="relative w-full overflow-hidden border-b border-cyan-900/60 bg-abyss py-12 sm:py-16">
+        <section className="relative w-full overflow-hidden border-b border-line-subtle bg-abyss py-12 sm:py-16">
           <div className="pbr-underlay pbr-underlay-basalt opacity-40 pointer-events-none" />
           <img
             src={getAssetUrl('/images/hero_widescreen_bg.jpg')}
@@ -543,11 +537,11 @@ export const MoltMaxPage: React.FC = () => {
           <div className="absolute inset-0 bg-sacred-grid opacity-25 pointer-events-none" />
 
           <div className="relative z-10 mx-auto max-w-3xl px-4 text-center sm:px-8">
-            <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-cyan-500/40 bg-cyan-950/80 px-3.5 py-1.5 text-2xs font-semibold text-cyan-300 sm:text-xs">
-              <Terminal className="h-3.5 w-3.5 text-cyan-400" /> How it works
+            <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-line-subtle bg-surface-2 px-3.5 py-1.5 text-2xs font-semibold text-cyan-glow sm:text-xs">
+              <Terminal className="h-3.5 w-3.5 text-cyan-glow" /> How it works
             </div>
-            <h2 className="font-grotesk text-3xl font-semibold uppercase tracking-tight text-white sm:text-4xl lg:text-5xl">
-              Find your <span className="bg-gradient-to-r from-cyan-glow via-cyan-glow to-cyan-glow bg-clip-text text-transparent">next molt</span> in three steps
+            <h2 className="font-grotesk text-3xl font-semibold tracking-tight text-ink sm:text-4xl lg:text-5xl">
+              Find your <span className="text-cyan-glow">next molt</span> in three steps
             </h2>
             <p className="mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-ink-body sm:text-base">
               Discover where surface noise gets in, where your shell already holds, and what to strengthen next. Fifteen questions, about four minutes. No account needed.
@@ -558,18 +552,15 @@ export const MoltMaxPage: React.FC = () => {
           </div>
         </section>
 
-        <section className="relative mx-auto max-w-[1440px] px-4 py-12 sm:px-8 sm:py-16 lg:px-12">
-          <div className="pointer-events-none absolute left-1/4 top-1/2 h-[350px] w-[350px] -translate-y-1/2 rounded-full bg-cyan-500/10 blur-[130px]" />
-          <div className="pointer-events-none absolute right-1/4 top-1/2 h-[350px] w-[350px] -translate-y-1/2 rounded-full bg-red-500/10 blur-[130px]" />
-
+        <section className="relative overflow-hidden mx-auto max-w-[1440px] px-4 py-12 sm:px-8 sm:py-16 lg:px-12">
           <ol className="relative grid gap-5 md:grid-cols-3 lg:gap-8">
             {howItWorks.map((step, index) => (
               <li
                 key={step.title}
-                className={`chitin-card group relative flex flex-col overflow-hidden rounded-xl border bg-gradient-to-b transition-all duration-500 hover:-translate-y-1 ${step.cardClass}`}
+                className={`group relative flex flex-col overflow-hidden rounded-card border bg-surface-1 hud-sheen transition-[border-color,transform] duration-200 hover:-translate-y-0.5 ${step.cardClass}`}
               >
                 <div className={`pbr-underlay ${step.underlay} opacity-35 transition-opacity group-hover:opacity-55`} />
-                <div className="relative aspect-[16/9] w-full overflow-hidden border-b border-white/10 bg-abyss">
+                <div className="relative aspect-[16/9] w-full overflow-hidden border-b border-line-subtle bg-abyss">
                   <img
                     src={getAssetUrl(step.image)}
                     alt={step.imageAlt}
@@ -577,7 +568,7 @@ export const MoltMaxPage: React.FC = () => {
                     className="h-full w-full object-cover object-top transition-transform duration-700 group-hover:scale-105"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-abyss via-transparent to-transparent opacity-80" />
-                  <span className="absolute bottom-3 left-4 font-grotesk text-4xl font-semibold leading-none text-white/90 drop-shadow-[0_2px_12px_rgba(0,0,0,0.9)]">
+                  <span className="absolute bottom-3 left-4 font-grotesk text-4xl font-semibold leading-none text-ink/90">
                     0{index + 1}
                   </span>
                 </div>
@@ -586,13 +577,13 @@ export const MoltMaxPage: React.FC = () => {
                   <div className="eyebrow" style={{ color: step.accent }}>
                     {step.eyebrow}
                   </div>
-                  <h3 className="mt-1.5 font-grotesk text-xl font-semibold uppercase tracking-wide text-white sm:text-2xl">
+                  <h3 className="mt-1.5 font-grotesk text-xl font-semibold tracking-tight text-ink sm:text-2xl">
                     {step.title}
                   </h3>
                   <p className="mt-3 text-sm leading-relaxed text-ink-body">
                     {step.description}
                   </p>
-                  <ul className="mt-5 space-y-2 border-t border-white/10 pt-4">
+                  <ul className="mt-5 space-y-2 border-t border-line-subtle pt-4">
                     {step.bullets.map((bullet) => (
                       <li key={bullet} className="flex items-start gap-2 text-sm text-ink">
                         <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" style={{ color: step.accent }} />
@@ -611,7 +602,7 @@ export const MoltMaxPage: React.FC = () => {
           <div className="mx-auto max-w-[1200px] px-4 sm:px-8 lg:px-12">
             <div className="max-w-2xl">
               <div className="eyebrow">What gets measured</div>
-              <h2 className="mt-3 font-grotesk text-3xl font-semibold uppercase tracking-tight text-ink sm:text-4xl lg:text-5xl">
+              <h2 className="mt-3 font-grotesk text-3xl font-semibold tracking-tight text-ink sm:text-4xl lg:text-5xl">
                 The five vectors of carcinization
               </h2>
               <p className="mt-4 text-sm leading-relaxed text-ink-body sm:text-base">
@@ -626,10 +617,10 @@ export const MoltMaxPage: React.FC = () => {
 
         {/* Closing call to action */}
         <section className="relative mx-auto max-w-[1440px] px-4 pb-16 pt-14 sm:px-8 sm:pt-20 lg:px-12">
-          <div className="relative overflow-hidden rounded-2xl border border-cyan-glow/35 bg-gradient-to-br from-surface-1 via-surface-1 to-surface-1 px-6 py-10 text-center shadow-[0_0_60px_rgba(0,195,255,0.12)] sm:px-12 sm:py-14">
+          <div className="relative overflow-hidden rounded-panel border border-line-subtle bg-surface-1 hud-sheen px-6 py-10 text-center sm:px-12 sm:py-14">
             <div className="absolute inset-0 bg-sacred-grid opacity-20 pointer-events-none" />
             <div className="relative z-10">
-              <h2 className="font-grotesk text-2xl font-semibold uppercase tracking-tight text-white sm:text-4xl">
+              <h2 className="font-grotesk text-2xl font-semibold tracking-tight text-ink sm:text-4xl">
                 Ready to measure your shell?
               </h2>
               <p className="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-ink-body sm:text-base">
@@ -638,7 +629,7 @@ export const MoltMaxPage: React.FC = () => {
               <button
                 type="button"
                 onClick={beginAudit}
-                className="group mt-7 inline-flex min-h-[52px] w-full items-center justify-center gap-3 rounded-md bg-cyan-glow px-8 font-grotesk text-sm font-semibold text-abyss shadow-[0_0_35px_rgba(0,195,255,0.35)] transition-all hover:bg-cyan-glow sm:w-auto cursor-pointer"
+                className="group mt-7 inline-flex min-h-[48px] w-full items-center justify-center gap-3 rounded-control bg-cyan-glow px-8 font-grotesk text-sm font-semibold text-abyss transition-colors hover:bg-cyan-hover sm:w-auto cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow"
               >
                 <span>Start the quiz</span>
                 <ArrowRight className="h-5 w-5 transition-transform group-hover:translate-x-1" />
@@ -660,7 +651,7 @@ export const MoltMaxPage: React.FC = () => {
             onBack={handleBack}
             onNext={handleNext}
           />
-          <div className="eyebrow mx-auto mt-4 max-w-6xl xl:max-w-[1240px] text-center text-[#526363]">
+          <div className="eyebrow mx-auto mt-4 max-w-6xl xl:max-w-[1240px] text-center text-ink-muted">
             Your responses are private and calculated locally in your browser.
           </div>
         </main>
@@ -696,7 +687,7 @@ export const MoltMaxPage: React.FC = () => {
         </main>
       )}
 
-      {mode !== 'quiz' && <MoltNationFooter />}
+      {mode !== 'quiz' && <MainFooter />}
       <AuthModal isOpen={isAuthModalOpen} onClose={() => setIsAuthModalOpen(false)} initialMode={authMode} />
     </div>
   )

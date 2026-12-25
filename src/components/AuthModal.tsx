@@ -101,6 +101,15 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     }
   }, [user, isOpen, openedAs])
 
+  useEffect(() => {
+    if (!isOpen) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [isOpen, onClose])
+
   if (!isOpen || openedAs !== 'guest') return null
 
 
@@ -144,7 +153,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         {/* Close Button */}
         <button
           onClick={onClose}
-          className="absolute top-4 right-4 z-10 text-ink-muted hover:text-ink transition-colors p-1 rounded-control hover:bg-surface-2 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow"
+          className="absolute top-3 right-3 z-10 min-w-10 min-h-10 flex items-center justify-center text-ink-muted hover:text-ink transition-colors rounded-control hover:bg-surface-2 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow"
           aria-label="Close modal"
         >
           <X className="w-5 h-5" />
@@ -172,7 +181,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           {/* Standard Centered OR Divider */}
           <div className="relative flex items-center justify-center my-3">
             <div className="border-t border-line-subtle w-full" />
-            <span className="bg-surface-1 px-3 text-xs text-ink-muted font-semibold absolute">OR</span>
+            <span className="bg-surface-1 px-3 text-xs text-ink-muted font-medium absolute">or</span>
           </div>
         </div>
         )}

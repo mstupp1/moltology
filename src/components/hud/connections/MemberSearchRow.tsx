@@ -46,7 +46,7 @@ export function MemberSearchRow({
         >
           {member.displayName}
         </Link>
-        <div className="eyebrow">
+        <div className="text-xs text-ink-muted truncate">
           Stage {member.stage} · {member.stageLabel}
           {caption ? ` · ${caption}` : ''}
         </div>

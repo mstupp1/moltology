@@ -309,7 +309,7 @@ export const MoltmaxxingPillarPage: React.FC = () => {
 
       <AuthModal isOpen={isAuthModalOpen} onClose={() => setIsAuthModalOpen(false)} initialMode={authMode} />
 
-      <MoltmaxGuideFloatingPill onOpenGuideModal={() => setIsGuideModalOpen(true)} />
+      <MoltmaxGuideFloatingPill onOpenGuideModal={() => setIsGuideModalOpen(true)} showAfterViewports={0.8} />
 
       <MoltmaxGuideModal
         isOpen={isGuideModalOpen}

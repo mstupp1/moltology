@@ -2,6 +2,7 @@ import React from 'react'
 import { GearIcon } from '@/components/hud/avatar3d/GearIcon'
 import { Link } from '@tanstack/react-router'
 import { Check } from 'lucide-react'
+import { HorizontalScroll } from '@/components/ui/HorizontalScroll'
 import { HudButton } from '@/components/ui/HudButton'
 import { HudBadge } from '@/components/ui/HudBadge'
 import { CATEGORY_LABELS } from '@/lib/chassis-loadout'
@@ -211,11 +212,11 @@ export function MarketFeatured({
         <div className="space-y-2">
           <h2 className="text-2xs font-semibold text-ink-muted px-1">Bundles</h2>
           {/* One scrolling row at every width: collections add a bundle each, too many to share a row. */}
-          <div className="flex gap-2 sm:gap-3 overflow-x-auto pb-1 snap-x">
+          <HorizontalScroll className="flex gap-2 sm:gap-3 overflow-x-auto pb-1 snap-x">
             {bundles.map(({ bundle, items }) => (
               <BundleTile key={bundle.id} bundle={bundle} items={items} onOpen={onOpenBundle} className="w-64 shrink-0 snap-start" />
             ))}
-          </div>
+          </HorizontalScroll>
         </div>
       ) : null}
     </section>

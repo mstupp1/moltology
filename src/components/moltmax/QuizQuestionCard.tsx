@@ -79,7 +79,7 @@ export const QuizQuestionCard: React.FC<QuizQuestionCardProps> = ({
       {/* Deck depth: a hint of the cards still to come */}
       {questionNumber < totalQuestions && (
         <div
-          className="pointer-events-none absolute inset-0 -z-10 hidden translate-y-3 scale-[0.985] rounded-2xl border border-cyan-glow/20 bg-abyss/90 shadow-[0_15px_35px_rgba(0,0,0,0.6)] sm:block"
+          className="pointer-events-none absolute inset-0 -z-10 hidden translate-y-3 scale-[0.985] rounded-panel border border-line-subtle bg-abyss/90 sm:block"
           aria-hidden="true"
         />
       )}
@@ -87,11 +87,11 @@ export const QuizQuestionCard: React.FC<QuizQuestionCardProps> = ({
       <div
         key={question.id}
         className={cn(
-          'relative flex flex-col overflow-clip rounded-2xl border border-cyan-glow/30 bg-surface-1/95 shadow-[0_25px_80px_rgba(0,0,0,0.7),0_0_40px_rgba(0,195,255,0.12)] backdrop-blur-md',
+          'relative flex flex-col overflow-clip rounded-panel border border-line-subtle bg-surface-1/95 shadow-menu backdrop-blur-md',
           direction === 'next' ? 'animate-deck-next' : 'animate-deck-prev'
         )}
       >
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(0,195,255,0.08),transparent_50%),radial-gradient(ellipse_at_bottom_left,rgba(0,255,204,0.05),transparent_50%)]" aria-hidden="true" />
+        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(0,195,255,0.06),transparent_50%)]" aria-hidden="true" />
 
         <div className="relative z-10 flex flex-1 flex-col p-4 sm:p-7 lg:p-9">
           {/* Header: segmented progress + counter */}
@@ -115,9 +115,7 @@ export const QuizQuestionCard: React.FC<QuizQuestionCardProps> = ({
                   key={index}
                   className={cn(
                     'h-1 flex-1 rounded-full transition-colors duration-300',
-                    index < questionNumber - 1 && 'bg-cyan-glow',
-                    index === questionNumber - 1 && 'bg-cyan-glow shadow-[0_0_8px_rgba(0,255,204,0.6)]',
-                    index > questionNumber - 1 && 'bg-white/10'
+                    index <= questionNumber - 1 ? 'bg-cyan-glow' : 'bg-surface-3'
                   )}
                 />
               ))}
@@ -126,7 +124,7 @@ export const QuizQuestionCard: React.FC<QuizQuestionCardProps> = ({
 
           <div className="grid flex-1 items-stretch gap-5 sm:gap-8 lg:grid-cols-[minmax(0,400px)_1fr] xl:grid-cols-[minmax(0,440px)_1fr]">
             {/* Scenario artwork */}
-            <figure className="group relative overflow-hidden rounded-xl border border-cyan-glow/25 bg-abyss aspect-[16/9] sm:aspect-[2/1] lg:aspect-square lg:self-start">
+            <figure className="group relative overflow-hidden rounded-card border border-line-subtle bg-abyss aspect-[16/9] sm:aspect-[2/1] lg:aspect-square lg:self-start">
               <img
                 src={question.image}
                 alt={question.imageAlt}
@@ -148,7 +146,7 @@ export const QuizQuestionCard: React.FC<QuizQuestionCardProps> = ({
 
             {/* Prompt + answers */}
             <div className="flex min-w-0 flex-col">
-              <h2 className="font-grotesk text-lg font-semibold leading-snug text-white sm:text-2xl lg:text-[1.75rem]">
+              <h2 className="font-grotesk text-lg font-semibold leading-snug text-ink sm:text-2xl lg:text-[1.75rem]">
                 {question.prompt}
               </h2>
               <p className="mt-2 text-xs leading-relaxed text-ink-muted sm:text-sm">
@@ -160,7 +158,7 @@ export const QuizQuestionCard: React.FC<QuizQuestionCardProps> = ({
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-5 sm:gap-2.5">
                     {question.options.map((opt, index) => {
                       const isSelected = activeIndex === index
-                      const color = likertColors[index] ?? '#00ffcc'
+                      const color = likertColors[index] ?? '#00c3ff'
                       return (
                         <button
                           key={opt.id}
@@ -168,12 +166,12 @@ export const QuizQuestionCard: React.FC<QuizQuestionCardProps> = ({
                           aria-pressed={isSelected}
                           onClick={() => onAnswer(opt.id)}
                           className={cn(
-                            'group flex cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 text-left transition-all duration-200 active:scale-[0.99] sm:flex-col sm:justify-center sm:gap-2.5 sm:px-2 sm:py-4 sm:text-center',
+                            'group flex cursor-pointer items-center gap-3 rounded-card border px-4 py-3 text-left transition-colors duration-150 active:scale-[0.99] sm:flex-col sm:justify-center sm:gap-2.5 sm:px-2 sm:py-4 sm:text-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow',
                             isSelected
-                              ? 'bg-white/[0.06]'
-                              : 'border-white/10 bg-surface-1/80 hover:border-cyan-glow/50 hover:bg-cyan-glow/[0.06]'
+                              ? 'bg-surface-3'
+                              : 'border-line-subtle bg-surface-2/80 hover:border-line hover:bg-surface-2'
                           )}
-                          style={isSelected ? { borderColor: color, boxShadow: `0 0 22px ${color}33` } : undefined}
+                          style={isSelected ? { borderColor: color } : undefined}
                         >
                           <span
                             className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-all"
@@ -182,7 +180,7 @@ export const QuizQuestionCard: React.FC<QuizQuestionCardProps> = ({
                           >
                             {isSelected && <Check className="h-3 w-3 stroke-[3] text-abyss" />}
                           </span>
-                          <span className={cn('text-sm font-semibold leading-tight sm:text-xs lg:text-ui', isSelected ? 'text-white' : 'text-ink-body group-hover:text-white')}>
+                          <span className={cn('text-sm font-semibold leading-tight sm:text-xs lg:text-ui', isSelected ? 'text-ink' : 'text-ink-body group-hover:text-ink')}>
                             {opt.label}
                           </span>
                         </button>
@@ -204,24 +202,24 @@ export const QuizQuestionCard: React.FC<QuizQuestionCardProps> = ({
                         aria-pressed={selected}
                         onClick={() => onAnswer(option.id)}
                         className={cn(
-                          'group relative flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 text-left transition-all duration-200 active:scale-[0.99] sm:p-4',
+                          'group relative flex cursor-pointer items-start gap-3 rounded-card border p-3.5 text-left transition-colors duration-150 active:scale-[0.99] sm:p-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow',
                           selected
-                            ? 'border-cyan-glow bg-cyan-glow/[0.12] shadow-[0_0_24px_rgba(0,255,204,0.18)]'
-                            : 'border-white/10 bg-surface-1/80 hover:border-cyan-glow/60 hover:bg-cyan-glow/[0.08]'
+                            ? 'border-cyan-glow bg-cyan-soft'
+                            : 'border-line-subtle bg-surface-2/80 hover:border-line hover:bg-surface-2'
                         )}
                       >
                         <span className={cn(
-                          'mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md font-sans text-xs font-semibold transition-colors',
+                          'mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-control font-sans text-xs font-semibold transition-colors',
                           selected
                             ? 'bg-cyan-glow text-abyss'
-                            : 'border border-white/20 bg-white/5 text-ink-muted group-hover:border-cyan-glow group-hover:text-cyan-glow'
+                            : 'border border-line bg-surface-1 text-ink-muted group-hover:border-line-strong group-hover:text-cyan-glow'
                         )}>
                           {selected ? <Check className="h-3.5 w-3.5 stroke-[3]" /> : keyLetters[index] || index + 1}
                         </span>
                         <span className="min-w-0 flex-1">
                           <span className={cn(
                             'block font-grotesk text-sm font-semibold leading-snug transition-colors',
-                            selected ? 'text-white' : 'text-ink group-hover:text-white'
+                            selected ? 'text-ink' : 'text-ink group-hover:text-ink'
                           )}>
                             {option.label}
                           </span>
@@ -238,12 +236,12 @@ export const QuizQuestionCard: React.FC<QuizQuestionCardProps> = ({
               )}
 
               {/* Navigation: pinned to the bottom of the screen on phones so Next is always in reach */}
-              <div className="sticky bottom-0 z-20 -mx-4 mt-auto border-t border-white/10 bg-surface-1/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur-md sm:static sm:mx-0 sm:mt-8 sm:bg-transparent sm:px-0 sm:pb-0 sm:pt-5 sm:backdrop-blur-none">
+              <div className="sticky bottom-0 z-20 -mx-4 mt-auto border-t border-line-subtle bg-surface-1/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur-md sm:static sm:mx-0 sm:mt-8 sm:bg-transparent sm:px-0 sm:pb-0 sm:pt-5 sm:backdrop-blur-none">
                 <div className="flex items-center justify-between gap-3">
                   <button
                     type="button"
                     onClick={onBack}
-                    className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-ink-muted transition-colors hover:bg-white/5 hover:text-white"
+                    className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-control px-3 text-xs font-semibold text-ink-muted transition-colors hover:bg-surface-2 hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow"
                   >
                     <ArrowLeft className="h-4 w-4" /> Back
                   </button>
@@ -256,7 +254,7 @@ export const QuizQuestionCard: React.FC<QuizQuestionCardProps> = ({
                       type="button"
                       onClick={onNext}
                       disabled={!answer}
-                      className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-lg bg-cyan-glow px-5 font-grotesk text-xs font-semibold text-abyss shadow-[0_0_20px_rgba(0,195,255,0.3)] transition-all hover:bg-cyan-glow hover:shadow-[0_0_30px_rgba(0,255,204,0.4)] disabled:cursor-not-allowed disabled:bg-cyan-glow/25 disabled:text-abyss/70 disabled:shadow-none sm:px-6 sm:text-sm"
+                      className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-control bg-cyan-glow px-5 font-grotesk text-xs font-semibold text-abyss transition-colors hover:bg-cyan-hover disabled:cursor-not-allowed disabled:opacity-45 sm:px-6 sm:text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow"
                     >
                       <span>{isLast ? 'Reveal My Clearance' : 'Next Question'}</span>
                       <ArrowRight className="h-4 w-4" />

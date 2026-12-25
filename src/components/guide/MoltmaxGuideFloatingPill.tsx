@@ -97,9 +97,9 @@ export const MoltmaxGuideFloatingPill: React.FC<MoltmaxGuideFloatingPillProps> =
     <div data-guide-pill className="guide-pill fixed bottom-3 right-3 sm:bottom-6 sm:right-6 z-40">
       <div className="group relative">
         {/* Attention cue: a light that slowly circles the border */}
-        <div className="absolute inset-0 rounded-2xl overflow-hidden bg-cyan-glow/25" aria-hidden="true">
+        <div className="absolute inset-0 rounded-panel overflow-hidden bg-cyan-glow/25" aria-hidden="true">
           <div className="guide-pill-beam absolute -inset-[150%]" />
-          <div className="absolute inset-[1.5px] rounded-[14.5px] bg-surface-1/95 group-hover:bg-surface-2 transition-colors" />
+          <div className="absolute inset-px rounded-panel bg-surface-1/95 group-hover:bg-surface-2 transition-colors" />
         </div>
 
         {/* Cover peeks out above the card and gives a small hop every few seconds */}
@@ -110,13 +110,13 @@ export const MoltmaxGuideFloatingPill: React.FC<MoltmaxGuideFloatingPillProps> =
           decoding="async"
           width={48}
           height={72}
-          className="guide-pill-book pointer-events-none absolute left-3 -top-4 w-12 h-[72px] rounded-md object-cover border border-white/25 shadow-[0_10px_24px_rgba(0,0,0,0.6)] transition-transform"
+          className="guide-pill-book pointer-events-none absolute left-3 -top-4 w-12 h-[72px] rounded-control object-cover border border-line shadow-menu transition-transform"
         />
 
         <button
           type="button"
           onClick={onOpenGuideModal}
-          className="relative flex items-center gap-3 pl-[72px] pr-10 py-3 sm:py-3.5 text-left rounded-2xl shadow-[0_12px_40px_rgba(0,0,0,0.55)] cursor-pointer focus:outline-hidden focus-visible:ring-2 focus-visible:ring-cyan-glow"
+          className="relative flex items-center gap-3 pl-[72px] pr-10 py-3 sm:py-3.5 text-left rounded-panel shadow-menu cursor-pointer focus:outline-hidden focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow"
           aria-label="Get the free Moltmaxxing Field Manual"
         >
           <span className="block min-w-0 space-y-0.5">

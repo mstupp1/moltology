@@ -1,11 +1,4 @@
 {
-  "src/components/MoltMaxPage.tsx": {
-    "hex-color": 3,
-    "tracking": 1,
-    "uppercase": 4,
-    "glow": 11,
-    "off-scale-radius": 10
-  },
   "src/components/codex/CodexDocumentSheet.tsx": {
     "tracking": 1
   },
@@ -62,20 +55,6 @@
   "src/components/composite/layout-theme.ts": {
     "uppercase": 1
   },
-  "src/components/guide/MoltmaxGuideFloatingPill.tsx": {
-    "off-scale-radius": 4
-  },
-  "src/components/guide/MoltmaxGuideModal.tsx": {
-    "glow": 4,
-    "off-scale-radius": 9
-  },
-  "src/components/guide/MoltmaxGuidePage.tsx": {
-    "hex-color": 1,
-    "tracking": 1,
-    "uppercase": 1,
-    "glow": 2,
-    "off-scale-radius": 4
-  },
   "src/components/home/DevicePreviewCarousel.tsx": {
     "hex-color": 3,
     "off-scale-radius": 2
@@ -89,9 +68,6 @@
   "src/components/hud/GlassLens.tsx": {
     "glow": 2
   },
-  "src/components/hud/HiddenPageGuard.tsx": {
-    "hex-color": 1
-  },
   "src/components/hud/LobsterAvatarFullBody.tsx": {
     "off-scale-radius": 1
   },
@@ -101,28 +77,6 @@
   "src/components/hud/PremiumBadge.tsx": {
     "hex-color": 3
   },
-  "src/components/hud/chassis/ChassisStatusPage.tsx": {
-    "chamfer": 1
-  },
-  "src/components/hud/member/MemberProfilePage.tsx": {
-    "glow": 1
-  },
-  "src/components/moltmax/QuizQuestionCard.tsx": {
-    "glow": 5,
-    "off-scale-radius": 8
-  },
-  "src/components/moltmax/QuizResultsReveal.tsx": {
-    "hex-color": 6,
-    "tracking": 1,
-    "uppercase": 3,
-    "glow": 2,
-    "off-scale-radius": 13
-  },
-  "src/components/news/NewsArticleBody.tsx": {
-    "ui-text-size": 2,
-    "tracking": 1,
-    "heavy-weight": 1
-  },
   "src/components/ui/BrandMark.tsx": {
     "hex-color": 1
   },
@@ -131,22 +85,10 @@
     "glow": 2,
     "off-scale-radius": 2
   },
-  "src/components/ui/HudBottomSheet.tsx": {
-    "hex-color": 1,
-    "glow": 1,
-    "off-scale-radius": 1
-  },
   "src/components/ui/HudButton.tsx": {
     "off-scale-radius": 1
   },
   "src/components/ui/HudCard.tsx": {
-    "glow": 2
-  },
-  "src/components/ui/HudGhostLoader.tsx": {
-    "off-scale-radius": 3
-  },
-  "src/components/ui/HudSkeleton.tsx": {
-    "hex-color": 1,
     "glow": 2
   },
   "src/components/ui/magicui/iphone-15-pro.tsx": {

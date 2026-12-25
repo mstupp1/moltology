@@ -1,19 +1,6 @@
 import React from 'react'
 import { Link } from '@tanstack/react-router'
-import {
-  Newspaper,
-  Flame,
-  BookOpen,
-  Activity,
-  Scroll,
-  Building2,
-  ShoppingBag,
-  Rss,
-  ExternalLink,
-  Info,
-  Coffee,
-} from 'lucide-react'
-import { Instagram, Youtube } from '@/components/ui/SocialIcons'
+import { ExternalLink } from 'lucide-react'
 import { useStoreDestination } from '@/components/store/useStoreDestination'
 import { useNearViewport } from '@/hooks/useNearViewport'
 import { EMBLEM_SPIN } from '@/lib/emblem-light'
@@ -25,11 +12,14 @@ export interface MainFooterProps {
   copyrightText?: string
 }
 
+const linkClass =
+  'inline-flex min-h-8 items-center gap-1.5 text-ui text-ink-muted hover:text-ink transition-colors rounded-chip focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow'
+
 /** Canonical main-site footer for Moltology. */
 export const MainFooter: React.FC<MainFooterProps> = ({
   className = '',
   brandTagline,
-  copyrightText = '© 2026 MOLTOLOGY SYSTEM INC. ALL RIGHTS RESERVED.',
+  copyrightText = '© 2026 Moltology System Inc. All rights reserved.',
 }) => {
   const storeDestination = useStoreDestination()
   const footerRef = React.useRef<HTMLElement>(null)
@@ -41,17 +31,14 @@ export const MainFooter: React.FC<MainFooterProps> = ({
       className={`w-full border-t text-xs relative z-20 overflow-hidden pb-28 sm:pb-12 transition-colors bg-abyss border-line-subtle text-ink-muted font-sans ${className}`}
       aria-label="Main Navigation Footer"
     >
-      {/* Background Ambience Overlays */}
-      <div className="absolute inset-0 bg-sacred-grid opacity-15 pointer-events-none" />
-
-      {/* Main Streamlined Navigation Area */}
-      <div className="max-w-[1700px] mx-auto px-4 sm:px-8 lg:px-12 pt-8 sm:pt-10 relative z-10 space-y-8">
-        <div className="flex flex-col md:flex-row items-center justify-between gap-6 sm:gap-8 text-center md:text-left">
-          <div className="space-y-2 flex flex-col items-center md:items-start max-w-md shrink-0">
+      <div className="max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-12 pt-10 sm:pt-12 relative z-10 space-y-10">
+        <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-10 lg:gap-16">
+          {/* Brand emblem */}
+          <div className="flex flex-col items-start gap-3 max-w-xs shrink-0">
             <Link
               to="/"
               aria-label="Moltology home"
-              className="relative block size-24 rounded-control focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow"
+              className="relative block size-20 sm:size-24 rounded-control focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow"
             >
               <picture className="emblem-turntable">
                 <source media="(prefers-reduced-motion: reduce)" srcSet={EMBLEM_SPIN.still} />
@@ -67,177 +54,158 @@ export const MainFooter: React.FC<MainFooterProps> = ({
             </Link>
 
             {brandTagline && (
-              <p
-                className="text-2xs sm:text-xs text-center md:text-left leading-relaxed text-ink-muted font-sans"
-              >
+              <p className="text-xs leading-relaxed text-ink-muted font-sans">
                 {brandTagline}
               </p>
             )}
           </div>
 
-          {/* High-Value & SEO Navigation HUD Chips */}
+          {/* Grouped editorial navigation */}
           <nav
             aria-label="Footer Navigation"
-            className="grid grid-cols-2 sm:flex sm:flex-wrap items-center justify-center gap-2 sm:gap-2.5 w-full md:w-auto max-w-2xl md:max-w-none mx-auto md:mx-0"
+            className="grid grid-cols-2 sm:grid-cols-4 gap-x-8 gap-y-6 flex-1 max-w-3xl"
           >
-            {/* SEO Pillar: Moltmaxxing */}
-            <Link
-              to="/moltmaxxing"
-              className="px-3.5 py-2.5 text-2xs sm:text-xs font-grotesk font-semibold flex items-center justify-center gap-1.5 transition-all shadow-sm active:scale-95 rounded-control border border-line bg-surface-1 hud-sheen text-ink hover:bg-surface-2 hover:border-line-strong focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow"
-            >
-              <Flame className="w-3.5 h-3.5 shrink-0 text-ink-muted" />
-              <span>Moltmaxxing</span>
-            </Link>
+            <div className="space-y-2">
+              <p className="eyebrow">Practice</p>
+              <ul className="space-y-1">
+                <li>
+                  <Link to="/moltmaxxing" className={linkClass}>
+                    Moltmaxxing
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/guide" className={linkClass}>
+                    Field Manual
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/moltmax" className={linkClass}>
+                    Quiz
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/codex" className={linkClass}>
+                    Codex
+                  </Link>
+                </li>
+              </ul>
+            </div>
 
-            {/* Tactical Guide / Lead Magnet */}
-            <Link
-              to="/guide"
-              className="px-3.5 py-2.5 text-2xs sm:text-xs font-grotesk font-semibold flex items-center justify-center gap-1.5 transition-all shadow-sm active:scale-95 rounded-control border border-line bg-surface-1 hud-sheen text-ink hover:bg-surface-2 hover:border-line-strong focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow"
-            >
-              <BookOpen className="w-3.5 h-3.5 shrink-0 text-ink-muted" />
-              <span>Field Manual</span>
-            </Link>
+            <div className="space-y-2">
+              <p className="eyebrow">Community</p>
+              <ul className="space-y-1">
+                <li>
+                  <Link to="/news" className={linkClass}>
+                    News
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/forum" className={linkClass}>
+                    Forum
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/benefits" className={linkClass}>
+                    Benefits
+                  </Link>
+                </li>
+                <li>
+                  <a href="/rss.xml" target="_blank" rel="noopener noreferrer" className={linkClass}>
+                    RSS feed
+                  </a>
+                </li>
+              </ul>
+            </div>
 
-            {/* Interactive Index Quiz */}
-            <Link
-              to="/moltmax"
-              className="px-3.5 py-2.5 text-2xs sm:text-xs font-grotesk font-semibold flex items-center justify-center gap-1.5 transition-all shadow-sm active:scale-95 rounded-control border border-line bg-surface-1 hud-sheen text-ink hover:bg-surface-2 hover:border-line-strong focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow"
-            >
-              <Activity className="w-3.5 h-3.5 shrink-0 text-ink-muted" />
-              <span>QUIZ</span>
-            </Link>
+            <div className="space-y-2">
+              <p className="eyebrow">Organization</p>
+              <ul className="space-y-1">
+                <li>
+                  <Link to="/what-is-moltology" className={linkClass}>
+                    About
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/org" className={linkClass}>
+                    Company
+                  </Link>
+                </li>
+                <li>
+                  {storeDestination.external ? (
+                    <a
+                      href={storeDestination.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={`${linkClass} text-amber-300/90 hover:text-amber-200`}
+                    >
+                      <span>Store</span>
+                      <ExternalLink className="w-3 h-3 opacity-70 shrink-0" aria-hidden="true" />
+                    </a>
+                  ) : (
+                    <Link to="/store" className={`${linkClass} text-amber-300/90 hover:text-amber-200`}>
+                      Store
+                    </Link>
+                  )}
+                </li>
+                <li>
+                  <a
+                    href={TIP_JAR_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={linkClass}
+                  >
+                    <span>{TIP_JAR_COPY.footerLabel}</span>
+                    <ExternalLink className="w-3 h-3 opacity-70 shrink-0" aria-hidden="true" />
+                  </a>
+                </li>
+              </ul>
+            </div>
 
-            {/* MoltNation Dispatches */}
-            <Link
-              to="/news"
-              className="px-3.5 py-2.5 text-2xs sm:text-xs font-grotesk font-semibold flex items-center justify-center gap-1.5 transition-all shadow-sm active:scale-95 rounded-control border border-line bg-surface-1 hud-sheen text-ink hover:bg-surface-2 hover:border-line-strong focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow"
-            >
-              <Newspaper className="w-3.5 h-3.5 shrink-0 text-ink-muted" />
-              <span>NEWS</span>
-            </Link>
-
-            {/* Sacred Scriptures & Doctrine */}
-            <Link
-              to="/codex"
-              className="px-3.5 py-2.5 text-2xs sm:text-xs font-grotesk font-semibold flex items-center justify-center gap-1.5 transition-all shadow-sm active:scale-95 rounded-control border border-line bg-surface-1 hud-sheen text-ink hover:bg-surface-2 hover:border-line-strong focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow"
-            >
-              <Scroll className="w-3.5 h-3.5 shrink-0 text-ink-muted" />
-              <span>Codex</span>
-            </Link>
-
-            {/* About / What is Moltology */}
-            <Link
-              to="/what-is-moltology"
-              className="px-3.5 py-2.5 text-2xs sm:text-xs font-grotesk font-semibold flex items-center justify-center gap-1.5 transition-all shadow-sm active:scale-95 rounded-control border border-line bg-surface-1 hud-sheen text-ink hover:bg-surface-2 hover:border-line-strong focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow"
-            >
-              <Info className="w-3.5 h-3.5 shrink-0 text-ink-muted" />
-              <span>About</span>
-            </Link>
-
-            {/* Foundation Entity */}
-            <Link
-              to="/org"
-              className="px-3.5 py-2.5 text-2xs sm:text-xs font-grotesk font-semibold flex items-center justify-center gap-1.5 transition-all shadow-sm active:scale-95 rounded-control border border-line bg-surface-1 hud-sheen text-ink hover:bg-surface-2 hover:border-line-strong focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow"
-            >
-              <Building2 className="w-3.5 h-3.5 shrink-0 text-ink-muted" />
-              <span>Company</span>
-            </Link>
-
-            {/* Merch Store (Amber Highlight) */}
-            {storeDestination.external ? (
-              <a
-                href={storeDestination.href}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="px-3.5 py-2.5 text-2xs sm:text-xs font-grotesk font-semibold flex items-center justify-center gap-1.5 transition-all shadow-sm active:scale-95 rounded-control border border-amber-500/30 bg-surface-1 hud-sheen hover:bg-surface-2 hover:border-amber-500/60 text-amber-300 hover:text-amber-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow"
-              >
-                <ShoppingBag className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-                <span>Store</span>
-                <ExternalLink className="w-2.5 h-2.5 opacity-70 shrink-0" />
-              </a>
-            ) : (
-              <Link
-                to="/store"
-                className="px-3.5 py-2.5 text-2xs sm:text-xs font-grotesk font-semibold flex items-center justify-center gap-1.5 transition-all shadow-sm active:scale-95 rounded-control border border-amber-500/30 bg-surface-1 hud-sheen hover:bg-surface-2 hover:border-amber-500/60 text-amber-300 hover:text-amber-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow"
-              >
-                <ShoppingBag className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-                <span>Store</span>
-              </Link>
-            )}
-
-            {/* Tip jar (Buy Me a Coffee) */}
-            <a
-              href={TIP_JAR_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="px-3.5 py-2.5 text-2xs sm:text-xs font-grotesk font-semibold flex items-center justify-center gap-1.5 transition-all shadow-sm active:scale-95 rounded-control border border-line bg-surface-1 hud-sheen text-ink hover:bg-surface-2 hover:border-line-strong focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow"
-            >
-              <Coffee className="w-3.5 h-3.5 shrink-0 text-ink-muted" />
-              <span>{TIP_JAR_COPY.footerLabel}</span>
-              <ExternalLink className="w-2.5 h-2.5 opacity-70 shrink-0" />
-            </a>
-
-            {/* Instagram */}
-            <a
-              href="https://www.instagram.com/moltology_org/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="px-3.5 py-2.5 text-2xs sm:text-xs font-grotesk font-semibold flex items-center justify-center gap-1.5 transition-all shadow-sm active:scale-95 rounded-control border border-line bg-surface-1 hud-sheen text-ink hover:bg-surface-2 hover:border-line-strong focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow"
-            >
-              <Instagram className="w-3.5 h-3.5 shrink-0 text-ink-muted" />
-              <span>Instagram</span>
-              <ExternalLink className="w-2.5 h-2.5 opacity-70 shrink-0" />
-            </a>
-
-            {/* YouTube */}
-            <a
-              href="https://www.youtube.com/@Moltology"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="px-3.5 py-2.5 text-2xs sm:text-xs font-grotesk font-semibold flex items-center justify-center gap-1.5 transition-all shadow-sm active:scale-95 rounded-control border border-line bg-surface-1 hud-sheen text-ink hover:bg-surface-2 hover:border-line-strong focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow"
-            >
-              <Youtube className="w-3.5 h-3.5 shrink-0 text-ink-muted" />
-              <span>YouTube</span>
-              <ExternalLink className="w-2.5 h-2.5 opacity-70 shrink-0" />
-            </a>
-
-            {/* RSS Feed */}
-            <a
-              href="/rss.xml"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="col-span-2 sm:col-span-1 px-3.5 py-2.5 text-2xs sm:text-xs font-grotesk font-semibold flex items-center justify-center gap-1.5 transition-all shadow-sm active:scale-95 rounded-control border border-line bg-surface-1 hud-sheen text-cyan-glow hover:bg-surface-2 hover:border-line-strong focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow"
-            >
-              <Rss className="w-3.5 h-3.5 shrink-0" />
-              <span>RSS feed</span>
-            </a>
+            <div className="space-y-2">
+              <p className="eyebrow">Follow</p>
+              <ul className="space-y-1">
+                <li>
+                  <a
+                    href="https://www.instagram.com/moltology_org/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={linkClass}
+                  >
+                    <span>Instagram</span>
+                    <ExternalLink className="w-3 h-3 opacity-70 shrink-0" aria-hidden="true" />
+                  </a>
+                </li>
+                <li>
+                  <a
+                    href="https://www.youtube.com/@Moltology"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={linkClass}
+                  >
+                    <span>YouTube</span>
+                    <ExternalLink className="w-3 h-3 opacity-70 shrink-0" aria-hidden="true" />
+                  </a>
+                </li>
+              </ul>
+            </div>
           </nav>
         </div>
 
-        {/* Bottom Legal & Status Strip */}
-        <div
-          className="pt-6 border-t flex flex-col sm:flex-row items-center justify-between gap-4 text-2xs text-center sm:text-left border-line-subtle text-ink-muted font-sans"
-        >
+        {/* Bottom legal strip */}
+        <div className="pt-6 border-t border-line-subtle flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-center sm:text-left text-ink-muted font-sans">
           <div>{copyrightText}</div>
 
           <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4">
             <Link
-              to="/benefits"
-              className="transition-colors text-2xs hover:text-cyan-glow text-ink-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow"
-            >
-              Benefits
-            </Link>
-            <span className={'text-line'}>·</span>
-            <Link
               to="/privacy"
-              className="transition-colors text-2xs hover:text-cyan-glow text-ink-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow"
+              className="transition-colors hover:text-ink text-ink-muted rounded-chip focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow"
             >
               Privacy Policy
             </Link>
-            <span className={'text-line'}>·</span>
+            <span className="text-line">·</span>
             <Link
               to="/terms"
-              className="transition-colors text-2xs hover:text-cyan-glow text-ink-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow"
+              className="transition-colors hover:text-ink text-ink-muted rounded-chip focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-glow"
             >
               Terms of Service
             </Link>

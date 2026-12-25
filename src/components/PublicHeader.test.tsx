@@ -266,4 +266,20 @@ describe('PublicHeader Navigation Component', () => {
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
     expect(document.body.style.overflow).toBe('')
   })
+
+  it('does not highlight Home or Quiz on unrelated pages when activePage is omitted', () => {
+    for (const path of ['/guide', '/changelog', '/privacy', '/terms', '/moltmaxxing']) {
+      mockPathname = path
+      const { unmount } = render(<PublicHeader />)
+      const nav = screen.getByRole('navigation', { name: /main navigation/i })
+      expect(within(nav).getByRole('link', { name: /^home$/i })).not.toHaveAttribute('aria-current')
+      expect(within(nav).getByRole('link', { name: /^quiz$/i })).not.toHaveAttribute('aria-current')
+      unmount()
+    }
+
+    mockPathname = '/'
+    render(<PublicHeader />)
+    const nav = screen.getByRole('navigation', { name: /main navigation/i })
+    expect(within(nav).getByRole('link', { name: /^home$/i })).toHaveAttribute('aria-current', 'page')
+  })
 })

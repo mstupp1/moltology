@@ -22,7 +22,7 @@ export function SynapticNearbyStrip({
   const visible = members.slice(0, SYNAPTIC_NEARBY_LIMIT)
 
   return (
-    <div className="chitin-card p-3 sm:p-4 lg:p-5 rounded-card shadow-2xl space-y-3">
+    <div className="rounded-card border border-line-subtle bg-surface-1 hud-sheen shadow-sheen-inset p-3 sm:p-4 lg:p-5 space-y-3">
       <div className="border-b border-line-subtle pb-3">
         <h2 className="font-grotesk text-sm font-semibold text-ink flex items-center gap-2">
           <Radio className="w-4 h-4 text-cyan-glow" />

@@ -44,7 +44,7 @@ export function ReferralPanel() {
   }
 
   return (
-    <section aria-labelledby="referral-title" className="border-t border-line-subtle pt-4 space-y-3">
+    <section aria-labelledby="referral-title" className="rounded-card border border-line-subtle bg-surface-1 hud-sheen p-3 sm:p-4 space-y-3">
       <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
         <div className="space-y-1">
           <h2 id="referral-title" className="font-grotesk text-sm font-semibold text-ink">Invite a friend</h2>

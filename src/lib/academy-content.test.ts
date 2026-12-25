@@ -131,6 +131,30 @@ describe('parseAcademyCourse', () => {
     expect(result.value).toBeNull()
     expect(result.issues.filter((issue) => issue.severity === 'error')).toHaveLength(2)
   })
+
+  it('reparses unquoted YAML outcome mappings instead of turning them into [object Object]', () => {
+    const result = parseAcademyCourse(
+      file(
+        'course.md',
+        {
+          ...courseData,
+          outcomes: [
+            'Plain outcome',
+            { 'Name the four moves of the practice': 'shed, harden, grip and go deep' },
+            '[object Object]',
+          ],
+        },
+        'Desc.',
+      ),
+      'c',
+      lessons(),
+    )
+    expect(result.issues.filter((issue) => issue.severity === 'error')).toEqual([])
+    expect(result.value?.outcomes).toEqual([
+      'Plain outcome',
+      'Name the four moves of the practice: shed, harden, grip and go deep',
+    ])
+  })
 })
 
 describe('parseAcademyTrack', () => {
