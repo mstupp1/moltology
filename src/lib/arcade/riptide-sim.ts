@@ -193,8 +193,10 @@ export function stepRiptide(state: RiptideState, dt: number, kick: boolean): Ste
   }
 
   // The swimmer falls on after a crash until it rests on the sand.
-  state.vy = Math.max(-MAX_FALL, Math.min(MAX_RISE, state.vy - GRAVITY * dt))
-  state.y += state.vy * dt
+  // Moving by the average of the old and new speed keeps a kick the same height at any frame rate.
+  const vy = state.vy
+  state.vy = Math.max(-MAX_FALL, Math.min(MAX_RISE, vy - GRAVITY * dt))
+  state.y += ((vy + state.vy) / 2) * dt
   if (state.y > CEIL_Y - PLAYER_R) {
     state.y = CEIL_Y - PLAYER_R
     state.vy = Math.min(0, state.vy)

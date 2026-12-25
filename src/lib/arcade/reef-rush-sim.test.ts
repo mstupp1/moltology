@@ -24,7 +24,7 @@ const HOLDS = [-1, 0.06, 0.18, 0.6]
 const SEGMENT = 0.1
 const HORIZON = 1.3
 
-/** Play one press (or none) for at least a segment. Returns false if the run ends or the shell is lost. */
+/** Play one press (or none) for at least a segment. Returns false if the run ends (or, if strict, the shell or much ground is lost). */
 function play(state: ReefState, hold: number, strict: boolean): boolean {
   const steps = Math.round(Math.max(SEGMENT, hold) / DT)
   const big = state.big
@@ -33,6 +33,8 @@ function play(state: ReefState, hold: number, strict: boolean): boolean {
     stepReefRush(state, DT, { jump: hold >= 0 && i === 0, jumpHeld: hold >= 0 && t < hold })
     if (state.phase === 'dead') return false
     if (strict && big && !state.big) return false
+    // A good player does not stand against a wall until the current nearly has them.
+    if (strict && state.camX + PLAYER_X - state.x > 1.5) return false
   }
   return true
 }
@@ -188,9 +190,10 @@ describe('reef rush sim', () => {
     expect(state.speed).toBe(SPEED_MAX)
   })
 
-  it('every stretch can be played for two minutes on many seeds, and every score passes the server check', () => {
-    const game = ARCADE_GAMES['reef-rush']
-    for (let seed = 1; seed <= 10; seed++) {
+  it.each([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])(
+    'can be played for two minutes, and every score passes the server check (reef %i)',
+    (seed) => {
+      const game = ARCADE_GAMES['reef-rush']
       const state = createReefRush(seed * 7919)
       // Half the runs play the whole way in the big shell.
       state.big = seed % 2 === 0
@@ -198,8 +201,9 @@ describe('reef rush sim', () => {
       expect(state.phase, `seed ${seed} ended (${state.cause}) at ${Math.floor(state.camX)} m`).toBe('playing')
       expect(state.score).toBeGreaterThan(state.camX)
       expect(isPlausibleScore(game, state.score, state.time * 1000)).toBe(true)
-    }
-  }, 120_000)
+    },
+    60_000,
+  )
 
   it('never offers more points than the server allows, even to a run that takes every one', () => {
     const game = ARCADE_GAMES['reef-rush']

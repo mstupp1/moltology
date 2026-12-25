@@ -1,78 +1,59 @@
 /**
- * Reef Rush's picture: the player's own 3D character running a sunlit shallow reef of sandy rock
- * ledges, coral-brick rows, amethyst geodes, vent chimneys and rock stairs, past sea snails,
- * urchins and pearls. Reads the sim state (reef-rush-sim.ts) each frame; owns nothing about the
- * rules. Blocks and creatures are built in code; painted textures and a backdrop load in the
- * background and are optional.
+ * Reef Rush's picture: the player's own 3D character running a sunlit reef, over sandy ledges, coral
+ * bricks, crystal geodes and smoking vents, past snails and urchins. Reads the sim state
+ * (reef-rush-sim.ts) each frame; owns nothing about the rules. The world stands still here and the
+ * camera runs along it.
  */
 import {
   AdditiveBlending,
-  BoxGeometry,
   BufferAttribute,
   BufferGeometry,
-  CanvasTexture,
-  CapsuleGeometry,
-  CircleGeometry,
   Color,
-  ConeGeometry,
-  CylinderGeometry,
   DirectionalLight,
+  DoubleSide,
+  DynamicDrawUsage,
   Fog,
   Group,
   HemisphereLight,
+  InstancedMesh,
+  LatheGeometry,
   Mesh,
+  MirroredRepeatWrapping,
   MeshBasicMaterial,
-  MeshStandardMaterial,
-  NeutralToneMapping,
-  PerspectiveCamera,
+  Object3D,
   PlaneGeometry,
-  PMREMGenerator,
-  Points,
-  PointsMaterial,
   RepeatWrapping,
-  Scene,
   SphereGeometry,
-  SRGBColorSpace,
-  TextureLoader,
+  Vector2,
   Vector3,
-  WebGLRenderer,
 } from 'three'
-import type { Material, Object3D, Texture } from 'three'
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { buildCharacter, type Character3D } from '../avatar3d/character'
-import { withLoftDetail } from '../avatar3d/loft'
-import type { Avatar3DLook } from '../avatar3d/look'
-import { bakedLightTexture } from '../avatar3d/stage-light'
+import type { Material, MeshStandardMaterial, Texture } from 'three'
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
+import type { Character3D } from '../avatar3d/character'
+import { createArcadeStage, createContactShadows, createShake, glowTexture, gradientTexture, HALF_FOV, type ArcadeScene, type ArcadeSceneOptions } from './arcade-stage'
+import { anemone, branchCoral, brainCoral, CORALS, fish, join, kelp, paint, scatter, seagrass, snail, STONE, stone, tubeSponge, wrapped, type Placement } from './reef-kit'
 import { seededRandom } from './riptide-sim'
-import { BIG_H, FIELD_H, FIELD_W, PLAYER_X, SPEED_MAX, SPEED_START, STEAM_ON, STEAM_PERIOD, type ReefState, type Solid, type Thing } from './reef-rush-sim'
-import { CORAL_COLORS, ROCK_COLORS, bubbleTexture, createBestMarker, lumpy, rayTexture, ridge, tint, urchinGeometry } from './scene-kit'
+import { BIG_H, FIELD_H, FIELD_W, PLAYER_X, POINTS, SPEED_MAX, SPEED_START, STEAM_ON, STEAM_PERIOD, type ReefState, type Solid, type Thing } from './reef-rush-sim'
+import { createBestMarker, labelTexture, urchinGeometry } from './scene-kit'
+import { createDrift, createPulses, createRays, createSparks, createSurface, waterMaterial } from './water'
 
-export interface ReefSceneOptions {
-  quality?: 'high' | 'low'
-  /** Painted art (bucket URLs). Each is optional and loads in the background. */
-  art?: { backdrop?: string; rock?: string; sand?: string; brick?: string; geode?: string; vent?: string }
-  reducedMotion?: boolean
-  onContextLost?: () => void
+export interface ReefSceneOptions extends ArcadeSceneOptions {
+  /** Painted art (bucket URLs). The scene has its own colours until it arrives. */
+  art?: { backdrop?: string; ledge?: string; rock?: string; brick?: string; geode?: string; vent?: string }
 }
 
-export interface ReefScene {
-  setLook: (look: Avatar3DLook) => void
-  /** Draw the state as it is now. `dt` and `time` are seconds of real time, for idle motion. */
-  draw: (state: ReefState, dt: number, time: number) => void
+export interface ReefScene extends ArcadeScene<ReefState> {
   jump: () => void
   land: () => void
-  bonk: () => void
+  /** Hit a block from below; `broke` if it was a brick that gave way. */
+  bonk: (broke: boolean) => void
   stomp: () => void
   launch: () => void
   grow: () => void
   shed: () => void
   crash: () => void
-  /** A new run: small again, on its feet, ready to go. */
-  reset: () => void
   /** The furthest the player has run, in metres: a gold post stands there. */
   setBest: (metres: number) => void
-  resize: () => void
-  dispose: () => void
 }
 
 /** How tall the runner is drawn, small and molted big (its hit boxes are SMALL_H and BIG_H). */
@@ -82,637 +63,546 @@ const BIG_HEIGHT = BIG_H * 1.1
 const RUN_YAW = 1.05
 /** How far below the reef top the view reaches (pits read as drops into dark water). */
 const VIEW_BELOW = 1.7
-/** Depth of the reef ledges: their back and front edges. */
+/** On a tall phone, how much reef shows behind the runner (more when a wall holds it back). */
+const BEHIND_ON_PHONE = 1.5
+/** Back and front edges of the reef ledges, and how far down they are drawn. */
 const LEDGE_BACK = -1.9
 const LEDGE_FRONT = 0.75
-const FOG = new Color('#155f7c')
+const LEDGE_DEEP = 13
+/** Width of the scenery that repeats behind the reef. */
+const STRIP = 44
 const Z_AXIS = new Vector3(0, 0, 1)
 
-function waterTexture(): CanvasTexture {
-  const canvas = document.createElement('canvas')
-  canvas.width = 4
-  canvas.height = 256
-  const ctx = canvas.getContext('2d')!
-  const g = ctx.createLinearGradient(0, 0, 0, 256)
-  g.addColorStop(0, '#4cc3dc')
-  g.addColorStop(0.45, '#1a7f9f')
-  g.addColorStop(1, '#073047')
-  ctx.fillStyle = g
-  ctx.fillRect(0, 0, 4, 256)
-  const texture = new CanvasTexture(canvas)
-  texture.colorSpace = SRGBColorSpace
-  return texture
-}
-
-/** Coral bricks: rounded blocks of packed coral, pitted with polyp holes. */
-function brickTexture(): CanvasTexture {
-  const canvas = document.createElement('canvas')
-  canvas.width = canvas.height = 128
-  const ctx = canvas.getContext('2d')!
-  ctx.fillStyle = '#8f3b33'
-  ctx.fillRect(0, 0, 128, 128)
-  const rand = seededRandom(77)
-  const cell = (x: number, y: number, w: number, h: number) => {
-    const g = ctx.createLinearGradient(x, y, x + w, y + h)
-    g.addColorStop(0, '#ff9a7a')
-    g.addColorStop(1, '#d9594a')
-    ctx.fillStyle = g
-    ctx.beginPath()
-    ctx.roundRect(x + 3, y + 3, w - 6, h - 6, 10)
-    ctx.fill()
-    ctx.fillStyle = 'rgba(110,30,30,0.45)'
-    for (let i = 0; i < 7; i++) {
-      ctx.beginPath()
-      ctx.arc(x + 10 + rand() * (w - 20), y + 10 + rand() * (h - 20), 1.5 + rand() * 2, 0, Math.PI * 2)
-      ctx.fill()
-    }
-  }
-  cell(0, 0, 64, 64)
-  cell(64, 0, 64, 64)
-  cell(-32, 64, 64, 64)
-  cell(32, 64, 64, 64)
-  cell(96, 64, 64, 64)
-  const texture = new CanvasTexture(canvas)
-  texture.colorSpace = SRGBColorSpace
-  return texture
-}
-
-function glowTexture(): CanvasTexture {
-  const canvas = document.createElement('canvas')
-  canvas.width = canvas.height = 64
-  const ctx = canvas.getContext('2d')!
-  const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32)
-  g.addColorStop(0, 'rgba(255,255,255,1)')
-  g.addColorStop(0.35, 'rgba(255,255,255,0.45)')
-  g.addColorStop(1, 'rgba(255,255,255,0)')
-  ctx.fillStyle = g
-  ctx.fillRect(0, 0, 64, 64)
-  return new CanvasTexture(canvas)
-}
-
-function shadowTexture(): CanvasTexture {
-  const canvas = document.createElement('canvas')
-  canvas.width = canvas.height = 64
-  const ctx = canvas.getContext('2d')!
-  const g = ctx.createRadialGradient(32, 32, 2, 32, 32, 31)
-  g.addColorStop(0, 'rgba(10,25,30,0.85)')
-  g.addColorStop(1, 'rgba(10,25,30,0)')
-  ctx.fillStyle = g
-  ctx.fillRect(0, 0, 64, 64)
-  return new CanvasTexture(canvas)
-}
-
-/** A box whose texture repeats once every `tile` units on each face, rather than stretching. */
-function tiledBox(w: number, h: number, d: number, tile = 1): BoxGeometry {
-  const geo = new BoxGeometry(w, h, d)
-  const uv = geo.getAttribute('uv') as BufferAttribute
-  // Faces in order: +x, -x, +y, -y, +z, -z (four corners each).
-  const sizes: [number, number][] = [
-    [d, h],
-    [d, h],
-    [w, d],
-    [w, d],
-    [w, h],
-    [w, h],
+/** The middle of a ledge, one unit wide and stretched to fit: flat top, rounded lip, sheer front. */
+function ledgeGeometry(): BufferGeometry {
+  const round = 0.17
+  const profile: [number, number, number, number][] = [
+    // z, y and the way it faces (z, y).
+    [LEDGE_BACK, 0, 0, 1],
+    [LEDGE_FRONT - round, 0, 0, 1],
   ]
-  for (let f = 0; f < 6; f++) {
-    for (let i = 0; i < 4; i++) {
-      const k = f * 4 + i
-      uv.setXY(k, (uv.getX(k) * sizes[f][0]) / tile, (uv.getY(k) * sizes[f][1]) / tile)
+  for (let i = 1; i < 6; i++) {
+    const a = (i / 6) * (Math.PI / 2)
+    profile.push([LEDGE_FRONT - round + Math.sin(a) * round, -round + Math.cos(a) * round, Math.sin(a), Math.cos(a)])
+  }
+  profile.push([LEDGE_FRONT, -round, 1, 0], [LEDGE_FRONT, -LEDGE_DEEP, 1, 0])
+  const position: number[] = []
+  const normal: number[] = []
+  const index: number[] = []
+  profile.forEach(([z, y, nz, ny], i) => {
+    position.push(0, y, z, 1, y, z)
+    normal.push(0, ny, nz, 0, ny, nz)
+    if (i > 0) {
+      const k = i * 2
+      index.push(k - 2, k, k - 1, k - 1, k, k + 1)
     }
-  }
-  return geo
+  })
+  const g = new BufferGeometry()
+  g.setAttribute('position', new BufferAttribute(new Float32Array(position), 3))
+  g.setAttribute('normal', new BufferAttribute(new Float32Array(normal), 3))
+  g.setAttribute('uv', new BufferAttribute(new Float32Array(profile.length * 4), 2))
+  g.setIndex(index)
+  return g
 }
 
-/** A sea snail facing left: a soft foot, eye stalks and a striped spiral shell. */
-function snailGeometry(variant: number): BufferGeometry {
-  const rand = seededRandom(Math.floor(variant * 1e9) + 11)
+/** A block of rock with rounded edges and its top at y = 0. */
+const block = (w: number, h: number, back: number, front: number, round: number) =>
+  new RoundedBoxGeometry(w, h, front - back, 4, round).translate(0, -h / 2, (front + back) / 2)
+
+/** A cluster of crystals growing out of a face at z = 0 toward +z. */
+function crystals(rand: () => number): BufferGeometry {
   const parts: BufferGeometry[] = []
-  const footColor = new Color('#d9b98c')
-  const foot = new CapsuleGeometry(0.15, 0.52, 4, 10)
-  foot.rotateZ(Math.PI / 2)
-  foot.scale(1, 0.75, 1)
-  foot.translate(-0.02, 0.12, 0)
-  parts.push(tint(foot.toNonIndexed(), footColor, rand, 0.05))
-  foot.dispose()
-  for (const z of [-0.07, 0.07]) {
-    const stalk = new CylinderGeometry(0.022, 0.03, 0.24, 5)
-    stalk.rotateZ(0.35)
-    stalk.translate(-0.36, 0.3, z)
-    parts.push(tint(stalk.toNonIndexed(), footColor, rand, 0.05))
-    stalk.dispose()
-    const eye = new SphereGeometry(0.045, 8, 6)
-    eye.translate(-0.41, 0.42, z)
-    parts.push(tint(eye.toNonIndexed(), new Color('#1d1a24'), rand, 0))
-    eye.dispose()
+  for (let i = 0; i < 9; i++) {
+    const size = i === 0 ? 1 : 0.45 + rand() * 0.4
+    const h = 0.34 * size
+    const r = 0.085 * size
+    const shard = new LatheGeometry([new Vector2(r * 0.8, 0), new Vector2(r, h * 0.65), new Vector2(0, h)], 6)
+    const flat = shard.toNonIndexed()
+    flat.computeVertexNormals()
+    shard.dispose()
+    flat.rotateX(Math.PI / 2 - (rand() - 0.5) * 0.9)
+    flat.rotateZ((rand() - 0.5) * 1.4)
+    const a = (i / 8) * Math.PI * 2
+    const out = i === 0 ? 0 : 0.14 + rand() * 0.12
+    flat.translate(Math.cos(a) * out, Math.sin(a) * out, -0.03)
+    parts.push(paint(flat, (p, _n, c) => c.set('#8a4dff').lerp(new Color('#f3e6ff'), Math.min(1, Math.max(0, p.z * 3.2)))))
   }
-  // The shell: a ball wound with alternating bands.
-  const palettes = [
-    ['#e07a5f', '#f2cc8f'],
-    ['#3d9970', '#c5e8b7'],
-    ['#7b5ea7', '#f3c4fb'],
-    ['#e9a23b', '#7a3e1d'],
-  ]
-  const [a, b] = palettes[Math.floor(rand() * palettes.length)].map((c) => new Color(c))
-  const shell = new SphereGeometry(0.29, 16, 12).toNonIndexed()
-  shell.scale(1, 1, 0.78)
-  const pos = shell.getAttribute('position')
-  const colors = new Float32Array(pos.count * 3)
-  const c = new Color()
-  for (let i = 0; i < pos.count; i += 3) {
-    const x = (pos.getX(i) + pos.getX(i + 1) + pos.getX(i + 2)) / 3
-    const y = (pos.getY(i) + pos.getY(i + 1) + pos.getY(i + 2)) / 3
-    const r = Math.hypot(x, y)
-    const angle = Math.atan2(y, x)
-    const band = Math.sin(r * 34 + angle * 2) > 0
-    c.copy(band ? a : b).multiplyScalar(0.92 + rand() * 0.16)
-    for (let j = 0; j < 3; j++) colors.set([c.r, c.g, c.b], (i + j) * 3)
-  }
-  shell.setAttribute('color', new BufferAttribute(colors, 3))
-  shell.deleteAttribute('uv')
-  shell.translate(0.06, 0.38, 0)
-  parts.push(shell)
-  for (const p of parts) p.deleteAttribute('uv')
-  const merged = mergeGeometries(parts)!
-  for (const p of parts) p.dispose()
-  merged.computeVertexNormals()
-  return merged
+  return join(parts)
 }
 
-/** Small reef dressing that sits behind the running line: coral heads and rocks. */
-function decorGeometry(seed: number): BufferGeometry {
-  const rand = seededRandom(seed)
-  const parts: BufferGeometry[] = []
-  const rock = lumpy(0.28 + rand() * 0.2, rand, 0.3)
-  rock.scale(1.3, 0.6, 1)
-  parts.push(tint(rock.toNonIndexed(), ROCK_COLORS[Math.floor(rand() * ROCK_COLORS.length)].clone().multiplyScalar(1.4), rand, 0.14))
-  rock.dispose()
-  const color = CORAL_COLORS[Math.floor(rand() * CORAL_COLORS.length)]
-  for (let i = 0; i < 4; i++) {
-    const h = 0.25 + rand() * 0.45
-    const stem = new CylinderGeometry(0.04, 0.06, h, 6)
-    stem.translate(0, h / 2, 0)
-    stem.rotateZ((rand() - 0.5) * 0.8)
-    stem.translate((rand() - 0.5) * 0.4, 0.1, (rand() - 0.5) * 0.3)
-    parts.push(tint(stem.toNonIndexed(), color, rand, 0.1))
-    stem.dispose()
+/** A chimney of mineral crust with a flared lip, its top at y = 0, 1.6 wide. */
+function chimney(rand: () => number): BufferGeometry {
+  const profile = [
+    [0.5, -0.24],
+    [0.6, -0.05],
+    [0.72, 0],
+    [0.8, -0.07],
+    [0.79, -0.22],
+    [0.69, -0.36],
+    [0.68, -0.8],
+    [0.73, -1.4],
+    [0.78, -2],
+    [0.84, -2.7],
+  ].map(([x, y]) => new Vector2(x, y))
+  const smooth: Vector2[] = []
+  for (let i = 0; i < profile.length - 1; i++) for (let k = 0; k < 3; k++) smooth.push(profile[i].clone().lerp(profile[i + 1], k / 3))
+  smooth.push(profile[profile.length - 1])
+  const g = new LatheGeometry(smooth.reverse(), 30)
+  const p = g.getAttribute('position')
+  const seed = rand() * 9
+  for (let i = 0; i < p.count; i++) {
+    const a = Math.atan2(p.getZ(i), p.getX(i))
+    const y = p.getY(i)
+    const k = 1 + 0.045 * Math.sin(a * 5 + y * 2 + seed) + 0.03 * Math.sin(a * 9 - y * 5)
+    p.setXYZ(i, p.getX(i) * k, y, p.getZ(i) * k * 0.78)
   }
-  const merged = mergeGeometries(parts.map((p) => (p.deleteAttribute('uv'), p)))!
-  for (const p of parts) p.dispose()
-  merged.computeVertexNormals()
-  return merged
+  g.computeVertexNormals()
+  return paint(g, (v, _n, out) => out.set('#ffffff').multiplyScalar(Math.hypot(v.x, v.z) < 0.56 && v.y > -0.3 ? 0.35 : 0.75 + 0.25 * Math.min(1, 1 + v.y * 0.4)))
 }
 
-interface Particle {
-  x: number
-  y: number
-  z: number
-  vx: number
-  vy: number
-  life: number
+/** The fresh shell that molts the runner bigger: a ridged, rounded carapace. */
+function freshShell(): BufferGeometry {
+  const g = new SphereGeometry(0.42, 40, 18, 0, Math.PI * 2, 0, Math.PI * 0.55)
+  const p = g.getAttribute('position')
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i)
+    const k = 1 + Math.cos(x * 26) * 0.045
+    p.setXYZ(i, x * k * 1.08, p.getY(i) * k * 0.78, p.getZ(i) * k * 0.9)
+  }
+  g.computeVertexNormals()
+  return paint(g, (v, _n, out) => out.set('#149e92').lerp(new Color('#8df0df'), Math.min(1, Math.max(0, v.y * 1.8 + 0.3 * Math.cos(v.x * 26)))))
 }
+
+type Block = 'mid' | 'end' | 'step' | 'slab' | 'brick' | 'geode' | 'spent' | 'crystals'
+type Growth = 'coral' | 'coral2' | 'fan' | 'brain' | 'sponge' | 'anemone' | 'grass' | 'pebble' | 'hang'
 
 export function createReefRushScene(canvas: HTMLCanvasElement, options: ReefSceneOptions = {}): ReefScene {
-  const low = options.quality === 'low'
-  const renderer = new WebGLRenderer({ canvas, antialias: !low, alpha: false })
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, low ? 1.5 : 2))
-  renderer.outputColorSpace = SRGBColorSpace
-  renderer.toneMapping = NeutralToneMapping
-  renderer.toneMappingExposure = 1.08
+  const sun = new DirectionalLight(0xfff3d6, 3)
+  const stage = createArcadeStage(canvas, options, { fog: new Color('#3aa9c4'), exposure: 1.1, sun })
+  const { scene, camera, clock, low, motion } = stage
+  scene.background = stage.own(
+    gradientTexture([
+      [0, '#6fdcf0'],
+      [0.5, '#2ba3c4'],
+      [1, '#0b4a68'],
+    ]),
+  )
+  Object.assign(sun.shadow.camera, { left: -13, right: 13, top: 9, bottom: -8, near: 4, far: 42 })
+  const rim = new DirectionalLight(0x9cecff, 1.3)
+  scene.add(sun, sun.target, rim, rim.target, new HemisphereLight(0xb8efff, 0x5a5146, 1.25))
 
-  const scene = new Scene()
-  const water = waterTexture()
-  scene.background = water
-  scene.fog = new Fog(FOG, 24, 60)
-  const pmrem = new PMREMGenerator(renderer)
-  const baked = bakedLightTexture('cinematic')
-  const env = pmrem.fromEquirectangular(baked)
-  baked.dispose()
-  pmrem.dispose()
-  scene.environment = env.texture
-
-  const camera = new PerspectiveCamera(30, FIELD_W / FIELD_H, 0.1, 120)
-  const HALF_FOV = Math.tan((15 * Math.PI) / 180)
-  let distance = FIELD_H / 2 / HALF_FOV
-  let centerY = FIELD_H / 2 - VIEW_BELOW
-
-  const sun = new DirectionalLight(0xfff6e0, 2.6)
-  sun.position.set(-5, 14, 10)
-  scene.add(sun, new HemisphereLight(0x9fe6ff, 0x24434a, 1.05))
-
-  /* ── Materials and shared shapes ── */
-  const rockMaterial = new MeshStandardMaterial({ color: '#8a7f6c', roughness: 0.92, metalness: 0 })
-  const sandMaterial = new MeshStandardMaterial({ color: '#e6d3a3', roughness: 1, metalness: 0 })
-  const brickTex = brickTexture()
-  brickTex.wrapS = brickTex.wrapT = RepeatWrapping
-  const brickMaterial = new MeshStandardMaterial({ map: brickTex, roughness: 0.75, metalness: 0 })
-  const geodeMaterial = new MeshStandardMaterial({ color: '#4b3470', roughness: 0.6, metalness: 0.05 })
-  const spentMaterial = new MeshStandardMaterial({ color: '#3d3a44', roughness: 0.95, metalness: 0 })
-  const crystalMaterial = new MeshStandardMaterial({ color: '#c9a6ff', emissive: '#8b5cf6', emissiveIntensity: 0.9, roughness: 0.2, metalness: 0.1, flatShading: true })
-  const ventMaterial = new MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.9, metalness: 0 })
-  const ventGlowMaterial = new MeshBasicMaterial({ color: '#ff9a4d', transparent: true, opacity: 0.6, blending: AdditiveBlending, depthWrite: false, fog: false })
-  const decorMaterial = new MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.85, metalness: 0 })
-  const snailMaterial = new MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.5, metalness: 0.05 })
-  const urchinMaterial = new MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.55, metalness: 0.05 })
-  const pearlMaterial = new MeshStandardMaterial({ color: '#fff6ee', emissive: '#ffd6ec', emissiveIntensity: 0.35, roughness: 0.12, metalness: 0.25 })
-  const shellMaterial = new MeshStandardMaterial({ color: '#7ff5e6', emissive: '#29d3c2', emissiveIntensity: 0.9, roughness: 0.25, metalness: 0.1 })
-  const glowTex = glowTexture()
-  const glowMaterials: MeshBasicMaterial[] = []
-  const glow = (color: string, size: number, opacity: number) => {
-    const material = new MeshBasicMaterial({ map: glowTex, color, transparent: true, opacity, blending: AdditiveBlending, depthWrite: false, fog: false })
-    glowMaterials.push(material)
-    const mesh = new Mesh(glowPlane, material)
-    mesh.scale.setScalar(size)
-    return mesh
-  }
-  const glowPlane = new PlaneGeometry(1, 1)
-
-  const shadowTex = shadowTexture()
-  const shadowMaterial = new MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false, opacity: 0.5, fog: false })
-  const shadowGeo = new PlaneGeometry(1, 1)
-  shadowGeo.rotateX(-Math.PI / 2)
-
-  const blockGeo = tiledBox(1, 1, 1)
-  const crystalGeo = (() => {
-    const rand = seededRandom(5)
-    const parts: BufferGeometry[] = []
-    for (let i = 0; i < 6; i++) {
-      const h = 0.18 + rand() * 0.16
-      const cone = new ConeGeometry(0.06 + rand() * 0.03, h, 5)
-      cone.translate(0, h / 2, 0)
-      cone.rotateX(Math.PI / 2 - 0.3 + rand() * 0.6)
-      cone.rotateZ((rand() - 0.5) * 1.6)
-      cone.translate((rand() - 0.5) * 0.5, (rand() - 0.5) * 0.5, 0.5)
-      parts.push(cone)
-    }
-    const merged = mergeGeometries(parts)!
-    for (const p of parts) p.dispose()
-    return merged
-  })()
-  const snailGeos = [0.11, 0.37, 0.63, 0.89].map(snailGeometry)
-  const urchinGeo = urchinGeometry()
-  const pearlGeo = new SphereGeometry(0.19, 16, 12)
-  const shellGeo = (() => {
-    const geo = new SphereGeometry(0.4, 22, 10, 0, Math.PI * 2, 0, Math.PI / 2)
-    geo.scale(1.05, 0.62, 0.85)
-    // Ridges across the carapace.
-    const pos = geo.getAttribute('position')
-    for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i)
-      const k = 1 + Math.cos(x * 22) * 0.035
-      pos.setXYZ(i, x * k, pos.getY(i) * k, pos.getZ(i) * k)
-    }
-    geo.computeVertexNormals()
-    return geo
-  })()
-  const decorGeos = [3, 17, 29, 41].map(decorGeometry)
-
-  /* ── Background ── */
   const rand = seededRandom(20261201)
-  const far = new Group()
-  const farTiles = [0, 1].map(() => ridge(40, 4.5, rand, new Color('#1f6b86'), -22))
-  const mid = new Group()
-  const midTiles = [0, 1].map(() => ridge(40, 3, rand, new Color('#195c73'), -12))
-  for (const t of farTiles) far.add(t)
-  for (const t of midTiles) mid.add(t)
-  scene.add(far, mid)
+  const own = <T extends Material>(m: T) => stage.own(m)
+  const ledge = own(waterMaterial(clock, { color: '#b9a888', triplanar: 0.36, world: true, ledge: { sand: '#ffdf9e', deep: '#0b3247' }, caustics: 0.42, roughness: 0.95 }))
+  const brick = own(waterMaterial(clock, { color: '#f0806a', caustics: 0.3, roughness: 0.75, rim: { color: '#ffd9c4', strength: 0.5 } }))
+  const geode = own(waterMaterial(clock, { color: '#6a48a8', caustics: 0.3, roughness: 0.5, rim: { color: '#d9b8ff', strength: 0.9 } }))
+  const spent = own(waterMaterial(clock, { color: '#6d6a78', caustics: 0.3, roughness: 0.95 }))
+  const crystal = own(waterMaterial(clock, { vertexColors: true, emissive: '#7c3aed', emissiveIntensity: 0.7, caustics: 0, roughness: 0.12, rim: { color: '#f1e2ff', strength: 1.2 } }))
+  const crust = own(waterMaterial(clock, { color: '#6b5148', vertexColors: true, triplanar: 0.6, ember: 1.5, caustics: 0.25, roughness: 0.95, rim: { color: '#ffb98a', strength: 0.5 }, side: DoubleSide }))
+  const growth = own(waterMaterial(clock, { vertexColors: true, caustics: 0.35, roughness: 0.65, side: DoubleSide }))
+  const weed = own(waterMaterial(clock, { vertexColors: true, caustics: 0.35, roughness: 0.8, side: DoubleSide, sway: motion ? { amount: 0.16, speed: 1.4 } : undefined }))
+  const hanging = own(waterMaterial(clock, { vertexColors: true, caustics: 0.25, roughness: 0.8, side: DoubleSide, sway: motion ? { amount: 0.16, speed: 1.4, hang: true } : undefined }))
+  const rock = own(waterMaterial(clock, { vertexColors: true, triplanar: 0.42, caustics: 0.5, settled: { color: '#7fae5c', amount: 0.55 }, roughness: 0.95 }))
+  const snailSkin = own(waterMaterial(clock, { vertexColors: true, caustics: 0.3, roughness: 0.5, rim: { color: '#fff0d2', strength: 0.25 } }))
+  const spines = own(waterMaterial(clock, { vertexColors: true, caustics: 0.3, roughness: 0.4, rim: { color: '#ff9cf2', strength: 0.9 } }))
+  const pearl = own(waterMaterial(clock, { color: '#e2a9c6', emissive: '#ff9fd0', emissiveIntensity: 0.16, roughness: 0.16, caustics: 0, rim: { color: '#fff4fb', strength: 0.55 } }))
+  const fresh = own(waterMaterial(clock, { vertexColors: true, emissive: '#0f9c8e', emissiveIntensity: 0.3, roughness: 0.25, caustics: 0.15, side: DoubleSide, rim: { color: '#eafffb', strength: 0.55 } }))
+  const glowMap = stage.own(glowTexture())
+  const glowOf = (color: string, opacity: number) => own(new MeshBasicMaterial({ map: glowMap, color, transparent: true, opacity, blending: AdditiveBlending, depthWrite: false, fog: false }))
+  const glowPlane = stage.own(new PlaneGeometry(1, 1))
 
-  const rayTex = rayTexture()
-  const rays: Mesh[] = []
-  for (let i = 0; i < 6; i++) {
-    const ray = new Mesh(
-      new PlaneGeometry(1.6 + rand() * 1.6, 20),
-      new MeshBasicMaterial({ map: rayTex, transparent: true, opacity: 0.08 + rand() * 0.06, blending: AdditiveBlending, depthWrite: false, fog: false }),
-    )
-    ray.position.set(-12 + i * 5 + rand(), 9, -7)
-    ray.rotation.z = 0.25
-    rays.push(ray)
-    scene.add(ray)
+  /* ── The reef itself: every block and plant is a copy of a shared shape ── */
+  const at = new Object3D()
+  interface Layer {
+    mesh: InstancedMesh
+    n: number
   }
-
-  const bubbleTex = bubbleTexture()
-  const DRIFT = low ? 26 : 44
-  const bubbleGeo = new BufferGeometry()
-  const bubblePos = new Float32Array(DRIFT * 3)
-  const bubbleVel = new Float32Array(DRIFT)
-  for (let i = 0; i < DRIFT; i++) {
-    bubblePos.set([(rand() - 0.5) * 26, rand() * 12 - 1, -1.5 - rand() * 4], i * 3)
-    bubbleVel[i] = 0.4 + rand() * 0.8
+  const layer = (g: BufferGeometry, m: Material, count: number, shadows = !low): Layer => {
+    const mesh = new InstancedMesh(g, m, count)
+    mesh.instanceMatrix.setUsage(DynamicDrawUsage)
+    mesh.frustumCulled = false
+    mesh.castShadow = mesh.receiveShadow = shadows
+    scene.add(mesh)
+    return { mesh, n: 0 }
   }
-  bubbleGeo.setAttribute('position', new BufferAttribute(bubblePos, 3))
-  const bubbles = new Points(bubbleGeo, new PointsMaterial({ map: bubbleTex, size: 0.2, transparent: true, depthWrite: false, opacity: 0.75, fog: false }))
-  scene.add(bubbles)
-
-  // Sparks: pearl glints, brick chips, shell shards and steam, one pool of coloured points.
-  const SPARKS = 120
-  const sparkGeo = new BufferGeometry()
-  const sparkPos = new Float32Array(SPARKS * 3).fill(-80)
-  const sparkColor = new Float32Array(SPARKS * 3)
-  const sparks: Particle[] = Array.from({ length: SPARKS }, () => ({ x: 0, y: -80, z: 0, vx: 0, vy: 0, life: 0 }))
-  sparkGeo.setAttribute('position', new BufferAttribute(sparkPos, 3))
-  sparkGeo.setAttribute('color', new BufferAttribute(sparkColor, 3))
-  const sparkMaterial = new PointsMaterial({ size: 0.13, vertexColors: true, transparent: true, opacity: 0.95, depthWrite: false, fog: false })
-  scene.add(new Points(sparkGeo, sparkMaterial))
-  let sparkNext = 0
-  const burst = (x: number, y: number, count: number, color: string, speed: number, up = 1, gravity = true) => {
-    if (options.reducedMotion) count = Math.min(count, 3)
-    const c = new Color(color)
-    for (let i = 0; i < count; i++) {
-      const p = sparks[sparkNext]
-      const k = sparkNext
-      sparkNext = (sparkNext + 1) % SPARKS
-      const a = Math.random() * Math.PI * 2
-      p.x = x
-      p.y = y
-      p.z = 0.3 + (Math.random() - 0.5) * 0.4
-      p.vx = Math.cos(a) * speed * (0.4 + Math.random() * 0.6)
-      p.vy = Math.abs(Math.sin(a)) * speed * up * (0.5 + Math.random() * 0.7) * (gravity ? 1 : 0.4) + (gravity ? 0 : 1.2)
-      p.life = gravity ? 0.5 + Math.random() * 0.3 : 0.6 + Math.random() * 0.5
-      sparkColor.set([c.r, c.g, c.b], k * 3)
-      ;(p as Particle & { g?: boolean }).g = gravity
+  const put = (l: Layer, x: number, y: number, z: number, size = 1, { wide = size, turn = 0, tip = 0, lean = 0 } = {}) => {
+    if (l.n >= l.mesh.instanceMatrix.count) return
+    at.position.set(x, y, z)
+    at.rotation.set(lean, turn, tip, 'ZXY')
+    at.scale.set(wide, size, size)
+    at.updateMatrix()
+    l.mesh.setMatrixAt(l.n++, at.matrix)
+  }
+  const begin = (set: Record<string, Layer>) => {
+    for (const l of Object.values(set)) l.n = 0
+  }
+  const finish = (set: Record<string, Layer>) => {
+    for (const { mesh, n } of Object.values(set)) {
+      mesh.count = n
+      mesh.instanceMatrix.needsUpdate = true
     }
-    ;(sparkGeo.getAttribute('color') as BufferAttribute).needsUpdate = true
+  }
+  const slab = join([
+    block(3, 0.62, LEDGE_BACK + 0.4, LEDGE_FRONT - 0.05, 0.18),
+    stone(0.9, rand, { squash: 0.55, detail: 3 }).translate(-0.6, -0.62, -0.3),
+    stone(0.8, rand, { squash: 0.6, detail: 3 }).translate(0.65, -0.6, -0.4),
+  ])
+  const blocks: Record<Block, Layer> = {
+    mid: layer(ledgeGeometry(), ledge, 24),
+    end: layer(block(1.2, LEDGE_DEEP, LEDGE_BACK, LEDGE_FRONT, 0.17), ledge, 40),
+    step: layer(block(1, 4.6, LEDGE_BACK + 0.12, LEDGE_FRONT - 0.07, 0.12), ledge, 40),
+    slab: layer(slab, ledge, 6),
+    brick: layer(new RoundedBoxGeometry(0.985, 0.985, 0.985, 3, 0.09), brick, 40),
+    geode: layer(new RoundedBoxGeometry(0.985, 0.985, 0.985, 3, 0.09), geode, 12),
+    spent: layer(new RoundedBoxGeometry(0.985, 0.985, 0.985, 3, 0.09), spent, 12),
+    crystals: layer(crystals(rand), crystal, 12),
+  }
+  const seaweed = seagrass(0.8, rand, '#1f6b52', '#a5dd7a')
+  const growths: Record<Growth, Layer> = {
+    coral: layer(branchCoral(0.75, rand, CORALS[0]), growth, 40),
+    coral2: layer(branchCoral(0.7, rand, CORALS[2]), growth, 40),
+    fan: layer(branchCoral(1, rand, CORALS[3], { fan: true, depth: 4 }), growth, 30),
+    brain: layer(brainCoral(0.3, rand, CORALS[1]), growth, 40),
+    sponge: layer(tubeSponge(0.62, rand, CORALS[4]), growth, 40),
+    anemone: layer(anemone(0.22, rand, CORALS[5]), weed, 40, false),
+    grass: layer(seaweed, weed, 90, false),
+    pebble: layer(stone(0.13, rand, { detail: 2, squash: 0.6, color: '#c9b48c' }), growth, 60),
+    hang: layer(seaweed.clone().rotateX(Math.PI), hanging, 60, false),
+  }
+  const near = (a: number, b: number) => Math.abs(a - b) < 0.01
+  const isBlock = (s: Solid) => s.kind === 'brick' || s.kind === 'geode'
+  /** Lay out everything that stands still: ledges and what grows on them. */
+  const layReef = (state: ReefState) => {
+    begin(growths)
+    for (const name of ['mid', 'end', 'step', 'slab'] as const) blocks[name].n = 0
+    const grounds = state.solids.filter((s) => s.kind === 'ground')
+    for (const s of state.solids) {
+      const top = s.y + s.h
+      if (s.kind === 'rock') {
+        if (s.w > 1.5) put(blocks.slab, s.x + s.w / 2, top, 0)
+        else put(blocks.step, s.x + 0.5, top, 0)
+        if (s.w > 1.5) for (let i = 0; i < 4; i++) put(growths.hang, s.x + 0.3 + i * 0.8, top - 0.45, LEDGE_FRONT - 0.12, 0.5 + 0.3 * ((s.variant * (i + 3) * 7) % 1), { turn: i })
+        continue
+      }
+      if (s.kind !== 'ground') continue
+      const openLeft = !grounds.some((o) => o !== s && near(o.x + o.w, s.x))
+      const openRight = !grounds.some((o) => o !== s && near(o.x, s.x + s.w))
+      const from = s.x + (openLeft ? 0.35 : 0)
+      const to = s.x + s.w - (openRight ? 0.35 : 0)
+      put(blocks.mid, from, top, 0, 1, { wide: to - from })
+      if (openLeft) put(blocks.end, s.x + 0.6, top, 0)
+      if (openRight) put(blocks.end, s.x + s.w - 0.6, top, 0)
+
+      // Growth along the back of the ledge and over its front lip, well clear of the running line.
+      const r = seededRandom(Math.floor(s.variant * 1e9))
+      const back = Math.ceil(s.w / 1.15)
+      for (let i = 0; i < back; i++) {
+        const x = s.x + 0.35 + ((i + r()) / back) * (s.w - 0.7)
+        const z = LEDGE_BACK + 0.2 + r() * 0.5
+        const size = 0.7 + r() * 0.6
+        const turn = r() * Math.PI * 2
+        const pick = r()
+        if (pick < 0.17) put(growths.coral, x, top, z, size, { turn })
+        else if (pick < 0.31) put(growths.coral2, x, top, z, size, { turn })
+        else if (pick < 0.42) put(growths.fan, x, top, z, size, { turn: (r() - 0.5) * 0.9 })
+        else if (pick < 0.54) put(growths.brain, x, top, z, size, { turn })
+        else if (pick < 0.66) put(growths.sponge, x, top, z, size, { turn })
+        else if (pick < 0.74) put(growths.anemone, x, top, z, size, { turn })
+        else put(growths.grass, x, top, z, size, { turn })
+      }
+      for (let i = 0; i < s.w * 0.45; i++) put(growths.pebble, s.x + 0.3 + r() * (s.w - 0.6), top, LEDGE_BACK + 0.5 + r() * 2, 0.5 + r() * 0.7, { turn: r() * 6 })
+      for (let i = 0; i < s.w * 0.55; i++) {
+        const x = s.x + 0.3 + r() * (s.w - 0.6)
+        if (r() < 0.55) put(growths.hang, x, top - 0.12 - r() * 0.2, LEDGE_FRONT + 0.01, 0.45 + r() * 0.45, { turn: r() * 6 })
+        else put(r() < 0.5 ? growths.brain : growths.sponge, x, top - 0.7 - r() * 1.6, LEDGE_FRONT - 0.04, 0.4 + r() * 0.4, { lean: 1.1, tip: (r() - 0.5) * 0.6 })
+      }
+    }
+    finish(growths)
+    finish({ a: blocks.mid, b: blocks.end, c: blocks.step, d: blocks.slab })
+  }
+  /** Bricks and geodes hop when bumped, so they are laid out every frame. */
+  const layBlocks = (state: ReefState, time: number) => {
+    for (const name of ['brick', 'geode', 'spent', 'crystals'] as const) blocks[name].n = 0
+    for (const s of state.solids) {
+      if (!isBlock(s) || s.broken) continue
+      const t = s.bump > 0 ? 1 - s.bump / 0.2 : 1
+      const hop = s.bump > 0 ? Math.sin(t * Math.PI) * 0.24 : 0
+      const size = 1 + (s.bump > 0 ? Math.sin(t * Math.PI) * 0.08 : 0)
+      const x = s.x + 0.5
+      const y = s.y + 0.5 + hop
+      if (s.kind === 'brick') put(blocks.brick, x, y, 0, size)
+      else if (s.spent) put(blocks.spent, x, y, 0, size)
+      else {
+        put(blocks.geode, x, y, 0, size)
+        const shine = motion ? 1 + 0.06 * Math.sin(time * 3.4 + s.variant * 7) : 1
+        put(blocks.crystals, x, y, 0.49, size * shine)
+      }
+    }
+    finish({ a: blocks.brick, b: blocks.geode, c: blocks.spent, d: blocks.crystals })
+  }
+  let laid = ''
+
+  /* ── Behind the reef: a deep drop, then mounds of rock and coral in the haze ── */
+  const drop = new Mesh(
+    new PlaneGeometry(1, 16),
+    own(
+      new MeshBasicMaterial({
+        map: stage.own(
+          gradientTexture([
+            [0, 'rgba(10,70,98,0)'],
+            [0.03, 'rgba(9,62,88,0.7)'],
+            [0.08, 'rgba(6,46,69,1)'],
+            [0.5, 'rgba(3,20,34,1)'],
+            [1, 'rgba(2,14,26,1)'],
+          ]),
+        ),
+        transparent: true,
+        depthWrite: false,
+        fog: false,
+      }),
+    ),
+  )
+  drop.renderOrder = -1
+  scene.add(drop)
+  const strip = new Group()
+  scene.add(strip)
+  const spread = (count: number, front: number, deep: number, place: () => Partial<Placement> = () => ({})): Placement[] =>
+    Array.from({ length: count }, (_, i) => ({
+      x: ((i + 0.15 + rand() * 0.7) / count) * STRIP - STRIP / 2,
+      y: -1.4,
+      z: front - rand() * deep,
+      turn: rand() * Math.PI * 2,
+      scale: 0.8 + rand() * 0.6,
+      ...place(),
+    }))
+  const lay = (g: BufferGeometry, m: Material, places: Placement[]) => strip.add(scatter(g, m, places, { repeat: STRIP }))
+  lay(stone(1.7, rand, { squash: 0.8, color: STONE[1] }), rock, spread(11, -6, 5, () => ({ y: -1.6, scale: 0.8 + rand() * 0.8 })))
+  lay(branchCoral(2.2, rand, CORALS[0]), growth, spread(7, -5, 4))
+  lay(branchCoral(2.6, rand, CORALS[2], { fan: true, depth: 4 }), growth, spread(7, -5, 4, () => ({ turn: (rand() - 0.5) * 1.2 })))
+  lay(brainCoral(1.1, rand, CORALS[1]), growth, spread(6, -5, 3.5))
+  lay(tubeSponge(2.1, rand, CORALS[4]), growth, spread(6, -5, 3.5))
+  lay(kelp(5.6, rand, '#1c6a52', '#b7d358'), weed, spread(9, -5.5, 4))
+  lay(kelp(4, rand, '#1a6660', '#7fd08c'), weed, spread(8, -4.6, 3))
+  const fishSkin = own(waterMaterial(clock, { vertexColors: true, caustics: 0.3, roughness: 0.45, side: DoubleSide, wiggle: motion ? 0.12 : 0 }))
+  const shoals = [
+    { speed: 1.4, y: 5.4, z: -5, tones: ['#ffb14a', '#fff0c9'], count: 11 },
+    { speed: 1, y: 7.6, z: -7, tones: ['#3f7fe0', '#ffe27a'], count: 9 },
+    { speed: 0.7, y: 13, z: -8, tones: ['#ff7f6b', '#fff0e6'], count: 12 },
+  ].map((s, n) => {
+    const mesh = scatter(
+      fish(s.tones[0], s.tones[1]),
+      fishSkin,
+      Array.from({ length: s.count }, (_, i) => ({ x: (i % 4) * 1.1 + rand() * 0.7, y: (Math.floor(i / 4) - 1) * 0.55 + rand() * 0.4, z: rand() * 1.4, scale: 0.42 + rand() * 0.24 })),
+    )
+    scene.add(mesh)
+    return { ...s, mesh, at: 3 + n * 9 }
+  })
+  const rays = createRays(clock, { strength: 0.34, slant: 0.3, scale: 0.7 })
+  rays.mesh.renderOrder = -1
+  const surface = createSurface(clock, { strength: 0.4 })
+  const drift = createDrift(clock, new Vector3(34, 34, 6), low ? 80 : 130, { bubbles: 0.35 })
+  const sparks = createSparks(230)
+  const pulses = createPulses(5)
+  scene.add(rays.mesh, surface.mesh, drift.points, sparks.points, ...pulses.meshes)
+
+  /* ── Vents, creatures and prizes: copies kept and reused ── */
+  const shadow = createContactShadows(stage)
+  const ventShape = stage.own(chimney(rand))
+  const ventGlow = glowOf('#ff8a3c', 0.5)
+  interface Vent {
+    group: Group
+    heat: Mesh<PlaneGeometry, MeshBasicMaterial>
+  }
+  const makeVent = (): Vent => {
+    const group = new Group()
+    const body = new Mesh(ventShape, crust)
+    body.castShadow = body.receiveShadow = !low
+    const mouth = new Mesh(glowPlane, ventGlow)
+    mouth.position.set(0, -0.02, 0.1)
+    mouth.scale.set(1.9, 0.7, 1)
+    const heat = new Mesh(glowPlane, new MeshBasicMaterial({ map: glowMap, color: '#ffc08a', transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false, fog: false }))
+    heat.position.set(0, 1.1, 0.3)
+    heat.scale.set(2.4, 4.2, 1)
+    group.add(body, mouth, heat)
+    group.visible = false
+    scene.add(group)
+    return { group, heat }
+  }
+  const spareVents = Array.from({ length: 6 }, makeVent)
+  const vents = new Map<number, Vent>()
+
+  const snailShapes = [
+    snail('#e8664a', '#ffd9a0'),
+    snail('#2f9e78', '#d6f5b8'),
+    snail('#7a55c7', '#ffc9f4'),
+  ].map((g) => stage.own(g))
+  const urchinShape = stage.own(urchinGeometry())
+  const shellShape = stage.own(freshShell())
+  const shellGlow = glowOf('#2fd6c4', 0.42)
+  interface Creature {
+    kind: 'snail' | 'urchin' | 'shell'
+    group: Group
+    body: Mesh
+  }
+  const makeCreature = (kind: Creature['kind']): Creature => {
+    const group = new Group()
+    const body = new Mesh(kind === 'snail' ? snailShapes[0] : kind === 'urchin' ? urchinShape : shellShape, kind === 'snail' ? snailSkin : kind === 'urchin' ? spines : fresh)
+    body.castShadow = !low
+    group.add(body)
+    if (kind === 'urchin') body.scale.setScalar(1.3)
+    if (kind === 'shell') {
+      const halo = new Mesh(glowPlane, shellGlow)
+      // In front of the ledge's lip, so the sand does not cut it off.
+      halo.position.set(0, 0.3, LEDGE_FRONT + 0.05)
+      halo.scale.setScalar(1.9)
+      group.add(halo)
+    } else {
+      const spot = shadow(1.1)
+      group.add(spot)
+    }
+    group.visible = false
+    scene.add(group)
+    return { kind, group, body }
+  }
+  const spare: Record<Creature['kind'], Creature[]> = {
+    snail: Array.from({ length: 6 }, () => makeCreature('snail')),
+    urchin: Array.from({ length: 4 }, () => makeCreature('urchin')),
+    shell: [makeCreature('shell')],
+  }
+  const creatures = new Map<number, Creature>()
+  const pearls = { ball: layer(new SphereGeometry(0.2, 20, 14), pearl, 50), halo: layer(glowPlane, glowOf('#ff9fd6', 0.3), 50, false) }
+  /** Where each pearl was drawn last, so taking one can sparkle where it was. */
+  const pearlAt = new Map<number, { x: number; y: number }>()
+
+  // Points that float up from a stomp or a fresh shell.
+  const labels = new Map(
+    [POINTS.stomp, POINTS.shell].map((points) => {
+      const label = labelTexture({ color: '#fff3c4', align: 'center' })
+      label.set(`+${points}`)
+      stage.own(label.texture)
+      return [points as number, label.texture] as const
+    }),
+  )
+  const labelPlane = stage.own(new PlaneGeometry(2.4, 0.6))
+  const pops = Array.from({ length: 5 }, () => {
+    const mesh = new Mesh(labelPlane, new MeshBasicMaterial({ map: labels.get(POINTS.stomp), transparent: true, depthWrite: false, depthTest: false, fog: false, toneMapped: false }))
+    mesh.visible = false
+    mesh.renderOrder = 8
+    scene.add(mesh)
+    return { mesh, age: 9 }
+  })
+  let nextPop = 0
+  const pop = (points: number, x: number, y: number) => {
+    const p = pops[nextPop]
+    nextPop = (nextPop + 1) % pops.length
+    p.age = 0
+    p.mesh.material.map = labels.get(points)!
+    p.mesh.position.set(x, y, 0.9)
+    p.mesh.visible = true
   }
 
-  // A gold post at the furthest the player has run on this device.
-  const bestMarker = createBestMarker('post', 4.2)
+  const bestMarker = stage.own(createBestMarker('post', 4.2))
   bestMarker.group.visible = false
   bestMarker.group.position.z = -1.2
   scene.add(bestMarker.group)
   let bestMetres = 0
 
-  /* ── Painted art, swapped in as it arrives ── */
-  const loaded: Texture[] = []
-  let backdrop: Mesh | null = null
-  let disposed = false
-  const loader = new TextureLoader()
-  const load = (url: string | undefined, apply: (texture: Texture) => void) => {
-    if (!url) return
-    loader.load(url, (texture) => {
-      if (disposed) {
-        texture.dispose()
-        return
-      }
-      texture.colorSpace = SRGBColorSpace
-      texture.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy())
-      loaded.push(texture)
-      apply(texture)
-    })
-  }
-  const paint = (material: MeshStandardMaterial, tint: string) => (t: Texture) => {
+  /* ── Painted art ── */
+  const tiled = (t: Texture) => {
     t.wrapS = t.wrapT = RepeatWrapping
-    material.map = t
-    material.color.set(tint)
-    material.needsUpdate = true
+    return t
   }
-  load(options.art?.rock, (t) => {
-    t.repeat.set(0.5, 0.5)
-    paint(rockMaterial, '#ffffff')(t)
+  const wear = (m: MeshStandardMaterial, color: string | number) => (t: Texture) => {
+    m.map = tiled(t)
+    if (typeof color === 'number') m.color.setScalar(color)
+    else m.color.set(color)
+    m.needsUpdate = true
+  }
+  stage.load(options.art?.ledge, wear(ledge, '#ecd9c0'))
+  stage.load(options.art?.brick, wear(brick, 1.05))
+  stage.load(options.art?.geode, (t) => {
+    wear(geode, 1.7)(t)
+    spent.map = t
+    spent.color.set('#8f8a86')
+    spent.needsUpdate = true
   })
-  load(options.art?.sand, (t) => {
-    t.repeat.set(0.5, 0.5)
-    paint(sandMaterial, '#ffffff')(t)
+  stage.load(options.art?.vent, wear(crust, 1.5))
+  stage.load(options.art?.rock, (t) => {
+    rock.map = tiled(t)
+    rock.color.setRGB(16, 7.5, 5)
+    rock.needsUpdate = true
   })
-  load(options.art?.brick, paint(brickMaterial, '#ffffff'))
-  load(options.art?.geode, paint(geodeMaterial, '#ffffff'))
-  load(options.art?.vent, (t) => {
-    t.wrapS = t.wrapT = RepeatWrapping
-    ventMaterial.map = t
-    ventMaterial.vertexColors = false
-    ventMaterial.color.set('#ffffff')
-    ventMaterial.needsUpdate = true
-  })
-  load(options.art?.backdrop, (t) => {
-    t.wrapS = RepeatWrapping
-    const plane = new Mesh(new PlaneGeometry(110, 36), new MeshBasicMaterial({ map: t, color: new Color(0.86, 0.86, 0.86), fog: false, depthWrite: false }))
-    plane.renderOrder = -2
-    backdrop = plane
-    placeBackdrop()
-    scene.add(plane)
-    far.visible = false
-    mid.visible = false
+  const BACK = 40
+  let backdrop: Mesh<PlaneGeometry, MeshBasicMaterial> | null = null
+  stage.load(options.art?.backdrop, (t) => {
+    // Mirrored, so the two ends of the painting always meet.
+    t.wrapS = MirroredRepeatWrapping
+    backdrop = new Mesh(new PlaneGeometry(110, 36.7), new MeshBasicMaterial({ map: t, fog: false, depthWrite: false, toneMapped: false }))
+    backdrop.renderOrder = -2
+    scene.add(backdrop)
+    resize()
   })
 
   /* ── The runner ── */
-  let character: Character3D | null = null
-  let builtHeight = 1
   const runner = new Group()
-  runner.rotation.y = RUN_YAW
   scene.add(runner)
-  const runnerShadow = new Mesh(shadowGeo, shadowMaterial)
-  runnerShadow.renderOrder = 1
+  const runnerShadow = shadow(1)
   scene.add(runnerShadow)
-  let running = false
+  let character: Character3D | null = null
+  const shake = createShake(motion)
   let knock = 0
-  let shake = 0
-  /** Drawn size, easing between small and big; flickers while it molts or sheds. */
+  let rise = 0
+  /** Drawn size, easing between small and big; it flickers while it molts or sheds. */
   let size = SMALL_HEIGHT
-  let sizeTarget = SMALL_HEIGHT
   let flicker = 0
   let falling = false
+  let footfall = 0
 
-  /* ── Blocks and things in the reef ── */
-  interface Entry {
-    node: Object3D
-    /** Extra pieces drawn per frame. */
-    crystals?: Mesh
-    body?: Mesh
-    plume?: Mesh
-    glow?: Mesh
-    spent?: boolean
-    owned: BufferGeometry[]
-  }
-  const solids = new Map<number, Entry>()
-  const things = new Map<number, Entry>()
-
-  const buildSolid = (s: Solid): Entry => {
-    const group = new Group()
-    const owned: BufferGeometry[] = []
-    const entry: Entry = { node: group, owned }
-    if (s.kind === 'ground' || s.kind === 'rock') {
-      const depth = LEDGE_FRONT - LEDGE_BACK
-      const body = tiledBox(s.w, s.h, depth, 2)
-      body.translate(s.w / 2, s.h / 2, (LEDGE_FRONT + LEDGE_BACK) / 2)
-      owned.push(body)
-      group.add(new Mesh(body, rockMaterial))
-      // A sandy top, a touch proud of the rock so the edge reads.
-      const top = tiledBox(s.w + 0.04, 0.16, depth + 0.04, 2)
-      top.translate(s.w / 2, s.h - 0.06, (LEDGE_FRONT + LEDGE_BACK) / 2)
-      owned.push(top)
-      group.add(new Mesh(top, sandMaterial))
-      if (s.kind === 'ground') {
-        // Coral heads and rocks along the back of the ledge, well clear of the running line.
-        const r = seededRandom(Math.floor(s.variant * 1e9))
-        const count = Math.floor(s.w / 3)
-        for (let i = 0; i < count; i++) {
-          const decor = new Mesh(decorGeos[Math.floor(r() * decorGeos.length)], decorMaterial)
-          decor.position.set(0.6 + r() * (s.w - 1.2), s.h, LEDGE_BACK + 0.35 + r() * 0.4)
-          decor.rotation.y = r() * Math.PI * 2
-          decor.scale.setScalar(0.8 + r() * 0.6)
-          group.add(decor)
-        }
-      }
-      group.position.set(s.x, s.y, 0)
-    } else if (s.kind === 'brick') {
-      const mesh = new Mesh(blockGeo, brickMaterial)
-      mesh.position.set(0.5, 0.5, 0)
-      group.add(mesh)
-      entry.body = mesh
-      group.position.set(s.x, s.y, 0)
-    } else if (s.kind === 'geode') {
-      const mesh = new Mesh(blockGeo, geodeMaterial)
-      mesh.position.set(0.5, 0.5, 0)
-      const crystals = new Mesh(crystalGeo, crystalMaterial)
-      mesh.add(crystals)
-      const shine = glow('#b48cff', 1.6, 0.35)
-      shine.position.z = 0.6
-      mesh.add(shine)
-      group.add(mesh)
-      entry.body = mesh
-      entry.crystals = crystals
-      entry.glow = shine
-      group.position.set(s.x, s.y, 0)
-    } else if (s.kind === 'vent') {
-      // A chimney of dark mineral crust with a hot glow in its mouth.
-      const r = seededRandom(Math.floor(s.variant * 1e9))
-      const geo = new CylinderGeometry(0.7, 0.86, s.h, 10, Math.max(2, Math.round(s.h * 2)), true)
-      const pos = geo.getAttribute('position')
-      for (let i = 0; i < pos.count; i++) {
-        const k = 1 + (r() - 0.5) * 0.12
-        pos.setX(i, pos.getX(i) * k)
-        pos.setZ(i, pos.getZ(i) * k)
-      }
-      geo.translate(0, s.h / 2, 0)
-      const colored = tint(geo.toNonIndexed(), new Color('#3f3a3e'), r, 0.25)
-      owned.push(colored)
-      group.add(new Mesh(colored, ventMaterial))
-      const lipGeo = new CylinderGeometry(0.8, 0.74, 0.22, 10)
-      lipGeo.translate(0, s.h - 0.05, 0)
-      const lip = tint(lipGeo.toNonIndexed(), new Color('#57494a'), r, 0.2)
-      owned.push(lip)
-      group.add(new Mesh(lip, ventMaterial))
-      const mouth = new Mesh(new CircleGeometry(0.62, 16), ventGlowMaterial)
-      owned.push(mouth.geometry)
-      mouth.rotation.x = -Math.PI / 2
-      mouth.position.y = s.h + 0.07
-      group.add(mouth)
-      if (s.steam !== undefined) {
-        // A column of steam that rises when it puffs.
-        const plumeGeo = new CylinderGeometry(0.75, 0.45, 3.2, 12, 1, true)
-        plumeGeo.translate(0, 1.6, 0)
-        owned.push(plumeGeo)
-        const plume = new Mesh(plumeGeo, new MeshBasicMaterial({ map: glowTex, color: '#e8fbff', transparent: true, opacity: 0, depthWrite: false, fog: false }))
-        plume.position.y = s.h
-        group.add(plume)
-        entry.plume = plume
-        const hot = glow('#ffb36b', 2.2, 0.25)
-        hot.position.set(0, s.h + 0.2, 0.3)
-        group.add(hot)
-        entry.glow = hot
-      }
-      group.position.set(s.x + s.w / 2, s.y, 0)
-    }
-    scene.add(group)
-    return entry
-  }
-
-  const buildThing = (t: Thing): Entry => {
-    const group = new Group()
-    const entry: Entry = { node: group, owned: [] }
-    if (t.kind === 'snail') {
-      const mesh = new Mesh(snailGeos[Math.floor(t.variant * snailGeos.length)], snailMaterial)
-      mesh.scale.setScalar(1.05)
-      group.add(mesh)
-      entry.body = mesh
-    } else if (t.kind === 'urchin') {
-      const mesh = new Mesh(urchinGeo, urchinMaterial)
-      mesh.scale.setScalar(1.3)
-      mesh.rotation.y = t.variant * 6
-      group.add(mesh)
-    } else if (t.kind === 'pearl') {
-      const mesh = new Mesh(pearlGeo, pearlMaterial)
-      mesh.position.y = t.h / 2
-      group.add(mesh)
-      entry.body = mesh
-      const shine = glow('#fff0f8', 0.9, 0.35)
-      shine.position.set(0, t.h / 2, 0.25)
-      group.add(shine)
-    } else {
-      const mesh = new Mesh(shellGeo, shellMaterial)
-      mesh.position.y = 0.05
-      group.add(mesh)
-      entry.body = mesh
-      const shine = glow('#7ff5e6', 1.9, 0.6)
-      shine.position.set(0, 0.3, 0.3)
-      group.add(shine)
-      entry.glow = shine
-    }
-    if (t.kind === 'snail' || t.kind === 'urchin') {
-      const shadow = new Mesh(shadowGeo, shadowMaterial)
-      shadow.scale.set(t.w + 0.3, 1, 0.5)
-      shadow.position.y = 0.015
-      shadow.renderOrder = 1
-      group.add(shadow)
-    }
-    scene.add(group)
-    return entry
-  }
-
-  const freeEntry = (entry: Entry) => {
-    entry.node.removeFromParent()
-    for (const g of entry.owned) g.dispose()
-    entry.node.traverse((n) => {
-      const m = (n as Mesh).material as Material | undefined
-      if (m && glowMaterials.includes(m as MeshBasicMaterial)) {
-        glowMaterials.splice(glowMaterials.indexOf(m as MeshBasicMaterial), 1)
-        m.dispose()
-      }
-    })
-    if (entry.plume) (entry.plume.material as Material).dispose()
-  }
-
-  function placeBackdrop() {
-    if (!backdrop) return
-    const back = 40
-    const k = (distance + back) / (FIELD_H / 2 / HALF_FOV + back)
-    backdrop.scale.set(k, k, 1)
-    // The painting's floor line sits a little below the reef top, as seen from the camera.
-    const floorAt = centerY - (centerY + 1.2) * ((distance + back) / distance)
-    backdrop.position.set(0, floorAt + 18 * k * 0.92, -back)
-  }
-
-  const resize = () => {
-    const w = canvas.clientWidth || 1
-    const h = canvas.clientHeight || 1
-    renderer.setSize(w, h, false)
-    camera.aspect = w / h
-    camera.updateProjectionMatrix()
-    // The whole field always shows. A tall screen backs off until the width fits and keeps the reef
-    // low, showing more water above.
-    const viewH = Math.max(FIELD_H, FIELD_W / camera.aspect)
+  let aspect = FIELD_W / FIELD_H
+  let narrow = false
+  let held = 0
+  let distance = 17
+  let centerX = 0
+  let centerY = 2.8
+  /** Place the camera; `held` is how far a wall has held the runner behind its place. */
+  const frameView = () => {
+    // The whole way ahead always shows, so no one sees further. A tall phone is short of width, so
+    // it gives up some of the reef behind the runner, and takes it back when the runner is held up.
+    const left = narrow ? PLAYER_X - BEHIND_ON_PHONE - held : -FIELD_W / 2
+    const viewW = FIELD_W / 2 - left
+    const viewH = narrow ? viewW / aspect : Math.max(FIELD_H, viewW / aspect)
+    centerX = (FIELD_W / 2 + left) / 2
     distance = viewH / 2 / HALF_FOV
-    centerY = viewH / 2 - VIEW_BELOW
-    if (scene.fog instanceof Fog) {
-      scene.fog.near = distance + 6
-      scene.fog.far = distance + 44
+    centerY = narrow ? viewH * 0.2 : viewH / 2 - VIEW_BELOW
+    return viewH
+  }
+  const resize = () => {
+    aspect = stage.fit()
+    narrow = aspect < 1.4
+    const viewH = frameView()
+    const fog = scene.fog as Fog
+    fog.near = distance + 3
+    fog.far = distance + 38
+    for (const p of [drift, sparks]) p.pointScale.value = stage.pointScale()
+    const behind = (z: number) => (distance - z) / distance
+    rays.fit(0, centerY, -6, (viewH * aspect + 6) * behind(-6), viewH * behind(-6) * 1.05)
+    drop.scale.x = (viewH * aspect + 8) * behind(-2.6)
+    surface.mesh.position.set(0, centerY + viewH * 0.42, 0)
+    surface.mesh.visible = viewH > FIELD_H * 1.4
+    surface.near.value = distance - 6
+    surface.far.value = distance + 40
+    if (backdrop) {
+      // The painting's floor line sits a little below the reef top, as seen from the camera.
+      const k = (distance + BACK) / (FIELD_H / 2 / HALF_FOV + BACK)
+      const floorAt = centerY - (centerY + 0.9) * ((distance + BACK) / distance)
+      backdrop.scale.set(k, k, 1)
+      backdrop.position.set(0, floorAt + (narrow ? 11.2 : 14.6) * k, -BACK)
     }
-    placeBackdrop()
+    laid = ''
   }
   resize()
 
-  const onLost = (event: Event) => {
-    event.preventDefault()
-    options.onContextLost?.()
-  }
-  canvas.addEventListener('webglcontextlost', onLost)
-
-  const wrap = (tiles: Object3D[], width: number, offset: number, camX: number) => {
-    const shift = ((offset % width) + width) % width
-    tiles[0].position.x = camX - shift
-    tiles[1].position.x = camX - shift + width
-  }
-
-  /** The top of whatever is under x at or below y (for the runner's shadow). */
+  /** The top of whatever is under x at or below y (for shadows and the best post). */
   const floorUnder = (state: ReefState, x: number, y: number): number | null => {
     let top: number | null = null
     for (const s of state.solids) {
@@ -722,160 +612,156 @@ export function createReefRushScene(canvas: HTMLCanvasElement, options: ReefScen
     }
     return top
   }
+  const freeCreature = (id: number, c: Creature) => {
+    c.group.visible = false
+    spare[c.kind].push(c)
+    creatures.delete(id)
+  }
+  const freeVent = (id: number, v: Vent) => {
+    v.group.visible = false
+    spareVents.push(v)
+    vents.delete(id)
+  }
+  const dust = (count: number, speed: number, push = 0) =>
+    sparks.spray({ x: runner.position.x - 0.1, y: runner.position.y + 0.06, z: 0.25, count, color: '#ffe2ae', speed, up: 1, fall: 5, size: 0.17, life: 0.45, push, spread: 0.22 })
+
+  const drawVents = (state: ReefState, dt: number) => {
+    for (const s of state.solids) {
+      if (s.kind !== 'vent') continue
+      let v = vents.get(s.id)
+      if (!v) {
+        v = spareVents.pop() ?? makeVent()
+        v.group.visible = true
+        v.group.position.set(s.x + s.w / 2, s.y + s.h, 0)
+        v.heat.material.opacity = 0
+        vents.set(s.id, v)
+      }
+      if (s.steam === undefined) {
+        if (motion && Math.random() < dt * 5) sparks.spray({ x: s.x + s.w / 2, y: s.y + s.h, count: 1, color: '#e9fbff', speed: 0.5, up: 1, fall: -1.4, size: 0.17, life: 1.2, bubble: true, spread: 0.3 })
+        continue
+      }
+      // It glows hotter just before it puffs, so a rider can time it.
+      const phase = (state.time + s.steam) % STEAM_PERIOD
+      const on = phase < STEAM_ON
+      const warm = phase > STEAM_PERIOD - 0.7 ? (phase - (STEAM_PERIOD - 0.7)) / 0.7 : on ? 1 : 0
+      const want = on ? 0.55 : 0.12 + 0.35 * warm
+      v.heat.material.opacity += (want - v.heat.material.opacity) * Math.min(1, dt * 14)
+      v.heat.scale.set(2.4 + 0.3 * warm, on ? 5 : 1.6 + warm, 1)
+      v.heat.position.y = on ? 1.5 : 0.1
+      if (on && motion && dt > 0) {
+        const count = Math.random() < dt * 60 ? 2 : 1
+        sparks.spray({ x: s.x + s.w / 2, y: s.y + s.h + 0.1, count, color: Math.random() < 0.3 ? '#ffd3a3' : '#f2fdff', speed: 1, up: 1, fall: -9, size: 0.34, life: 0.75, bubble: Math.random() < 0.5, spread: 0.36 })
+      } else if (warm > 0.2 && motion && Math.random() < dt * 24 * warm) sparks.spray({ x: s.x + s.w / 2, y: s.y + s.h, count: 1, color: '#ffb066', speed: 0.9, up: 1, fall: -2, size: 0.12, life: 0.6, spread: 0.4 })
+    }
+    for (const [id, v] of vents) if (!state.solids.some((s) => s.id === id)) freeVent(id, v)
+  }
+
+  const drawThings = (state: ReefState, time: number) => {
+    begin(pearls)
+    const seen = new Set<number>()
+    for (const t of state.things) {
+      if (t.gone) continue
+      seen.add(t.id)
+      if (t.kind === 'pearl') {
+        const y = t.y + t.h / 2 + (motion ? Math.sin(time * 2.6 + t.x * 0.8) * 0.07 : 0)
+        put(pearls.ball, t.x, y, 0, 1)
+        put(pearls.halo, t.x, y, 0.2, 1.1 + (motion ? 0.12 * Math.sin(time * 4 + t.x) : 0))
+        pearlAt.set(t.id, { x: t.x, y })
+        continue
+      }
+      drawCreature(t, t.kind, time)
+    }
+    finish(pearls)
+    // Whatever has gone from in front of the camera was taken: a little burst where it was.
+    for (const [id, p] of pearlAt) {
+      if (seen.has(id)) continue
+      pearlAt.delete(id)
+      if (p.x > state.camX - FIELD_W / 2) sparks.spray({ x: p.x, y: p.y, z: 0.5, count: 9, color: '#ffeaf6', speed: 3, up: 0.3, fall: 1, size: 0.15, life: 0.45, spread: 0.1 })
+    }
+    for (const [id, c] of creatures) {
+      if (seen.has(id)) continue
+      const { x, y } = c.group.position
+      if (c.kind === 'shell' && x > state.camX - FIELD_W / 2) {
+        sparks.spray({ x, y: y + 0.3, z: 0.5, count: 18, color: '#8ffbea', speed: 4, up: 0.4, fall: 0, size: 0.18, life: 0.7 })
+        pop(POINTS.shell, x, y + 1.5)
+      }
+      freeCreature(id, c)
+    }
+  }
+  const drawCreature = (t: Thing, kind: Creature['kind'], time: number) => {
+    let c = creatures.get(t.id)
+    if (!c) {
+      c = spare[kind].pop() ?? makeCreature(kind)
+      c.group.visible = true
+      c.body.rotation.set(0, kind === 'urchin' ? t.variant * 6 : 0, 0)
+      if (kind === 'snail') c.body.geometry = snailShapes[Math.floor(t.variant * snailShapes.length)]
+      creatures.set(t.id, c)
+    }
+    c.group.position.set(t.x, t.y, 0)
+    if (kind === 'snail') {
+      if (t.squashed !== undefined) {
+        const k = Math.min(1, t.squashed / 0.07)
+        c.body.scale.set(1.12 + 0.3 * k, 1.12 - 0.86 * k, 1.12 + 0.2 * k)
+      } else {
+        // It inches along, stretching and bunching.
+        const inch = motion && t.active ? Math.sin(time * 7 + t.variant * 9) : 0
+        c.body.scale.set(1.12 + inch * 0.05, 1.12 - inch * 0.045, 1.12)
+        c.body.rotation.y += ((t.vx > 0 ? Math.PI - 0.25 : 0.25) - c.body.rotation.y) * 0.2
+      }
+    } else if (kind === 'shell') {
+      c.body.rotation.y = time * 2
+      c.body.position.y = 0.06 + (t.grounded && motion ? Math.abs(Math.sin(time * 4.5)) * 0.16 : 0)
+    }
+  }
 
   return {
     setLook(look) {
-      if (character) {
-        character.root.removeFromParent()
-        character.dispose()
-      }
-      const built = low ? withLoftDetail(0.8, () => buildCharacter({ ...look, pose: 'rest' })) : buildCharacter({ ...look, pose: 'rest' })
-      character = built
-      builtHeight = built.height
-      built.root.traverse((node) => {
-        const material = (node as Mesh).material as Material | Material[] | undefined
-        for (const m of Array.isArray(material) ? material : material ? [material] : []) m.dithering = true
-      })
-      runner.add(built.root)
-      built.bake(renderer, low ? { directions: 24, size: 384 } : undefined)
-      running = false
+      character = stage.character(look, runner, 1)
+      falling = false
     },
     draw(state, dt, time) {
+      clock.uTime.value = time
       const camX = state.camX
-      const motion = !options.reducedMotion
+      const playing = state.phase === 'playing'
 
-      // Blocks: build new ones, animate, free the ones left behind.
-      const live = new Set<number>()
-      for (const s of state.solids) {
-        if (s.broken) continue
-        live.add(s.id)
-        let entry = solids.get(s.id)
-        if (!entry) {
-          entry = buildSolid(s)
-          solids.set(s.id, entry)
-        }
-        if (entry.body) {
-          // Bumped from below: hops up and settles.
-          const bump = s.bump > 0 ? Math.sin((1 - s.bump / 0.2) * Math.PI) * 0.22 : 0
-          entry.body.position.y = 0.5 + bump
-        }
-        if (s.kind === 'geode' && entry.crystals) {
-          if (s.spent && !entry.spent) {
-            entry.spent = true
-            entry.body!.material = spentMaterial
-            entry.crystals.visible = false
-            if (entry.glow) entry.glow.visible = false
-          }
-          if (!s.spent && entry.glow && motion) (entry.glow.material as MeshBasicMaterial).opacity = 0.28 + 0.12 * Math.sin(time * 3 + s.variant * 7)
-        }
-        if (s.kind === 'vent' && entry.plume) {
-          const phase = (state.time + (s.steam ?? 0)) % STEAM_PERIOD
-          const on = phase < STEAM_ON
-          // Glows hotter just before it puffs, so a rider can time it.
-          const warm = phase > STEAM_PERIOD - 0.6 ? (phase - (STEAM_PERIOD - 0.6)) / 0.6 : on ? 1 - phase / STEAM_ON : 0
-          ;(entry.glow!.material as MeshBasicMaterial).opacity = 0.15 + 0.55 * warm
-          const plume = entry.plume.material as MeshBasicMaterial
-          plume.opacity += ((on ? 0.38 : 0) - plume.opacity) * Math.min(1, dt * 12)
-          entry.plume.scale.set(1, on ? 0.6 + 0.4 * Math.min(1, phase / 0.15) : 1, 1)
-          if (on && motion && Math.random() < dt * 22) burst(s.x + s.w / 2 + (Math.random() - 0.5) * 0.8, s.y + s.h + 0.2, 1, '#e8fbff', 1.2, 1, false)
-        }
+      const first = state.solids[0]
+      const last = state.solids[state.solids.length - 1]
+      const key = first ? `${first.id}:${last.id}` : ''
+      if (key !== laid) {
+        laid = key
+        layReef(state)
       }
-      for (const [id, entry] of solids) {
-        if (live.has(id)) continue
-        freeEntry(entry)
-        solids.delete(id)
-      }
+      layBlocks(state, time)
+      drawVents(state, dt)
+      drawThings(state, time)
 
-      const liveThings = new Set<number>()
-      for (const t of state.things) {
-        if (t.gone) continue
-        liveThings.add(t.id)
-        let entry = things.get(t.id)
-        if (!entry) {
-          entry = buildThing(t)
-          things.set(t.id, entry)
-        }
-        entry.node.position.set(t.x, t.y, 0)
-        if (t.kind === 'snail' && entry.body) {
-          if (t.squashed !== undefined) entry.body.scale.set(1.25, 0.3, 1.15)
-          else {
-            entry.body.scale.set(1.05, 1.05 + (motion ? Math.sin(time * 6 + t.variant * 9) * 0.03 : 0), 1.05)
-            entry.body.rotation.y = t.vx > 0 ? Math.PI : 0
-          }
-        } else if (t.kind === 'pearl' && entry.body && motion) {
-          entry.body.position.y = t.h / 2 + Math.sin(time * 2.5 + t.variant * 9) * 0.06
-        } else if (t.kind === 'shell' && entry.body) {
-          entry.body.rotation.y = time * 2
-          entry.body.position.y = 0.05 + (t.grounded && motion ? Math.abs(Math.sin(time * 4)) * 0.12 : 0)
-          if (entry.glow && motion) (entry.glow.material as MeshBasicMaterial).opacity = 0.45 + 0.2 * Math.sin(time * 6)
-        }
-      }
-      for (const [id, entry] of things) {
-        if (liveThings.has(id)) continue
-        // Picked up or stomped away: a little burst where it was.
-        const node = entry.node
-        const pos = node.position
-        const thing = (entry.body?.material ?? null) as Material | null
-        if (pos.x < camX - FIELD_W / 2 - 0.5) {
-          // Scrolled away behind: nothing to show.
-        } else if (thing === pearlMaterial) burst(pos.x, pos.y + 0.25, 7, '#fff3fa', 2.2, 1, false)
-        else if (thing === shellMaterial) burst(pos.x, pos.y + 0.3, 14, '#7ff5e6', 3, 1, false)
-        else if (thing === snailMaterial) burst(pos.x, pos.y + 0.1, 6, '#f2e6c9', 1.6)
-        freeEntry(entry)
-        things.delete(id)
-      }
-
-      // Background.
-      wrap(midTiles, 40, camX * 0.45, camX)
-      wrap(farTiles, 40, camX * 0.2, camX)
+      // Behind the reef.
+      strip.position.x = camX + wrapped(camX, STRIP)
+      drop.position.set(camX, -8.1, -2.6)
+      rays.mesh.position.x = camX
+      rays.shift.value = camX * 0.12
+      surface.mesh.position.x = camX
       if (backdrop) {
         backdrop.position.x = camX
-        ;((backdrop.material as MeshBasicMaterial).map as Texture).offset.x = (camX * 0.0035) % 1
+        backdrop.material.map!.offset.x = (camX * 0.0035) % 2
       }
-      for (const [i, ray] of rays.entries()) {
-        ray.position.x = camX - 12 + i * 5 - ((camX * 0.1) % 5)
-        ray.rotation.z = 0.25 + Math.sin(time * 0.3 + i) * 0.04
+      drift.corner.set(camX - 17, centerY - 17, -5)
+      for (const s of shoals) {
+        s.at -= s.speed * dt
+        if (s.at < camX - 17) s.at = camX + 15 + (Math.abs(s.at * 7919) % 6)
+        s.mesh.position.set(s.at, s.y + (motion ? Math.sin(time * 0.6 + s.z) * 0.3 : 0), s.z)
       }
-      const bpos = bubbleGeo.getAttribute('position') as BufferAttribute
-      for (let i = 0; i < DRIFT; i++) {
-        let y = bpos.getY(i) + bubbleVel[i] * dt
-        let x = bpos.getX(i)
-        if (y > 12) y = -1.5
-        if (x < camX - 13) x += 26
-        if (x > camX + 13) x -= 26
-        bpos.setXY(i, x, y)
-      }
-      bpos.needsUpdate = true
 
-      for (let i = 0; i < SPARKS; i++) {
-        const p = sparks[i] as Particle & { g?: boolean }
-        if (p.life <= 0) continue
-        p.life -= dt
-        if (p.g) p.vy -= 9 * dt
-        else p.vx *= Math.exp(-dt * 3)
-        p.x += p.vx * dt
-        p.y += p.vy * dt
-        sparkPos.set(p.life > 0 ? [p.x, p.y, p.z] : [0, -80, 0], i * 3)
-      }
-      ;(sparkGeo.getAttribute('position') as BufferAttribute).needsUpdate = true
-
-      // The furthest-run post.
       const bestX = PLAYER_X + bestMetres
       bestMarker.group.visible = bestMetres > 0 && Math.abs(bestX - camX) < FIELD_W
-      bestMarker.group.position.x = bestX
-      const floor = floorUnder(state, bestX + 0.01, 50)
-      bestMarker.group.position.y = floor ?? 0
-      if (state.phase === 'ready') bestMarker.reset()
-      else if (bestMetres > 0 && camX >= bestMetres) bestMarker.pass()
+      if (bestMarker.group.visible) {
+        bestMarker.group.position.x = bestX
+        bestMarker.group.position.y = floorUnder(state, bestX + 0.01, 50) ?? 0
+        if (camX >= bestMetres) bestMarker.pass()
+      }
       bestMarker.update(dt, time)
 
-      // The runner.
-      const playing = state.phase === 'playing'
       if (character) {
-        if (playing && !running) {
-          running = true
-          character.setRun(true, 1)
-        }
         if (playing) character.setRun(true, 1 + (state.speed - SPEED_START) / (SPEED_MAX - SPEED_START))
         const fallNow = state.phase === 'dead' ? state.cause === 'pit' : !state.grounded && state.vy < -9 && state.y < 0
         if (fallNow !== falling) {
@@ -884,143 +770,139 @@ export function createReefRushScene(canvas: HTMLCanvasElement, options: ReefScen
         }
         character.update(dt, time, motion)
       }
+      if (playing && state.grounded) {
+        footfall -= dt * (state.speed / SPEED_START)
+        if (footfall <= 0) {
+          footfall = 0.16
+          dust(2, 1.2, -1)
+        }
+      }
       // Size: eases to small or big; a molt or shed flickers between the two first.
-      sizeTarget = state.big ? BIG_HEIGHT : SMALL_HEIGHT
+      const wantSize = state.big ? BIG_HEIGHT : SMALL_HEIGHT
       if (flicker > 0) {
         flicker = Math.max(0, flicker - dt)
-        size = Math.floor(flicker * 14) % 2 === 0 ? BIG_HEIGHT * 0.82 : SMALL_HEIGHT * 1.1
-        if (flicker === 0) size = sizeTarget
-      } else size += (sizeTarget - size) * Math.min(1, dt * 14)
-      if (character) runner.scale.setScalar(size / builtHeight)
-      // Knocked back on a hit: tips over backwards as it falls away.
+        size = flicker === 0 ? wantSize : Math.floor(flicker * 14) % 2 === 0 ? BIG_HEIGHT * 0.82 : SMALL_HEIGHT * 1.1
+      } else size += (wantSize - size) * Math.min(1, dt * 14)
+      runner.scale.setScalar(size)
+      // Knocked back on a hit it tips over backwards; in a jump it leans into the rise and the drop.
       const wantKnock = state.phase === 'dead' && state.cause !== 'pit' ? 1.1 : 0
       knock += (wantKnock - knock) * Math.min(1, dt * 8)
+      const lean = playing && !state.grounded ? Math.max(-0.16, Math.min(0.14, state.vy * 0.014)) : 0
+      rise += (lean - rise) * (1 - Math.exp(-dt * 12))
       runner.position.set(state.x, state.y, 0)
       runner.rotation.set(0, RUN_YAW, 0)
-      runner.rotateOnWorldAxis(Z_AXIS, knock)
-      // Blinks through its grace after shedding.
+      runner.rotateOnWorldAxis(Z_AXIS, knock + rise)
+      // It blinks through its grace after shedding.
       runner.visible = state.grace <= 0 || Math.floor(time * 16) % 2 === 0
       const under = state.phase === 'dead' ? null : floorUnder(state, state.x, state.y)
       runnerShadow.visible = under !== null
       if (under !== null) {
-        const lift = Math.max(0, 1 - (state.y - under) / 3)
-        runnerShadow.position.set(state.x, under + 0.02, 0)
-        const w = (size / SMALL_HEIGHT) * 0.75 * (0.5 + 0.5 * lift)
+        const lift = Math.max(0.35, 1 - (state.y - under) / 4.5)
+        const w = 0.95 * (size / SMALL_HEIGHT) * lift
+        runnerShadow.position.set(state.x, under + 0.025, 0)
         runnerShadow.scale.set(w, 1, w * 0.5)
       }
 
-      const camXOffset = camX
-      if (shake > 0 && motion) {
-        shake = Math.max(0, shake - dt)
-        const s = shake * 0.3
-        camera.position.set(camXOffset + Math.sin(time * 70) * s, centerY + Math.cos(time * 63) * s, distance)
-      } else camera.position.set(camXOffset, centerY, distance)
-      camera.lookAt(camera.position.x, centerY, 0)
-      renderer.render(scene, camera)
+      for (const p of pops) {
+        if (!p.mesh.visible) continue
+        p.age += dt
+        const t = p.age / 0.8
+        p.mesh.visible = t < 1
+        p.mesh.position.y += dt * 1.6 * (1 - t)
+        p.mesh.scale.setScalar(Math.min(1, 0.5 + t * 5) * (narrow ? 1.7 : 1))
+        p.mesh.material.opacity = Math.min(1, (1 - t) * 2.5)
+      }
+      sparks.update(dt)
+      pulses.update(dt)
+
+      sun.position.set(camX - 7, 18, 11)
+      sun.target.position.set(camX, 1, 0)
+      rim.position.set(camX + 6, 8, -8)
+      rim.target.position.set(camX, 1, 0)
+      if (narrow) {
+        const wantHeld = playing ? Math.max(0, camX + PLAYER_X - state.x) : 0
+        held += (wantHeld - held) * (1 - Math.exp(-dt * 6))
+        frameView()
+      }
+      const s = shake.update(dt, time)
+      camera.position.set(camX + centerX + s.x, centerY + s.y, distance)
+      camera.lookAt(camX + centerX + s.x, centerY + s.y, 0)
+      stage.render()
     },
     jump() {
       character?.leap()
+      dust(6, 1.8, -0.8)
     },
     land() {
       character?.land()
-      burst(runner.position.x, runner.position.y + 0.05, 5, '#f0e2bd', 1.4)
+      dust(9, 2.2, -0.3)
     },
-    bonk() {
+    bonk(broke) {
       character?.bonk()
-      shake = Math.max(shake, 0.08)
-      burst(runner.position.x, runner.position.y + size, 6, '#ffb59e', 2.2)
+      shake.hit(broke ? 0.12 : 0.05)
+      const x = runner.position.x
+      const y = runner.position.y + size
+      sparks.spray({ x, y, z: 0.6, count: broke ? 20 : 7, color: '#ff9d82', speed: broke ? 5.5 : 2.6, up: broke ? 0.6 : 0, fall: 12, size: broke ? 0.26 : 0.14, life: broke ? 0.8 : 0.45, spread: broke ? 0.45 : 0.25 })
     },
     stomp() {
       character?.bounce(1)
-      shake = Math.max(shake, 0.06)
+      shake.hit(0.06)
+      const { x, y } = runner.position
+      pulses.pulse(x, y + 0.05, { size: 2.2, color: '#fff0c2', life: 0.35, z: LEDGE_FRONT + 0.05 })
+      sparks.spray({ x, y: y + 0.05, count: 12, color: '#ffe9b8', speed: 3.6, up: 0.4, fall: 7, size: 0.15, life: 0.5, spread: 0.3 })
+      pop(POINTS.stomp, x + 0.3, y + 1.7)
     },
     launch() {
       character?.bounce(2.2)
+      pulses.pulse(runner.position.x, runner.position.y + 0.1, { size: 2.8, color: '#d9fbff', life: 0.4, flat: true })
     },
     grow() {
-      sizeTarget = BIG_HEIGHT
       flicker = 0.6
       character?.react('celebrate')
-      burst(runner.position.x, runner.position.y + 0.8, 18, '#7ff5e6', 3.2, 1, false)
+      const { x, y } = runner.position
+      pulses.pulse(x, y + 0.9, { size: 5, color: '#8ffbea', life: 0.6 })
+      sparks.spray({ x, y: y + 0.8, z: 0.6, count: 26, color: '#8ffbea', speed: 5, up: 0.3, fall: 0.5, size: 0.2, life: 0.85, spread: 0.3 })
     },
     shed() {
-      sizeTarget = SMALL_HEIGHT
       flicker = 0.5
-      shake = 0.2
+      shake.hit(0.18)
       // Pieces of the old shell fly off.
-      burst(runner.position.x, runner.position.y + 0.9, 16, '#e07a5f', 3.5)
+      const { x, y } = runner.position
+      sparks.spray({ x, y: y + 0.9, z: 0.6, count: 22, color: '#5fd6c4', speed: 5.5, up: 0.5, fall: 11, size: 0.24, life: 0.9, spread: 0.3 })
+      pulses.pulse(x, y + 0.8, { size: 3.4, color: '#ff9d82', life: 0.4 })
     },
     crash() {
       character?.tumble()
-      running = false
-      shake = 0.3
+      shake.hit(0.24)
+      const { x, y } = runner.position
+      if (y > -1) sparks.spray({ x: x + 0.3, y: y + 0.6, z: 0.7, count: 18, color: '#ffd9a8', speed: 5.5, up: 0.4, fall: 8, size: 0.16, life: 0.6 })
+      sparks.spray({ x, y: Math.max(y, -1) + 0.6, z: 0.6, count: 14, color: '#e9fbff', speed: 2.2, up: 0.3, fall: -3, size: 0.26, life: 1.1, bubble: true })
     },
     setBest(next) {
       bestMetres = next
     },
     reset() {
-      running = false
-      knock = 0
-      falling = false
-      sizeTarget = SMALL_HEIGHT
+      for (const [id, c] of [...creatures]) freeCreature(id, c)
+      for (const [id, v] of [...vents]) freeVent(id, v)
+      for (const p of pops) p.mesh.visible = false
+      pearlAt.clear()
+      sparks.clear()
+      pulses.clear()
+      shake.clear()
+      bestMarker.reset()
+      shoals.forEach((s, n) => (s.at = 3 + n * 9))
+      knock = rise = held = flicker = 0
       size = SMALL_HEIGHT
-      flicker = 0
+      falling = false
+      laid = ''
       runner.visible = true
       character?.setRun(false)
       character?.setFall(false)
       character?.setPose('rest')
-      for (const entry of solids.values()) freeEntry(entry)
-      solids.clear()
-      for (const entry of things.values()) freeEntry(entry)
-      things.clear()
-      for (const p of sparks) p.life = 0
     },
     resize,
-    dispose() {
-      disposed = true
-      for (const t of loaded) t.dispose()
-      canvas.removeEventListener('webglcontextlost', onLost)
-      character?.dispose()
-      for (const entry of solids.values()) freeEntry(entry)
-      for (const entry of things.values()) freeEntry(entry)
-      const shared = new Set<BufferGeometry>([blockGeo, crystalGeo, urchinGeo, pearlGeo, shellGeo, shadowGeo, glowPlane, ...snailGeos, ...decorGeos])
-      scene.traverse((node) => {
-        const mesh = node as Mesh
-        if ((mesh.isMesh || (node as Points).isPoints) && !shared.has(mesh.geometry)) {
-          mesh.geometry?.dispose()
-          const material = mesh.material as Material | Material[]
-          for (const m of Array.isArray(material) ? material : [material]) m?.dispose()
-        }
-      })
-      for (const g of shared) g.dispose()
-      for (const m of glowMaterials) m.dispose()
-      bestMarker.dispose()
-      for (const m of [
-        rockMaterial,
-        sandMaterial,
-        brickMaterial,
-        geodeMaterial,
-        spentMaterial,
-        crystalMaterial,
-        ventMaterial,
-        ventGlowMaterial,
-        decorMaterial,
-        snailMaterial,
-        urchinMaterial,
-        pearlMaterial,
-        shellMaterial,
-        shadowMaterial,
-        sparkMaterial,
-      ])
-        m.dispose()
-      brickTex.dispose()
-      glowTex.dispose()
-      shadowTex.dispose()
-      water.dispose()
-      rayTex.dispose()
-      bubbleTex.dispose()
-      env.dispose()
-      renderer.dispose()
-    },
+    ready: stage.ready,
+    pace: stage.pace,
+    dispose: stage.dispose,
   }
 }
