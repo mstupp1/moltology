@@ -4173,6 +4173,62 @@
         "graduationStrategy": "SS_PERFORMANCE"
       },
       "createdAt": "2026-12-25T19:11:07.248Z"
+    },
+    {
+      "id": "reel-1798324128967",
+      "topic": "New Year's 2027 greeting: Otto resolves to walk straight forward like a surface mammal, tries one step, panics, and Cora pops confetti on the failure in the Midnight Reef collection.",
+      "hookHeadline": "My resolution: three seconds.",
+      "holidayOrEvent": "New Year's Day",
+      "relatedBlogSlug": null,
+      "characterArc": "otto, cora, sol (animated 3D cast)",
+      "narrationScript": "My resolution lasted three seconds. What was it this year? I swore I would walk straight forward. Did you even try one step? Yes. Straight forward feels completely illegal. Happy New Year. Keep walking sideways.",
+      "series": "Holiday greetings",
+      "episode": 3,
+      "format": "animated-sketch",
+      "cast": [
+        "otto",
+        "cora",
+        "sol"
+      ],
+      "loudness": 4,
+      "seasonalTreatment": "strong",
+      "setVariant": "newyear",
+      "wardrobe": [
+        "confetti-popper",
+        "midnight-blazer",
+        "party-hat",
+        "sparkling-scarf",
+        "star-glasses"
+      ],
+      "hookMode": "title-card",
+      "archivePath": "Social Archive/2026/12/reel-ecff822b8e3cd2d148bb5769",
+      "zernioMediaUrls": [
+        "https://media.zernio.com/temp/1798324132905_2b25f70ee588ce04_1966ce10c27ff2e57ac8a0350ed92b28525a0b08658dfcef083b4bd0f67698a2.mp4"
+      ],
+      "thumbnailUrl": "https://media.zernio.com/temp/1798324134915_6a8e1e64ac803cad_cfe5a95a026f5e1cffaa3416766421f1f9e25a4f70b0e77ab06eb70c028223e1.jpeg",
+      "s3ThumbKey": null,
+      "durationSeconds": 14.766667,
+      "status": "queued",
+      "scheduledFor": "2027-01-01T23:30:00.000Z",
+      "queueId": "6b10f0a6904f9044c99cc13c",
+      "zernioInstagramPostId": "6b303fa8b7a299b2c8859ac9",
+      "zernioYouTubePostId": "6b303fa8b7a299b2c8859ac9",
+      "zernioTikTokPostId": "6b303fa8b7a299b2c8859ac9",
+      "zernioPostId": "6b303fa8b7a299b2c8859ac9",
+      "zernioCommentId": null,
+      "isAiGenerated": false,
+      "containsSyntheticMedia": false,
+      "firstComment": "The Midnight Reef collection is live in the shop: https://moltology.org",
+      "caption": "How long do your New Year's resolutions actually survive?\n\nHappy New Year from the reef — keep walking sideways.\n\n#NewYears2027 #CrabLogic #Moltology",
+      "hashtags": [
+        "#NewYears2027",
+        "#CrabLogic",
+        "#Moltology"
+      ],
+      "ctaGoal": "homepage",
+      "commentTriggerKeyword": "INITIATE",
+      "commentTriggerUrl": "https://moltology.org",
+      "createdAt": "2026-12-26T22:28:59.050Z"
     }
   ]
 }
